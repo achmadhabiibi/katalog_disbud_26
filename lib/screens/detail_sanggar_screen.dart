@@ -1211,10 +1211,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton.icon(
+                              child: OutlinedButton(
                                 onPressed: () =>
                                     _bukaPaketTari(item, langsungPesan: false),
-                                label: const Text('+ Keranjang', maxLines: 1),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: const Color(0xFFE87519),
                                   side: const BorderSide(
@@ -1227,17 +1226,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                     borderRadius: BorderRadius.circular(11),
                                   ),
                                 ),
+                                child: const Text('+ Keranjang', maxLines: 1),
                               ),
                             ),
                             const SizedBox(width: 9),
                             Expanded(
-                              child: ElevatedButton.icon(
+                              child: ElevatedButton(
                                 onPressed: () =>
                                     _bukaPaketTari(item, langsungPesan: true),
-                                label: const Text(
-                                  'Pesan Sekarang',
-                                  maxLines: 1,
-                                ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFE87519),
                                   foregroundColor: Colors.white,
@@ -1248,6 +1244,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(11),
                                   ),
+                                ),
+                                child: const Text(
+                                  'Pesan Sekarang',
+                                  maxLines: 1,
                                 ),
                               ),
                             ),
