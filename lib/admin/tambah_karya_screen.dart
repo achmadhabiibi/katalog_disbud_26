@@ -1,0 +1,466 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class TambahKaryaScreen extends StatefulWidget {
+  final String sanggarId;
+
+  const TambahKaryaScreen({
+    super.key,
+    required this.sanggarId,
+  });
+
+  @override
+  State<TambahKaryaScreen> createState() => _TambahKaryaScreenState();
+}
+
+class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
+  final SupabaseClient supabase = Supabase.instance.client;
+
+  static const Color orange = Color(0xFFFF7A00);
+  static const Color background = Color(0xFFFFFAF4);
+
+  final TextEditingController namaController = TextEditingController();
+  final TextEditingController deskripsiController = TextEditingController();
+
+  Uint8List? fotoBytes;
+  String? namaFile;
+
+  bool isUnggulan = true;
+  bool isLoading = false;
+
+  @override
+  void dispose() {
+    namaController.dispose();
+    deskripsiController.dispose();
+    super.dispose();
+  }
+
+  // ============================================================
+  // PILIH FOTO TARI
+  // ============================================================
+
+  Future<void> _pilihFoto() async {
+    try {
+      final picker = ImagePicker();
+
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+
+      if (file == null) return;
+
+      final bytes = await file.readAsBytes();
+
+      if (!mounted) return;
+
+      setState(() {
+        fotoBytes = bytes;
+        namaFile = file.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memilih foto: $e'),
+        ),
+      );
+    }
+  }
+
+  // ============================================================
+  // SIMPAN DATA TARI
+  // ============================================================
+
+  Future<void> _simpan() async {
+    final nama = namaController.text.trim();
+    final deskripsi = deskripsiController.text.trim();
+
+    if (nama.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nama tari wajib diisi'),
+        ),
+      );
+      return;
+    }
+
+    if (fotoBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto tari wajib dipilih'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      // ========================================================
+      // UPLOAD FOTO
+      // ========================================================
+
+      final filePath =
+          'tari/${widget.sanggarId}_${DateTime.now().microsecondsSinceEpoch}.jpg';
+
+      await supabase.storage
+          .from('galeri_sanggar')
+          .uploadBinary(
+            filePath,
+            fotoBytes!,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: false,
+            ),
+          );
+
+      final fotoUrl = supabase.storage
+          .from('galeri_sanggar')
+          .getPublicUrl(filePath);
+
+      // ========================================================
+      // HITUNG URUTAN
+      // ========================================================
+
+      final existing = await supabase
+          .from('sanggar_karya')
+          .select('urutan')
+          .eq('sanggar_id', widget.sanggarId)
+          .order('urutan', ascending: false)
+          .limit(1);
+
+      int urutan = 1;
+
+      if (existing.isNotEmpty) {
+        final nilai = existing.first['urutan'];
+
+        if (nilai is int) {
+          urutan = nilai + 1;
+        } else {
+          urutan = (int.tryParse(nilai.toString()) ?? 0) + 1;
+        }
+      }
+
+      // ========================================================
+      // INSERT SANGGAR_KARYA
+      // ========================================================
+
+      await supabase.from('sanggar_karya').insert({
+        'sanggar_id': widget.sanggarId,
+        'nama_karya': nama,
+        'deskripsi': deskripsi,
+        'urutan': urutan,
+        'is_unggulan': isUnggulan,
+        'foto_url': fotoUrl,
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tari berhasil ditambahkan'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menyimpan tari: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
+  }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+
+      appBar: AppBar(
+        backgroundColor: background,
+        foregroundColor: Colors.black87,
+        elevation: 0,
+        title: const Text(
+          'Tambah Tari',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ======================================================
+            // FOTO
+            // ======================================================
+
+            const Text(
+              'Foto Tari',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            InkWell(
+              onTap: isLoading ? null : _pilihFoto,
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: double.infinity,
+                height: 230,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.grey.shade300,
+                  ),
+                ),
+                child: fotoBytes != null
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.memory(
+                          fotoBytes!,
+                          width: double.infinity,
+                          height: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.add_a_photo_outlined,
+                            size: 48,
+                            color: orange.withValues(alpha: 0.75),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Pilih foto tari',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            'Contoh: foto sedang menampilkan tarian',
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+
+            if (namaFile != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                namaFile!,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 20),
+
+            // ======================================================
+            // NAMA TARI
+            // ======================================================
+
+            const Text(
+              'Nama Tari',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            TextField(
+              controller: namaController,
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                hintText: 'Contoh: Tari Yapong',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(
+                    color: Colors.grey.shade300,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: orange,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // ======================================================
+            // DESKRIPSI
+            // ======================================================
+
+            const Text(
+              'Deskripsi Tari',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            TextField(
+              controller: deskripsiController,
+              maxLines: 5,
+              decoration: InputDecoration(
+                hintText:
+                    'Contoh: Tari tradisional Betawi yang dibawakan oleh anggota sanggar...',
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(
+                    color: Colors.grey.shade300,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: orange,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // ======================================================
+            // TARI UNGGULAN
+            // ======================================================
+
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 4,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.grey.shade300,
+                ),
+              ),
+              child: SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Tari Unggulan',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: const Text(
+                  'Tampilkan tari ini sebagai tari unggulan sanggar',
+                  style: TextStyle(
+                    fontSize: 11,
+                  ),
+                ),
+                value: isUnggulan,
+                activeThumbColor: orange,
+                onChanged: isLoading
+                    ? null
+                    : (value) {
+                        setState(() {
+                          isUnggulan = value;
+                        });
+                      },
+              ),
+            ),
+
+            const SizedBox(height: 28),
+
+            // ======================================================
+            // TOMBOL SIMPAN
+            // ======================================================
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: isLoading ? null : _simpan,
+                style: FilledButton.styleFrom(
+                  backgroundColor: orange,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                icon: isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save_outlined),
+                label: Text(
+                  isLoading ? 'Menyimpan...' : 'Simpan Tari',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

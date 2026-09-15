@@ -1,0 +1,1257 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/booking_events.dart';
+import 'upload_bukti_booking_screen.dart';
+
+class BookingSanggarScreen extends StatefulWidget {
+  final String sanggarId;
+  final String namaSanggar;
+  final Map<String, dynamic> jadwal;
+
+  const BookingSanggarScreen({
+    super.key,
+    required this.sanggarId,
+    required this.namaSanggar,
+    required this.jadwal,
+  });
+
+  @override
+  State<BookingSanggarScreen> createState() => _BookingSanggarScreenState();
+}
+
+class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
+  final SupabaseClient supabase = Supabase.instance.client;
+
+  final formKey = GlobalKey<FormState>();
+
+  final namaController = TextEditingController();
+  final nomorController = TextEditingController();
+  final tempatController = TextEditingController();
+  final catatanController = TextEditingController();
+
+  bool isSubmitting = false;
+
+  bool isCheckingSchedule = true;
+  bool scheduleStillAvailable = true;
+
+  // Jam & tarif dari jadwal asli.
+  TimeOfDay? jadwalJamMulai;
+  TimeOfDay? jadwalJamSelesai;
+
+  // Jam mulai & jam selesai yang dipilih pelanggan (default =
+  // sama dengan jadwal asli, boleh disesuaikan kalau tarif
+  // per menit tersedia, selama masih di dalam rentang jadwal).
+  TimeOfDay? selectedJamMulai;
+  TimeOfDay? selectedJamSelesai;
+
+  double? tarifPerMenit;
+
+  // ============================================================
+  // INIT
+  // ============================================================
+
+  @override
+  void initState() {
+    super.initState();
+
+    final user = supabase.auth.currentUser;
+
+    final metadata = user?.userMetadata;
+
+    final nama = metadata?['nama']?.toString();
+
+    if (nama != null && nama.trim().isNotEmpty) {
+      namaController.text = nama;
+    }
+
+    jadwalJamMulai = _parseTime(widget.jadwal['jam_mulai']);
+    jadwalJamSelesai = _parseTime(widget.jadwal['jam_selesai']);
+    selectedJamMulai = jadwalJamMulai;
+    selectedJamSelesai = jadwalJamSelesai;
+    tarifPerMenit = _hitungTarifPerMenit();
+
+    // Supaya Ringkasan Pemesanan ikut ter-update saat pelanggan
+    // mengetik tempat booking.
+    tempatController.addListener(_onFormFieldChanged);
+
+    _checkSchedule();
+  }
+
+  void _onFormFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
+  // ============================================================
+  // DISPOSE
+  // ============================================================
+
+  @override
+  void dispose() {
+    tempatController.removeListener(_onFormFieldChanged);
+
+    namaController.dispose();
+    nomorController.dispose();
+    tempatController.dispose();
+    catatanController.dispose();
+
+    super.dispose();
+  }
+
+  // ============================================================
+  // CHECK SCHEDULE
+  // ============================================================
+
+  Future<void> _checkSchedule() async {
+    final jadwalId = widget.jadwal['id'];
+
+    if (jadwalId == null) {
+      if (!mounted) return;
+
+      setState(() {
+        isCheckingSchedule = false;
+        scheduleStillAvailable = false;
+      });
+
+      return;
+    }
+
+    try {
+      final schedule = await supabase
+          .from('jadwal_sanggar')
+          .select('id, status')
+          .eq('id', jadwalId)
+          .maybeSingle();
+
+      if (schedule == null) {
+        throw Exception('Jadwal tidak ditemukan.');
+      }
+
+      final scheduleStatus = schedule['status']?.toString().toLowerCase();
+
+      // ----------------------------------------------------------
+      // CEK BOOKING
+      // ----------------------------------------------------------
+
+      final bookings = await supabase
+          .from('booking_sanggar')
+          .select('id, status')
+          .eq('jadwal_id', jadwalId);
+
+      bool hasActiveBooking = false;
+
+      for (final booking in bookings) {
+        final status = booking['status']?.toString().toLowerCase();
+
+        if (status != 'rejected' &&
+            status != 'cancelled' &&
+            status != 'canceled' &&
+            status != 'completed') {
+          hasActiveBooking = true;
+          break;
+        }
+      }
+
+      final available =
+          scheduleStatus != 'booked' &&
+          scheduleStatus != 'unavailable' &&
+          !hasActiveBooking;
+
+      if (!mounted) return;
+
+      setState(() {
+        isCheckingSchedule = false;
+        scheduleStillAvailable = available;
+      });
+    } catch (e) {
+      debugPrint('Gagal mengecek jadwal: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        isCheckingSchedule = false;
+        scheduleStillAvailable = false;
+      });
+    }
+  }
+
+  // ============================================================
+  // FORMAT RUPIAH
+  // ============================================================
+
+  String formatRupiah(dynamic value) {
+    final number = double.tryParse(value?.toString() ?? '') ?? 0;
+
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(number);
+  }
+
+  // ============================================================
+  // FORMAT TANGGAL
+  // ============================================================
+
+  String formatTanggal(dynamic value) {
+    if (value == null) {
+      return '-';
+    }
+
+    try {
+      final date = DateTime.parse(value.toString());
+
+      return DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(date);
+    } catch (_) {
+      return value.toString();
+    }
+  }
+
+  // ============================================================
+  // FORMAT JAM
+  // ============================================================
+
+  String formatJam(dynamic value) {
+    if (value == null) {
+      return '-';
+    }
+
+    final jam = value.toString();
+
+    if (jam.length >= 5) {
+      return jam.substring(0, 5);
+    }
+
+    return jam;
+  }
+
+  String _formatTimeOfDay(TimeOfDay? time) {
+    if (time == null) return '-';
+
+    String two(int n) => n.toString().padLeft(2, '0');
+
+    return '${two(time.hour)}:${two(time.minute)}';
+  }
+
+  // ============================================================
+  // PARSE HELPERS
+  // ============================================================
+
+  TimeOfDay? _parseTime(dynamic value) {
+    if (value == null) return null;
+
+    final text = value.toString();
+
+    final parts = text.split(':');
+
+    if (parts.length < 2) return null;
+
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+
+    if (hour == null || minute == null) return null;
+
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  double? _parseDoubleOrNull(dynamic value) {
+    if (value == null) return null;
+
+    return double.tryParse(value.toString());
+  }
+
+  // ============================================================
+  // HITUNG TARIF PER MENIT
+  //
+  // Kalau admin sudah mengisi harga_per_menit di jadwal, pakai
+  // itu. Kalau belum diisi, dihitung otomatis dari harga paket
+  // dibagi durasi jadwal asli -- supaya jam booking tetap bisa
+  // disesuaikan pelanggan tanpa admin harus mengisi manual.
+  // ============================================================
+
+  double? _hitungTarifPerMenit() {
+    final tarifManual = _parseDoubleOrNull(widget.jadwal['harga_per_menit']);
+
+    if (tarifManual != null && tarifManual > 0) {
+      return tarifManual;
+    }
+
+    final hargaPaket = _parseDoubleOrNull(widget.jadwal['harga']);
+
+    if (hargaPaket == null ||
+        hargaPaket <= 0 ||
+        jadwalJamMulai == null ||
+        jadwalJamSelesai == null) {
+      return null;
+    }
+
+    final durasiJadwalMenit =
+        _timeToMinutes(jadwalJamSelesai!) - _timeToMinutes(jadwalJamMulai!);
+
+    if (durasiJadwalMenit <= 0) return null;
+
+    return hargaPaket / durasiJadwalMenit;
+  }
+
+  String _timeToString(TimeOfDay time) {
+    String two(int n) => n.toString().padLeft(2, '0');
+
+    return '${two(time.hour)}:${two(time.minute)}:00';
+  }
+
+  int _timeToMinutes(TimeOfDay time) => time.hour * 60 + time.minute;
+
+  String _formatDurasi(int minutes) {
+    if (minutes <= 0) return '-';
+
+    final jam = minutes ~/ 60;
+    final menit = minutes % 60;
+
+    if (jam > 0 && menit > 0) return '$jam jam $menit menit';
+    if (jam > 0) return '$jam jam';
+
+    return '$menit menit';
+  }
+
+  // ============================================================
+  // KALKULASI DURASI & HARGA
+  // ============================================================
+
+  bool get bisaSesuaikanJadwal =>
+      tarifPerMenit != null &&
+      tarifPerMenit! > 0 &&
+      jadwalJamMulai != null &&
+      jadwalJamSelesai != null;
+
+  int get durasiMenit {
+    if (selectedJamMulai == null || selectedJamSelesai == null) return 0;
+
+    final start = _timeToMinutes(selectedJamMulai!);
+    final end = _timeToMinutes(selectedJamSelesai!);
+
+    final diff = end - start;
+
+    return diff > 0 ? diff : 0;
+  }
+
+  bool get isJadwalDisesuaikan {
+    if (jadwalJamMulai == null ||
+        jadwalJamSelesai == null ||
+        selectedJamMulai == null ||
+        selectedJamSelesai == null) {
+      return false;
+    }
+
+    return _timeToMinutes(selectedJamMulai!) !=
+            _timeToMinutes(jadwalJamMulai!) ||
+        _timeToMinutes(selectedJamSelesai!) !=
+            _timeToMinutes(jadwalJamSelesai!);
+  }
+
+  double get totalHargaEstimasi {
+    final hargaPaket =
+        double.tryParse(widget.jadwal['harga']?.toString() ?? '') ?? 0;
+
+    if (isJadwalDisesuaikan && tarifPerMenit != null) {
+      return durasiMenit * tarifPerMenit!;
+    }
+
+    return hargaPaket;
+  }
+
+  // ============================================================
+  // PILIH JAM MULAI
+  // ============================================================
+
+  Future<void> _pickJamMulai() async {
+    if (!bisaSesuaikanJadwal) return;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: selectedJamMulai ?? jadwalJamMulai!,
+    );
+
+    if (picked == null) return;
+
+    final pickedMinutes = _timeToMinutes(picked);
+    final batasAwalMinutes = _timeToMinutes(jadwalJamMulai!);
+    final batasAkhirMinutes = _timeToMinutes(jadwalJamSelesai!);
+    final selesaiMinutes = selectedJamSelesai != null
+        ? _timeToMinutes(selectedJamSelesai!)
+        : batasAkhirMinutes;
+
+    if (pickedMinutes < batasAwalMinutes ||
+        pickedMinutes >= batasAkhirMinutes) {
+      _showError(
+        'Jam mulai harus di antara ${_formatTimeOfDay(jadwalJamMulai)} '
+        'dan ${_formatTimeOfDay(jadwalJamSelesai)}.',
+      );
+      return;
+    }
+
+    if (pickedMinutes >= selesaiMinutes) {
+      _showError(
+        'Jam mulai harus lebih kecil dari jam selesai '
+        '(${_formatTimeOfDay(selectedJamSelesai)}).',
+      );
+      return;
+    }
+
+    setState(() {
+      selectedJamMulai = picked;
+    });
+  }
+
+  // ============================================================
+  // PILIH JAM SELESAI
+  // ============================================================
+
+  Future<void> _pickJamSelesai() async {
+    if (!bisaSesuaikanJadwal) return;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: selectedJamSelesai ?? jadwalJamSelesai!,
+    );
+
+    if (picked == null) return;
+
+    final pickedMinutes = _timeToMinutes(picked);
+    final mulaiMinutes = selectedJamMulai != null
+        ? _timeToMinutes(selectedJamMulai!)
+        : _timeToMinutes(jadwalJamMulai!);
+    final maksimalMinutes = _timeToMinutes(jadwalJamSelesai!);
+
+    if (pickedMinutes <= mulaiMinutes) {
+      _showError(
+        'Jam selesai harus lebih besar dari jam mulai '
+        '(${_formatTimeOfDay(selectedJamMulai)}).',
+      );
+      return;
+    }
+
+    if (pickedMinutes > maksimalMinutes) {
+      _showError(
+        'Jam selesai tidak boleh melebihi jadwal asli '
+        '(${_formatTimeOfDay(jadwalJamSelesai)}).',
+      );
+      return;
+    }
+
+    setState(() {
+      selectedJamSelesai = picked;
+    });
+  }
+
+  // ============================================================
+  // SUBMIT BOOKING
+  // ============================================================
+
+  Future<void> submitBooking() async {
+    if (!formKey.currentState!.validate()) {
+      return;
+    }
+
+    final user = supabase.auth.currentUser;
+
+    if (user == null) {
+      _showError('Silakan login terlebih dahulu.');
+      return;
+    }
+
+    final jadwalId = widget.jadwal['id'];
+
+    if (jadwalId == null) {
+      _showError('ID jadwal tidak ditemukan.');
+      return;
+    }
+
+    // ----------------------------------------------------------
+    // PARSE ID JADWAL
+    // ----------------------------------------------------------
+
+    final int? parsedJadwalId = jadwalId is int
+        ? jadwalId
+        : int.tryParse(jadwalId.toString());
+
+    if (parsedJadwalId == null) {
+      _showError('ID jadwal tidak valid.');
+      return;
+    }
+
+    // ----------------------------------------------------------
+    // VALIDASI SANGGAR UUID
+    // ----------------------------------------------------------
+
+    final sanggarId = widget.sanggarId.trim();
+
+    if (sanggarId.isEmpty) {
+      _showError('ID sanggar tidak ditemukan.');
+      return;
+    }
+
+    setState(() {
+      isSubmitting = true;
+    });
+
+    try {
+      final jamMulaiBooking = selectedJamMulai ?? jadwalJamMulai;
+      final jamSelesaiBooking = selectedJamSelesai ?? jadwalJamSelesai;
+
+      debugPrint('======================================');
+      debugPrint('SUBMIT BOOKING');
+      debugPrint('user_id       : ${user.id}');
+      debugPrint('sanggar_id    : $sanggarId');
+      debugPrint('jadwal_id     : $parsedJadwalId');
+      debugPrint('tempat        : ${tempatController.text.trim()}');
+      debugPrint('jam_mulai     : $jamMulaiBooking');
+      debugPrint('jam_selesai   : $jamSelesaiBooking');
+      debugPrint('======================================');
+
+      // ========================================================
+      // PANGGIL RPC
+      // ========================================================
+      //
+      // Harga sudah final (sesuai paket jadwal / tarif per menit)
+      // -- tidak ada opsi negosiasi, jadi is_negotiable selalu
+      // false dan harga_usulan selalu null.
+      // ========================================================
+
+      final result = await supabase.rpc(
+        'submit_booking_sanggar',
+        params: {
+          'p_user_id': user.id,
+          'p_sanggar_id': sanggarId,
+          'p_jadwal_id': parsedJadwalId,
+          'p_nama_pemesan': namaController.text.trim(),
+          'p_nomor_telepon': nomorController.text.trim(),
+          'p_catatan': catatanController.text.trim(),
+          'p_tempat_booking': tempatController.text.trim(),
+          'p_jam_mulai_booking': jamMulaiBooking != null
+              ? _timeToString(jamMulaiBooking)
+              : null,
+          'p_jam_selesai_booking': jamSelesaiBooking != null
+              ? _timeToString(jamSelesaiBooking)
+              : null,
+          'p_is_negotiable': false,
+          'p_harga_usulan': null,
+        },
+      );
+
+      debugPrint('Booking berhasil: $result');
+
+      // --------------------------------------------------------
+      // BERI TAHU LAYAR LAIN (PROFILE, PESANAN SAYA, DLL)
+      // --------------------------------------------------------
+      BookingEvents.notifyBookingChanged();
+
+      if (!mounted) return;
+
+      // ========================================================
+      // SUCCESS
+      // ========================================================
+
+      final gotoUpload = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.check_circle, color: Colors.orange),
+                SizedBox(width: 10),
+                Expanded(child: Text('Pemesanan Berhasil')),
+              ],
+            ),
+            content: const Text(
+              'Permintaan pemesanan sudah berhasil '
+              'dikirim. Jadwal tersebut sekarang '
+              'tidak dapat dipesan oleh pengguna lain '
+              'sampai pemesanan dibatalkan atau '
+              'diselesaikan.\n\n'
+              'Lanjutkan dengan mengunggah bukti transfer '
+              'supaya admin bisa segera mengonfirmasi.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Nanti Saja'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+                child: const Text(
+                  'Upload Bukti Transfer',
+                  style: TextStyle(color: Colors.white),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (!mounted) return;
+
+      // --------------------------------------------------------
+      // KE LAYAR UPLOAD BUKTI (KALAU DIPILIH)
+      // --------------------------------------------------------
+
+      if (gotoUpload == true) {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => UploadBuktiBookingScreen(bookingId: result['id']),
+          ),
+        );
+
+        if (!mounted) return;
+      }
+
+      // --------------------------------------------------------
+      // KEMBALI KE HALAMAN JADWAL
+      // --------------------------------------------------------
+
+      Navigator.pop(context, true);
+    } on PostgrestException catch (e) {
+      debugPrint('RPC Postgrest Error:');
+      debugPrint('message: ${e.message}');
+      debugPrint('code   : ${e.code}');
+      debugPrint('details: ${e.details}');
+      debugPrint('hint   : ${e.hint}');
+
+      if (!mounted) return;
+
+      _showError(e.message.isNotEmpty ? e.message : 'Gagal membuat pemesanan.');
+    } catch (e) {
+      debugPrint('Booking error: $e');
+
+      if (!mounted) return;
+
+      _showError(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (!mounted) return;
+
+      setState(() {
+        isSubmitting = false;
+      });
+    }
+  }
+
+  // ============================================================
+  // ERROR
+  // ============================================================
+
+  void _showError(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
+  @override
+  Widget build(BuildContext context) {
+    final paket = widget.jadwal['nama_paket']?.toString() ?? 'Sewa Sanggar';
+
+    final deskripsi = widget.jadwal['deskripsi']?.toString() ?? '';
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFFFFAF4),
+
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFFFFAF4),
+        elevation: 0,
+        title: const Text(
+          'Ajukan Pemesanan',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+      ),
+
+      body: isCheckingSchedule
+          ? const Center(child: CircularProgressIndicator(color: Colors.orange))
+          : !scheduleStillAvailable
+          ? _buildUnavailable()
+          : Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildBookingSummary(paket: paket, deskripsi: deskripsi),
+
+                    const SizedBox(height: 24),
+
+                    const Text(
+                      'Data Pemesan',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // ==================================================
+                    // NAMA
+                    // ==================================================
+                    TextFormField(
+                      controller: namaController,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: 'Nama Pemesan',
+                        hintText: 'Masukkan nama lengkap',
+                        prefixIcon: const Icon(Icons.person_outline),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Nama wajib diisi';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // ==================================================
+                    // NOMOR TELEPON
+                    // ==================================================
+                    TextFormField(
+                      controller: nomorController,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: 'Nomor Telepon',
+                        hintText: 'Contoh: 081234567890',
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Nomor telepon wajib diisi';
+                        }
+
+                        if (value.trim().length < 8) {
+                          return 'Nomor telepon tidak valid';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // ==================================================
+                    // TEMPAT BOOKING
+                    // ==================================================
+                    TextFormField(
+                      controller: tempatController,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: 'Tempat Booking',
+                        hintText: 'Contoh: Gedung Serbaguna Melati',
+                        prefixIcon: const Icon(Icons.place_outlined),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Tempat booking wajib diisi';
+                        }
+
+                        return null;
+                      },
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    // ==================================================
+                    // CATATAN
+                    // ==================================================
+                    TextFormField(
+                      controller: catatanController,
+                      minLines: 4,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: 'Catatan',
+                        hintText: 'Contoh: digunakan untuk latihan tari...',
+                        alignLabelWithHint: true,
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.only(bottom: 60),
+                          child: Icon(Icons.notes_outlined),
+                        ),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // ==================================================
+                    // DURASI & HARGA
+                    // ==================================================
+                    const Text(
+                      'Durasi & Harga',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    _buildDurasiHarga(),
+
+                    const SizedBox(height: 24),
+
+                    // ==================================================
+                    // INFO PEMBAYARAN
+                    // ==================================================
+                    Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF5E8),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline, color: Colors.orange),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Harga di atas sudah final, ditentukan oleh sanggar '
+                              'dan tidak bisa dinego lewat aplikasi. Pembayaran '
+                              'belum dilakukan melalui aplikasi -- setelah '
+                              'pemesanan dikonfirmasi, silakan hubungi sanggar '
+                              'langsung untuk proses pembayaran.',
+                              style: TextStyle(fontSize: 13, height: 1.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    // ==================================================
+                    // BUTTON
+                    // ==================================================
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: isSubmitting ? null : submitBooking,
+                        icon: isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.send_rounded),
+                        label: Text(
+                          isSubmitting ? 'Mengirim...' : 'Ajukan Pemesanan',
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.orange,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  // ============================================================
+  // DURASI & HARGA (WIDGET)
+  // ============================================================
+
+  Widget _buildDurasiHarga() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: bisaSesuaikanJadwal
+                    ? InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: _pickJamMulai,
+                        child: _infoBlock(
+                          'Jam Mulai',
+                          _formatTimeOfDay(selectedJamMulai),
+                          editable: true,
+                        ),
+                      )
+                    : _infoBlock('Jam Mulai', _formatTimeOfDay(jadwalJamMulai)),
+              ),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: bisaSesuaikanJadwal
+                    ? InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: _pickJamSelesai,
+                        child: _infoBlock(
+                          'Jam Selesai',
+                          _formatTimeOfDay(selectedJamSelesai),
+                          editable: true,
+                        ),
+                      )
+                    : _infoBlock(
+                        'Jam Selesai',
+                        _formatTimeOfDay(jadwalJamSelesai),
+                      ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          Row(
+            children: [
+              Expanded(child: _infoBlock('Durasi', _formatDurasi(durasiMenit))),
+
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: _infoBlock(
+                  'Tarif / Menit',
+                  tarifPerMenit != null
+                      ? formatRupiah(tarifPerMenit)
+                      : 'Tidak tersedia',
+                ),
+              ),
+            ],
+          ),
+
+          if (bisaSesuaikanJadwal) ...[
+            const SizedBox(height: 10),
+
+            Text(
+              isJadwalDisesuaikan
+                  ? 'Jam booking sudah disesuaikan dari jadwal asli '
+                        '(${_formatTimeOfDay(jadwalJamMulai)} - '
+                        '${_formatTimeOfDay(jadwalJamSelesai)}). Harga '
+                        'dihitung dari durasi × tarif per menit.'
+                  : 'Ketuk "Jam Mulai" atau "Jam Selesai" untuk '
+                        'menyesuaikan durasi sesuai kebutuhan acara Anda.',
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.black54,
+                height: 1.4,
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 10),
+
+            const Text(
+              'Jadwal ini belum memiliki tarif per menit, sehingga jam '
+              'booking mengikuti jadwal penuh dengan harga paket.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Colors.black54,
+                height: 1.4,
+              ),
+            ),
+          ],
+
+          const Divider(height: 28),
+
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Total Estimasi',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Text(
+                formatRupiah(totalHargaEstimasi),
+                style: const TextStyle(
+                  fontSize: 18,
+                  color: Colors.deepOrange,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoBlock(String label, String value, {bool editable = false}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFAF4),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: editable ? Colors.orange : Colors.grey.shade200,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
+          ),
+
+          const SizedBox(height: 4),
+
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+
+              if (editable)
+                const Icon(
+                  Icons.edit_calendar_outlined,
+                  size: 16,
+                  color: Colors.orange,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // NEGOSIASI (WIDGET)
+  // ============================================================
+
+  // ============================================================
+  // UNAVAILABLE
+  // ============================================================
+
+  Widget _buildUnavailable() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.lock_clock_rounded,
+                size: 40,
+                color: Colors.red,
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              'Jadwal Tidak Tersedia',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+
+            const SizedBox(height: 8),
+
+            const Text(
+              'Jadwal ini sudah dipesan atau '
+              'sudah tidak dapat digunakan. '
+              'Silakan kembali dan pilih '
+              'jadwal lainnya.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, height: 1.5),
+            ),
+
+            const SizedBox(height: 25),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.orange,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('Kembali ke Jadwal'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // BOOKING SUMMARY
+  // ============================================================
+
+  Widget _buildBookingSummary({
+    required String paket,
+    required String deskripsi,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ringkasan Pemesanan',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+
+          const SizedBox(height: 16),
+
+          _summaryRow(
+            Icons.theater_comedy_outlined,
+            'Sanggar',
+            widget.namaSanggar,
+          ),
+
+          _summaryRow(
+            Icons.calendar_month_outlined,
+            'Tanggal',
+            formatTanggal(widget.jadwal['tanggal']),
+          ),
+
+          _summaryRow(
+            Icons.access_time,
+            'Jam',
+            '${_formatTimeOfDay(selectedJamMulai)} - '
+                '${_formatTimeOfDay(selectedJamSelesai)}'
+                '${isJadwalDisesuaikan ? ' (disesuaikan)' : ''}',
+          ),
+
+          _summaryRow(Icons.inventory_2_outlined, 'Paket', paket),
+
+          if (deskripsi.trim().isNotEmpty)
+            _summaryRow(Icons.info_outline, 'Keterangan', deskripsi),
+
+          if (tempatController.text.trim().isNotEmpty)
+            _summaryRow(
+              Icons.place_outlined,
+              'Tempat',
+              tempatController.text.trim(),
+            ),
+
+          const Divider(height: 28),
+
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Total',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              Text(
+                formatRupiah(totalHargaEstimasi),
+                style: const TextStyle(
+                  fontSize: 18,
+                  color: Colors.deepOrange,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // SUMMARY ROW
+  // ============================================================
+
+  Widget _summaryRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: Colors.orange),
+
+          const SizedBox(width: 10),
+
+          SizedBox(
+            width: 80,
+            child: Text(label, style: const TextStyle(color: Colors.black54)),
+          ),
+
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

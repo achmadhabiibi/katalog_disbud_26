@@ -1,0 +1,129 @@
+// ============================================================
+// MODEL: KERANJANG ITEM
+// ============================================================
+//
+// Satu item di keranjang pelanggan = satu paket dari satu
+// sanggar (lengkap dengan tarian yang dipilih & harga yang
+// sudah terkunci). Pelanggan bisa menambahkan item dari
+// beberapa sanggar berbeda sebelum checkout, seperti keranjang
+// belanja di marketplace.
+// ============================================================
+
+class TarianDipilih {
+  final String sanggarKaryaId;
+  final String namaTarian;
+  final String? namaTarianEn;
+
+  TarianDipilih({
+    required this.sanggarKaryaId,
+    required this.namaTarian,
+    this.namaTarianEn,
+  });
+
+  factory TarianDipilih.fromMap(Map<String, dynamic> map) {
+    return TarianDipilih(
+      sanggarKaryaId: map['sanggar_karya_id'].toString(),
+      namaTarian: (map['nama_tarian'] ?? '').toString(),
+      namaTarianEn: map['nama_tarian_en']?.toString(),
+    );
+  }
+}
+
+class KeranjangItem {
+  final String id;
+  final String? sanggarId;
+  final String? pemusikId;
+  final String? komunitasId;
+  final String namaSanggar;
+  final String? fotoSanggarUrl;
+  final String? namaSanggarEn;
+  final String? paketId;
+  final int jumlahTarian;
+  final double harga;
+  final String? namaPemesan;
+  final String? nomorTelepon;
+  final DateTime tanggalAcara;
+  final String? waktuAcara;
+  final String lokasiAcara;
+  final String? catatan;
+  final List<TarianDipilih> tarian;
+
+  KeranjangItem({
+    required this.id,
+    required this.sanggarId,
+    this.pemusikId,
+    this.komunitasId,
+    required this.namaSanggar,
+    this.fotoSanggarUrl,
+    this.namaSanggarEn,
+    required this.paketId,
+    required this.jumlahTarian,
+    required this.harga,
+    this.namaPemesan,
+    this.nomorTelepon,
+    required this.tanggalAcara,
+    this.waktuAcara,
+    required this.lokasiAcara,
+    this.catatan,
+    this.tarian = const [],
+  });
+
+  factory KeranjangItem.fromMap(
+    Map<String, dynamic> map, {
+    String? namaSanggar,
+    List<TarianDipilih> tarian = const [],
+  }) {
+    return KeranjangItem(
+      id: map['id'].toString(),
+      sanggarId: map['sanggar_id'].toString(),
+      pemusikId: map['pemusik_id']?.toString(),
+      komunitasId: map['komunitas_id']?.toString(),
+      namaSanggar:
+          namaSanggar ??
+          map['sanggar']?['nama_sanggar']?.toString() ??
+          map['pemusik']?['nama_musisi']?.toString() ??
+          map['komunitas']?['nama_komunitas']?.toString() ??
+          '-',
+      fotoSanggarUrl: map['sanggar']?['foto_url']?.toString(),
+      namaSanggarEn:
+          map['sanggar']?['nama_sanggar_en']?.toString() ??
+          map['sanggar']?['nama_sanggar_english']?.toString() ??
+          map['sanggar']?['nama_sanggar_inggris']?.toString(),
+      paketId: map['paket_id']?.toString(),
+      jumlahTarian: _toInt(map['jumlah_tarian']),
+      harga: _toDouble(map['harga']),
+      namaPemesan: map['nama_pemesan']?.toString(),
+      nomorTelepon: map['nomor_telepon']?.toString(),
+      tanggalAcara:
+          DateTime.tryParse(map['tanggal_acara']?.toString() ?? '') ??
+          DateTime.now(),
+      waktuAcara: map['waktu_acara']?.toString(),
+      lokasiAcara: (map['lokasi_acara'] ?? '-').toString(),
+      catatan: map['catatan']?.toString(),
+      tarian: tarian,
+    );
+  }
+
+  // ------------------------------------------------------------
+  // KONVERSI AMAN
+  // ------------------------------------------------------------
+  //
+  // PostgREST kadang mengirim kolom numeric/integer sebagai
+  // String tergantung tipe data & versi. Konversi manual ini
+  // supaya parsing data TIDAK PERNAH throw dan bikin satu item
+  // keranjang gagal tampil di UI.
+  // ------------------------------------------------------------
+
+  static int _toInt(dynamic value) {
+    if (value == null) return 0;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString()) ?? 0;
+  }
+
+  static double _toDouble(dynamic value) {
+    if (value == null) return 0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString()) ?? 0;
+  }
+}

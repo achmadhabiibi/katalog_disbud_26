@@ -1,0 +1,426 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class SupabaseService {
+  static final SupabaseClient client = Supabase.instance.client;
+
+  // ============================================================
+  // LOGIN
+  // ============================================================
+
+  static Future<AuthResponse> login({
+    required String email,
+    required String password,
+  }) async {
+    return await client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  // ============================================================
+  // REGISTER
+  // ============================================================
+
+  static Future<AuthResponse> register({
+    required String email,
+    required String password,
+    String? nama,
+  }) async {
+    return await client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: {'nama': nama?.trim() ?? ''},
+    );
+  }
+
+  // ============================================================
+  // GOOGLE LOGIN
+  // ============================================================
+
+  static Future<bool> loginWithGoogle() async {
+    try {
+      final redirectUrl = kIsWeb ? null : 'katalogdisbud://login-callback/';
+
+      return await client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: redirectUrl,
+        authScreenLaunchMode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      debugPrint('Google login error: $e');
+      rethrow;
+    }
+  }
+
+  // ============================================================
+  // LOGOUT
+  // ============================================================
+
+  static Future<void> logout() async {
+    await client.auth.signOut();
+  }
+
+  // ============================================================
+  // CURRENT USER
+  // ============================================================
+
+  static User? get currentUser {
+    return client.auth.currentUser;
+  }
+
+  static Session? get currentSession {
+    return client.auth.currentSession;
+  }
+
+  // ============================================================
+  // ROLE
+  // ============================================================
+
+  Future<String?> getCurrentUserRole() async {
+    final user = currentUser;
+
+    if (user == null) {
+      return null;
+    }
+
+    final response = await client
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', user.id)
+        .maybeSingle();
+
+    return response?['role'] as String?;
+  }
+
+  // ============================================================
+  // SANGGAR
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getSanggar({
+    String? search,
+    String? grade,
+  }) async {
+    var query = client.from('sanggar').select();
+
+    if (search != null && search.trim().isNotEmpty) {
+      query = query.ilike('nama_sanggar', '%${search.trim()}%');
+    }
+
+    if (grade != null && grade.isNotEmpty) {
+      query = query.eq('grade', grade);
+    }
+
+    final response = await query
+        .order('nama_sanggar', ascending: true)
+        .order('grade', ascending: true);
+
+    final studios = List<Map<String, dynamic>>.from(response);
+    final studioIds = studios
+        .map((item) => item['id'])
+        .where((id) => id != null)
+        .toList();
+    final ratingsByStudio = <String, List<double>>{};
+
+    for (final table in ['ulasan_booking', 'ulasan_pesanan']) {
+      try {
+        final reviews = await client
+            .from(table)
+            .select('sanggar_id, rating')
+            .inFilter('sanggar_id', studioIds);
+        for (final review in reviews) {
+          final rating = (review['rating'] as num?)?.toDouble();
+          final studioId = review['sanggar_id']?.toString();
+          if (rating == null || studioId == null || rating < 1 || rating > 5) {
+            continue;
+          }
+          ratingsByStudio.putIfAbsent(studioId, () => []).add(rating);
+        }
+      } catch (e) {
+        debugPrint('LOAD RATINGS ERROR ($table): $e');
+      }
+    }
+
+    for (final studio in studios) {
+      final ratings = ratingsByStudio[studio['id']?.toString()] ?? [];
+      studio['rating_count'] = ratings.length;
+      studio['rating_average'] = ratings.isEmpty
+          ? 0.0
+          : ratings.reduce((a, b) => a + b) / ratings.length;
+    }
+
+    return studios;
+  }
+
+  // ============================================================
+  // PEMUSIK - SEMUA DATA
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getPemusik({
+    String? jenis,
+    String? search,
+    bool? unggulan,
+  }) async {
+    var query = client.from('pemusik').select();
+
+    // Filter jenis_pemusik
+    if (jenis != null && jenis.trim().isNotEmpty) {
+      query = query.eq('jenis_pemusik', jenis.trim());
+    }
+
+    // Filter unggulan
+    if (unggulan != null) {
+      query = query.eq('is_unggulan', unggulan);
+    }
+
+    // Search
+    if (search != null && search.trim().isNotEmpty) {
+      final keyword = search.trim();
+
+      query = query.or(
+        'nama_musisi.ilike.%$keyword%,'
+        'nama_panggung.ilike.%$keyword%,'
+        'deskripsi.ilike.%$keyword%',
+      );
+    }
+
+    final response = await query
+        .order('is_unggulan', ascending: false)
+        .order('nama_musisi', ascending: true);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  // ============================================================
+  // PEMUSIK UNGGULAN
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getPemusikUnggulan() async {
+    return await getPemusik(unggulan: true);
+  }
+
+  // ============================================================
+  // KOMUNITAS PEMUSIK
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getKomunitas({
+    String? search,
+    bool? unggulan,
+  }) async {
+    var query = client.from('komunitas_pemusik').select();
+
+    if (unggulan != null) {
+      query = query.eq('is_unggulan', unggulan);
+    }
+
+    if (search != null && search.trim().isNotEmpty) {
+      final keyword = search.trim();
+
+      query = query.or(
+        'nama_komunitas.ilike.%$keyword%,'
+        'deskripsi.ilike.%$keyword%,'
+        'ketua_komunitas.ilike.%$keyword%',
+      );
+    }
+
+    final response = await query
+        .order('is_unggulan', ascending: false)
+        .order('nama_komunitas', ascending: true);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  // ============================================================
+  // KOMUNITAS UNGGULAN
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getKomunitasUnggulan() async {
+    return await getKomunitas(unggulan: true);
+  }
+
+  // ============================================================
+  // SEARCH SEMUA
+  // ============================================================
+
+  static Future<Map<String, List<Map<String, dynamic>>>> searchAll(
+    String query,
+  ) async {
+    final keyword = query.trim();
+
+    if (keyword.isEmpty) {
+      return {'pemusik': [], 'komunitas': [], 'sanggar': []};
+    }
+
+    final pemusik = await getPemusik(search: keyword);
+
+    final komunitas = await getKomunitas(search: keyword);
+
+    final sanggar = await getSanggar(search: keyword);
+
+    return {
+      'pemusik': _sortByNameRelevance(pemusik, keyword, const [
+        'nama_musisi',
+        'nama_panggung',
+      ]),
+      'komunitas': _sortByNameRelevance(komunitas, keyword, const [
+        'nama_komunitas',
+      ]),
+      'sanggar': _sortByNameRelevance(sanggar, keyword, const [
+        'nama_sanggar',
+        'nama_studio',
+      ]),
+    };
+  }
+
+  // ------------------------------------------------------------
+  // URUTKAN HASIL PENCARIAN SUPAYA TERASA "ABJAD"
+  // ------------------------------------------------------------
+  //
+  // Nama yang DIAWALI kata kunci muncul lebih dulu (mis. cari "a"
+  // -> "Ayodya Pala" tampil di atas), lalu nama yang cuma
+  // MENGANDUNG kata kunci di bagian lain, dan paling akhir yang
+  // cocok lewat kolom lain (deskripsi, dsb). Tiap kelompok
+  // diurutkan alfabetis.
+  // ------------------------------------------------------------
+
+  static List<Map<String, dynamic>> _sortByNameRelevance(
+    List<Map<String, dynamic>> items,
+    String keyword,
+    List<String> nameFields,
+  ) {
+    final lowerKeyword = keyword.toLowerCase();
+
+    String bestName(Map<String, dynamic> item) {
+      for (final field in nameFields) {
+        final value = item[field]?.toString();
+        if (value != null && value.trim().isNotEmpty) return value;
+      }
+      return '';
+    }
+
+    int rank(String name) {
+      final lowerName = name.toLowerCase();
+      if (lowerName.startsWith(lowerKeyword)) return 0;
+      if (lowerName.contains(lowerKeyword)) return 1;
+      return 2;
+    }
+
+    final sorted = List<Map<String, dynamic>>.from(items);
+    sorted.sort((a, b) {
+      final nameA = bestName(a);
+      final nameB = bestName(b);
+      final rankCompare = rank(nameA).compareTo(rank(nameB));
+      if (rankCompare != 0) return rankCompare;
+      return nameA.toLowerCase().compareTo(nameB.toLowerCase());
+    });
+    return sorted;
+  }
+
+  // ============================================================
+  // JUMLAH DATA (GLOBAL - untuk dashboard admin)
+  // ============================================================
+
+  static Future<int> countPemusik() async {
+    final response = await client.from('pemusik').select('id');
+
+    return response.length;
+  }
+
+  static Future<int> countKomunitas() async {
+    final response = await client.from('komunitas_pemusik').select('id');
+
+    return response.length;
+  }
+
+  static Future<int> countSanggar() async {
+    final response = await client.from('sanggar').select('id');
+
+    return response.length;
+  }
+
+  // ============================================================
+  // BOOKING SANGGAR
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getBookingSanggar({
+    String? status,
+  }) async {
+    var query = client.from('booking_sanggar').select();
+
+    if (status != null && status.trim().isNotEmpty) {
+      query = query.eq('status', status.trim());
+    }
+
+    final response = await query.order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  // ============================================================
+  // BOOKING MILIK USER YANG SEDANG LOGIN
+  // ============================================================
+  //
+  // Dipakai di halaman profil (My Account) untuk menampilkan
+  // jumlah booking milik user itu sendiri, bukan jumlah semua
+  // booking di seluruh aplikasi.
+  // ============================================================
+
+  static Future<List<Map<String, dynamic>>> getBookingUser({
+    String? status,
+  }) async {
+    final user = currentUser;
+
+    if (user == null) {
+      return [];
+    }
+
+    var query = client.from('booking_sanggar').select().eq('user_id', user.id);
+
+    if (status != null && status.trim().isNotEmpty) {
+      query = query.eq('status', status.trim());
+    }
+
+    final response = await query.order('created_at', ascending: false);
+
+    return List<Map<String, dynamic>>.from(response);
+  }
+
+  static Future<int> countBookingUser() async {
+    final user = currentUser;
+
+    if (user == null) {
+      return 0;
+    }
+
+    try {
+      final response = await client
+          .from('booking_sanggar')
+          .select('id')
+          .eq('user_id', user.id);
+
+      return response.length;
+    } catch (e) {
+      debugPrint('COUNT BOOKING USER ERROR: $e');
+      return 0;
+    }
+  }
+
+  static Future<int> countOrderUser() async {
+    final user = currentUser;
+
+    if (user == null) return 0;
+
+    try {
+      final response = await client
+          .from('pesanan_group')
+          .select('id')
+          .eq('user_id', user.id);
+      return response.length;
+    } catch (e) {
+      debugPrint('COUNT ORDER USER ERROR: $e');
+      return 0;
+    }
+  }
+}

@@ -1,0 +1,2150 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'admin_booking_screen.dart';
+import 'admin_jadwal_screen.dart';
+import 'admin_pemusik_screen.dart';
+import 'admin_sanggar_screen.dart';
+import 'admin_paket_screen.dart';
+import 'admin_konfirmasi_pembayaran_screen.dart';
+import 'admin_upload_gambar_screen.dart';
+import '../auth/login_screen.dart';
+
+class AdminDashboardScreen extends StatefulWidget {
+  const AdminDashboardScreen({super.key});
+
+  @override
+  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
+}
+
+class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
+  // ============================================================
+  // SUPABASE
+  // ============================================================
+
+  final SupabaseClient supabase = Supabase.instance.client;
+
+  // ============================================================
+  // COLORS
+  // ============================================================
+
+  static const Color orange = Color(0xFFF57C00);
+  static const Color darkOrange = Color(0xFFE56700);
+  static const Color background = Color(0xFFFFFAF5);
+  static const Color textDark = Color(0xFF302C28);
+  static const Color textGrey = Color(0xFF827A73);
+  static const Color borderColor = Color(0xFFE9E1D9);
+
+  // ============================================================
+  // STATISTICS
+  // ============================================================
+
+  int jumlahSanggar = 0;
+  int jumlahPemusik = 0;
+  int jumlahBooking = 0;
+  int jumlahPesanan = 0;
+
+  int bookingHariIni = 0;
+  int bookingBesok = 0;
+  int pesananHariIni = 0;
+
+  bool isLoading = true;
+  bool _isLoggingOut = false;
+  bool _isExporting = false;
+
+  List<Map<String, dynamic>> bookings = [];
+  List<Map<String, dynamic>> pesanan = [];
+  List<Map<String, dynamic>> jadwalList = [];
+
+  RealtimeChannel? _realtimeChannel;
+  Timer? _realtimeRefreshTimer;
+
+  DateTime selectedCalendarDate = DateTime.now();
+
+  // ============================================================
+  // USER
+  // ============================================================
+
+  User? get currentUser => supabase.auth.currentUser;
+
+  String get adminEmail {
+    return currentUser?.email ?? 'Administrator';
+  }
+
+  // ============================================================
+  // INIT
+  // ============================================================
+
+  @override
+  void initState() {
+    super.initState();
+    loadDashboard();
+    _subscribeToRealtimeChanges();
+  }
+
+  @override
+  void dispose() {
+    _realtimeRefreshTimer?.cancel();
+    if (_realtimeChannel != null) {
+      supabase.removeChannel(_realtimeChannel!);
+    }
+    super.dispose();
+  }
+
+  // ============================================================
+  // LOAD DASHBOARD
+  // ============================================================
+
+  Future<void> loadDashboard() async {
+    if (mounted) {
+      setState(() {
+        isLoading = true;
+      });
+    }
+
+    try {
+      final results = await Future.wait([
+        supabase.from('sanggar').select('id'),
+        supabase.from('pemusik').select('id'),
+        supabase
+            .from('booking_sanggar')
+            .select('''
+              id,
+              nama_pemesan,
+              nomor_telepon,
+              jadwal_id,
+              status,
+              admin_status,
+              sanggar_status,
+              total_harga,
+              created_at
+              ''')
+            .order('created_at', ascending: false),
+        supabase
+            .from('pesanan_group')
+            .select('id, order_code, status, total_harga, created_at')
+            .order('created_at', ascending: false),
+      ]);
+
+      final sanggarData = List<dynamic>.from(results[0] as List);
+      final pemusikData = List<dynamic>.from(results[1] as List);
+      final bookingData = List<dynamic>.from(results[2] as List);
+      final pesananData = List<dynamic>.from(results[3] as List);
+
+      final loadedBookings = bookingData
+          .map<Map<String, dynamic>>(
+            (item) => Map<String, dynamic>.from(item as Map),
+          )
+          .toList();
+
+      final loadedPesanan = pesananData
+          .map<Map<String, dynamic>>(
+            (item) => Map<String, dynamic>.from(item as Map),
+          )
+          .toList();
+
+      // ==========================================================
+      // AMBIL ID JADWAL
+      // ==========================================================
+
+      final jadwalIds = <dynamic>[];
+
+      for (final booking in loadedBookings) {
+        final jadwalId = booking['jadwal_id'];
+
+        if (jadwalId != null) {
+          jadwalIds.add(jadwalId);
+        }
+      }
+
+      List<Map<String, dynamic>> loadedJadwal = [];
+
+      if (jadwalIds.isNotEmpty) {
+        try {
+          final jadwalData = await supabase
+              .from('jadwal_sanggar')
+              .select('''
+                id,
+                sanggar_id,
+                tanggal,
+                jam_mulai,
+                jam_selesai,
+                nama_paket,
+                harga,
+                status
+                ''')
+              .inFilter('id', jadwalIds);
+
+          loadedJadwal = List<dynamic>.from(jadwalData)
+              .map<Map<String, dynamic>>(
+                (item) => Map<String, dynamic>.from(item as Map),
+              )
+              .toList();
+        } catch (e) {
+          debugPrint('LOAD JADWAL DASHBOARD ERROR: $e');
+        }
+      }
+
+      // ==========================================================
+      // HUBUNGKAN BOOKING DENGAN JADWAL
+      // ==========================================================
+
+      final jadwalMap = <String, Map<String, dynamic>>{};
+
+      for (final jadwal in loadedJadwal) {
+        jadwalMap[jadwal['id'].toString()] = jadwal;
+      }
+
+      final enrichedBookings = <Map<String, dynamic>>[];
+
+      for (final booking in loadedBookings) {
+        final copy = Map<String, dynamic>.from(booking);
+
+        final jadwalId = booking['jadwal_id'];
+
+        if (jadwalId != null) {
+          copy['jadwal'] = jadwalMap[jadwalId.toString()];
+        }
+
+        enrichedBookings.add(copy);
+      }
+
+      // ==========================================================
+      // HITUNG BOOKING HARI INI & BESOK
+      // ==========================================================
+
+      final now = DateTime.now();
+
+      final today = DateTime(now.year, now.month, now.day);
+
+      final tomorrow = today.add(const Duration(days: 1));
+
+      int todayCount = 0;
+      int tomorrowCount = 0;
+
+      for (final booking in enrichedBookings) {
+        final bookingDate = _bookingDate(booking);
+
+        if (bookingDate == null) {
+          continue;
+        }
+
+        final normalizedDate = DateTime(
+          bookingDate.year,
+          bookingDate.month,
+          bookingDate.day,
+        );
+
+        if (_isSameDate(normalizedDate, today)) {
+          todayCount++;
+        }
+
+        if (_isSameDate(normalizedDate, tomorrow)) {
+          tomorrowCount++;
+        }
+      }
+
+      int ordersTodayCount = 0;
+      for (final order in loadedPesanan) {
+        final createdAt = DateTime.tryParse(
+          order['created_at']?.toString() ?? '',
+        )?.toLocal();
+        if (createdAt != null && _isSameDate(createdAt, today)) {
+          ordersTodayCount++;
+        }
+      }
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        jumlahSanggar = sanggarData.length;
+        jumlahPemusik = pemusikData.length;
+        jumlahBooking = enrichedBookings.length;
+        jumlahPesanan = loadedPesanan.length;
+
+        bookingHariIni = todayCount;
+        bookingBesok = tomorrowCount;
+        pesananHariIni = ordersTodayCount;
+
+        bookings = enrichedBookings;
+        pesanan = loadedPesanan;
+        jadwalList = loadedJadwal;
+
+        isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('LOAD DASHBOARD ERROR: $e');
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        isLoading = false;
+      });
+
+      if (_isJwtClockError(e)) {
+        await _clearInvalidSession();
+        if (!mounted) {
+          return;
+        }
+        _showSnackBar(
+          'Token sesi tidak valid karena waktu perangkat maju. Aktifkan Tanggal & Waktu Otomatis, lalu login kembali.',
+          error: true,
+        );
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (route) => false,
+        );
+      } else {
+        _showSnackBar('Gagal memuat data dashboard: $e', error: true);
+      }
+    }
+  }
+
+  bool _isJwtClockError(Object error) {
+    return error.toString().contains('JWT issued at future');
+  }
+
+  Future<void> _clearInvalidSession() async {
+    try {
+      await supabase.auth.signOut(scope: SignOutScope.local);
+    } catch (error) {
+      debugPrint('CLEAR INVALID SESSION ERROR: $error');
+    }
+  }
+
+  void _subscribeToRealtimeChanges() {
+    _realtimeChannel = supabase
+        .channel('admin-dashboard-live')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'booking_sanggar',
+          callback: (_) => _scheduleRealtimeRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'pesanan_group',
+          callback: (_) => _scheduleRealtimeRefresh(),
+        )
+        .subscribe();
+  }
+
+  void _scheduleRealtimeRefresh() {
+    _realtimeRefreshTimer?.cancel();
+    _realtimeRefreshTimer = Timer(const Duration(milliseconds: 350), () {
+      if (mounted && !isLoading) {
+        loadDashboard();
+      }
+    });
+  }
+
+  // ============================================================
+  // BOOKING DATE
+  // ============================================================
+
+  DateTime? _bookingDate(Map<String, dynamic> booking) {
+    try {
+      final jadwal = booking['jadwal'];
+
+      if (jadwal is Map) {
+        final tanggal = jadwal['tanggal'];
+
+        if (tanggal != null) {
+          return DateTime.tryParse(tanggal.toString());
+        }
+      }
+
+      final createdAt = booking['created_at'];
+
+      if (createdAt != null) {
+        return DateTime.tryParse(createdAt.toString())?.toLocal();
+      }
+    } catch (_) {}
+
+    return null;
+  }
+
+  // ============================================================
+  // SAME DATE
+  // ============================================================
+
+  bool _isSameDate(DateTime first, DateTime second) {
+    return first.year == second.year &&
+        first.month == second.month &&
+        first.day == second.day;
+  }
+
+  // ============================================================
+  // REFRESH
+  // ============================================================
+
+  Future<void> _refreshDashboard() async {
+    await loadDashboard();
+  }
+
+  // ============================================================
+  // EXPORT BOOKING
+  // ============================================================
+
+  Future<void> _exportBookings() async {
+    if (bookings.isEmpty) {
+      _showSnackBar('Belum ada data booking untuk diexport.', error: true);
+      return;
+    }
+
+    setState(() {
+      _isExporting = true;
+    });
+
+    try {
+      final buffer = StringBuffer();
+
+      buffer.writeln(
+        'ID,Nama Pemesan,Nomor Telepon,Tanggal,Jam Mulai,Jam Selesai,Status,Total Harga',
+      );
+
+      for (final booking in bookings) {
+        final jadwal = booking['jadwal'];
+
+        String tanggal = '-';
+        String jamMulai = '-';
+        String jamSelesai = '-';
+
+        if (jadwal is Map) {
+          tanggal = jadwal['tanggal']?.toString() ?? '-';
+          jamMulai = jadwal['jam_mulai']?.toString() ?? '-';
+          jamSelesai = jadwal['jam_selesai']?.toString() ?? '-';
+        }
+
+        buffer.writeln(
+          '${booking['id'] ?? ''},'
+          '"${booking['nama_pemesan'] ?? '-'}",'
+          '"${booking['nomor_telepon'] ?? '-'}",'
+          '"$tanggal",'
+          '"$jamMulai",'
+          '"$jamSelesai",'
+          '"${_displayStatus(booking)}",'
+          '"${booking['total_harga'] ?? 0}"',
+        );
+      }
+
+      await Clipboard.setData(ClipboardData(text: buffer.toString()));
+
+      if (!mounted) {
+        return;
+      }
+
+      _showSnackBar('Data booking berhasil diexport ke clipboard.');
+    } catch (e) {
+      debugPrint('EXPORT ERROR: $e');
+
+      if (!mounted) {
+        return;
+      }
+
+      _showSnackBar('Gagal export data: $e', error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isExporting = false;
+        });
+      }
+    }
+  }
+
+  // ============================================================
+  // LOGOUT
+  // ============================================================
+
+  Future<void> _logout() async {
+    if (_isLoggingOut) {
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
+          title: const Text(
+            'Keluar dari Dashboard',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+          content: const Text(
+            'Apakah kamu yakin ingin keluar dari akun administrator?',
+            style: TextStyle(color: textGrey, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Batal', style: TextStyle(color: textGrey)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Keluar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true) {
+      return;
+    }
+
+    setState(() {
+      _isLoggingOut = true;
+    });
+
+    try {
+      await supabase.auth.signOut();
+
+      if (!mounted) {
+        return;
+      }
+
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _isLoggingOut = false;
+      });
+
+      _showSnackBar('Gagal keluar dari akun.', error: true);
+    }
+  }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+      appBar: _buildAppBar(),
+      body: RefreshIndicator(
+        color: orange,
+        onRefresh: _refreshDashboard,
+        child: isLoading
+            ? const Center(child: CircularProgressIndicator(color: orange))
+            : SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildWelcomeCard(),
+
+                    const SizedBox(height: 24),
+
+                    _sectionHeader(
+                      'Ringkasan',
+                      'Pantau kondisi aplikasi secara cepat',
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    _buildStatistics(),
+
+                    const SizedBox(height: 24),
+
+                    _sectionHeader(
+                      'Aktivitas Pesanan',
+                      'Booking dan pesanan yang masuk hari ini',
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    _buildTodayTomorrowCards(),
+
+                    const SizedBox(height: 24),
+
+                    _sectionHeader(
+                      'Traffic Checkout',
+                      'Jumlah pesanan dalam 7 hari terakhir',
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    _buildTrafficCard(),
+
+                    const SizedBox(height: 24),
+
+                    _sectionHeader(
+                      'Kalender Booking',
+                      'Pilih tanggal untuk melihat aktivitas booking',
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    _buildCalendarCard(),
+
+                    const SizedBox(height: 24),
+
+                    _sectionHeader(
+                      'Kelola Data',
+                      'Atur data dan jadwal aplikasi',
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    _buildManagementMenu(),
+
+                    const SizedBox(height: 24),
+
+                    _sectionHeader(
+                      'Booking Terbaru',
+                      'Hubungi dan kelola pesanan dengan cepat',
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    _buildRecentBookings(),
+
+                    const SizedBox(height: 24),
+
+                    _buildExportCard(),
+
+                    const SizedBox(height: 24),
+
+                    _buildInformationCard(),
+
+                    const SizedBox(height: 24),
+
+                    _buildAdminAccountCard(),
+
+                    const SizedBox(height: 22),
+
+                    Center(
+                      child: Text(
+                        'Etalase Seni & Budaya Jakarta',
+                        style: TextStyle(
+                          color: Colors.grey.shade500,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // APP BAR
+  // ============================================================
+
+  PreferredSizeWidget _buildAppBar() {
+    return AppBar(
+      elevation: 0,
+      backgroundColor: background,
+      surfaceTintColor: Colors.transparent,
+      titleSpacing: 16,
+      title: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Dashboard',
+            style: TextStyle(
+              color: textDark,
+              fontWeight: FontWeight.w900,
+              fontSize: 18,
+            ),
+          ),
+          Text(
+            'Administrator',
+            style: TextStyle(color: textGrey, fontSize: 10),
+          ),
+        ],
+      ),
+      actions: [
+        IconButton(
+          tooltip: 'Refresh',
+          onPressed: isLoading ? null : _refreshDashboard,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: IconButton(
+            tooltip: 'Keluar',
+            onPressed: _isLoggingOut ? null : _logout,
+            icon: _isLoggingOut
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(Icons.logout_rounded, color: Colors.red.shade600),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // WELCOME CARD
+  // ============================================================
+
+  Widget _buildWelcomeCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [orange, darkOrange],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: orange.withValues(alpha: 0.22),
+            blurRadius: 22,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -30,
+            top: -40,
+            child: Container(
+              width: 145,
+              height: 145,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            right: 15,
+            bottom: -65,
+            child: Container(
+              width: 130,
+              height: 130,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.06),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Selamat datang kembali',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Halo, Admin',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                adminEmail,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(height: 17),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Akun Administrator',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // SECTION HEADER
+  // ============================================================
+
+  Widget _sectionHeader(String title, String subtitle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            color: textDark,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(subtitle, style: const TextStyle(color: textGrey, fontSize: 10)),
+      ],
+    );
+  }
+
+  // ============================================================
+  // STATISTICS
+  // ============================================================
+
+  Widget _buildStatistics() {
+    return GridView.count(
+      crossAxisCount: 2,
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 2.15,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        _statCard(title: 'Sanggar', value: jumlahSanggar.toString()),
+        _statCard(title: 'Pemusik', value: jumlahPemusik.toString()),
+        _statCard(title: 'Booking', value: jumlahBooking.toString()),
+        _statCard(title: 'Pesanan Paket', value: jumlahPesanan.toString()),
+      ],
+    );
+  }
+
+  Widget _statCard({required String title, required String value}) {
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                title == 'Sanggar'
+                    ? Icons.storefront_outlined
+                    : title == 'Pemusik'
+                    ? Icons.mic_none_rounded
+                    : title == 'Booking'
+                    ? Icons.event_note_outlined
+                    : Icons.shopping_bag_outlined,
+                size: 18,
+                color: orange,
+              ),
+              const Spacer(),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: textDark,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: textGrey,
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // TODAY & TOMORROW
+  // ============================================================
+
+  Widget _buildTodayTomorrowCards() {
+    final now = DateTime.now();
+
+    return GridView.count(
+      crossAxisCount: 2,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.55,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        _smallInfoCard(
+          icon: Icons.today_rounded,
+          iconColor: orange,
+          title: 'Booking Hari Ini',
+          subtitle: _formatDate(now),
+          value: bookingHariIni.toString(),
+        ),
+        _smallInfoCard(
+          icon: Icons.event_available_rounded,
+          iconColor: Colors.blue,
+          title: 'Booking Besok',
+          subtitle: _formatDate(now.add(const Duration(days: 1))),
+          value: bookingBesok.toString(),
+        ),
+        _smallInfoCard(
+          icon: Icons.shopping_bag_rounded,
+          iconColor: Colors.green,
+          title: 'Pesanan Masuk Hari Ini',
+          subtitle: 'Checkout pelanggan',
+          value: pesananHariIni.toString(),
+        ),
+      ],
+    );
+  }
+
+  Widget _smallInfoCard({
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(icon, color: iconColor, size: 19),
+              ),
+              const Spacer(),
+              Text(
+                value,
+                style: TextStyle(
+                  color: iconColor,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              color: textDark,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(subtitle, style: const TextStyle(color: textGrey, fontSize: 9)),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // TRAFFIC
+  // ============================================================
+
+  Widget _buildTrafficCard() {
+    final dailyData = _getTrafficData();
+
+    int maxValue = 1;
+
+    for (final item in dailyData) {
+      if (item['count'] > maxValue) {
+        maxValue = item['count'];
+      }
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: orange.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.show_chart_rounded, color: orange),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Traffic Checkout',
+                      style: TextStyle(
+                        color: textDark,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Jumlah pesanan yang masuk per hari',
+                      style: TextStyle(color: textGrey, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 150,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: dailyData.map((item) {
+                final count = item['count'] as int;
+
+                final heightFactor = count == 0 ? 0.08 : count / maxValue;
+
+                final barHeight = 20 + (heightFactor * 85);
+
+                return Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        count.toString(),
+                        style: const TextStyle(color: textGrey, fontSize: 9),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        height: barHeight,
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        decoration: BoxDecoration(
+                          color: count == 0 ? borderColor : orange,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        item['label'].toString(),
+                        style: const TextStyle(color: textGrey, fontSize: 9),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Map<String, dynamic>> _getTrafficData() {
+    final now = DateTime.now();
+
+    final result = <Map<String, dynamic>>[];
+
+    for (int i = 6; i >= 0; i--) {
+      final date = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(Duration(days: i));
+
+      int count = 0;
+
+      for (final order in pesanan) {
+        final bookingDate = DateTime.tryParse(
+          order['created_at']?.toString() ?? '',
+        )?.toLocal();
+
+        if (bookingDate != null && _isSameDate(bookingDate, date)) {
+          count++;
+        }
+      }
+
+      result.add({
+        'date': date,
+        'count': count,
+        'label': _shortDay(date.weekday),
+      });
+    }
+
+    return result;
+  }
+
+  // ============================================================
+  // CALENDAR
+  // ============================================================
+
+  Widget _buildCalendarCard() {
+    final monthStart = DateTime(
+      selectedCalendarDate.year,
+      selectedCalendarDate.month,
+      1,
+    );
+
+    final daysInMonth = DateTime(
+      selectedCalendarDate.year,
+      selectedCalendarDate.month + 1,
+      0,
+    ).day;
+
+    final firstWeekday = monthStart.weekday;
+
+    final selectedBookings = bookings.where((booking) {
+      final date = _bookingDate(booking);
+
+      if (date == null) {
+        return false;
+      }
+
+      return _isSameDate(date, selectedCalendarDate);
+    }).toList();
+
+    final cells = <Widget>[];
+
+    for (int i = 1; i < firstWeekday; i++) {
+      cells.add(const SizedBox());
+    }
+
+    for (int day = 1; day <= daysInMonth; day++) {
+      final date = DateTime(
+        selectedCalendarDate.year,
+        selectedCalendarDate.month,
+        day,
+      );
+
+      final count = _bookingCountOnDate(date);
+
+      final isSelected = _isSameDate(date, selectedCalendarDate);
+
+      final isToday = _isSameDate(date, DateTime.now());
+
+      cells.add(
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              selectedCalendarDate = date;
+            });
+          },
+          child: Container(
+            margin: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? orange
+                  : isToday
+                  ? orange.withValues(alpha: 0.10)
+                  : Colors.transparent,
+              shape: BoxShape.circle,
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Text(
+                  day.toString(),
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : textDark,
+                    fontSize: 11,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                  ),
+                ),
+                if (count > 0)
+                  Positioned(
+                    bottom: 5,
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isSelected ? Colors.white : orange,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: () {
+                  setState(() {
+                    selectedCalendarDate = DateTime(
+                      selectedCalendarDate.year,
+                      selectedCalendarDate.month - 1,
+                      1,
+                    );
+                  });
+                },
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Center(
+                  child: Text(
+                    _monthYear(selectedCalendarDate),
+                    style: const TextStyle(
+                      color: textDark,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () {
+                  setState(() {
+                    selectedCalendarDate = DateTime(
+                      selectedCalendarDate.year,
+                      selectedCalendarDate.month + 1,
+                      1,
+                    );
+                  });
+                },
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Row(
+            children: [
+              Expanded(child: _CalendarHeader('Sen')),
+              Expanded(child: _CalendarHeader('Sel')),
+              Expanded(child: _CalendarHeader('Rab')),
+              Expanded(child: _CalendarHeader('Kam')),
+              Expanded(child: _CalendarHeader('Jum')),
+              Expanded(child: _CalendarHeader('Sab')),
+              Expanded(child: _CalendarHeader('Min')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 7,
+            childAspectRatio: 1,
+            children: cells,
+          ),
+          const SizedBox(height: 15),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFAF5),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.event_note_rounded, color: orange, size: 19),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    'Booking ${_formatDate(selectedCalendarDate)}',
+                    style: const TextStyle(
+                      color: textDark,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  '${selectedBookings.length} booking',
+                  style: const TextStyle(
+                    color: orange,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (selectedBookings.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...selectedBookings
+                .take(3)
+                .map((booking) => _calendarBookingItem(booking)),
+          ] else ...[
+            const SizedBox(height: 12),
+            const Text(
+              'Tidak ada booking pada tanggal ini.',
+              style: TextStyle(color: textGrey, fontSize: 10),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  int _bookingCountOnDate(DateTime date) {
+    int count = 0;
+
+    for (final booking in bookings) {
+      final bookingDate = _bookingDate(booking);
+
+      if (bookingDate != null && _isSameDate(bookingDate, date)) {
+        count++;
+      }
+    }
+
+    return count;
+  }
+
+  Widget _calendarBookingItem(Map<String, dynamic> booking) {
+    final jadwal = booking['jadwal'];
+
+    String jam = '-';
+
+    if (jadwal is Map) {
+      final mulai = jadwal['jam_mulai'];
+      final selesai = jadwal['jam_selesai'];
+
+      if (mulai != null && selesai != null) {
+        jam = '${_formatTime(mulai)} - ${_formatTime(selesai)}';
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 31,
+            height: 31,
+            decoration: BoxDecoration(
+              color: orange.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: const Icon(Icons.person_rounded, color: orange, size: 16),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(
+              booking['nama_pemesan']?.toString() ?? '-',
+              style: const TextStyle(
+                color: textDark,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(jam, style: const TextStyle(color: textGrey, fontSize: 9)),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // MANAGEMENT MENU
+  // ============================================================
+
+  Widget _buildManagementMenu() {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _managementCard(
+                icon: Icons.groups_rounded,
+                title: 'Sanggar',
+                subtitle: 'Kelola data sanggar',
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AdminSanggarScreen(),
+                    ),
+                  );
+
+                  if (mounted) {
+                    loadDashboard();
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _managementCard(
+                icon: Icons.music_note_rounded,
+                title: 'Pemusik',
+                subtitle: 'Kelola data pemusik',
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AdminPemusikScreen(),
+                    ),
+                  );
+
+                  if (mounted) {
+                    loadDashboard();
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        _managementCard(
+          icon: Icons.photo_library_rounded,
+          title: 'Upload Gambar',
+          subtitle: 'Upload logo, foto tari, dan galeri sekaligus',
+          highlight: true,
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AdminUploadGambarScreen(),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+
+        // ========================================================
+        // JADWAL
+        // ========================================================
+        _managementCard(
+          icon: Icons.calendar_month_rounded,
+          title: 'Jadwal Sanggar',
+          subtitle: 'Tambah, edit, dan atur jadwal kosong sanggar',
+          highlight: true,
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminJadwalScreen()),
+            );
+
+            if (mounted) {
+              loadDashboard();
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+
+        _managementCard(
+          icon: Icons.assignment_rounded,
+          title: 'Booking Sanggar',
+          subtitle: 'Kelola permintaan booking dan konfirmasi pelanggan',
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminBookingScreen()),
+            );
+
+            if (mounted) {
+              loadDashboard();
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+
+        _managementCard(
+          icon: Icons.theater_comedy_rounded,
+          title: 'Paket Tarian',
+          subtitle: 'Atur harga tetap paket 1/2/3 tarian per sanggar',
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AdminPaketScreen()),
+            );
+
+            if (mounted) {
+              loadDashboard();
+            }
+          },
+        ),
+        const SizedBox(height: 12),
+
+        _managementCard(
+          icon: Icons.receipt_long_rounded,
+          title: 'Konfirmasi Pembayaran',
+          subtitle: 'Cek bukti transfer dan konfirmasi pesanan paket',
+          highlight: true,
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AdminKonfirmasiPembayaranScreen(),
+              ),
+            );
+
+            if (mounted) {
+              loadDashboard();
+            }
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _managementCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool highlight = false,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: highlight ? orange.withValues(alpha: 0.35) : borderColor,
+            ),
+            color: highlight ? orange.withValues(alpha: 0.025) : Colors.white,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 47,
+                height: 47,
+                decoration: BoxDecoration(
+                  color: highlight ? orange : orange.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  icon,
+                  color: highlight ? Colors.white : orange,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: textDark,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(color: textGrey, fontSize: 9),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: textGrey),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // RECENT BOOKINGS
+  // ============================================================
+
+  Widget _buildRecentBookings() {
+    if (bookings.isEmpty) {
+      return _buildEmptyBookingCard();
+    }
+
+    final recentBookings = bookings.take(4).toList();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        children: [
+          ...recentBookings.map((booking) => _recentBookingItem(booking)),
+          InkWell(
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const AdminBookingScreen()),
+              );
+
+              if (mounted) {
+                loadDashboard();
+              }
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              alignment: Alignment.center,
+              child: const Text(
+                'Lihat Semua Booking',
+                style: TextStyle(
+                  color: orange,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _recentBookingItem(Map<String, dynamic> booking) {
+    final bookingDate = _bookingDate(booking);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: borderColor)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: orange.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.person_rounded, color: orange, size: 21),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  booking['nama_pemesan']?.toString() ?? '-',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: textDark,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  bookingDate != null ? _formatDate(bookingDate) : '-',
+                  style: const TextStyle(color: textGrey, fontSize: 9),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _statusChip(_displayStatus(booking)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyBookingCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 40),
+          const SizedBox(height: 10),
+          const Text(
+            'Belum ada booking',
+            style: TextStyle(color: textDark, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Data booking pelanggan akan tampil di sini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: textGrey, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // STATUS
+  // ============================================================
+
+  String _displayStatus(Map<String, dynamic> booking) {
+    String status = booking['status']?.toString() ?? '';
+
+    if (status.isEmpty) {
+      status = booking['admin_status']?.toString() ?? '';
+    }
+
+    status = status.toLowerCase();
+
+    switch (status) {
+      case 'pending':
+      case 'menunggu':
+        return 'Menunggu';
+
+      case 'confirmed':
+      case 'accepted':
+      case 'diterima':
+        return 'Dikonfirmasi';
+
+      case 'process':
+      case 'processing':
+      case 'proses':
+        return 'Proses';
+
+      case 'completed':
+      case 'selesai':
+        return 'Selesai';
+
+      case 'rejected':
+      case 'ditolak':
+        return 'Ditolak';
+
+      case 'cancelled':
+      case 'dibatalkan':
+        return 'Dibatalkan';
+
+      default:
+        return status.isEmpty ? 'Menunggu' : status;
+    }
+  }
+
+  Widget _statusChip(String status) {
+    Color color = orange;
+
+    final lowerStatus = status.toLowerCase();
+
+    if (lowerStatus.contains('konfirmasi') ||
+        lowerStatus.contains('diterima')) {
+      color = Colors.green;
+    } else if (lowerStatus.contains('selesai')) {
+      color = Colors.blue;
+    } else if (lowerStatus.contains('tolak')) {
+      color = Colors.red;
+    } else if (lowerStatus.contains('batal')) {
+      color = Colors.grey;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: color,
+          fontSize: 8,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // EXPORT CARD
+  // ============================================================
+
+  Widget _buildExportCard() {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(19),
+      child: InkWell(
+        onTap: _isExporting ? null : _exportBookings,
+        borderRadius: BorderRadius.circular(19),
+        child: Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.file_download_outlined,
+                  color: Colors.green,
+                ),
+              ),
+              const SizedBox(width: 13),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Export Data Booking',
+                      style: TextStyle(
+                        color: textDark,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Salin data booking dalam format CSV',
+                      style: TextStyle(color: textGrey, fontSize: 9),
+                    ),
+                  ],
+                ),
+              ),
+              if (_isExporting)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: orange,
+                  ),
+                )
+              else
+                const Icon(Icons.arrow_forward_rounded, color: orange),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // INFORMATION
+  // ============================================================
+
+  Widget _buildInformationCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF2E2),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: const Color(0xFFF3D8B8)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.info_outline_rounded, color: orange),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Informasi Admin',
+                  style: TextStyle(
+                    color: textDark,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'Tambahkan jadwal kosong sanggar terlebih dahulu agar pelanggan dapat memilih atau mengajukan pemesanan pada tanggal dan jam yang tersedia.',
+                  style: TextStyle(color: textGrey, fontSize: 10, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // ADMIN ACCOUNT
+  // ============================================================
+
+  Widget _buildAdminAccountCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: orange.withValues(alpha: 0.10),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.person_rounded, color: orange),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Akun Administrator',
+                  style: TextStyle(
+                    color: textDark,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  adminEmail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: textGrey, fontSize: 9),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Keluar',
+            onPressed: _isLoggingOut ? null : _logout,
+            icon: Icon(Icons.logout_rounded, color: Colors.red.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // FORMAT DATE
+  // ============================================================
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  String _monthYear(DateTime date) {
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+
+    return '${months[date.month - 1]} ${date.year}';
+  }
+
+  String _shortDay(int weekday) {
+    switch (weekday) {
+      case DateTime.monday:
+        return 'Sen';
+
+      case DateTime.tuesday:
+        return 'Sel';
+
+      case DateTime.wednesday:
+        return 'Rab';
+
+      case DateTime.thursday:
+        return 'Kam';
+
+      case DateTime.friday:
+        return 'Jum';
+
+      case DateTime.saturday:
+        return 'Sab';
+
+      case DateTime.sunday:
+        return 'Min';
+
+      default:
+        return '';
+    }
+  }
+
+  String _formatTime(dynamic value) {
+    if (value == null) {
+      return '-';
+    }
+
+    final text = value.toString();
+
+    if (text.length >= 5) {
+      return text.substring(0, 5);
+    }
+
+    return text;
+  }
+
+  // ============================================================
+  // SNACKBAR
+  // ============================================================
+
+  void _showSnackBar(String message, {bool error = false}) {
+    if (!mounted) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// CALENDAR HEADER
+// ============================================================
+
+class _CalendarHeader extends StatelessWidget {
+  final String text;
+
+  const _CalendarHeader(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text(
+        text,
+        style: TextStyle(
+          color: const Color(0xFF757575),
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+}

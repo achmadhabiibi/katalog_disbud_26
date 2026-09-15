@@ -1,0 +1,1923 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../services/supabase_service.dart';
+import '../widgets/cart_icon_button.dart';
+import '../widgets/language_flag.dart';
+
+import 'detail_sanggar_screen.dart';
+import 'detail_pemusik_screen.dart';
+import 'explore_screen.dart';
+import 'pemusik_screen.dart';
+import 'pesan_screen.dart';
+import 'booking_saya_screen.dart';
+import 'profile_screen.dart' show LanguageScreen;
+import 'sanggar_screen.dart';
+
+class _T {
+  static const bg = Color(0xFFFFF8F1);
+  static const orange = Color(0xFFE87519);
+  static const orangeDeep = Color(0xFFB94B0A);
+  static const ink = Color(0xFF1F2937);
+  static const muted = Color(0xFF6B7280);
+  static const border = Color(0xFFEAD7C2);
+  static const cardRadius = 20.0;
+  static const chipRadius = 10.0;
+}
+
+String _localizedValue(
+  BuildContext context,
+  Map<String, dynamic> data, {
+  required List<String> idKeys,
+  required List<String> enKeys,
+  required String fallback,
+}) {
+  final localeCode = Localizations.localeOf(context).languageCode;
+  final keys = localeCode == 'en' ? enKeys : idKeys;
+
+  for (final key in keys) {
+    final value = data[key];
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
+  }
+
+  for (final key in idKeys) {
+    final value = data[key];
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
+  }
+
+  for (final key in enKeys) {
+    final value = data[key];
+    if (value != null && value.toString().trim().isNotEmpty) {
+      return value.toString();
+    }
+  }
+
+  return fallback;
+}
+
+class HomeScreen extends StatelessWidget {
+  // ------------------------------------------------------------
+  // Dipakai supaya tombol bahasa di header benar-benar mengganti
+  // bahasa aplikasi. Disambungkan dari MainScreen:
+  //
+  //   HomeScreen(onLanguageChanged: _changeLanguage)
+  // ------------------------------------------------------------
+  final Future<void> Function(Locale locale)? onLanguageChanged;
+
+  const HomeScreen({super.key, this.onLanguageChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return SafeArea(
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFF8F1), Color(0xFFFFF3E8)],
+          ),
+        ),
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: _HomeHeader(onLanguageChanged: onLanguageChanged),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+
+            const SliverToBoxAdapter(child: _SearchBox()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 18)),
+
+            const SliverToBoxAdapter(child: _PromoBanner()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 22)),
+
+            // =====================================================
+            // KATEGORI
+            // =====================================================
+            SliverToBoxAdapter(
+              child: _SectionTitle(
+                title: l10n.translate('homeExploreTitle'),
+                subtitle: l10n.translate('homeExploreSubtitle'),
+                showSeeAll: false,
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+
+            const SliverToBoxAdapter(child: _CategoryList()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 30)),
+
+            // =====================================================
+            // SANGGAR
+            // =====================================================
+            SliverToBoxAdapter(
+              child: _SectionTitle(
+                title: l10n.translate('featuredStudiosTitle'),
+                subtitle: l10n.translate('featuredStudiosSubtitle'),
+                showSeeAll: true,
+                onSeeAll: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SanggarScreen()),
+                  );
+                },
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+
+            const SliverToBoxAdapter(child: _SanggarHorizontal()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+
+            // =====================================================
+            // PEMUSIK
+            // =====================================================
+            SliverToBoxAdapter(
+              child: _SectionTitle(
+                title: l10n.translate('selectedMusicians'),
+                subtitle: l10n.translate('selectedMusiciansSubtitle'),
+                showSeeAll: true,
+                onSeeAll: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PemusikScreen()),
+                  );
+                },
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+
+            const SliverToBoxAdapter(child: _PemusikHorizontal()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+
+            // =====================================================
+            // KOMUNITAS
+            // =====================================================
+            SliverToBoxAdapter(
+              child: _SectionTitle(
+                title: l10n.translate('communityTitle'),
+                subtitle: l10n.translate('communitySubtitle'),
+                showSeeAll: true,
+                onSeeAll: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ExploreScreen()),
+                  );
+                },
+              ),
+            ),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+
+            const SliverToBoxAdapter(child: _KomunitasHorizontal()),
+
+            const SliverToBoxAdapter(child: SizedBox(height: 36)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// HEADER
+// ============================================================================
+//
+// Ini elemen paling atas layar sekarang (tidak ada lagi AppBar
+// duplikat di atasnya -- sudah dihapus dari MainScreen). Logo
+// dibuat sedikit lebih besar & diberi cincin tipis supaya
+// terasa seperti lambang resmi, bukan ikon aplikasi biasa.
+// ============================================================================
+
+// ============================================================
+// LOGO CLUSTER
+// ============================================================
+//
+// Logo ditampilkan apa adanya (tanpa bingkai lingkaran putih)
+// supaya bentuk asli tiap logo (shield/emblem) nggak terpotong,
+// dan nggak makan banyak ruang horizontal di header -- tinggi
+// disamakan, lebar menyesuaikan rasio asli tiap logo:
+//   1. logojayaraya.png
+//   2. logo5abadjakarta.png
+//   3. logo.png
+// ============================================================
+
+class _LogoCluster extends StatelessWidget {
+  const _LogoCluster();
+
+  static const List<String> _logos = [
+    'assets/images/logojayaraya.png',
+    'assets/images/logo5abadjakarta.png',
+    'assets/images/logo.png',
+  ];
+
+  static const double _height = 32;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _height,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < _logos.length; i++) ...[
+            if (i != 0) const SizedBox(width: 5),
+            _LogoBadge(assetPath: _logos[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LogoBadge extends StatelessWidget {
+  final String assetPath;
+
+  const _LogoBadge({required this.assetPath});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      assetPath,
+      height: _LogoCluster._height,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) {
+        return Icon(
+          Icons.account_balance_rounded,
+          color: _T.orange,
+          size: _LogoCluster._height * 0.7,
+        );
+      },
+    );
+  }
+}
+
+class _HomeHeader extends StatelessWidget {
+  final Future<void> Function(Locale locale)? onLanguageChanged;
+
+  const _HomeHeader({this.onLanguageChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          const _LogoCluster(),
+
+          const SizedBox(width: 14),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.translate('appTitle'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: _T.ink,
+                    letterSpacing: -0.2,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: const BoxDecoration(
+                        color: _T.orange,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.translate('homeHeaderSubtitle'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: _T.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          const CartIconButton(color: _T.ink, compact: true),
+          const SizedBox(width: 8),
+          _LanguageButton(onLanguageChanged: onLanguageChanged),
+        ],
+      ),
+    );
+  }
+}
+
+class _LanguageButton extends StatelessWidget {
+  final Future<void> Function(Locale locale)? onLanguageChanged;
+
+  const _LanguageButton({this.onLanguageChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final languageCode = Localizations.localeOf(context).languageCode;
+
+    return InkResponse(
+      radius: 24,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                LanguageScreen(onLanguageChanged: onLanguageChanged),
+          ),
+        );
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: LanguageFlag(languageCode: languageCode),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// SEARCH
+// ============================================================================
+
+class _SearchBox extends StatefulWidget {
+  const _SearchBox();
+
+  @override
+  State<_SearchBox> createState() => _SearchBoxState();
+}
+
+class _SearchBoxState extends State<_SearchBox> {
+  final TextEditingController controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void search() {
+    final query = controller.text.trim();
+
+    if (query.isEmpty) {
+      _focusNode.requestFocus();
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SearchResultScreen(query: query)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: InkWell(
+        onTap: () => _focusNode.requestFocus(),
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          height: 58,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xFFFFFFFF), Color(0xFFFFF5EE)],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFEAD8C7), width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF111827).withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              const Icon(Icons.search_rounded, color: _T.orange, size: 21),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  focusNode: _focusNode,
+                  controller: controller,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => search(),
+                  onTapOutside: (_) => _focusNode.unfocus(),
+                  style: const TextStyle(
+                    color: _T.ink,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: l10n.translate('homeSearchPlaceholder'),
+                    hintStyle: TextStyle(color: _T.muted, fontSize: 13.5),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton(
+                  onPressed: search,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 28,
+                    minHeight: 28,
+                  ),
+                  splashRadius: 20,
+                  tooltip: 'Search',
+                  icon: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: _T.orangeDeep,
+                    size: 22,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// PROMO
+// ============================================================================
+
+class _PromoBanner extends StatefulWidget {
+  const _PromoBanner();
+
+  @override
+  State<_PromoBanner> createState() => _PromoBannerState();
+}
+
+class _PromoBannerState extends State<_PromoBanner> {
+  final PageController controller = PageController();
+
+  int currentPage = 0;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    final banners = <_BannerData>[
+      _BannerData(
+        title: l10n.translate('bannerStudioTitle'),
+        subtitle: l10n.translate('bannerStudioSubtitle'),
+        imagePath: 'assets/images/iklan1.jpg',
+      ),
+      _BannerData(
+        title: l10n.translate('bannerMusicianTitle'),
+        subtitle: l10n.translate('bannerMusicianSubtitle'),
+        imagePath: 'assets/images/iklan2.jpg',
+      ),
+      _BannerData(
+        title: l10n.translate('bannerCultureTitle'),
+        subtitle: l10n.translate('bannerCultureSubtitle'),
+        imagePath: 'assets/images/iklan3.jpg',
+      ),
+    ];
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 158,
+          child: PageView.builder(
+            controller: controller,
+            itemCount: banners.length,
+            onPageChanged: (index) {
+              setState(() {
+                currentPage = index;
+              });
+            },
+            itemBuilder: (_, index) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _BannerCard(
+                  data: banners[index],
+                  label: l10n.translate('bannerLabel'),
+                ),
+              );
+            },
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(banners.length, (index) {
+            final selected = index == currentPage;
+
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: selected ? 20 : 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: selected ? _T.orange : _T.orange.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            );
+          }),
+        ),
+      ],
+    );
+  }
+}
+
+class _BannerData {
+  final String title;
+  final String subtitle;
+  final String imagePath;
+
+  const _BannerData({
+    required this.title,
+    required this.subtitle,
+    required this.imagePath,
+  });
+}
+
+class _BannerCard extends StatelessWidget {
+  final _BannerData data;
+  final String label;
+
+  const _BannerCard({required this.data, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(data.imagePath, fit: BoxFit.cover),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.48),
+                    Colors.black.withValues(alpha: 0.14),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 220),
+                  child: Text(
+                    data.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 21,
+                      height: 1.12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 210),
+                  child: Text(
+                    data.subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// CATEGORY
+// ============================================================================
+
+class _CategoryItem {
+  final String title;
+  final IconData icon;
+  final List<Color> gradient;
+  final VoidCallback onTap;
+
+  const _CategoryItem({
+    required this.title,
+    required this.icon,
+    required this.gradient,
+    required this.onTap,
+  });
+}
+
+class _CategoryList extends StatelessWidget {
+  const _CategoryList();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    final categories = <_CategoryItem>[
+      _CategoryItem(
+        title: l10n.translate('categoryStudio'),
+        icon: Icons.theater_comedy_rounded,
+        gradient: const [_T.orange, _T.orangeDeep],
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const SanggarScreen()),
+          );
+        },
+      ),
+      _CategoryItem(
+        title: l10n.translate('categoryMusician'),
+        icon: Icons.music_note_rounded,
+        gradient: const [_T.orange, Color(0xFFF2B84B)],
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PemusikScreen()),
+          );
+        },
+      ),
+      _CategoryItem(
+        title: l10n.translate('categoryCommunity'),
+        icon: Icons.groups_rounded,
+        gradient: const [Color(0xFFE99A45), _T.orangeDeep],
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const PemusikScreen(initialJenis: 'komunitas'),
+            ),
+          );
+        },
+      ),
+      _CategoryItem(
+        title: l10n.translate('categoryBooking'),
+        icon: Icons.event_rounded,
+        gradient: const [Color(0xFFF2B84B), _T.orange],
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const BookingSayaScreen()),
+          );
+        },
+      ),
+      _CategoryItem(
+        title: l10n.translate('categoryPesan'),
+        icon: Icons.chat_bubble_outline_rounded,
+        gradient: const [Color(0xFFE87519), Color(0xFF2E6FE0)],
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PesanScreen()),
+          );
+        },
+      ),
+    ];
+
+    return SizedBox(
+      height: 116,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 16),
+        itemBuilder: (context, index) {
+          final item = categories[index];
+
+          return SizedBox(
+            width: 68,
+            child: InkWell(
+              onTap: item.onTap,
+              borderRadius: BorderRadius.circular(16),
+              child: Column(
+                children: [
+                  SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Icon(item.icon, color: item.gradient.last, size: 31),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _T.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// SANGGAR
+// ============================================================================
+
+class _SanggarHorizontal extends StatelessWidget {
+  const _SanggarHorizontal();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: SupabaseService.getSanggar(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 225,
+            child: Center(child: CircularProgressIndicator(color: _T.orange)),
+          );
+        }
+
+        if (snapshot.hasError) {
+          debugPrint('HOME SANGGAR ERROR: ${snapshot.error}');
+
+          return _errorBox(l10n.translate('failedLoadStudio'));
+        }
+
+        final data = snapshot.data ?? [];
+
+        if (data.isEmpty) {
+          return _emptyBox(l10n.translate('emptyStudio'));
+        }
+
+        final featured = data.length > 6 ? data.sublist(0, 6) : data;
+
+        return SizedBox(
+          height: 248,
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            itemCount: featured.length,
+            itemBuilder: (_, index) {
+              return _SanggarHomeCard(sanggar: featured[index]);
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SanggarHomeCard extends StatelessWidget {
+  final Map<String, dynamic> sanggar;
+
+  const _SanggarHomeCard({required this.sanggar});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    final nama = _localizedValue(
+      context,
+      sanggar,
+      idKeys: const ['nama_sanggar', 'nama_studio'],
+      enKeys: const [
+        'nama_sanggar_en',
+        'nama_sanggar_english',
+        'nama_sanggar_inggris',
+        'nama_studio_en',
+        'english_name',
+      ],
+      fallback: l10n.translate('defaultStudioName'),
+    );
+
+    final grade = sanggar['grade']?.toString() ?? 'C';
+
+    final tagline = sanggar['tagline']?.toString() ?? '';
+
+    final id = sanggar['id'];
+
+    return SizedBox(
+      width: 196,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 13),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_T.cardRadius),
+          onTap: id == null
+              ? null
+              : () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DetailSanggarScreen(sanggarId: id),
+                    ),
+                  );
+                },
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(_T.cardRadius),
+              border: Border.all(color: _T.border),
+              boxShadow: [
+                BoxShadow(
+                  color: _T.ink.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 128,
+                  width: double.infinity,
+                  color: const Color(0xFFF5EBDC),
+                  child: const Icon(
+                    Icons.theater_comedy_rounded,
+                    color: _T.orange,
+                    size: 40,
+                  ),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.all(13),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nama,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: _T.ink,
+                        ),
+                      ),
+
+                      if (tagline.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          tagline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: _T.muted,
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 9),
+
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _T.orange.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(_T.chipRadius),
+                        ),
+                        child: Text(
+                          '${l10n.translate('gradeLabel')} $grade',
+                          style: const TextStyle(
+                            color: _T.orangeDeep,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// PEMUSIK
+// ============================================================================
+
+class _PemusikHorizontal extends StatelessWidget {
+  const _PemusikHorizontal();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: SupabaseService.getPemusik(unggulan: true),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 224,
+            child: Center(child: CircularProgressIndicator(color: _T.orange)),
+          );
+        }
+
+        if (snapshot.hasError) {
+          debugPrint('HOME PEMUSIK ERROR: ${snapshot.error}');
+
+          return _errorBox(l10n.translate('failedLoadMusician'));
+        }
+
+        final data = snapshot.data ?? [];
+
+        if (data.isEmpty) {
+          return _emptyBox(l10n.translate('emptyMusician'));
+        }
+
+        final featured = data.length > 6 ? data.sublist(0, 6) : data;
+
+        return SizedBox(
+          height: 236,
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            itemCount: featured.length,
+            itemBuilder: (_, index) {
+              return _PemusikHomeCard(pemusik: featured[index]);
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PemusikHomeCard extends StatelessWidget {
+  final Map<String, dynamic> pemusik;
+
+  const _PemusikHomeCard({required this.pemusik});
+
+  String _value(List<String> keys) {
+    for (final key in keys) {
+      final value = pemusik[key];
+
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString();
+      }
+    }
+
+    return '';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    final nama = _localizedValue(
+      context,
+      pemusik,
+      idKeys: const ['nama_musisi', 'nama_pemusik', 'nama', 'nama_lengkap'],
+      enKeys: const [
+        'nama_musisi_en',
+        'nama_pemusik_en',
+        'nama_en',
+        'nama_lengkap_en',
+      ],
+      fallback: l10n.translate('defaultMusicianName'),
+    );
+
+    final panggung = _value(['nama_panggung']);
+
+    final jenis = _value(['jenis_pemusik']);
+
+    final foto = _value(['foto_url']);
+
+    final genreValue = pemusik['genre_musik'];
+
+    String genre = '';
+
+    if (genreValue is List && genreValue.isNotEmpty) {
+      genre = genreValue.map((e) => e.toString()).join(', ');
+    } else if (genreValue != null) {
+      genre = genreValue.toString();
+    }
+
+    return SizedBox(
+      width: 196,
+      height: 232,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 13),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_T.cardRadius),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DetailPemusikScreen(data: pemusik),
+              ),
+            );
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(_T.cardRadius),
+              border: Border.all(color: _T.border),
+              boxShadow: [
+                BoxShadow(
+                  color: _T.ink.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  height: 110,
+                  width: double.infinity,
+                  child: _foto(foto),
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        nama.isEmpty
+                            ? l10n.translate('defaultMusicianName')
+                            : nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: _T.ink,
+                        ),
+                      ),
+
+                      if (panggung.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          panggung,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: _T.muted,
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 7),
+
+                      if (jenis.isNotEmpty)
+                        _smallTag(jenis, Colors.deepPurple.shade400),
+
+                      if (genre.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          genre,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 10, color: _T.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _foto(String url) {
+    if (url.trim().isEmpty) {
+      return _placeholder();
+    }
+
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      errorBuilder: (_, _, _) {
+        return _placeholder();
+      },
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) {
+          return child;
+        }
+
+        return _placeholder();
+      },
+    );
+  }
+
+  Widget _placeholder() {
+    return Container(
+      color: const Color(0xFFF0EAFB),
+      child: const Center(
+        child: Icon(
+          Icons.music_note_rounded,
+          size: 40,
+          color: Colors.deepPurple,
+        ),
+      ),
+    );
+  }
+
+  Widget _smallTag(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(_T.chipRadius),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// KOMUNITAS
+// ============================================================================
+
+class _KomunitasHorizontal extends StatelessWidget {
+  const _KomunitasHorizontal();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: SupabaseService.getKomunitas(unggulan: true),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const SizedBox(
+            height: 240,
+            child: Center(child: CircularProgressIndicator(color: _T.orange)),
+          );
+        }
+
+        if (snapshot.hasError) {
+          debugPrint('HOME KOMUNITAS ERROR: ${snapshot.error}');
+
+          return _errorBox(l10n.translate('failedLoadCommunity'));
+        }
+
+        final data = snapshot.data ?? [];
+
+        if (data.isEmpty) {
+          return _emptyBox(l10n.translate('emptyCommunity'));
+        }
+
+        final featured = data.length > 6 ? data.sublist(0, 6) : data;
+
+        return SizedBox(
+          height: 256,
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            itemCount: featured.length,
+            itemBuilder: (_, index) {
+              return _KomunitasHomeCard(komunitas: featured[index]);
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _KomunitasHomeCard extends StatelessWidget {
+  final Map<String, dynamic> komunitas;
+
+  const _KomunitasHomeCard({required this.komunitas});
+
+  String _listValue(String key) {
+    final value = komunitas[key];
+
+    if (value is List) {
+      return value.map((e) => e.toString()).join(', ');
+    }
+
+    if (value == null) {
+      return '';
+    }
+
+    return value.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    final nama = _localizedValue(
+      context,
+      komunitas,
+      idKeys: const ['nama_komunitas', 'nama_community'],
+      enKeys: const ['nama_komunitas_en', 'nama_community_en', 'english_name'],
+      fallback: l10n.translate('defaultCommunityName'),
+    );
+
+    final ketua = komunitas['ketua_komunitas']?.toString() ?? '';
+
+    final anggota = komunitas['jumlah_anggota']?.toString() ?? '';
+
+    final tahun = komunitas['tahun_berdiri']?.toString() ?? '';
+
+    final jenisMusik = _listValue('jenis_musik');
+
+    return SizedBox(
+      width: 270,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 13),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_T.cardRadius),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DetailPemusikScreen(data: komunitas),
+              ),
+            );
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(_T.cardRadius),
+              border: Border.all(color: _T.border),
+              boxShadow: [
+                BoxShadow(
+                  color: _T.ink.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 104,
+                  width: double.infinity,
+                  color: const Color(0xFFEAF1FF),
+                  child: const Center(
+                    child: Icon(
+                      Icons.groups_rounded,
+                      size: 46,
+                      color: Color(0xFF2E6FE0),
+                    ),
+                  ),
+                ),
+
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nama,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: _T.ink,
+                          ),
+                        ),
+
+                        const SizedBox(height: 6),
+
+                        if (ketua.isNotEmpty)
+                          Text(
+                            l10n.translate(
+                              'communityLeader',
+                              args: {'name': ketua},
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: _T.muted,
+                            ),
+                          ),
+
+                        if (tahun.isNotEmpty || anggota.isNotEmpty)
+                          const SizedBox(height: 5),
+
+                        if (tahun.isNotEmpty || anggota.isNotEmpty)
+                          Text(
+                            [
+                              if (tahun.isNotEmpty)
+                                l10n.translate(
+                                  'communityFoundedYear',
+                                  args: {'year': tahun},
+                                ),
+                              if (anggota.isNotEmpty)
+                                l10n.translate(
+                                  'communityMembersCount',
+                                  args: {'count': anggota},
+                                ),
+                            ].join(' • '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: _T.muted,
+                            ),
+                          ),
+
+                        const Spacer(),
+
+                        if (jenisMusik.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(
+                                0xFF2E6FE0,
+                              ).withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(
+                                _T.chipRadius,
+                              ),
+                            ),
+                            child: Text(
+                              jenisMusik,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF2E6FE0),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// SECTION TITLE
+// ============================================================================
+//
+// Tambahan aksen bar kecil di depan judul -- ciri khas visual
+// yang bikin section terasa "diberi tanda", bukan cuma teks
+// bold biasa seperti template pada umumnya.
+// ============================================================================
+
+class _SectionTitle extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool showSeeAll;
+  final VoidCallback? onSeeAll;
+
+  const _SectionTitle({
+    required this.title,
+    required this.subtitle,
+    this.showSeeAll = true,
+    this.onSeeAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 17,
+                      decoration: BoxDecoration(
+                        color: _T.orange,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: _T.ink,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(left: 12),
+                  child: Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _T.muted, fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (showSeeAll)
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: onSeeAll,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.translate('seeAll'),
+                        style: const TextStyle(
+                          color: _T.orangeDeep,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 13,
+                        color: _T.orangeDeep,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// EMPTY / ERROR
+// ============================================================================
+
+Widget _emptyBox(String text) {
+  return SizedBox(
+    height: 150,
+    child: Center(
+      child: Text(text, style: const TextStyle(color: _T.muted)),
+    ),
+  );
+}
+
+Widget _errorBox(String text) {
+  return SizedBox(
+    height: 150,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline_rounded, color: _T.muted, size: 30),
+          const SizedBox(height: 8),
+          Text(text, style: const TextStyle(color: _T.muted)),
+        ],
+      ),
+    ),
+  );
+}
+
+// ============================================================================
+// SEARCH RESULT
+// ============================================================================
+
+class SearchResultScreen extends StatelessWidget {
+  final String query;
+
+  const SearchResultScreen({super.key, required this.query});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return Scaffold(
+      backgroundColor: _T.bg,
+      appBar: AppBar(
+        backgroundColor: _T.bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: Text(
+          l10n.translate('searchResultsTitle'),
+          style: const TextStyle(color: _T.ink, fontWeight: FontWeight.w800),
+        ),
+        iconTheme: const IconThemeData(color: _T.ink),
+      ),
+      body: FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
+        future: SupabaseService.searchAll(query),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(color: _T.orange),
+            );
+          }
+
+          if (snapshot.hasError) {
+            debugPrint('SEARCH ERROR: ${snapshot.error}');
+
+            return Center(
+              child: Text(
+                l10n.translate('searchFail'),
+                style: const TextStyle(color: _T.muted),
+              ),
+            );
+          }
+
+          final result = snapshot.data ?? {};
+
+          final sanggar = result['sanggar'] ?? [];
+
+          final pemusik = result['pemusik'] ?? [];
+
+          final komunitas = result['komunitas'] ?? [];
+
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.translate('resultsFor', args: {'query': query}),
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: _T.ink,
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                _resultSectionLabel(l10n.translate('sanggarLabel')),
+
+                const SizedBox(height: 10),
+
+                if (sanggar.isEmpty)
+                  Text(
+                    l10n.translate('noResultsSanggar'),
+                    style: const TextStyle(color: _T.muted),
+                  )
+                else
+                  ...sanggar.map((item) => _SearchSanggarCard(sanggar: item)),
+
+                const SizedBox(height: 24),
+
+                _resultSectionLabel(l10n.translate('pemusikLabel')),
+
+                const SizedBox(height: 10),
+
+                if (pemusik.isEmpty)
+                  Text(
+                    l10n.translate('noResultsPemusik'),
+                    style: const TextStyle(color: _T.muted),
+                  )
+                else
+                  ...pemusik.map((item) => _SearchPemusikCard(pemusik: item)),
+
+                const SizedBox(height: 24),
+
+                _resultSectionLabel(l10n.translate('categoryCommunity')),
+
+                const SizedBox(height: 10),
+
+                if (komunitas.isEmpty)
+                  Text(
+                    l10n.translate('noResultsCommunity'),
+                    style: const TextStyle(color: _T.muted),
+                  )
+                else
+                  ...komunitas.map(
+                    (item) => _SearchKomunitasCard(komunitas: item),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _resultSectionLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w800,
+        color: _T.ink,
+      ),
+    );
+  }
+}
+
+class _SearchSanggarCard extends StatelessWidget {
+  final Map<String, dynamic> sanggar;
+
+  const _SearchSanggarCard({required this.sanggar});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              DetailSanggarScreen(sanggarId: sanggar['id'].toString()),
+        ),
+      ),
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _T.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.theater_comedy_rounded, color: _T.orange),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _localizedValue(
+                  context,
+                  sanggar,
+                  idKeys: const ['nama_sanggar', 'nama_studio'],
+                  enKeys: const [
+                    'nama_sanggar_en',
+                    'nama_studio_en',
+                    'english_name',
+                  ],
+                  fallback: l10n.translate('defaultStudioName'),
+                ),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _T.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchPemusikCard extends StatelessWidget {
+  final Map<String, dynamic> pemusik;
+
+  const _SearchPemusikCard({required this.pemusik});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DetailPemusikScreen(data: pemusik)),
+      ),
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _T.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.music_note_rounded, color: Colors.deepPurple),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _localizedValue(
+                  context,
+                  pemusik,
+                  idKeys: const [
+                    'nama_musisi',
+                    'nama_pemusik',
+                    'nama',
+                    'nama_lengkap',
+                  ],
+                  enKeys: const [
+                    'nama_musisi_en',
+                    'nama_pemusik_en',
+                    'nama_en',
+                    'nama_lengkap_en',
+                  ],
+                  fallback: l10n.translate('defaultMusicianName'),
+                ),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _T.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchKomunitasCard extends StatelessWidget {
+  final Map<String, dynamic> komunitas;
+
+  const _SearchKomunitasCard({required this.komunitas});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    return InkWell(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => DetailPemusikScreen(data: komunitas)),
+      ),
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _T.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.groups_rounded, color: Color(0xFF2E6FE0)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                _localizedValue(
+                  context,
+                  komunitas,
+                  idKeys: const ['nama_komunitas', 'nama_community'],
+                  enKeys: const [
+                    'nama_komunitas_en',
+                    'nama_community_en',
+                    'english_name',
+                  ],
+                  fallback: l10n.translate('defaultCommunityName'),
+                ),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _T.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
