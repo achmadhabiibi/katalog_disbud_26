@@ -3,10 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
 import '../services/booking_events.dart';
+import '../services/whatsapp_helper.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -32,10 +34,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Uint8List? buktiBytes;
   Map<String, dynamic>? pesananGroup;
 
+  final _namaController = TextEditingController();
+  final _teleponController = TextEditingController();
+  final _alamatController = TextEditingController();
+  String _metodePembayaran = 'Bayar di Tempat';
+
   @override
   void initState() {
     super.initState();
+    final user = Supabase.instance.client.auth.currentUser;
+    final metadata = user?.userMetadata ?? const <String, dynamic>{};
+
+    _namaController.text =
+        metadata['nama']?.toString() ??
+        metadata['full_name']?.toString() ??
+        metadata['name']?.toString() ??
+        '';
+    _teleponController.text = metadata['nomor_telepon']?.toString() ?? '';
+    _alamatController.text = metadata['alamat_pemesanan']?.toString() ?? '';
+
     _load();
+  }
+
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _teleponController.dispose();
+    _alamatController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -45,6 +71,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (!mounted) return;
       setState(() {
         items = data;
+        if (_namaController.text.trim().isEmpty && data.isNotEmpty) {
+          _namaController.text = data.first.namaPemesan?.trim() ?? '';
+        }
+        if (_teleponController.text.trim().isEmpty && data.isNotEmpty) {
+          _teleponController.text = data.first.nomorTelepon?.trim() ?? '';
+        }
         isLoading = false;
       });
     } catch (e) {
@@ -53,6 +85,135 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Gagal memuat keranjang: $e')));
+    }
+  }
+
+  Future<void> _simpanDataCheckout() async {
+    await Supabase.instance.client.auth.updateUser(
+      UserAttributes(
+        data: {
+          'nama': _namaController.text.trim(),
+          'nomor_telepon': _teleponController.text.trim(),
+          'alamat_pemesanan': _alamatController.text.trim(),
+        },
+      ),
+    );
+  }
+
+  Future<void> _editAlamat() async {
+    final nama = TextEditingController(text: _namaController.text);
+    final telepon = TextEditingController(text: _teleponController.text);
+    final alamat = TextEditingController(text: _alamatController.text);
+
+    final result = await showDialog<List<String>>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ubah data pemesanan'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nama,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Nama pemesan',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: telepon,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(
+                  labelText: 'Nomor WhatsApp',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: alamat,
+                maxLines: 5,
+                autofocus: _alamatController.text.trim().isEmpty,
+                decoration: const InputDecoration(
+                  labelText: 'Alamat lengkap',
+                  hintText:
+                      'Nama jalan, nomor rumah, kecamatan, kota, provinsi',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, [
+              nama.text.trim(),
+              telepon.text.trim(),
+              alamat.text.trim(),
+            ]),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    nama.dispose();
+    telepon.dispose();
+    alamat.dispose();
+
+    if (result != null && result.length == 3) {
+      setState(() {
+        _namaController.text = result[0];
+        _teleponController.text = result[1];
+        _alamatController.text = result[2];
+      });
+    }
+  }
+
+  String? get _kontakSanggar {
+    for (final item in items) {
+      if (item.kontakSanggar != null && item.kontakSanggar!.trim().isNotEmpty) {
+        return item.kontakSanggar;
+      }
+    }
+    return null;
+  }
+
+  String? get _namaSanggarUntukWa {
+    for (final item in items) {
+      if (item.kontakSanggar != null && item.kontakSanggar!.trim().isNotEmpty) {
+        return item.namaSanggar;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _hubungiSanggar() async {
+    final nomor = _kontakSanggar;
+    if (nomor == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nomor WhatsApp sanggar belum tersedia.')),
+      );
+      return;
+    }
+
+    final kode = pesananGroup?['order_code']?.toString() ?? '-';
+    final pesan =
+        'Halo ${_namaSanggarUntukWa ?? 'Sanggar'}, saya ingin menanyakan pembayaran '
+        'pesanan $kode. Mohon informasi nomor rekening atau metode pembayaran '
+        'yang tersedia. Terima kasih.';
+
+    final opened = await WhatsAppHelper.open(nomor: nomor, pesan: pesan);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('WhatsApp tidak dapat dibuka.')),
+      );
     }
   }
 
@@ -86,16 +247,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     ],
   );
 
-  Future<void> _konfirmasiBayarNanti() async {
+  Future<void> _buatPesanan() async {
     if (items.isEmpty || isCreatingOrder) return;
+
+    if (_namaController.text.trim().isEmpty ||
+        _teleponController.text.trim().isEmpty ||
+        _alamatController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Lengkapi nama, nomor WhatsApp, dan alamat terlebih dahulu.',
+          ),
+        ),
+      );
+      return;
+    }
 
     setState(() => isCreatingOrder = true);
 
     try {
-      // checkout() membuat pesanan dari seluruh isi keranjang,
-      // lalu mengosongkan keranjang. Pembayaran tidak dilakukan
-      // di aplikasi pada tahap ini.
-      final result = await _service.checkout();
+      await _simpanDataCheckout();
+
+      final result = await _service.checkout(
+        alamatPemesan: _alamatController.text.trim(),
+        metodePembayaran: _metodePembayaran,
+      );
 
       if (!mounted) return;
 
@@ -105,6 +281,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       });
 
       BookingEvents.notifyBookingChanged();
+
+      if (_metodePembayaran == 'Hubungi Sanggar via WhatsApp') {
+        await _hubungiSanggar();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => isCreatingOrder = false);
@@ -222,19 +402,93 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
             children: [
-              _sectionTitle('KONFIRMASI PESANAN'),
+              _buildAddressCard(),
+              const SizedBox(height: 12),
+              _sectionTitle('DETAIL PESANAN'),
               ...items.map(_buildItemCard),
-              const SizedBox(height: 6),
+              const SizedBox(height: 2),
               _buildPaymentInfo(),
-              const SizedBox(height: 16),
-              _buildNotice(),
+              const SizedBox(height: 12),
+              _buildTotalCard(),
+              const SizedBox(height: 10),
+              const Text(
+                'Belum ada promo atau potongan harga untuk pemesanan saat ini.',
+                style: TextStyle(fontSize: 11.5, color: _inkSoft),
+                textAlign: TextAlign.center,
+              ),
             ],
           ),
         ),
         _buildBottomBar(),
       ],
+    );
+  }
+
+  Widget _buildAddressCard() {
+    final user = Supabase.instance.client.auth.currentUser;
+    final nama = _namaController.text.trim().isEmpty
+        ? (user?.email ?? 'Pengguna')
+        : _namaController.text.trim();
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 16),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: Colors.green.shade50,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.location_on_rounded,
+                  color: Colors.green.shade700,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Alamat Pemesanan',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                ),
+              ),
+              TextButton(onPressed: _editAlamat, child: const Text('Ubah')),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            nama,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+          ),
+          if (_teleponController.text.trim().isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              _teleponController.text.trim(),
+              style: const TextStyle(fontSize: 12, color: _inkSoft),
+            ),
+          ],
+          const SizedBox(height: 5),
+          Text(
+            _alamatController.text.trim().isEmpty
+                ? 'Alamat belum diisi'
+                : _alamatController.text.trim(),
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.45,
+              color: _alamatController.text.trim().isEmpty
+                  ? _orangeDark
+                  : _inkSoft,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -397,65 +651,140 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   );
 
   Widget _buildPaymentInfo() => Container(
-    padding: const EdgeInsets.all(18),
+    padding: const EdgeInsets.all(16),
     decoration: _cardDecoration(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        const Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: Colors.orange.shade50,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.schedule_rounded,
-                color: _orangeDark,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Bayar Nanti',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: _ink,
-                ),
-              ),
+            Icon(Icons.payments_outlined, color: _orangeDark, size: 21),
+            SizedBox(width: 10),
+            Text(
+              'Metode Pembayaran',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        const Text(
-          'Kamu belum perlu melakukan pembayaran sekarang. '
-          'Pesanan akan dikirim ke penyedia jasa untuk dikonfirmasi.',
-          style: TextStyle(fontSize: 12.5, height: 1.5, color: _inkSoft),
+        const SizedBox(height: 10),
+        _paymentOption(
+          value: 'Bayar di Tempat',
+          title: 'Bayar di Tempat',
+          subtitle: 'Pembayaran dilakukan saat acara berlangsung.',
+          icon: Icons.handshake_outlined,
         ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: _background,
-            borderRadius: BorderRadius.circular(12),
+        const SizedBox(height: 8),
+        _paymentOption(
+          value: 'Hubungi Sanggar via WhatsApp',
+          title: 'Tanya Pembayaran via WhatsApp',
+          subtitle:
+              'Hubungi sanggar untuk meminta nomor rekening atau metode pembayaran lainnya.',
+          icon: Icons.chat_outlined,
+        ),
+      ],
+    ),
+  );
+
+  Widget _paymentOption({
+    required String value,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+  }) {
+    final selected = _metodePembayaran == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => setState(() => _metodePembayaran = value),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? Colors.orange.shade50 : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? _orange : Colors.grey.shade200,
+            width: selected ? 1.4 : 1,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline_rounded, size: 18, color: _orangeDark),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Setelah pesanan dikonfirmasi, detail pembayaran '
-                  'dapat disepakati dengan penyedia jasa.',
-                  style: TextStyle(fontSize: 11.5, height: 1.45, color: _ink),
-                ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: selected ? _orangeDark : _inkSoft, size: 22),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 11.2,
+                      height: 1.35,
+                      color: _inkSoft,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            Radio<String>(
+              value: value,
+              groupValue: _metodePembayaran,
+              onChanged: (v) {
+                if (v != null) setState(() => _metodePembayaran = v);
+              },
+              activeColor: _orange,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTotalCard() => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: _cardDecoration(),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Subtotal',
+              style: TextStyle(fontSize: 12.5, color: _inkSoft),
+            ),
+            Text(
+              adaHargaMenunggu
+                  ? 'Menunggu konfirmasi'
+                  : formatRupiah(totalHarga),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        const Divider(height: 22),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Total',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              adaHargaMenunggu
+                  ? 'Menunggu konfirmasi'
+                  : formatRupiah(totalHarga),
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                color: _orangeDark,
+              ),
+            ),
+          ],
         ),
       ],
     ),
@@ -468,19 +797,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: _cardBorder),
     ),
-    child: Row(
+    child: const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.verified_user_outlined,
-          size: 19,
-          color: Colors.green.shade700,
-        ),
-        const SizedBox(width: 9),
-        const Expanded(
+        Icon(Icons.verified_user_outlined, size: 19, color: Colors.green),
+        SizedBox(width: 9),
+        Expanded(
           child: Text(
-            'Dengan menekan tombol konfirmasi, pesanan akan dibuat '
-            'dan masuk ke Riwayat Pesanan.',
+            'Pesanan akan masuk ke Riwayat Pesanan dan menunggu konfirmasi sanggar.',
             style: TextStyle(fontSize: 11.5, height: 1.45, color: _inkSoft),
           ),
         ),
@@ -490,7 +814,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Widget _buildBottomBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 15, 20, 16),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -500,91 +824,62 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
+        child: Row(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Total Pesanan',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: _inkSoft,
-                  ),
-                ),
-                if (adaHargaMenunggu)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   const Text(
-                    'Menunggu konfirmasi',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: _orangeDark,
-                    ),
-                  )
-                else
+                    'Total Tagihan',
+                    style: TextStyle(fontSize: 11.5, color: _inkSoft),
+                  ),
+                  const SizedBox(height: 2),
                   Text(
-                    formatRupiah(totalHarga),
+                    adaHargaMenunggu
+                        ? 'Menunggu konfirmasi'
+                        : formatRupiah(totalHarga),
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.w900,
                       color: _orangeDark,
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 13),
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: isCreatingOrder
-                      ? null
-                      : const LinearGradient(
-                          colors: [_orange, _orangeDark],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                  color: isCreatingOrder ? Colors.grey.shade300 : null,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: isCreatingOrder ? null : _konfirmasiBayarNanti,
-                    child: Center(
-                      child: isCreatingOrder
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.schedule_rounded,
-                                  color: Colors.white,
-                                  size: 19,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Konfirmasi & Bayar Nanti',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ],
-                            ),
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: isCreatingOrder ? null : _buatPesanan,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _orange,
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey.shade300,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
                     ),
                   ),
+                  child: isCreatingOrder
+                      ? const SizedBox(
+                          width: 21,
+                          height: 21,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Pesan Sekarang',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                          ),
+                        ),
                 ),
               ),
             ),

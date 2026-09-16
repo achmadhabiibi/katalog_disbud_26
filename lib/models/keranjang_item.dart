@@ -37,6 +37,7 @@ class KeranjangItem {
   final String namaSanggar;
   final String? fotoSanggarUrl;
   final String? namaSanggarEn;
+  final String? kontakSanggar;
   final String? paketId;
   final int jumlahTarian;
   final double harga;
@@ -56,6 +57,7 @@ class KeranjangItem {
     required this.namaSanggar,
     this.fotoSanggarUrl,
     this.namaSanggarEn,
+    this.kontakSanggar,
     required this.paketId,
     required this.jumlahTarian,
     required this.harga,
@@ -85,6 +87,10 @@ class KeranjangItem {
           map['komunitas']?['nama_komunitas']?.toString() ??
           '-',
       fotoSanggarUrl: map['sanggar']?['foto_url']?.toString(),
+      kontakSanggar:
+          map['sanggar']?['nomor_pic']?.toString() ??
+          map['pemusik']?['kontak_wa']?.toString() ??
+          map['komunitas']?['kontak_wa']?.toString(),
       namaSanggarEn:
           map['sanggar']?['nama_sanggar_en']?.toString() ??
           map['sanggar']?['nama_sanggar_english']?.toString() ??

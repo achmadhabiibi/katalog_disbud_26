@@ -161,7 +161,10 @@ class KeranjangService {
   // Checkout / Detail Pesanan / Riwayat Pesanan.
   // ============================================================
 
-  Future<Map<String, dynamic>> checkout() async {
+  Future<Map<String, dynamic>> checkout({
+    String? alamatPemesan,
+    String? metodePembayaran,
+  }) async {
     final items = await getKeranjang();
 
     if (items.isEmpty) {
@@ -193,7 +196,9 @@ class KeranjangService {
           'user_id': _uid,
           'order_code': orderCode,
           'total_harga': totalHarga,
-          'status': 'menunggu_pembayaran',
+          'status': (metodePembayaran == 'Bayar di Tempat')
+              ? 'menunggu_konfirmasi'
+              : 'menunggu_pembayaran',
         })
         .select()
         .single();
@@ -224,7 +229,11 @@ class KeranjangService {
                 '${item.tanggalAcara.day.toString().padLeft(2, '0')}',
             'waktu_acara': item.waktuAcara,
             'lokasi_acara': item.lokasiAcara,
-            'catatan': item.catatan,
+            'catatan': _buildCheckoutCatatan(
+              item.catatan,
+              alamatPemesan,
+              metodePembayaran,
+            ),
           })
           .select()
           .single();
@@ -263,8 +272,33 @@ class KeranjangService {
       'id': groupId,
       'order_code': orderCode,
       'total_harga': totalHarga,
-      'status': 'menunggu_pembayaran',
+      'status': (metodePembayaran == 'Bayar di Tempat')
+          ? 'menunggu_konfirmasi'
+          : 'menunggu_pembayaran',
+      'metode_pembayaran': metodePembayaran,
     };
+  }
+
+  String? _buildCheckoutCatatan(
+    String? catatanAsli,
+    String? alamatPemesan,
+    String? metodePembayaran,
+  ) {
+    final parts = <String>[];
+
+    if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {
+      parts.add(catatanAsli.trim());
+    }
+
+    if (alamatPemesan != null && alamatPemesan.trim().isNotEmpty) {
+      parts.add('Alamat pemesan: ${alamatPemesan.trim()}');
+    }
+
+    if (metodePembayaran != null && metodePembayaran.trim().isNotEmpty) {
+      parts.add('Metode pembayaran: ${metodePembayaran.trim()}');
+    }
+
+    return parts.isEmpty ? null : parts.join('\n');
   }
 
   // ============================================================
