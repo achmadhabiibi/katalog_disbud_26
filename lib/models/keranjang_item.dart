@@ -37,8 +37,11 @@ class KeranjangItem {
   final String namaSanggar;
   final String? fotoSanggarUrl;
   final String? namaSanggarEn;
-  final String? kontakSanggar;
   final String? paketId;
+  final String? pemusikKaryaId;
+  final String? namaProduk;
+  final String? instrumenProduk;
+  final String? fotoProdukUrl;
   final int jumlahTarian;
   final double harga;
   final String? namaPemesan;
@@ -57,8 +60,11 @@ class KeranjangItem {
     required this.namaSanggar,
     this.fotoSanggarUrl,
     this.namaSanggarEn,
-    this.kontakSanggar,
     required this.paketId,
+    this.pemusikKaryaId,
+    this.namaProduk,
+    this.instrumenProduk,
+    this.fotoProdukUrl,
     required this.jumlahTarian,
     required this.harga,
     this.namaPemesan,
@@ -87,15 +93,21 @@ class KeranjangItem {
           map['komunitas']?['nama_komunitas']?.toString() ??
           '-',
       fotoSanggarUrl: map['sanggar']?['foto_url']?.toString(),
-      kontakSanggar:
-          map['sanggar']?['nomor_pic']?.toString() ??
-          map['pemusik']?['kontak_wa']?.toString() ??
-          map['komunitas']?['kontak_wa']?.toString(),
       namaSanggarEn:
           map['sanggar']?['nama_sanggar_en']?.toString() ??
           map['sanggar']?['nama_sanggar_english']?.toString() ??
           map['sanggar']?['nama_sanggar_inggris']?.toString(),
       paketId: map['paket_id']?.toString(),
+      pemusikKaryaId: map['pemusik_karya_id']?.toString(),
+      namaProduk:
+          map['pemusik_karya']?['judul_karya']?.toString() ??
+          map['nama_produk']?.toString(),
+      instrumenProduk: map['pemusik_karya']?['instrumen'] is List
+          ? (map['pemusik_karya']['instrumen'] as List).join(', ')
+          : map['instrumen_produk']?.toString(),
+      fotoProdukUrl:
+          map['pemusik_karya']?['foto_url']?.toString() ??
+          map['foto_produk_url']?.toString(),
       jumlahTarian: _toInt(map['jumlah_tarian']),
       harga: _toDouble(map['harga']),
       namaPemesan: map['nama_pemesan']?.toString(),

@@ -23,6 +23,7 @@ class KeranjangService {
     String? pemusikId,
     String? komunitasId,
     String? paketId,
+    String? pemusikKaryaId,
     required int jumlahTarian,
     required double harga,
     String? namaPemesan,
@@ -43,6 +44,49 @@ class KeranjangService {
       throw ArgumentError('Tepat satu provider harus dipilih');
     }
 
+    double hargaFinal = harga;
+
+    if (pemusikId != null) {
+      if (pemusikKaryaId == null || pemusikKaryaId.trim().isEmpty) {
+        throw ArgumentError('Produk alat musik wajib dipilih');
+      }
+
+      final produk = await supabase
+          .from('pemusik_karya')
+          .select('id, pemusik_id, harga, judul_karya')
+          .eq('id', pemusikKaryaId)
+          .eq('pemusik_id', pemusikId)
+          .maybeSingle();
+
+      if (produk == null) {
+        throw Exception(
+          'Produk musik tidak ditemukan atau bukan milik pemusik ini',
+        );
+      }
+
+      final rawHarga = produk['harga'];
+      hargaFinal = rawHarga is num
+          ? rawHarga.toDouble()
+          : double.tryParse(rawHarga?.toString() ?? '') ?? 0;
+
+      if (hargaFinal <= 0) {
+        throw Exception('Harga produk belum diatur oleh admin');
+      }
+
+      final existing = await supabase
+          .from('keranjang')
+          .select('id, pemusik_karya_id')
+          .eq('user_id', _uid)
+          .eq('pemusik_id', pemusikId)
+          .maybeSingle();
+
+      if (existing != null) {
+        throw Exception(
+          'Pemusik ini sudah ada di keranjang. Satu pemusik hanya boleh dipesan untuk satu alat musik.',
+        );
+      }
+    }
+
     final tanggalString =
         '${tanggalAcara.year.toString().padLeft(4, '0')}-'
         '${tanggalAcara.month.toString().padLeft(2, '0')}-'
@@ -56,8 +100,9 @@ class KeranjangService {
           'pemusik_id': pemusikId,
           'komunitas_id': komunitasId,
           'paket_id': paketId,
+          'pemusik_karya_id': pemusikKaryaId,
           'jumlah_tarian': jumlahTarian,
-          'harga': harga,
+          'harga': hargaFinal,
           'nama_pemesan': namaPemesan,
           'nomor_telepon': nomorTelepon,
           'tanggal_acara': tanggalString,
@@ -94,7 +139,9 @@ class KeranjangService {
   Future<List<KeranjangItem>> getKeranjang() async {
     final data = await supabase
         .from('keranjang')
-        .select('*, sanggar(*), pemusik(*), komunitas:komunitas_pemusik(*)')
+        .select(
+          '*, sanggar(*), pemusik(*), komunitas:komunitas_pemusik(*), pemusik_karya:pemusik_karya_id(*)',
+        )
         .eq('user_id', _uid)
         .order('created_at');
 
@@ -220,6 +267,7 @@ class KeranjangService {
             'pemusik_id': item.pemusikId,
             'komunitas_id': item.komunitasId,
             'paket_id': item.paketId,
+            'pemusik_karya_id': item.pemusikKaryaId,
             'jumlah_tarian': item.jumlahTarian,
             'harga': item.harga,
             'nama_pemesan': item.namaPemesan,
@@ -288,7 +336,6 @@ class KeranjangService {
     String? metodePembayaran,
   }) {
     final parts = <String>[];
-
     if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {
       parts.add(catatanAsli.trim());
     }
@@ -298,7 +345,6 @@ class KeranjangService {
     if (metodePembayaran != null && metodePembayaran.trim().isNotEmpty) {
       parts.add('Metode pembayaran: ${metodePembayaran.trim()}');
     }
-
     return parts.isEmpty ? null : parts.join('\n');
   }
 
@@ -345,7 +391,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
+          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('user_id', _uid)
@@ -365,7 +411,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
+          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('id', groupId)

@@ -257,6 +257,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           nama: item['nama_musisi']?.toString() ?? 'Pemusik',
           produkNama: judul,
           produkInstrumen: instrumen.isEmpty ? null : instrumen,
+          produkId: produk['id']?.toString(),
+          produkHarga: _toDouble(produk['harga']),
         ),
       ),
     );
@@ -596,45 +598,38 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Widget _buildEtalase({required String kontak}) {
     if (loadingProduk) {
       return Container(
-        padding: const EdgeInsets.all(24),
+        height: 250,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Colors.grey.shade200),
         ),
-        child: const Center(child: CircularProgressIndicator(color: orange)),
+        child: const CircularProgressIndicator(color: orange),
       );
     }
 
     if (produkList.isEmpty) {
       return Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: Colors.grey.shade200),
         ),
         child: Column(
           children: [
-            Icon(
-              Icons.storefront_outlined,
-              size: 38,
-              color: Colors.grey.shade400,
-            ),
-
+            const Icon(Icons.storefront_outlined, size: 42, color: orange),
             const SizedBox(height: 10),
-
             const Text(
               'Etalase Pemusik',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
-
-            const SizedBox(height: 6),
-
+            const SizedBox(height: 5),
             Text(
-              'Belum ada produk musik yang ditampilkan.',
+              'Belum ada produk / alat musik yang bisa dipesan.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(color: Colors.grey.shade600),
             ),
           ],
         ),
@@ -650,9 +645,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ======================================================
-          // HEADER ETALASE
-          // ======================================================
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
             child: Row(
@@ -661,104 +653,94 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: orange.withValues(alpha: 0.10),
+                    color: orange.withValues(alpha: .10),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(Icons.storefront_rounded, color: orange),
                 ),
-
                 const SizedBox(width: 12),
-
                 const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Etalase Pemusik',
+                        'Etalase',
                         style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-
                       SizedBox(height: 3),
-
                       Text(
-                        'Pilih produk / alat musik yang ingin dipesan',
+                        'Pilih satu alat musik yang ingin dipesan',
                         style: TextStyle(fontSize: 11, color: Colors.grey),
                       ),
                     ],
                   ),
                 ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: orange.withValues(alpha: .08),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    '${produkList.length} produk',
+                    style: const TextStyle(
+                      color: orange,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-
-          // ======================================================
-          // CATATAN
-          // ======================================================
           Container(
             margin: const EdgeInsets.fromLTRB(18, 8, 18, 12),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: orange.withValues(alpha: 0.07),
+              color: orange.withValues(alpha: .07),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.info_outline, color: orange, size: 18),
-
                 SizedBox(width: 8),
-
                 Expanded(
                   child: Text(
-                    'Yang dipesan adalah produk / layanan musiknya, '
-                    'bukan orangnya. Satu pemusik dapat memiliki '
-                    'beberapa produk alat musik.',
+                    'Yang dibeli adalah produk / layanan alat musiknya. Satu pemusik hanya dapat dipesan untuk satu alat musik dalam satu keranjang.',
                     style: TextStyle(fontSize: 11, height: 1.4),
                   ),
                 ),
               ],
             ),
           ),
-
-          // ======================================================
-          // SLIDER PRODUK
-          // ======================================================
           SizedBox(
-            height: 500,
+            height: 455,
             child: PageView.builder(
               controller: produkController,
               itemCount: produkList.length,
               onPageChanged: (index) {
-                if (!mounted) return;
-
-                setState(() {
-                  produkIndex = index;
-                });
+                if (mounted) setState(() => produkIndex = index);
               },
-              itemBuilder: (context, index) {
-                final produk = produkList[index];
-
-                return _produkCard(produk, kontak: kontak);
-              },
+              itemBuilder: (context, index) =>
+                  _produkCard(produkList[index], kontak: kontak),
             ),
           ),
-
-          // ======================================================
-          // INDICATOR
-          // ======================================================
           if (produkList.length > 1)
             Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 15),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(produkList.length, (index) {
                   final active = index == produkIndex;
-
                   return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 180),
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     width: active ? 20 : 7,
                     height: 7,
@@ -775,72 +757,50 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     );
   }
 
-  // ============================================================
-  // PRODUK CARD
-  // ============================================================
-
   Widget _produkCard(Map<String, dynamic> produk, {required String kontak}) {
     final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
         ? produk['judul_karya'].toString()
         : 'Produk Musik';
-
     final instrumen = _arrayToString(produk['instrumen']);
-
     final deskripsi = produk['deskripsi']?.toString().trim() ?? '';
-
-    final tahun = produk['tahun_pembuatan']?.toString().trim() ?? '';
-
-    final jenisKarya = produk['jenis_karya']?.toString().trim() ?? '';
-
     final durasi = produk['durasi']?.toString().trim() ?? '';
-
     final foto = produk['foto_url']?.toString().trim() ?? '';
-
+    final harga = _toDouble(produk['harga']);
     final unggulan = produk['is_unggulan'] == true;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 4, 18, 10),
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ======================================================
-          // FOTO PRODUK
-          // ======================================================
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
             child: Container(
               width: double.infinity,
-              height: 230,
+              height: 215,
               color: const Color(0xFFF7F3EE),
               child: foto.isNotEmpty
                   ? Image.network(
                       foto,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return const Center(
-                          child: Icon(
-                            Icons.music_note_rounded,
-                            size: 50,
-                            color: orange,
-                          ),
-                        );
-                      },
+                      errorBuilder: (_, __, ___) => const Center(
+                        child: Icon(
+                          Icons.music_note_rounded,
+                          size: 52,
+                          color: orange,
+                        ),
+                      ),
                     )
                   : const Center(
                       child: Icon(
                         Icons.music_note_rounded,
-                        size: 50,
+                        size: 52,
                         color: orange,
                       ),
                     ),
             ),
           ),
-
-          const SizedBox(height: 12),
-
-          // ======================================================
-          // JUDUL + UNGGULAN
-          // ======================================================
+          const SizedBox(height: 11),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -851,47 +811,39 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     color: textDark,
                   ),
                 ),
               ),
-
               if (unggulan)
                 Container(
-                  margin: const EdgeInsets.only(left: 8),
+                  margin: const EdgeInsets.only(left: 7),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
+                    horizontal: 7,
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: orange.withValues(alpha: 0.10),
+                    color: orange.withValues(alpha: .10),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Text(
                     'UNGGULAN',
                     style: TextStyle(
                       color: orange,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
             ],
           ),
-
-          const SizedBox(height: 7),
-
-          // ======================================================
-          // INSTRUMEN
-          // ======================================================
-          if (instrumen.isNotEmpty)
+          if (instrumen.isNotEmpty) ...[
+            const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.music_note, size: 17, color: orange),
-
-                const SizedBox(width: 6),
-
+                const Icon(Icons.music_note_rounded, size: 17, color: orange),
+                const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     instrumen,
@@ -903,100 +855,56 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 ),
               ],
             ),
-
-          // ======================================================
-          // DETAIL TAMBAHAN
-          // ======================================================
-          if (tahun.isNotEmpty || jenisKarya.isNotEmpty || durasi.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 7),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (tahun.isNotEmpty)
-                    _smallInfo(Icons.calendar_today_outlined, tahun),
-
-                  if (jenisKarya.isNotEmpty)
-                    _smallInfo(Icons.category_outlined, jenisKarya),
-
-                  if (durasi.isNotEmpty)
-                    _smallInfo(Icons.timer_outlined, durasi),
-                ],
-              ),
-            ),
-
-          // ======================================================
-          // DESKRIPSI
-          // ======================================================
+          ],
+          if (durasi.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            _smallInfo(Icons.timer_outlined, durasi),
+          ],
           if (deskripsi.isNotEmpty) ...[
-            const SizedBox(height: 8),
-
+            const SizedBox(height: 6),
             Text(
               deskripsi,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 12,
-                height: 1.4,
+                fontSize: 11.5,
+                height: 1.35,
                 color: Colors.grey.shade700,
               ),
             ),
           ],
-
           const Spacer(),
-
-          // ======================================================
-          // TOMBOL MARKETPLACE
-          // ======================================================
-          Row(
-            children: [
-              // --------------------------------------------------
-              // + KERANJANG
-              // --------------------------------------------------
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _bukaBookingProduk(produk),
-                  icon: const Icon(Icons.add_shopping_cart_rounded, size: 18),
-                  label: const Text(
-                    '+ Keranjang',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: orange,
-                    side: const BorderSide(color: orange, width: 1.4),
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+          Text(
+            harga > 0 ? _formatRupiah(harga) : 'Harga belum diatur',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              color: orange,
+            ),
+          ),
+          const SizedBox(height: 9),
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: FilledButton.icon(
+              onPressed: harga > 0 ? () => _bukaBookingProduk(produk) : null,
+              icon: const Icon(Icons.shopping_cart_rounded, size: 19),
+              label: Text(
+                harga > 0
+                    ? 'Pesan ${instrumen.isNotEmpty ? instrumen : 'Produk'}'
+                    : 'Harga belum tersedia',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: orange,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.grey.shade300,
+                disabledForegroundColor: Colors.grey.shade600,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-
-              const SizedBox(width: 10),
-
-              // --------------------------------------------------
-              // BELI SEKARANG
-              // --------------------------------------------------
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => _bukaBookingProduk(produk),
-                  icon: const Icon(Icons.shopping_bag_rounded, size: 18),
-                  label: const Text(
-                    'Beli Sekarang',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: orange,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1006,6 +914,22 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
   // SMALL INFO
   // ============================================================
+
+  double _toDouble(dynamic value) {
+    if (value == null) return 0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString()) ?? 0;
+  }
+
+  String _formatRupiah(num value) {
+    final chars = value.round().toString().split('').reversed.toList();
+    final out = <String>[];
+    for (var i = 0; i < chars.length; i++) {
+      if (i > 0 && i % 3 == 0) out.add('.');
+      out.add(chars[i]);
+    }
+    return 'Rp ${out.reversed.join()}';
+  }
 
   Widget _smallInfo(IconData icon, String text) {
     return Container(

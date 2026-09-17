@@ -4,8 +4,7 @@ import 'package:intl/intl.dart';
 import '../services/keranjang_service.dart';
 import 'keranjang_screen.dart';
 
-class BookingPemusikScreen
-    extends StatefulWidget {
+class BookingPemusikScreen extends StatefulWidget {
   final String providerId;
 
   final bool komunitas;
@@ -16,6 +15,8 @@ class BookingPemusikScreen
   final String? produkNama;
 
   final String? produkInstrumen;
+  final String? produkId;
+  final double? produkHarga;
 
   // true:
   // setelah booking berhasil langsung
@@ -34,34 +35,27 @@ class BookingPemusikScreen
     this.komunitas = false,
     this.produkNama,
     this.produkInstrumen,
+    this.produkId,
+    this.produkHarga,
     this.langsungKeKeranjang = false,
   });
 
   @override
-  State<BookingPemusikScreen>
-      createState() =>
-          _BookingPemusikScreenState();
+  State<BookingPemusikScreen> createState() => _BookingPemusikScreenState();
 }
 
-class _BookingPemusikScreenState
-    extends State<BookingPemusikScreen> {
-  final formKey =
-      GlobalKey<FormState>();
+class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
+  final formKey = GlobalKey<FormState>();
 
-  final service =
-      KeranjangService();
+  final service = KeranjangService();
 
-  final namaController =
-      TextEditingController();
+  final namaController = TextEditingController();
 
-  final nomorController =
-      TextEditingController();
+  final nomorController = TextEditingController();
 
-  final lokasiController =
-      TextEditingController();
+  final lokasiController = TextEditingController();
 
-  final catatanController =
-      TextEditingController();
+  final catatanController = TextEditingController();
 
   DateTime? tanggalAcara;
 
@@ -77,17 +71,12 @@ class _BookingPemusikScreenState
     // PRODUK OTOMATIS MASUK CATATAN
     // ==========================================================
 
-    if (widget.produkNama != null &&
-        widget.produkNama!
-            .trim()
-            .isNotEmpty) {
+    if (widget.produkNama != null && widget.produkNama!.trim().isNotEmpty) {
       final instrumen =
           widget.produkInstrumen != null &&
-                  widget.produkInstrumen!
-                      .trim()
-                      .isNotEmpty
-              ? ' (${widget.produkInstrumen})'
-              : '';
+              widget.produkInstrumen!.trim().isNotEmpty
+          ? ' (${widget.produkInstrumen})'
+          : '';
 
       catatanController.text =
           'Pesan produk: '
@@ -111,30 +100,16 @@ class _BookingPemusikScreenState
   // ============================================================
 
   Future<void> _pickDate() async {
-    final date =
-        await showDatePicker(
+    final date = await showDatePicker(
       context: context,
-      initialDate:
-          DateTime.now().add(
-        const Duration(
-          days: 3,
-        ),
-      ),
-      firstDate:
-          DateTime.now(),
-      lastDate:
-          DateTime.now().add(
-        const Duration(
-          days: 365,
-        ),
-      ),
+      initialDate: DateTime.now().add(const Duration(days: 3)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
     );
 
-    if (date != null &&
-        mounted) {
+    if (date != null && mounted) {
       setState(() {
-        tanggalAcara =
-            date;
+        tanggalAcara = date;
       });
     }
   }
@@ -144,21 +119,14 @@ class _BookingPemusikScreenState
   // ============================================================
 
   Future<void> _pickTime() async {
-    final time =
-        await showTimePicker(
+    final time = await showTimePicker(
       context: context,
-      initialTime:
-          const TimeOfDay(
-        hour: 19,
-        minute: 0,
-      ),
+      initialTime: const TimeOfDay(hour: 19, minute: 0),
     );
 
-    if (time != null &&
-        mounted) {
+    if (time != null && mounted) {
       setState(() {
-        waktuAcara =
-            time;
+        waktuAcara = time;
       });
     }
   }
@@ -168,22 +136,14 @@ class _BookingPemusikScreenState
   // ============================================================
 
   Future<void> _submit() async {
-    if (!formKey.currentState!
-        .validate()) {
+    if (!formKey.currentState!.validate()) {
       return;
     }
 
-    if (tanggalAcara ==
-        null) {
+    if (tanggalAcara == null) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Pilih tanggal acara dulu',
-          ),
-        ),
-      );
+      ).showSnackBar(const SnackBar(content: Text('Pilih tanggal acara dulu')));
 
       return;
     }
@@ -197,10 +157,9 @@ class _BookingPemusikScreenState
       // FORMAT JAM
       // ========================================================
 
-      final time =
-          waktuAcara == null
-              ? null
-              : '${waktuAcara!.hour.toString().padLeft(2, '0')}:'
+      final time = waktuAcara == null
+          ? null
+          : '${waktuAcara!.hour.toString().padLeft(2, '0')}:'
                 '${waktuAcara!.minute.toString().padLeft(2, '0')}:00';
 
       // ========================================================
@@ -208,52 +167,31 @@ class _BookingPemusikScreenState
       // ========================================================
 
       await service.tambahKeKeranjang(
-        pemusikId:
-            widget.komunitas
-                ? null
-                : widget.providerId,
+        pemusikKaryaId: widget.produkId,
 
-        komunitasId:
-            widget.komunitas
-                ? widget.providerId
-                : null,
+        pemusikId: widget.komunitas ? null : widget.providerId,
 
-        jumlahTarian:
-            0,
+        komunitasId: widget.komunitas ? widget.providerId : null,
 
-        harga:
-            0,
+        jumlahTarian: 0,
 
-        namaPemesan:
-            namaController.text
-                .trim(),
+        harga: widget.produkHarga ?? 0,
 
-        nomorTelepon:
-            nomorController.text
-                .trim(),
+        namaPemesan: namaController.text.trim(),
 
-        tanggalAcara:
-            tanggalAcara!,
+        nomorTelepon: nomorController.text.trim(),
 
-        waktuAcara:
-            time,
+        tanggalAcara: tanggalAcara!,
 
-        lokasiAcara:
-            lokasiController.text
-                .trim(),
+        waktuAcara: time,
 
-        catatan:
-            catatanController
-                    .text
-                    .trim()
-                    .isEmpty
-                ? null
-                : catatanController
-                    .text
-                    .trim(),
+        lokasiAcara: lokasiController.text.trim(),
 
-        tarianDipilih:
-            const [],
+        catatan: catatanController.text.trim().isEmpty
+            ? null
+            : catatanController.text.trim(),
+
+        tarianDipilih: const [],
       );
 
       if (!mounted) {
@@ -266,24 +204,16 @@ class _BookingPemusikScreenState
       // Langsung menuju keranjang.
       // ========================================================
 
-      if (widget
-          .langsungKeKeranjang) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(
+      if (widget.langsungKeKeranjang) {
+        ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'Produk berhasil ditambahkan ke keranjang',
-            ),
+            content: Text('Produk berhasil ditambahkan ke keranjang'),
           ),
         );
 
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                const KeranjangScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const KeranjangScreen()),
         );
 
         return;
@@ -296,76 +226,42 @@ class _BookingPemusikScreenState
       // atau lihat keranjang.
       // ========================================================
 
-      final showCart =
-          await showDialog<bool>(
+      final showCart = await showDialog<bool>(
         context: context,
-        barrierDismissible:
-            false,
-        builder:
-            (dialogContext) =>
-                AlertDialog(
-          title:
-              const Text(
-            'Berhasil masuk keranjang',
-          ),
-          content:
-              Text(
-            widget.produkNama != null &&
-                    widget.produkNama!
-                        .trim()
-                        .isNotEmpty
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Berhasil masuk keranjang'),
+          content: Text(
+            widget.produkNama != null && widget.produkNama!.trim().isNotEmpty
                 ? '${widget.produkNama} dari ${widget.nama} '
-                  'berhasil ditambahkan ke keranjang.'
+                      'berhasil ditambahkan ke keranjang.'
                 : '${widget.nama} berhasil ditambahkan ke keranjang.',
           ),
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  false,
-                );
+                Navigator.pop(dialogContext, false);
               },
-              child:
-                  const Text(
-                'Lanjut belanja',
-              ),
+              child: const Text('Lanjut belanja'),
             ),
             ElevatedButton(
               onPressed: () {
-                Navigator.pop(
-                  dialogContext,
-                  true,
-                );
+                Navigator.pop(dialogContext, true);
               },
-              style:
-                  ElevatedButton
-                      .styleFrom(
-                backgroundColor:
-                    const Color(
-                  0xFFFF7A00,
-                ),
-                foregroundColor:
-                    Colors.white,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF7A00),
+                foregroundColor: Colors.white,
               ),
-              child:
-                  const Text(
-                'Lihat keranjang',
-              ),
+              child: const Text('Lihat keranjang'),
             ),
           ],
         ),
       );
 
-      if (showCart ==
-              true &&
-          mounted) {
+      if (showCart == true && mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) =>
-                const KeranjangScreen(),
-          ),
+          MaterialPageRoute(builder: (_) => const KeranjangScreen()),
         );
       }
     } catch (error) {
@@ -375,18 +271,11 @@ class _BookingPemusikScreenState
 
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Gagal menambah pesanan: $error',
-          ),
-        ),
-      );
+      ).showSnackBar(SnackBar(content: Text('Gagal menambah pesanan: $error')));
     } finally {
       if (mounted) {
         setState(() {
-          submitting =
-              false;
+          submitting = false;
         });
       }
     }
@@ -397,188 +286,86 @@ class _BookingPemusikScreenState
   // ============================================================
 
   @override
-  Widget build(
-    BuildContext context,
-  ) {
+  Widget build(BuildContext context) {
     final adaProduk =
-        widget.produkNama !=
-                null &&
-            widget.produkNama!
-                .trim()
-                .isNotEmpty;
+        widget.produkNama != null && widget.produkNama!.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor:
-          const Color(
-        0xFFFFFAF4,
+      backgroundColor: const Color(0xFFFFFAF4),
+
+      appBar: AppBar(
+        title: Text(
+          adaProduk ? 'Pesan ${widget.produkNama}' : 'Pesan ${widget.nama}',
+        ),
+        backgroundColor: const Color(0xFFFFFAF4),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
       ),
 
-      appBar:
-          AppBar(
-        title:
-            Text(
-          adaProduk
-              ? 'Pesan ${widget.produkNama}'
-              : 'Pesan ${widget.nama}',
-        ),
-        backgroundColor:
-            const Color(
-          0xFFFFFAF4,
-        ),
-        surfaceTintColor:
-            Colors.transparent,
-        elevation:
-            0,
-      ),
-
-      body:
-          Form(
-        key:
-            formKey,
-        child:
-            ListView(
-          padding:
-              const EdgeInsets
-                  .fromLTRB(
-            20,
-            12,
-            20,
-            30,
-          ),
+      body: Form(
+        key: formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
           children: [
             // ==================================================
             // PRODUK YANG DIPILIH
             // ==================================================
-
             if (adaProduk)
               Container(
-                margin:
-                    const EdgeInsets
-                        .only(
-                  bottom:
-                      18,
+                margin: const EdgeInsets.only(bottom: 18),
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFFFD6B0)),
                 ),
-                padding:
-                    const EdgeInsets
-                        .all(
-                  15,
-                ),
-                decoration:
-                    BoxDecoration(
-                  color:
-                      Colors.white,
-                  borderRadius:
-                      BorderRadius
-                          .circular(
-                    16,
-                  ),
-                  border:
-                      Border.all(
-                    color:
-                        const Color(
-                      0xFFFFD6B0,
-                    ),
-                  ),
-                ),
-                child:
-                    Row(
-                  crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width:
-                          44,
-                      height:
-                          44,
-                      decoration:
-                          BoxDecoration(
-                        color:
-                            const Color(
-                          0xFFFFF0E1,
-                        ),
-                        borderRadius:
-                            BorderRadius
-                                .circular(
-                          12,
-                        ),
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF0E1),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child:
-                          const Icon(
-                        Icons
-                            .music_note_rounded,
-                        color:
-                            Color(
-                          0xFFFF7A00,
-                        ),
+                      child: const Icon(
+                        Icons.music_note_rounded,
+                        color: Color(0xFFFF7A00),
                       ),
                     ),
 
-                    const SizedBox(
-                      width:
-                          12,
-                    ),
+                    const SizedBox(width: 12),
 
                     Expanded(
-                      child:
-                          Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment
-                                .start,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
                             'Produk yang dipilih',
-                            style:
-                                TextStyle(
-                              fontSize:
-                                  11,
-                              color:
-                                  Colors.grey,
-                            ),
+                            style: TextStyle(fontSize: 11, color: Colors.grey),
                           ),
 
-                          const SizedBox(
-                            height:
-                                3,
-                          ),
+                          const SizedBox(height: 3),
 
                           Text(
-                            widget
-                                .produkNama!,
-                            style:
-                                const TextStyle(
-                              fontSize:
-                                  16,
-                              fontWeight:
-                                  FontWeight
-                                      .w800,
+                            widget.produkNama!,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
 
-                          if (widget
-                                      .produkInstrumen !=
-                                  null &&
-                              widget
-                                  .produkInstrumen!
-                                  .trim()
-                                  .isNotEmpty)
+                          if (widget.produkInstrumen != null &&
+                              widget.produkInstrumen!.trim().isNotEmpty)
                             Padding(
-                              padding:
-                                  const EdgeInsets
-                                      .only(
-                                top:
-                                    3,
-                              ),
-                              child:
-                                  Text(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
                                 'Instrumen: '
                                 '${widget.produkInstrumen}',
-                                style:
-                                    TextStyle(
-                                  fontSize:
-                                      12,
-                                  color:
-                                      Colors.grey.shade700,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade700,
                                 ),
                               ),
                             ),
@@ -592,229 +379,122 @@ class _BookingPemusikScreenState
             // ==================================================
             // JUDUL
             // ==================================================
-
             Text(
               'Detail acara',
-              style:
-                  Theme.of(
+              style: Theme.of(
                 context,
-              ).textTheme.titleLarge?.copyWith(
-                    fontWeight:
-                        FontWeight.w800,
-                  ),
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
 
-            const SizedBox(
-              height:
-                  16,
-            ),
+            const SizedBox(height: 16),
 
             // ==================================================
             // NAMA
             // ==================================================
-
-            _field(
-              namaController,
-              'Nama pemesan',
-            ),
+            _field(namaController, 'Nama pemesan'),
 
             // ==================================================
             // WHATSAPP
             // ==================================================
-
             _field(
               nomorController,
               'Nomor WhatsApp',
-              keyboard:
-                  TextInputType.phone,
+              keyboard: TextInputType.phone,
             ),
 
             // ==================================================
             // LOKASI
             // ==================================================
-
-            _field(
-              lokasiController,
-              'Lokasi acara',
-            ),
+            _field(lokasiController, 'Lokasi acara'),
 
             // ==================================================
             // TANGGAL + JAM
             // ==================================================
-
             Row(
               children: [
-                Expanded(
-                  child:
-                      _dateButton(),
-                ),
+                Expanded(child: _dateButton()),
 
-                const SizedBox(
-                  width:
-                      10,
-                ),
+                const SizedBox(width: 10),
 
-                Expanded(
-                  child:
-                      _timeButton(),
-                ),
+                Expanded(child: _timeButton()),
               ],
             ),
 
-            const SizedBox(
-              height:
-                  12,
-            ),
+            const SizedBox(height: 12),
 
             // ==================================================
             // CATATAN
             // ==================================================
-
             _field(
               catatanController,
               'Catatan tambahan',
-              required:
-                  false,
-              maxLines:
-                  3,
+              required: false,
+              maxLines: 3,
             ),
 
-            const SizedBox(
-              height:
-                  8,
-            ),
+            const SizedBox(height: 8),
 
             // ==================================================
             // INFO HARGA
             // ==================================================
-
             Container(
-              padding:
-                  const EdgeInsets
-                      .all(
-                13,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4E9),
+                borderRadius: BorderRadius.circular(12),
               ),
-              decoration:
-                  BoxDecoration(
-                color:
-                    const Color(
-                  0xFFFFF4E9,
-                ),
-                borderRadius:
-                    BorderRadius.circular(
-                  12,
-                ),
-              ),
-              child:
-                  const Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment
-                        .start,
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons
-                        .info_outline,
-                    size:
-                        18,
-                    color:
-                        Color(
-                      0xFFFF7A00,
-                    ),
-                  ),
-                  SizedBox(
-                    width:
-                        8,
-                  ),
+                  Icon(Icons.info_outline, size: 18, color: Color(0xFFFF7A00)),
+                  SizedBox(width: 8),
                   Expanded(
-                    child:
-                        Text(
+                    child: Text(
                       'Harga dan ketersediaan akan '
                       'dikonfirmasi oleh penyedia jasa.',
-                      style:
-                          TextStyle(
-                        fontSize:
-                            11,
-                        height:
-                            1.4,
-                      ),
+                      style: TextStyle(fontSize: 11, height: 1.4),
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(
-              height:
-                  20,
-            ),
+            const SizedBox(height: 20),
 
             // ==================================================
             // TOMBOL
             // ==================================================
-
             SizedBox(
-              width:
-                  double.infinity,
-              child:
-                  ElevatedButton.icon(
-                onPressed:
-                    submitting
-                        ? null
-                        : _submit,
-                icon:
-                    submitting
-                        ? const SizedBox(
-                            width:
-                                18,
-                            height:
-                                18,
-                            child:
-                                CircularProgressIndicator(
-                              strokeWidth:
-                                  2,
-                              color:
-                                  Colors.white,
-                            ),
-                          )
-                        : Icon(
-                            widget
-                                    .langsungKeKeranjang
-                                ? Icons
-                                    .shopping_bag_outlined
-                                : Icons
-                                    .shopping_cart_outlined,
-                          ),
-                label:
-                    Text(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: submitting ? null : _submit,
+                icon: submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(
+                        widget.langsungKeKeranjang
+                            ? Icons.shopping_bag_outlined
+                            : Icons.shopping_cart_outlined,
+                      ),
+                label: Text(
                   submitting
                       ? 'Menyimpan...'
-                      : widget
-                              .langsungKeKeranjang
-                          ? 'Pesan Sekarang'
-                          : 'Tambahkan ke Keranjang',
+                      : widget.langsungKeKeranjang
+                      ? 'Pesan Sekarang'
+                      : 'Tambahkan ke Keranjang',
                 ),
-                style:
-                    ElevatedButton
-                        .styleFrom(
-                  backgroundColor:
-                      const Color(
-                    0xFFFF7A00,
-                  ),
-                  foregroundColor:
-                      Colors.white,
-                  padding:
-                      const EdgeInsets
-                          .symmetric(
-                    vertical:
-                        16,
-                  ),
-                  shape:
-                      RoundedRectangleBorder(
-                    borderRadius:
-                        BorderRadius
-                            .circular(
-                      14,
-                    ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF7A00),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
               ),
@@ -837,81 +517,35 @@ class _BookingPemusikScreenState
     int maxLines = 1,
   }) {
     return Padding(
-      padding:
-          const EdgeInsets
-              .only(
-        bottom:
-            12,
-      ),
-      child:
-          TextFormField(
-        controller:
-            controller,
-        keyboardType:
-            keyboard,
-        maxLines:
-            maxLines,
-        validator:
-            required
-                ? (value) {
-                    if (value ==
-                            null ||
-                        value
-                            .trim()
-                            .isEmpty) {
-                      return '$label wajib diisi';
-                    }
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboard,
+        maxLines: maxLines,
+        validator: required
+            ? (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return '$label wajib diisi';
+                }
 
-                    return null;
-                  }
-                : null,
-        decoration:
-            InputDecoration(
-          labelText:
-              label,
-          filled:
-              true,
-          fillColor:
-              Colors.white,
-          border:
-              OutlineInputBorder(
-            borderRadius:
-                BorderRadius
-                    .circular(
-              14,
-            ),
-            borderSide:
-                BorderSide.none,
+                return null;
+              }
+            : null,
+        decoration: InputDecoration(
+          labelText: label,
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
           ),
-          enabledBorder:
-              OutlineInputBorder(
-            borderRadius:
-                BorderRadius
-                    .circular(
-              14,
-            ),
-            borderSide:
-                BorderSide(
-              color:
-                  Colors.grey.shade200,
-            ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade200),
           ),
-          focusedBorder:
-              OutlineInputBorder(
-            borderRadius:
-                BorderRadius
-                    .circular(
-              14,
-            ),
-            borderSide:
-                const BorderSide(
-              color:
-                  Color(
-                0xFFFF7A00,
-              ),
-              width:
-                  1.5,
-            ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFFF7A00), width: 1.5),
           ),
         ),
       ),
@@ -924,54 +558,19 @@ class _BookingPemusikScreenState
 
   Widget _dateButton() {
     return OutlinedButton.icon(
-      onPressed:
-          _pickDate,
-      icon:
-          const Icon(
-        Icons
-            .calendar_month_outlined,
-      ),
-      label:
-          Text(
-        tanggalAcara ==
-                null
+      onPressed: _pickDate,
+      icon: const Icon(Icons.calendar_month_outlined),
+      label: Text(
+        tanggalAcara == null
             ? 'Tanggal acara'
-            : DateFormat(
-                'd MMM y',
-                'id_ID',
-              ).format(
-                tanggalAcara!,
-              ),
-        overflow:
-            TextOverflow
-                .ellipsis,
+            : DateFormat('d MMM y', 'id_ID').format(tanggalAcara!),
+        overflow: TextOverflow.ellipsis,
       ),
-      style:
-          OutlinedButton
-              .styleFrom(
-        padding:
-            const EdgeInsets
-                .symmetric(
-          vertical:
-              15,
-        ),
-        foregroundColor:
-            const Color(
-          0xFFFF7A00,
-        ),
-        side:
-            BorderSide(
-          color:
-              Colors.grey.shade300,
-        ),
-        shape:
-            RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius
-                  .circular(
-            12,
-          ),
-        ),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        foregroundColor: const Color(0xFFFF7A00),
+        side: BorderSide(color: Colors.grey.shade300),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -982,52 +581,17 @@ class _BookingPemusikScreenState
 
   Widget _timeButton() {
     return OutlinedButton.icon(
-      onPressed:
-          _pickTime,
-      icon:
-          const Icon(
-        Icons
-            .schedule_outlined,
+      onPressed: _pickTime,
+      icon: const Icon(Icons.schedule_outlined),
+      label: Text(
+        waktuAcara == null ? 'Jam acara' : waktuAcara!.format(context),
+        overflow: TextOverflow.ellipsis,
       ),
-      label:
-          Text(
-        waktuAcara ==
-                null
-            ? 'Jam acara'
-            : waktuAcara!
-                .format(
-                context,
-              ),
-        overflow:
-            TextOverflow
-                .ellipsis,
-      ),
-      style:
-          OutlinedButton
-              .styleFrom(
-        padding:
-            const EdgeInsets
-                .symmetric(
-          vertical:
-              15,
-        ),
-        foregroundColor:
-            const Color(
-          0xFFFF7A00,
-        ),
-        side:
-            BorderSide(
-          color:
-              Colors.grey.shade300,
-        ),
-        shape:
-            RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius
-                  .circular(
-            12,
-          ),
-        ),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 15),
+        foregroundColor: const Color(0xFFFF7A00),
+        side: BorderSide(color: Colors.grey.shade300),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
