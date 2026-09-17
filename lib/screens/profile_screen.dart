@@ -12,6 +12,7 @@ import '../widgets/language_flag.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final Future<void> Function(Locale locale)? onLanguageChanged;
@@ -161,8 +162,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: () {
-              // Bisa digunakan nanti untuk halaman pengaturan utama.
+            tooltip: 'Pengaturan',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SettingsScreen(
+                    onLanguageChanged: widget.onLanguageChanged,
+                  ),
+                ),
+              );
+
+              if (mounted) {
+                setState(() {});
+              }
             },
             icon: const Icon(Icons.settings_outlined),
           ),
