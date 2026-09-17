@@ -317,21 +317,30 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                           try {
                             String? fotoUrl;
                             if (fotoBytes != null) {
+                              final uid = supabase.auth.currentUser!.id;
                               final fileName =
                                   'review_${booking['id']}_'
                                   '${DateTime.now().millisecondsSinceEpoch}.jpg';
+                              final storagePath = '$uid/review/$fileName';
                               await supabase.storage
                                   .from('bukti_transfer')
                                   .uploadBinary(
-                                    'review/$fileName',
+                                    storagePath,
                                     fotoBytes!,
                                     fileOptions: const FileOptions(
                                       contentType: 'image/jpeg',
+                                      upsert: false,
+                                    ),
+                                  )
+                                  .timeout(
+                                    const Duration(seconds: 30),
+                                    onTimeout: () => throw Exception(
+                                      'Upload foto terlalu lama. Periksa koneksi internet dan Storage Supabase.',
                                     ),
                                   );
                               fotoUrl = supabase.storage
                                   .from('bukti_transfer')
-                                  .getPublicUrl('review/$fileName');
+                                  .getPublicUrl(storagePath);
                             }
                             await supabase.from('ulasan_booking').insert({
                               'booking_id': booking['id'],
