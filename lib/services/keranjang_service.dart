@@ -164,6 +164,7 @@ class KeranjangService {
   Future<Map<String, dynamic>> checkout({
     String? alamatPemesan,
     String? metodePembayaran,
+    String? lokasiAcara,
   }) async {
     final items = await getKeranjang();
 
@@ -196,7 +197,7 @@ class KeranjangService {
           'user_id': _uid,
           'order_code': orderCode,
           'total_harga': totalHarga,
-          'status': (metodePembayaran == 'Bayar di Tempat')
+          'status': metodePembayaran == 'Bayar di Tempat'
               ? 'menunggu_konfirmasi'
               : 'menunggu_pembayaran',
         })
@@ -228,11 +229,14 @@ class KeranjangService {
                 '${item.tanggalAcara.month.toString().padLeft(2, '0')}-'
                 '${item.tanggalAcara.day.toString().padLeft(2, '0')}',
             'waktu_acara': item.waktuAcara,
-            'lokasi_acara': item.lokasiAcara,
-            'catatan': _buildCheckoutCatatan(
+            'lokasi_acara':
+                (lokasiAcara != null && lokasiAcara.trim().isNotEmpty)
+                ? lokasiAcara.trim()
+                : item.lokasiAcara,
+            'catatan': _gabungkanCatatan(
               item.catatan,
-              alamatPemesan,
-              metodePembayaran,
+              alamatPemesan: alamatPemesan,
+              metodePembayaran: metodePembayaran,
             ),
           })
           .select()
@@ -272,28 +276,25 @@ class KeranjangService {
       'id': groupId,
       'order_code': orderCode,
       'total_harga': totalHarga,
-      'status': (metodePembayaran == 'Bayar di Tempat')
+      'status': metodePembayaran == 'Bayar di Tempat'
           ? 'menunggu_konfirmasi'
           : 'menunggu_pembayaran',
-      'metode_pembayaran': metodePembayaran,
     };
   }
 
-  String? _buildCheckoutCatatan(
-    String? catatanAsli,
+  String? _gabungkanCatatan(
+    String? catatanAsli, {
     String? alamatPemesan,
     String? metodePembayaran,
-  ) {
+  }) {
     final parts = <String>[];
 
     if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {
       parts.add(catatanAsli.trim());
     }
-
     if (alamatPemesan != null && alamatPemesan.trim().isNotEmpty) {
-      parts.add('Alamat pemesan: ${alamatPemesan.trim()}');
+      parts.add('Alamat profil: ${alamatPemesan.trim()}');
     }
-
     if (metodePembayaran != null && metodePembayaran.trim().isNotEmpty) {
       parts.add('Metode pembayaran: ${metodePembayaran.trim()}');
     }
@@ -344,7 +345,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('user_id', _uid)
@@ -364,7 +365,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('id', groupId)

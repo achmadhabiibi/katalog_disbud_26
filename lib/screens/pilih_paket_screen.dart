@@ -7,6 +7,7 @@ import '../services/paket_service.dart';
 import '../services/keranjang_service.dart';
 import '../widgets/cart_icon_button.dart';
 import 'keranjang_screen.dart';
+import 'checkout_screen.dart';
 
 // ============================================================
 // PILIH PAKET SCREEN
@@ -57,7 +58,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   final formKey = GlobalKey<FormState>();
   final namaController = TextEditingController();
   final nomorController = TextEditingController();
-  final lokasiController = TextEditingController();
   final catatanController = TextEditingController();
 
   bool isLoading = true;
@@ -98,7 +98,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   void dispose() {
     namaController.dispose();
     nomorController.dispose();
-    lokasiController.dispose();
     catatanController.dispose();
     super.dispose();
   }
@@ -264,6 +263,23 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       return;
     }
 
+    if (waktuAcara == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Pilih jam acara dulu ya')));
+      return;
+    }
+
+    if (namaController.text.trim().isEmpty ||
+        nomorController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Lengkapi nama dan nomor WhatsApp di Profile dulu ya'),
+        ),
+      );
+      return;
+    }
+
     setState(() => isSubmitting = true);
 
     try {
@@ -293,7 +309,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         nomorTelepon: nomorController.text.trim(),
         tanggalAcara: tanggalAcara!,
         waktuAcara: waktuString,
-        lokasiAcara: lokasiController.text.trim(),
+        lokasiAcara: 'Belum ditentukan',
         catatan: catatanController.text.trim().isEmpty
             ? null
             : catatanController.text.trim(),
@@ -304,51 +320,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
       if (!mounted) return;
 
-      if (!mounted) return;
-
-      if (widget.langsungPesan) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const KeranjangScreen()),
-        );
-        return;
-      }
-
-      final tambahLagi = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Berhasil ditambahkan'),
-          content: Text(
-            '${selectedPaket!.labelPaket} dari ${widget.namaSanggar} '
-            'sudah masuk keranjang.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Pesan Sanggar Lain'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, false),
-              style: ElevatedButton.styleFrom(backgroundColor: _orange),
-              child: const Text(
-                'Lihat Keranjang',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const CheckoutScreen()),
       );
-
-      if (!mounted) return;
-
-      if (tambahLagi == false) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const KeranjangScreen()),
-        );
-      } else {
-        Navigator.pop(context);
-      }
     } catch (e) {
       if (!mounted) return;
 
@@ -392,7 +367,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 40),
             const SizedBox(height: 12),
             Text(errorMessage!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -413,7 +387,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.inbox_outlined, color: Colors.grey, size: 40),
             SizedBox(height: 12),
             Text(
               'Sanggar ini belum menyediakan paket tarian.\n'
@@ -470,27 +443,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
           const SizedBox(height: 10),
 
-          TextFormField(
-            controller: namaController,
-            decoration: const InputDecoration(
-              labelText: 'Nama Pemesan',
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-          ),
+          _profileField(label: 'Nama Pemesan', value: namaController.text),
           const SizedBox(height: 12),
 
-          TextFormField(
-            controller: nomorController,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-              labelText: 'Nomor WhatsApp',
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
-          ),
+          _profileField(label: 'Nomor WhatsApp', value: nomorController.text),
           const SizedBox(height: 12),
 
           InkWell(
@@ -499,7 +455,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
               decoration: const InputDecoration(
                 labelText: 'Tanggal Acara',
                 border: OutlineInputBorder(),
-                suffixIcon: Icon(Icons.calendar_month),
               ),
               child: Text(
                 tanggalAcara == null
@@ -517,26 +472,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             onTap: _pilihWaktu,
             child: InputDecorator(
               decoration: const InputDecoration(
-                labelText: 'Jam Acara (opsional)',
+                labelText: 'Jam Acara',
                 border: OutlineInputBorder(),
-                suffixIcon: Icon(Icons.access_time),
               ),
               child: Text(
                 waktuAcara == null ? 'Pilih jam' : waktuAcara!.format(context),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-
-          TextFormField(
-            controller: lokasiController,
-            decoration: const InputDecoration(
-              labelText: 'Lokasi Acara',
-              hintText: 'Alamat lengkap tempat acara',
-              border: OutlineInputBorder(),
-            ),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Wajib diisi' : null,
           ),
           const SizedBox(height: 12),
 
@@ -557,31 +499,18 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
+            child: ElevatedButton(
               onPressed: isSubmitting ? null : _tambahKeKeranjang,
-              icon: isSubmitting
+              child: isSubmitting
                   ? const SizedBox(
-                      width: 16,
-                      height: 16,
+                      width: 18,
+                      height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: Colors.white,
                       ),
                     )
-                  : Icon(
-                      widget.langsungPesan
-                          ? Icons.shopping_bag_outlined
-                          : Icons.add_shopping_cart,
-                    ),
-              label: Text(
-                isSubmitting
-                    ? (widget.langsungPesan
-                          ? 'Menyiapkan Pesanan...'
-                          : 'Menambahkan...')
-                    : (widget.langsungPesan
-                          ? 'Pesan Sekarang'
-                          : 'Tambah ke Keranjang'),
-              ),
+                  : const Text('Pesan Sekarang'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _orange,
                 foregroundColor: Colors.white,
@@ -594,6 +523,24 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
           const SizedBox(height: 24),
         ],
+      ),
+    );
+  }
+
+  Widget _profileField({required String label, required String value}) {
+    return InputDecorator(
+      decoration: InputDecoration(
+        labelText: label,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        filled: true,
+        fillColor: Colors.white,
+      ),
+      child: Text(
+        value.trim().isEmpty ? 'Belum diisi di Profile' : value.trim(),
+        style: TextStyle(
+          color: value.trim().isEmpty ? Colors.grey : Colors.black87,
+          fontSize: 15,
+        ),
       ),
     );
   }

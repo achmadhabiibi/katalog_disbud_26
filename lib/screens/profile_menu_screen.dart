@@ -6,6 +6,7 @@ import '../services/favorite_service.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/komunitas_card.dart';
 import 'detail_pemusik_screen.dart';
+import 'location_picker_screen.dart';
 
 const kBackground = Color(0xFFFFFAF4);
 
@@ -239,15 +240,18 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final namaController = TextEditingController();
+  final nomorController = TextEditingController();
+  final lokasiController = TextEditingController();
 
   bool isLoading = false;
+  double? latitude;
+  double? longitude;
 
   @override
   void initState() {
     super.initState();
 
     final user = Supabase.instance.client.auth.currentUser;
-
     final metadata = user?.userMetadata;
 
     namaController.text =
@@ -255,12 +259,55 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         metadata?['full_name']?.toString() ??
         metadata?['name']?.toString() ??
         '';
+
+    nomorController.text =
+        metadata?['nomor_telepon']?.toString() ??
+        metadata?['phone']?.toString() ??
+        user?.phone ??
+        '';
+
+    final lokasi = metadata?['lokasi_default'];
+    if (lokasi is Map) {
+      lokasiController.text = lokasi['alamat']?.toString() ?? '';
+      latitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
+      longitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
+    } else {
+      lokasiController.text =
+          metadata?['alamat']?.toString() ??
+          metadata?['alamat_lengkap']?.toString() ??
+          '';
+    }
   }
 
   @override
   void dispose() {
     namaController.dispose();
+    nomorController.dispose();
+    lokasiController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickLocation() async {
+    final result = await Navigator.push<PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initialAddress: lokasiController.text.trim().isEmpty
+              ? null
+              : lokasiController.text.trim(),
+          initialLatitude: latitude,
+          initialLongitude: longitude,
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    setState(() {
+      lokasiController.text = result.address;
+      latitude = result.latitude;
+      longitude = result.longitude;
+    });
   }
 
   Future<void> saveProfile() async {
@@ -270,17 +317,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.translate('nameRequired'))));
-
       return;
     }
 
-    setState(() {
-      isLoading = true;
-    });
+    if (nomorController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Nomor WhatsApp wajib diisi.')),
+      );
+      return;
+    }
+
+    setState(() => isLoading = true);
 
     try {
       await Supabase.instance.client.auth.updateUser(
-        UserAttributes(data: {'nama': namaController.text.trim()}),
+        UserAttributes(
+          data: {
+            'nama': namaController.text.trim(),
+            'nomor_telepon': nomorController.text.trim(),
+            'lokasi_default': {
+              'alamat': lokasiController.text.trim(),
+              'latitude': latitude,
+              'longitude': longitude,
+            },
+          },
+        ),
       );
 
       if (!mounted) return;
@@ -288,7 +349,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.translate('profileUpdated')),
-
           backgroundColor: Colors.green,
         ),
       );
@@ -300,119 +360,133 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('${l10n.translate('profileUpdateFailed')} $e'),
-
           backgroundColor: Colors.red,
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) setState(() => isLoading = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-
     final email = Supabase.instance.client.auth.currentUser?.email ?? '-';
 
     return Scaffold(
       backgroundColor: kBackground,
-
       appBar: AppBar(
         backgroundColor: kBackground,
         elevation: 0,
-
         title: Text(
           l10n.translate('editProfileTitle'),
-
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-
       body: ListView(
         padding: const EdgeInsets.all(20),
-
         children: [
-          Center(
-            child: Container(
-              width: 85,
-              height: 85,
-
-              decoration: BoxDecoration(
-                color: kOrange.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-
-              child: const Icon(Icons.person_rounded, size: 45, color: kOrange),
-            ),
-          ),
-
-          const SizedBox(height: 30),
-
           Text(
             l10n.translate('name'),
-
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-
           const SizedBox(height: 8),
-
           TextField(
             controller: namaController,
-
             decoration: InputDecoration(
               hintText: l10n.translate('nameHint'),
-
-              prefixIcon: const Icon(Icons.person_outline),
-
               filled: true,
               fillColor: Colors.white,
-
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-
                 borderSide: BorderSide.none,
               ),
             ),
           ),
-
           const SizedBox(height: 18),
-
-          Text('Email', style: const TextStyle(fontWeight: FontWeight.w700)),
-
+          const Text(
+            'Nomor WhatsApp',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 8),
-
+          TextField(
+            controller: nomorController,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              hintText: 'Masukkan nomor WhatsApp',
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text('Email', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(16),
-
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(15),
             ),
-
             child: Text(email),
           ),
-
+          const SizedBox(height: 18),
+          const Text(
+            'Lokasi Default',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Alamat ini disimpan sebagai alamat default di Profile. '
+            'Lokasi acara dipilih nanti saat checkout dan bisa berbeda.',
+            style: TextStyle(fontSize: 12, height: 1.45, color: Colors.black54),
+          ),
+          const SizedBox(height: 8),
+          InkWell(
+            borderRadius: BorderRadius.circular(15),
+            onTap: _pickLocation,
+            child: Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      lokasiController.text.trim().isEmpty
+                          ? 'Pilih lokasi di peta'
+                          : lokasiController.text.trim(),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: lokasiController.text.trim().isEmpty
+                            ? Colors.grey.shade600
+                            : Colors.black87,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           const SizedBox(height: 30),
-
           SizedBox(
             height: 52,
-
             child: FilledButton(
               onPressed: isLoading ? null : saveProfile,
-
               style: FilledButton.styleFrom(
                 backgroundColor: kOrange,
-
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(15),
                 ),
               ),
-
               child: isLoading
                   ? const SizedBox(
                       width: 22,
