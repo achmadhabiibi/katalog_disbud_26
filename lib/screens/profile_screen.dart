@@ -5,14 +5,12 @@ import '../auth/login_screen.dart';
 import '../services/auth_service.dart';
 import '../services/booking_events.dart';
 import '../services/supabase_service.dart';
-import '../services/favorite_service.dart';
 import '../l10n/app_localizations.dart';
 import 'profile_menu_screen.dart';
 import '../widgets/language_flag.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
-import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   final Future<void> Function(Locale locale)? onLanguageChanged;
@@ -27,14 +25,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final AuthService _authService = AuthService();
 
   // ============================================================
-  // STATISTIK (Orders, Bookings, Favorites)
+  // STATISTIK (Orders & Bookings)
   // ============================================================
 
   int jumlahBooking = 0;
   int jumlahOrder = 0;
-  int jumlahFavorit = 0;
   bool isLoadingStatistics = true;
-  RealtimeChannel? _favoriteChannel;
 
   User? get user => Supabase.instance.client.auth.currentUser;
 
@@ -74,37 +70,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // dibuat dari layar mana pun (mis. jadwal sanggar), tanpa
     // bergantung pada jalur navigasi balik ke Profile.
     BookingEvents.bookingChanged.addListener(_loadStatistics);
-    _favoriteChannel =
-        Supabase.instance.client.channel(
-            'profile-favorites-${Supabase.instance.client.auth.currentUser?.id}',
-          )
-          ..onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'sanggar_favorit',
-            callback: (_) => _loadStatistics(),
-          )
-          ..onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'pemusik_favorit',
-            callback: (_) => _loadStatistics(),
-          )
-          ..onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'komunitas_favorit',
-            callback: (_) => _loadStatistics(),
-          )
-          ..subscribe();
   }
 
   @override
   void dispose() {
     BookingEvents.bookingChanged.removeListener(_loadStatistics);
-    if (_favoriteChannel != null) {
-      Supabase.instance.client.removeChannel(_favoriteChannel!);
-    }
     super.dispose();
   }
 
@@ -117,7 +87,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final counts = await Future.wait([
         SupabaseService.countBookingUser(),
         SupabaseService.countOrderUser(),
-        FavoriteService.countFavorites(),
       ]);
 
       if (!mounted) return;
@@ -125,7 +94,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {
         jumlahBooking = counts[0];
         jumlahOrder = counts[1];
-        jumlahFavorit = counts[2];
         isLoadingStatistics = false;
       });
     } catch (e) {
@@ -162,20 +130,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Pengaturan',
-            onPressed: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SettingsScreen(
-                    onLanguageChanged: widget.onLanguageChanged,
-                  ),
-                ),
-              );
-
-              if (mounted) {
-                setState(() {});
-              }
+            onPressed: () {
+              // Bisa digunakan nanti untuk halaman pengaturan utama.
             },
             icon: const Icon(Icons.settings_outlined),
           ),
@@ -323,18 +279,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           : jumlahBooking.toString(),
                     ),
                   ),
-
-                  Container(height: 45, width: 1, color: Colors.grey.shade200),
-
-                  Expanded(
-                    child: _summaryItem(
-                      icon: Icons.favorite_border_rounded,
-                      title: l10n.translate('favorites'),
-                      value: isLoadingStatistics
-                          ? '-'
-                          : jumlahFavorit.toString(),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -398,23 +342,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   context,
                   MaterialPageRoute(
                     builder: (_) => const RiwayatPesananScreen(),
-                  ),
-                );
-              },
-            ),
-
-            _menuCard(
-              icon: Icons.music_note_rounded,
-
-              title: l10n.translate('favoriteMusicians'),
-
-              subtitle: l10n.translate('favoriteMusiciansSubtitle'),
-
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const PemusikFavoritScreen(),
                   ),
                 );
               },
