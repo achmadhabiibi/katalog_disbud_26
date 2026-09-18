@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../services/supabase_service.dart';
-import '../services/favorite_service.dart';
 import '../l10n/app_localizations.dart';
 import 'detail_pemusik_screen.dart';
 
@@ -469,20 +468,7 @@ class _PemusikCard extends StatelessWidget {
             // FOTO
             AspectRatio(
               aspectRatio: 1.05,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _foto(fotoUrl),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: _FavoriteEntityButton(
-                      entityId: pemusik['id'].toString(),
-                      isCommunity: false,
-                    ),
-                  ),
-                ],
-              ),
+              child: Stack(fit: StackFit.expand, children: [_foto(fotoUrl)]),
             ),
 
             // INFO
@@ -776,14 +762,6 @@ class _KomunitasCard extends StatelessWidget {
                       child: Icon(Icons.groups, size: 50, color: Colors.blue),
                     ),
                   ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: _FavoriteEntityButton(
-                      entityId: komunitas['id'].toString(),
-                      isCommunity: true,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -954,83 +932,6 @@ class _KomunitasListCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _FavoriteEntityButton extends StatefulWidget {
-  final String entityId;
-  final bool isCommunity;
-
-  const _FavoriteEntityButton({
-    required this.entityId,
-    required this.isCommunity,
-  });
-
-  @override
-  State<_FavoriteEntityButton> createState() => _FavoriteEntityButtonState();
-}
-
-class _FavoriteEntityButtonState extends State<_FavoriteEntityButton> {
-  bool favorite = false;
-  bool loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final value = widget.isCommunity
-          ? await FavoriteService.isKomunitasFavorite(widget.entityId)
-          : await FavoriteService.isPemusikFavorite(widget.entityId);
-      if (mounted) {
-        setState(() {
-          favorite = value;
-          loading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> _toggle() async {
-    if (loading) return;
-    setState(() => loading = true);
-    try {
-      final value = widget.isCommunity
-          ? await FavoriteService.toggleKomunitas(widget.entityId)
-          : await FavoriteService.togglePemusik(widget.entityId);
-      if (mounted) {
-        setState(() {
-          favorite = value;
-          loading = false;
-        });
-      }
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => loading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('$error')));
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: favorite ? 'Hapus dari favorit' : 'Tambah ke favorit',
-      onPressed: _toggle,
-      icon: Icon(
-        favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-        color: favorite ? Colors.red : Colors.white,
-      ),
-      iconSize: 22,
-      padding: const EdgeInsets.all(7),
-      constraints: const BoxConstraints(),
     );
   }
 }

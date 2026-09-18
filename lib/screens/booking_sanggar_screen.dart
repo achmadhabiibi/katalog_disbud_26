@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/booking_events.dart';
 import 'upload_bukti_booking_screen.dart';
+import 'location_picker_screen.dart';
 
 class BookingSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -48,6 +49,10 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
   double? tarifPerMenit;
 
+  // Lokasi acara: default dari Profil, bisa diganti lewat peta.
+  double? lokasiLatitude;
+  double? lokasiLongitude;
+
   // ============================================================
   // INIT
   // ============================================================
@@ -66,6 +71,8 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       namaController.text = nama;
     }
 
+    _loadProfileLocation();
+
     jadwalJamMulai = _parseTime(widget.jadwal['jam_mulai']);
     jadwalJamSelesai = _parseTime(widget.jadwal['jam_selesai']);
     selectedJamMulai = jadwalJamMulai;
@@ -81,6 +88,48 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
   void _onFormFieldChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _loadProfileLocation() {
+    final metadata = supabase.auth.currentUser?.userMetadata;
+    final lokasi = metadata?['lokasi_default'];
+
+    if (lokasi is Map) {
+      tempatController.text = lokasi['alamat']?.toString() ?? '';
+      lokasiLatitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
+      lokasiLongitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
+      return;
+    }
+
+    // Fallback untuk profil lama yang mungkin masih menyimpan alamat
+    // langsung di metadata.
+    tempatController.text =
+        metadata?['alamat']?.toString() ??
+        metadata?['alamat_lengkap']?.toString() ??
+        '';
+  }
+
+  Future<void> _pickEventLocation() async {
+    final result = await Navigator.push<PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initialAddress: tempatController.text.trim().isEmpty
+              ? null
+              : tempatController.text.trim(),
+          initialLatitude: lokasiLatitude,
+          initialLongitude: lokasiLongitude,
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    setState(() {
+      tempatController.text = result.address;
+      lokasiLatitude = result.latitude;
+      lokasiLongitude = result.longitude;
+    });
   }
 
   // ============================================================
@@ -763,28 +812,51 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                     const SizedBox(height: 14),
 
                     // ==================================================
-                    // TEMPAT BOOKING
+                    // ALAMAT / LOKASI ACARA
                     // ==================================================
                     TextFormField(
                       controller: tempatController,
-                      textInputAction: TextInputAction.next,
+                      readOnly: true,
+                      maxLines: 3,
+                      onTap: _pickEventLocation,
                       decoration: InputDecoration(
-                        labelText: 'Tempat Booking',
-                        hintText: 'Contoh: Gedung Serbaguna Melati',
-                        prefixIcon: const Icon(Icons.place_outlined),
+                        labelText: 'Alamat Acara',
+                        hintText: 'Pilih alamat acara di peta',
+                        suffixText: 'Pilih',
+                        suffixStyle: const TextStyle(
+                          color: Colors.orange,
+                          fontWeight: FontWeight.w700,
+                        ),
                         filled: true,
                         fillColor: Colors.white,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: const BorderSide(color: Colors.orange),
+                        ),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Tempat booking wajib diisi';
+                          return 'Alamat acara wajib dipilih';
                         }
 
                         return null;
                       },
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Alamat default dari Profil digunakan otomatis. Ketuk kolom untuk memilih atau mengganti lokasi acara di peta.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: Colors.black54,
+                      ),
                     ),
 
                     const SizedBox(height: 14),

@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../auth/login_screen.dart';
 import '../services/auth_service.dart';
 import '../services/booking_events.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
 import 'profile_menu_screen.dart';
-import '../widgets/language_flag.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
+import '../widgets/language_flag.dart';
 
 class ProfileScreen extends StatefulWidget {
   final Future<void> Function(Locale locale)? onLanguageChanged;
@@ -130,10 +129,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: () {
-              // Bisa digunakan nanti untuk halaman pengaturan utama.
+            tooltip: 'Pengaturan',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SettingsScreen(
+                    onLanguageChanged: widget.onLanguageChanged,
+                  ),
+                ),
+              );
+              if (mounted) setState(() {});
             },
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.settings_outlined, size: 23),
           ),
         ],
       ),
@@ -219,25 +227,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-
-                  IconButton(
-                    onPressed: () async {
-                      final updated = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const EditProfileScreen(),
-                        ),
-                      );
-
-                      if (updated == true && mounted) {
-                        setState(() {});
-                      }
-                    },
-                    icon: const Icon(
-                      Icons.chevron_right_rounded,
-                      color: Colors.grey,
                     ),
                   ),
                 ],
@@ -349,100 +338,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const SizedBox(height: 22),
 
-            // =====================================================
-            // PENGATURAN
-            // =====================================================
-            _sectionTitle(l10n.translate('settings')),
-
-            const SizedBox(height: 10),
-
-            // EDIT PROFILE
-            _menuCard(
-              icon: Icons.person_outline_rounded,
-
-              title: l10n.translate('editProfile'),
-
-              subtitle: l10n.translate('editProfileSubtitle'),
-
-              onTap: () async {
-                final updated = await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const EditProfileScreen()),
-                );
-
-                if (updated == true && mounted) {
-                  setState(() {});
-                }
-              },
-            ),
-
-            // NOTIFIKASI
-            _menuCard(
-              icon: Icons.notifications_none_rounded,
-
-              title: l10n.translate('notifications'),
-
-              subtitle: l10n.translate('notificationsSubtitle'),
-
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const NotifikasiScreen()),
-                );
-              },
-            ),
-
-            // BAHASA
-            _menuCard(
-              icon: Icons.language_outlined,
-
-              title: l10n.translate('language'),
-
-              subtitle: l10n.translate('languageSubtitle'),
-
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LanguageScreen(
-                      onLanguageChanged: widget.onLanguageChanged,
-                    ),
-                  ),
-                );
-              },
-            ),
-
+            // Pengaturan dipusatkan di halaman Settings
+            // agar Profile tetap ringkas seperti aplikasi e-commerce.
             const SizedBox(height: 25),
-
-            // =====================================================
-            // LOGOUT
-            // =====================================================
-            if (currentUser != null)
-              SizedBox(
-                height: 52,
-
-                child: OutlinedButton.icon(
-                  onPressed: _logout,
-
-                  icon: const Icon(Icons.logout_rounded, color: Colors.red),
-
-                  label: Text(
-                    l10n.translate('logoutAccount'),
-                    style: const TextStyle(
-                      color: Colors.red,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: Colors.red.shade200),
-
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                ),
-              ),
 
             const SizedBox(height: 20),
 
@@ -557,8 +455,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(14),
       ),
 
       child: ListTile(
@@ -566,17 +463,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
 
-        leading: Container(
-          width: 43,
-          height: 43,
-
-          decoration: BoxDecoration(
-            color: orange.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-
-          child: Icon(icon, color: orange),
-        ),
+        leading: Icon(icon, color: orange, size: 23),
 
         title: Text(
           title,
@@ -591,65 +478,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         trailing: const Icon(Icons.chevron_right_rounded, color: Colors.grey),
       ),
     );
-  }
-
-  // ============================================================
-  // LOGOUT
-  // ============================================================
-
-  Future<void> _logout() async {
-    final l10n = AppLocalizations.of(context);
-
-    final confirm = await showDialog<bool>(
-      context: context,
-
-      builder: (context) {
-        return AlertDialog(
-          title: Text(l10n.translate('logoutConfirmTitle')),
-
-          content: Text(l10n.translate('logoutConfirmMessage')),
-
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context, false);
-              },
-
-              child: Text(l10n.translate('cancel')),
-            ),
-
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context, true);
-              },
-
-              child: Text(l10n.translate('logout')),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirm != true) {
-      return;
-    }
-
-    try {
-      await _authService.logout();
-
-      if (!mounted) return;
-
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.translate('logoutFailed'))));
-    }
   }
 }
 
