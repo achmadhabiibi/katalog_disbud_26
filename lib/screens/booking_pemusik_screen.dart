@@ -466,9 +466,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // ==================================================
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 onPressed: submitting ? null : _submit,
-                icon: submitting
+                child: submitting
                     ? const SizedBox(
                         width: 18,
                         height: 18,
@@ -477,18 +477,11 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : Icon(
+                    : Text(
                         widget.langsungKeKeranjang
-                            ? Icons.shopping_bag_outlined
-                            : Icons.shopping_cart_outlined,
+                            ? 'Pesan Sekarang'
+                            : 'Tambahkan ke Keranjang',
                       ),
-                label: Text(
-                  submitting
-                      ? 'Menyimpan...'
-                      : widget.langsungKeKeranjang
-                      ? 'Pesan Sekarang'
-                      : 'Tambahkan ke Keranjang',
-                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFF7A00),
                   foregroundColor: Colors.white,
@@ -557,10 +550,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
 
   Widget _dateButton() {
-    return OutlinedButton.icon(
+    return OutlinedButton(
       onPressed: _pickDate,
-      icon: const Icon(Icons.calendar_month_outlined),
-      label: Text(
+      child: Text(
         tanggalAcara == null
             ? 'Tanggal acara'
             : DateFormat('d MMM y', 'id_ID').format(tanggalAcara!),
@@ -580,10 +572,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
 
   Widget _timeButton() {
-    return OutlinedButton.icon(
+    return OutlinedButton(
       onPressed: _pickTime,
-      icon: const Icon(Icons.schedule_outlined),
-      label: Text(
+      child: Text(
         waktuAcara == null ? 'Jam acara' : waktuAcara!.format(context),
         overflow: TextOverflow.ellipsis,
       ),

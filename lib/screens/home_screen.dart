@@ -7,10 +7,8 @@ import '../widgets/language_flag.dart';
 
 import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
-import 'explore_screen.dart';
 import 'pemusik_screen.dart';
 import 'pesan_screen.dart';
-import 'booking_saya_screen.dart';
 import 'profile_screen.dart' show LanguageScreen;
 import 'sanggar_screen.dart';
 
@@ -174,7 +172,10 @@ class HomeScreen extends StatelessWidget {
                 onSeeAll: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const ExploreScreen()),
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const PemusikScreen(initialJenis: 'komunitas'),
+                    ),
                   );
                 },
               ),
@@ -300,30 +301,15 @@ class _HomeHeader extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: const BoxDecoration(
-                        color: _T.orange,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        l10n.translate('homeHeaderSubtitle'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: _T.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
+                Text(
+                  l10n.translate('homeHeaderSubtitle'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: _T.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -690,13 +676,15 @@ class _BannerCard extends StatelessWidget {
 class _CategoryItem {
   final String title;
   final IconData icon;
-  final List<Color> gradient;
+  final Color iconColor;
+  final Color backgroundColor;
   final VoidCallback onTap;
 
   const _CategoryItem({
     required this.title,
     required this.icon,
-    required this.gradient,
+    required this.iconColor,
+    required this.backgroundColor,
     required this.onTap,
   });
 }
@@ -712,7 +700,8 @@ class _CategoryList extends StatelessWidget {
       _CategoryItem(
         title: l10n.translate('categoryStudio'),
         icon: Icons.theater_comedy_rounded,
-        gradient: const [_T.orange, _T.orangeDeep],
+        iconColor: const Color(0xFFB85C18),
+        backgroundColor: const Color(0xFFFFE7CF),
         onTap: () {
           Navigator.push(
             context,
@@ -723,7 +712,8 @@ class _CategoryList extends StatelessWidget {
       _CategoryItem(
         title: l10n.translate('categoryMusician'),
         icon: Icons.music_note_rounded,
-        gradient: const [_T.orange, Color(0xFFF2B84B)],
+        iconColor: const Color(0xFF7350C8),
+        backgroundColor: const Color(0xFFE9DEFF),
         onTap: () {
           Navigator.push(
             context,
@@ -734,7 +724,8 @@ class _CategoryList extends StatelessWidget {
       _CategoryItem(
         title: l10n.translate('categoryCommunity'),
         icon: Icons.groups_rounded,
-        gradient: const [Color(0xFFE99A45), _T.orangeDeep],
+        iconColor: const Color(0xFF2D8B68),
+        backgroundColor: const Color(0xFFDDF5E9),
         onTap: () {
           Navigator.push(
             context,
@@ -746,19 +737,21 @@ class _CategoryList extends StatelessWidget {
       ),
       _CategoryItem(
         title: l10n.translate('categoryBooking'),
-        icon: Icons.event_rounded,
-        gradient: const [Color(0xFFF2B84B), _T.orange],
+        icon: Icons.calendar_month_rounded,
+        iconColor: const Color(0xFFD47A24),
+        backgroundColor: const Color(0xFFFFE9CF),
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const BookingSayaScreen()),
+            MaterialPageRoute(builder: (_) => const SanggarScreen()),
           );
         },
       ),
       _CategoryItem(
         title: l10n.translate('categoryPesan'),
-        icon: Icons.chat_bubble_outline_rounded,
-        gradient: const [Color(0xFFE87519), Color(0xFF2E6FE0)],
+        icon: Icons.chat_bubble_rounded,
+        iconColor: const Color(0xFF3272C8),
+        backgroundColor: const Color(0xFFDCEBFF),
         onTap: () {
           Navigator.push(
             context,
@@ -769,36 +762,41 @@ class _CategoryList extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 116,
+      height: 128,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 16),
+        separatorBuilder: (_, _) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           final item = categories[index];
 
           return SizedBox(
-            width: 68,
+            width: 76,
             child: InkWell(
               onTap: item.onTap,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               child: Column(
                 children: [
-                  SizedBox(
-                    width: 58,
-                    height: 58,
-                    child: Icon(item.icon, color: item.gradient.last, size: 31),
+                  Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: item.backgroundColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(item.icon, color: item.iconColor, size: 31),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 9),
                   Text(
                     item.title,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
+                      height: 1.15,
                       fontWeight: FontWeight.w700,
                       color: _T.ink,
                     ),
@@ -1519,71 +1517,37 @@ class _SectionTitle extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 17,
-                      decoration: BoxDecoration(
-                        color: _T.orange,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: _T.ink,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: _T.ink,
+                    letterSpacing: -0.2,
+                  ),
                 ),
                 const SizedBox(height: 4),
-                Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _T.muted, fontSize: 11),
-                  ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _T.muted, fontSize: 11),
                 ),
               ],
             ),
           ),
-
           if (showSeeAll)
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: onSeeAll,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 4,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.translate('seeAll'),
-                        style: const TextStyle(
-                          color: _T.orangeDeep,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 13,
-                        color: _T.orangeDeep,
-                      ),
-                    ],
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: onSeeAll,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Text(
+                  l10n.translate('seeAll'),
+                  style: const TextStyle(
+                    color: _T.orangeDeep,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
