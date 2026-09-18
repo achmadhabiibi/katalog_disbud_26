@@ -25,7 +25,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   Map<String, dynamic>? sanggar;
 
   List<Map<String, dynamic>> karya = [];
-  Map<String, List<Map<String, dynamic>>> karyaPhotos = {};
+  // Foto masing-masing tarian dari tabel sanggar_karya_foto.
+  final Map<String, List<Map<String, dynamic>>> karyaPhotos = {};
   List<Map<String, dynamic>> prestasi = [];
   List<Map<String, dynamic>> foto = [];
   List<Map<String, dynamic>> reviews = [];
@@ -85,19 +86,37 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         debugPrint('Data karya tidak tersedia: $e');
       }
 
-      final karyaPhotosData = <String, List<Map<String, dynamic>>>{};
+      // --------------------------------------------------------
+      // FOTO MASING-MASING TARIAN
+      // --------------------------------------------------------
+
+      final karyaPhotoData = <String, List<Map<String, dynamic>>>{};
+
       if (karyaData.isNotEmpty) {
         try {
-          final karyaIds = karyaData.map((e) => e['id'].toString()).toList();
-          final photoRows = await supabase
-              .from('sanggar_karya_foto')
-              .select('id, sanggar_karya_id, foto_url, urutan')
-              .inFilter('sanggar_karya_id', karyaIds)
-              .order('urutan');
+          final karyaIds = karyaData
+              .map((item) => item['id']?.toString())
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toList();
 
-          for (final row in List<Map<String, dynamic>>.from(photoRows)) {
-            final id = row['sanggar_karya_id'].toString();
-            karyaPhotosData.putIfAbsent(id, () => []).add(row);
+          if (karyaIds.isNotEmpty) {
+            final photoRows = await supabase
+                .from('sanggar_karya_foto')
+                .select('id, sanggar_karya_id, foto_url, urutan')
+                .inFilter('sanggar_karya_id', karyaIds)
+                .order('urutan', ascending: true);
+
+            for (final row in List<Map<String, dynamic>>.from(photoRows)) {
+              final karyaId = row['sanggar_karya_id']?.toString();
+              final url = row['foto_url']?.toString().trim() ?? '';
+
+              if (karyaId == null || karyaId.isEmpty || url.isEmpty) {
+                continue;
+              }
+
+              karyaPhotoData.putIfAbsent(karyaId, () => []).add(row);
+            }
           }
         } catch (e) {
           debugPrint('Foto tarian tidak tersedia: $e');
@@ -192,7 +211,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         sanggar = Map<String, dynamic>.from(sanggarData);
 
         karya = karyaData;
-        karyaPhotos = karyaPhotosData;
+        karyaPhotos
+          ..clear()
+          ..addAll(karyaPhotoData);
         prestasi = prestasiData;
         foto = fotoData;
         reviews = reviewData;
@@ -469,10 +490,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 ),
               ),
 
-              const SizedBox(height: 18),
-
-              _buildProfilFoto(),
-
               const SizedBox(height: 10),
 
               _sectionTitle('Ulasan pembeli'),
@@ -543,12 +560,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }
 
   // ============================================================
-  // DAFTAR FOTO UNTUK CAROUSEL (foto utama + galeri umum)
+  // GALERI ATAS - GAYA MARKETPLACE
   // ============================================================
+  // Semua foto penting sanggar dikumpulkan di bagian paling atas:
+  // logo, ketua, grup, foto halaman utama, dan foto setiap tarian.
+  // Foto tarian mengambil nama dari sanggar_karya.
   //
-  // Foto tarian (jenis_foto == 'tari') SENGAJA tidak dimasukkan
-  // ke sini -- foto tarian hanya tampil di masing-masing kartu
-  // Tari Unggulan, supaya tidak dobel dengan galeri umum ini.
+  // Foto dapat digeser melalui PageView, dipilih melalui thumbnail,
+  // lalu dibuka penuh dengan InteractiveViewer.
   // ============================================================
 
   List<Map<String, String>> get _galleryPhotos {
@@ -556,224 +575,332 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final seen = <String>{};
 
     void addPhoto(String? url, String caption) {
-      if (url == null || url.trim().isEmpty) return;
-      if (seen.contains(url)) return;
-      seen.add(url);
-      list.add({'url': url, 'caption': caption});
+      final value = url?.trim() ?? '';
+      if (value.isEmpty || seen.contains(value)) return;
+
+      seen.add(value);
+      list.add({'url': value, 'caption': caption});
     }
 
-    // Foto grup adalah foto profil/representasi sanggar.
-    addPhoto(sanggar!['foto_grup_url']?.toString(), 'Foto Grup Tari');
+    // Urutan dibuat seperti galeri produk marketplace.
+    addPhoto(sanggar?['logo_url']?.toString(), 'Logo Sanggar');
+    addPhoto(sanggar?['foto_ketua_url']?.toString(), 'Ketua Sanggar');
+    addPhoto(sanggar?['foto_grup_url']?.toString(), 'Foto Grup Tari');
 
-    // Galeri halaman utama HANYA mengambil foto dengan jenis_foto = beranda.
-    // Foto tarian tidak pernah masuk ke carousel ini karena setiap tarian
-    // memiliki galeri sendiri di section Tarian.
+    // Foto halaman utama hanya dari jenis beranda.
     for (final item in foto) {
-      final jenis = item['jenis_foto']?.toString() ?? '';
+      final jenis = item['jenis_foto']?.toString().trim().toLowerCase() ?? '';
       if (jenis != 'beranda') continue;
 
       final url = item['foto_url']?.toString();
-      addPhoto(url, 'Foto Halaman Utama');
+      final caption = item['keterangan']?.toString().trim();
+
+      addPhoto(
+        url,
+        caption != null && caption.isNotEmpty ? caption : 'Foto Halaman Utama',
+      );
+    }
+
+    // Foto tarian: semua tarian ditampilkan, bukan hanya unggulan.
+    for (final item in karya) {
+      final karyaId = item['id']?.toString();
+      if (karyaId == null || karyaId.isEmpty) continue;
+
+      final namaTari = localizedDataValue(
+        context,
+        item,
+        idKeys: const ['nama_karya', 'nama_tari', 'nama'],
+        enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
+        fallback: 'Tari',
+      );
+
+      final photos = karyaPhotos[karyaId] ?? const [];
+
+      for (final photoItem in photos) {
+        addPhoto(photoItem['foto_url']?.toString(), namaTari.toString());
+      }
+
+      // Fallback untuk data lama yang masih menyimpan foto di
+      // sanggar_karya.foto_url.
+      if (photos.isEmpty) {
+        addPhoto(item['foto_url']?.toString(), namaTari.toString());
+      }
     }
 
     return list;
   }
 
-  Widget _buildProfilFoto() {
-    final logo = sanggar!['logo_url']?.toString() ?? '';
-    final ketua = sanggar!['foto_ketua_url']?.toString() ?? '';
-
-    if (logo.trim().isEmpty && ketua.trim().isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (logo.trim().isNotEmpty)
-            Expanded(
-              child: _profilePhotoTile(
-                title: 'Logo Sanggar',
-                url: logo,
-                aspectRatio: 1,
-              ),
-            ),
-          if (logo.trim().isNotEmpty && ketua.trim().isNotEmpty)
-            const SizedBox(width: 10),
-          if (ketua.trim().isNotEmpty)
-            Expanded(
-              child: _profilePhotoTile(
-                title: 'Ketua Sanggar',
-                url: ketua,
-                aspectRatio: 1,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _profilePhotoTile({
-    required String title,
-    required String url,
-    required double aspectRatio,
-  }) {
-    return GestureDetector(
-      onTap: () => _showFullImage(url, title),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: aspectRatio,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  color: const Color(0xFFF0F0F0),
-                  alignment: Alignment.center,
-                  child: const Text('Foto tidak tersedia'),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildFotoUtama() {
     final photos = _galleryPhotos;
-    final aspectRatio = MediaQuery.sizeOf(context).width >= 700 ? 2.3 : 1.35;
 
     if (photos.isEmpty) {
-      return AspectRatio(
-        aspectRatio: aspectRatio,
-        child: Container(
-          width: double.infinity,
-          color: const Color(0xFFF0E4D4),
-          child: const Icon(
-            Icons.image_outlined,
-            size: 60,
-            color: Colors.orange,
-          ),
+      return Container(
+        width: double.infinity,
+        height: 260,
+        color: Colors.white,
+        alignment: Alignment.center,
+        child: const Text(
+          'Belum ada foto sanggar',
+          style: TextStyle(color: Colors.black54),
         ),
       );
     }
 
-    return AspectRatio(
-      aspectRatio: aspectRatio,
-      child: Stack(
-        fit: StackFit.expand,
+    if (_fotoIndex >= photos.length) {
+      _fotoIndex = 0;
+    }
+
+    final currentPhoto = photos[_fotoIndex];
+    final currentCaption = currentPhoto['caption'] ?? '';
+
+    return Container(
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PageView.builder(
-            controller: _fotoController,
-            itemCount: photos.length,
-            onPageChanged: (index) => setState(() => _fotoIndex = index),
-            itemBuilder: (context, index) {
-              final url = photos[index]['url']!;
-              final caption = photos[index]['caption']!;
+          // Area foto dibuat 3:2 supaya foto landscape sanggar
+          // memenuhi lebar layar tanpa crop dan tidak menyisakan
+          // ruang kosong vertikal sebesar layout 1:1 sebelumnya.
+          AspectRatio(
+            aspectRatio: 3 / 2,
+            child: PageView.builder(
+              controller: _fotoController,
+              itemCount: photos.length,
+              onPageChanged: (index) {
+                if (!mounted) return;
 
-              return GestureDetector(
-                onTap: () => _showFullImage(url, caption),
-                child: Image.network(
-                  url,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
+                setState(() {
+                  _fotoIndex = index;
+                });
+              },
+              itemBuilder: (context, index) {
+                final photo = photos[index];
+                final url = photo['url']!;
+
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _showFullImageGallery(photos, index),
+                  child: Container(
+                    color: const Color(0xFFF7F7F7),
+                    alignment: Alignment.center,
+                    child: Image.network(
+                      url,
                       width: double.infinity,
-                      color: const Color(0xFFF0E4D4),
-                      child: const Icon(
-                        Icons.broken_image_outlined,
-                        size: 60,
-                        color: Colors.orange,
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
-          ),
-
-          // -- KETERANGAN FOTO --
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black54],
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      photos[_fotoIndex]['caption']!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        shadows: [Shadow(color: Colors.black45, blurRadius: 4)],
-                      ),
+                      height: double.infinity,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.medium,
+                      errorBuilder: (_, _, _) {
+                        return const Center(
+                          child: Text(
+                            'Foto tidak dapat dimuat',
+                            style: TextStyle(color: Colors.black54),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  if (photos.length > 1)
-                    Text(
-                      '${_fotoIndex + 1}/${photos.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
+                );
+              },
             ),
           ),
 
-          // -- DOT INDICATOR --
-          if (photos.length > 1)
-            Positioned(
-              top: 12,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(photos.length, (index) {
+          // Nama foto tetap ditampilkan seperti nama produk
+          // di bawah foto utama.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Text(
+                    currentCaption.isEmpty ? 'Foto Sanggar' : currentCaption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  '${_fotoIndex + 1}/${photos.length}',
+                  style: const TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+
+          // Thumbnail bisa digeser ke samping.
+          if (photos.length > 1) ...[
+            const SizedBox(height: 12),
+
+            SizedBox(
+              height: 88,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                scrollDirection: Axis.horizontal,
+                itemCount: photos.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final photo = photos[index];
                   final active = index == _fotoIndex;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: active ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(3),
+
+                  return GestureDetector(
+                    onTap: () {
+                      _fotoController.animateToPage(
+                        index,
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOut,
+                      );
+                    },
+                    child: SizedBox(
+                      width: 82,
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 82,
+                            height: 60,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF7F7F7),
+                              border: Border.all(
+                                color: active
+                                    ? const Color(0xFFE87519)
+                                    : Colors.grey.shade300,
+                                width: active ? 2 : 1,
+                              ),
+                            ),
+                            clipBehavior: Clip.hardEdge,
+                            child: Image.network(
+                              photo['url']!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) {
+                                return const Center(
+                                  child: Text(
+                                    'Foto',
+                                    style: TextStyle(fontSize: 9),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            photo['caption'] ?? 'Foto',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: active
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
+                              color: active ? Colors.black : Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
-                }),
+                },
               ),
             ),
+          ],
+
+          const SizedBox(height: 14),
         ],
       ),
     );
   }
+
+  // ============================================================
+  // FULLSCREEN GALLERY
+  // ============================================================
+
+  void _showFullImageGallery(
+    List<Map<String, String>> photos,
+    int initialIndex,
+  ) {
+    final controller = PageController(initialPage: initialIndex);
+    var currentIndex = initialIndex;
+
+    showDialog(
+      context: context,
+      barrierColor: Colors.black,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Scaffold(
+              backgroundColor: Colors.black,
+              appBar: AppBar(
+                backgroundColor: Colors.black,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                title: Text(
+                  photos[currentIndex]['caption'] ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 15),
+                ),
+              ),
+              body: Column(
+                children: [
+                  Expanded(
+                    child: PageView.builder(
+                      controller: controller,
+                      itemCount: photos.length,
+                      onPageChanged: (index) {
+                        setDialogState(() {
+                          currentIndex = index;
+                        });
+                      },
+                      itemBuilder: (_, index) {
+                        return InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 4,
+                          child: Center(
+                            child: Image.network(
+                              photos[index]['url']!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) {
+                                return const Text(
+                                  'Foto tidak dapat dimuat',
+                                  style: TextStyle(color: Colors.white),
+                                );
+                              },
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Text(
+                        '${currentIndex + 1} / ${photos.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    ).whenComplete(controller.dispose);
+  }
+
+  // ============================================================
+  // GALLERY LAMA - dipertahankan untuk kompatibilitas file.
+  // Foto tarian tidak dimasukkan di galeri umum ini.
+  // ============================================================
 
   // ============================================================
   // GRADE
@@ -1175,12 +1302,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               fallback: '',
             );
 
-            final fotoList =
-                karyaPhotos[item['id'].toString()] ??
-                const <Map<String, dynamic>>[];
-            final fotoUrl = fotoList.isNotEmpty
-                ? fotoList.first['foto_url']?.toString()
-                : item['foto_url']?.toString();
+            final fotoUrl = item['foto_url']?.toString();
             final harga = hargaSatuTarian;
 
             return Container(
@@ -1215,33 +1337,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                           )
                         : _karyaPlaceholder(),
                   ),
-
-                  if (fotoList.length > 1)
-                    SizedBox(
-                      height: 64,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                        scrollDirection: Axis.horizontal,
-                        itemCount: fotoList.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (context, fotoIndex) {
-                          final url =
-                              fotoList[fotoIndex]['foto_url']?.toString() ?? '';
-                          return GestureDetector(
-                            onTap: () => _showFullImage(url, nama.toString()),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: Image.network(
-                                url,
-                                width: 64,
-                                height: 54,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
 
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
@@ -1335,10 +1430,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton.icon(
+                              child: OutlinedButton(
                                 onPressed: () =>
                                     _bukaPaketTari(item, langsungPesan: false),
-                                label: const Text('+ Keranjang', maxLines: 1),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: const Color(0xFFE87519),
                                   side: const BorderSide(
@@ -1351,17 +1445,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                     borderRadius: BorderRadius.circular(11),
                                   ),
                                 ),
+                                child: const Text('+ Keranjang', maxLines: 1),
                               ),
                             ),
                             const SizedBox(width: 9),
                             Expanded(
-                              child: ElevatedButton.icon(
+                              child: ElevatedButton(
                                 onPressed: () =>
                                     _bukaPaketTari(item, langsungPesan: true),
-                                label: const Text(
-                                  'Pesan Sekarang',
-                                  maxLines: 1,
-                                ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFE87519),
                                   foregroundColor: Colors.white,
@@ -1372,6 +1463,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(11),
                                   ),
+                                ),
+                                child: const Text(
+                                  'Pesan Sekarang',
+                                  maxLines: 1,
                                 ),
                               ),
                             ),
@@ -1728,8 +1823,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       context: context,
 
       builder: (_) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
+        return Dialog.fullscreen(
+          backgroundColor: Colors.black,
 
           child: Column(
             mainAxisSize: MainAxisSize.min,
