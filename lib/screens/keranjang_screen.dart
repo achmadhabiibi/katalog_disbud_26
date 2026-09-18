@@ -317,7 +317,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 )
                 .join(', ')
           : isMusic
-          ? 'Pemesanan musik'
+          ? (item.namaProduk?.trim().isNotEmpty == true
+                ? item.namaProduk!
+                : 'Pemesanan musik')
           : '${l10n.translate('packageLabel')} ${item.jumlahTarian} ${l10n.translate('danceLabel')}';
 
       return Container(
@@ -367,8 +369,10 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                           ),
                         )
                       else
-                        const Text(
-                          'Harga dikonfirmasi penyedia jasa',
+                        Text(
+                          item.instrumenProduk?.trim().isNotEmpty == true
+                              ? item.instrumenProduk!
+                              : 'Satu alat musik dari pemusik ini',
                           style: TextStyle(
                             color: _orange,
                             fontWeight: FontWeight.w700,
@@ -420,7 +424,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   Expanded(
                     child: Text(
                       item.harga > 0
-                          ? 'Harga paket sudah tersedia'
+                          ? isMusic
+                                ? 'Harga produk musik sudah tersedia'
+                                : 'Harga paket sudah tersedia'
                           : 'Harga akan dikonfirmasi penyedia jasa',
                       style: const TextStyle(
                         fontSize: 11.5,

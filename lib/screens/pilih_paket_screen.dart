@@ -8,6 +8,7 @@ import '../services/keranjang_service.dart';
 import '../widgets/cart_icon_button.dart';
 import 'keranjang_screen.dart';
 import 'checkout_screen.dart';
+import 'location_picker_screen.dart';
 
 // ============================================================
 // PILIH PAKET SCREEN
@@ -59,6 +60,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   final namaController = TextEditingController();
   final nomorController = TextEditingController();
   final catatanController = TextEditingController();
+  final lokasiAcaraController = TextEditingController();
+
+  double? lokasiLatitude;
+  double? lokasiLongitude;
 
   bool isLoading = true;
   bool isSubmitting = false;
@@ -91,6 +96,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         user?.phone ??
         '';
 
+    _loadProfileLocation();
     _loadData();
   }
 
@@ -99,7 +105,42 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     namaController.dispose();
     nomorController.dispose();
     catatanController.dispose();
+    lokasiAcaraController.dispose();
     super.dispose();
+  }
+
+  void _loadProfileLocation() {
+    final metadata = supabase.auth.currentUser?.userMetadata;
+    final lokasi = metadata?['lokasi_default'];
+
+    if (lokasi is Map) {
+      lokasiAcaraController.text = lokasi['alamat']?.toString() ?? '';
+      lokasiLatitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
+      lokasiLongitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
+    }
+  }
+
+  Future<void> _pickEventLocation() async {
+    final result = await Navigator.push<PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initialAddress: lokasiAcaraController.text.trim().isEmpty
+              ? null
+              : lokasiAcaraController.text.trim(),
+          initialLatitude: lokasiLatitude,
+          initialLongitude: lokasiLongitude,
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+
+    setState(() {
+      lokasiAcaraController.text = result.address;
+      lokasiLatitude = result.latitude;
+      lokasiLongitude = result.longitude;
+    });
   }
 
   Future<void> _loadData() async {
@@ -270,6 +311,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       return;
     }
 
+    if (lokasiAcaraController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih lokasi acara dulu ya')),
+      );
+      return;
+    }
+
     if (namaController.text.trim().isEmpty ||
         nomorController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -309,7 +357,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         nomorTelepon: nomorController.text.trim(),
         tanggalAcara: tanggalAcara!,
         waktuAcara: waktuString,
-        lokasiAcara: 'Belum ditentukan',
+        lokasiAcara: lokasiAcaraController.text.trim(),
         catatan: catatanController.text.trim().isEmpty
             ? null
             : catatanController.text.trim(),
@@ -482,6 +530,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
           const SizedBox(height: 12),
 
+          _buildLocationCard(),
+
+          const SizedBox(height: 12),
+
           TextFormField(
             controller: catatanController,
             maxLines: 3,
@@ -522,6 +574,55 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             ),
           ),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationCard() {
+    final alamat = lokasiAcaraController.text.trim();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Lokasi Acara',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            alamat.isEmpty ? 'Belum dipilih' : alamat,
+            style: TextStyle(
+              fontSize: 13,
+              color: alamat.isEmpty ? Colors.grey : Colors.black87,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _pickEventLocation,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _orange,
+                side: const BorderSide(color: _orange),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: Text(
+                alamat.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi di Peta',
+              ),
+            ),
+          ),
         ],
       ),
     );

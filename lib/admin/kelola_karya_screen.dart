@@ -1,15 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:typed_data';
 
-// ============================================================
-// ADMIN: KELOLA TARIAN UNGGULAN (sanggar_karya)
-// ============================================================
-//
-// Sebelumnya fitur tambah karya (tambah_karya_screen.dart) ada
-// di kode tapi tidak pernah bisa dibuka dari layar manapun,
-// jadi tabel sanggar_karya selalu kosong. Layar ini menggantikan
-// itu dengan alur lengkap: lihat daftar, tambah, edit, hapus.
-// ============================================================
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -26,11 +19,15 @@ class KelolaKaryaScreen extends StatefulWidget {
 }
 
 class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
-  static const Color orange = Color(0xFFF57C00);
+  static const orange = Color(0xFFFF6F00);
+  static const background = Color(0xFFF7F7F7);
 
   final supabase = Supabase.instance.client;
+  final picker = ImagePicker();
+
   bool loading = true;
   List<Map<String, dynamic>> karyaList = [];
+  Map<String, List<Map<String, dynamic>>> photosByKarya = {};
 
   @override
   void initState() {
@@ -39,141 +36,315 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => loading = true);
-
+    if (mounted) setState(() => loading = true);
     try {
-      final data = await supabase
+      final karya = await supabase
           .from('sanggar_karya')
           .select()
           .eq('sanggar_id', widget.sanggarId)
           .order('urutan');
 
-      if (!mounted) return;
+      final ids = List<Map<String, dynamic>>.from(
+        karya,
+      ).map((e) => e['id'].toString()).toList();
 
+      final grouped = <String, List<Map<String, dynamic>>>{};
+      if (ids.isNotEmpty) {
+        final photos = await supabase
+            .from('sanggar_karya_foto')
+            .select('id, sanggar_karya_id, foto_url, urutan')
+            .inFilter('sanggar_karya_id', ids)
+            .order('urutan');
+
+        for (final row in List<Map<String, dynamic>>.from(photos)) {
+          final id = row['sanggar_karya_id'].toString();
+          grouped.putIfAbsent(id, () => []).add(row);
+        }
+      }
+
+      if (!mounted) return;
       setState(() {
-        karyaList = List<Map<String, dynamic>>.from(data);
+        karyaList = List<Map<String, dynamic>>.from(karya);
+        photosByKarya = grouped;
         loading = false;
       });
     } catch (e) {
       if (!mounted) return;
-
       setState(() => loading = false);
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat tarian: $e')));
+      _message('Gagal memuat tarian: $e', error: true);
     }
   }
 
+  Future<List<Uint8List>> _pickPhotos({int max = 10}) async {
+    final files = await picker.pickMultiImage(
+      imageQuality: 78,
+      maxWidth: 1600,
+      maxHeight: 1600,
+    );
+    if (files.isEmpty) return [];
+
+    final bytes = <Uint8List>[];
+    for (final file in files.take(max)) {
+      bytes.add(await file.readAsBytes());
+    }
+    return bytes;
+  }
+
+  Future<String> _upload(Uint8List bytes, String karyaId) async {
+    final path =
+        'sanggar/${widget.sanggarId}/tarian/$karyaId/${DateTime.now().microsecondsSinceEpoch}.jpg';
+
+    await supabase.storage
+        .from('galeri_sanggar')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: false,
+          ),
+        );
+
+    return supabase.storage.from('galeri_sanggar').getPublicUrl(path);
+  }
+
   Future<void> _bukaForm({Map<String, dynamic>? existing}) async {
-    final namaController = TextEditingController(
+    final nama = TextEditingController(
       text: existing?['nama_karya']?.toString() ?? '',
     );
-    final deskripsiController = TextEditingController(
+    final deskripsi = TextEditingController(
       text: existing?['deskripsi']?.toString() ?? '',
     );
-    bool isUnggulan = existing?['is_unggulan'] == true;
+    bool unggulan = existing?['is_unggulan'] == true;
+    List<Uint8List> newPhotos = [];
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Tambah Tarian' : 'Edit Tarian'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: namaController,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Tarian',
-                    border: OutlineInputBorder(),
-                  ),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final existingPhotos = existing == null
+              ? <Map<String, dynamic>>[]
+              : (photosByKarya[existing['id'].toString()] ?? []);
+          final total = existingPhotos.length + newPhotos.length;
+
+          return AlertDialog(
+            title: Text(existing == null ? 'Tambah Tarian' : 'Edit Tarian'),
+            content: SizedBox(
+              width: 520,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: nama,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama Tarian',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: deskripsi,
+                      maxLines: 5,
+                      decoration: const InputDecoration(
+                        labelText: 'Deskripsi Tarian',
+                        alignLabelWithHint: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      value: unggulan,
+                      onChanged: (value) =>
+                          setDialogState(() => unggulan = value),
+                      activeThumbColor: orange,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Tarian Unggulan'),
+                      subtitle: const Text(
+                        'Tampil sebagai tarian unggulan di halaman sanggar.',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Foto Tarian',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Maksimal 10 foto per tarian. Foto diperkecil otomatis saat dipilih.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (existingPhotos.isNotEmpty)
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: existingPhotos
+                            .map(
+                              (photo) => _dialogPhoto(
+                                photo['foto_url']?.toString(),
+                                onDelete: () async {
+                                  await _deletePhoto(photo);
+                                  setDialogState(() {});
+                                },
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    if (newPhotos.isNotEmpty) ...[
+                      if (existingPhotos.isNotEmpty) const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: newPhotos
+                            .map(
+                              (bytes) => ClipRRect(
+                                borderRadius: BorderRadius.circular(5),
+                                child: Image.memory(
+                                  bytes,
+                                  width: 72,
+                                  height: 72,
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: total >= 10
+                          ? null
+                          : () async {
+                              final selected = await _pickPhotos(
+                                max: 10 - total,
+                              );
+                              if (selected.isEmpty) return;
+                              setDialogState(() => newPhotos.addAll(selected));
+                            },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: orange,
+                        side: const BorderSide(color: orange),
+                        minimumSize: const Size.fromHeight(44),
+                        shape: const RoundedRectangleBorder(),
+                      ),
+                      child: Text(
+                        total >= 10 ? 'Maksimal 10 Foto' : 'Tambah Foto',
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: deskripsiController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Deskripsi (opsional)',
-                    border: OutlineInputBorder(),
-                  ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: orange,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: const RoundedRectangleBorder(),
                 ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  value: isUnggulan,
-                  onChanged: (v) => setDialogState(() => isUnggulan = v),
-                  activeThumbColor: orange,
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Tarian Unggulan'),
-                  subtitle: const Text(
-                    'Muncul di halaman sanggar & pilihan paket',
-                    style: TextStyle(fontSize: 11),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: orange),
-              child: const Text('Simpan', style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
+    final namaValue = nama.text.trim();
+    final deskripsiValue = deskripsi.text.trim();
+    nama.dispose();
+    deskripsi.dispose();
     if (saved != true) return;
+    if (!mounted) return;
 
-    if (namaController.text.trim().isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Nama tarian wajib diisi')));
+    if (namaValue.isEmpty) {
+      _message('Nama tarian wajib diisi.', error: true);
       return;
     }
 
     try {
+      String karyaId;
       if (existing == null) {
-        await supabase.from('sanggar_karya').insert({
-          'sanggar_id': widget.sanggarId,
-          'nama_karya': namaController.text.trim(),
-          'deskripsi': deskripsiController.text.trim(),
-          'urutan': karyaList.length + 1,
-          'is_unggulan': isUnggulan,
-        });
+        final row = await supabase
+            .from('sanggar_karya')
+            .insert({
+              'sanggar_id': widget.sanggarId,
+              'nama_karya': namaValue,
+              'deskripsi': deskripsiValue,
+              'urutan': karyaList.length + 1,
+              'is_unggulan': unggulan,
+            })
+            .select('id')
+            .single();
+        karyaId = row['id'].toString();
       } else {
+        karyaId = existing['id'].toString();
         await supabase
             .from('sanggar_karya')
             .update({
-              'nama_karya': namaController.text.trim(),
-              'deskripsi': deskripsiController.text.trim(),
-              'is_unggulan': isUnggulan,
+              'nama_karya': namaValue,
+              'deskripsi': deskripsiValue,
+              'is_unggulan': unggulan,
             })
-            .eq('id', existing['id']);
+            .eq('id', karyaId);
+      }
+
+      final current = photosByKarya[karyaId] ?? [];
+      for (var i = 0; i < newPhotos.length; i++) {
+        final url = await _upload(newPhotos[i], karyaId);
+        await supabase.from('sanggar_karya_foto').insert({
+          'sanggar_karya_id': karyaId,
+          'foto_url': url,
+          'urutan': current.length + i + 1,
+        });
+      }
+
+      final after = await supabase
+          .from('sanggar_karya_foto')
+          .select('foto_url, urutan')
+          .eq('sanggar_karya_id', karyaId)
+          .order('urutan');
+
+      if (after.isNotEmpty) {
+        await supabase
+            .from('sanggar_karya')
+            .update({'foto_url': after.first['foto_url']})
+            .eq('id', karyaId);
       }
 
       await _load();
+      _message('Tarian berhasil disimpan.');
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
+      _message('Gagal menyimpan tarian: $e', error: true);
+    }
+  }
+
+  Future<void> _deletePhoto(Map<String, dynamic> photo) async {
+    try {
+      await supabase.from('sanggar_karya_foto').delete().eq('id', photo['id']);
+      await _load();
+    } catch (e) {
+      _message('Gagal menghapus foto: $e', error: true);
     }
   }
 
   Future<void> _hapus(Map<String, dynamic> item) async {
-    final konfirmasi = await showDialog<bool>(
+    final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Hapus tarian?'),
-        content: Text(item['nama_karya'] ?? ''),
+        content: Text(item['nama_karya']?.toString() ?? ''),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -186,100 +357,203 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
         ],
       ),
     );
-
-    if (konfirmasi != true) return;
+    if (ok != true) return;
 
     try {
       await supabase.from('sanggar_karya').delete().eq('id', item['id']);
       await _load();
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      _message('Gagal menghapus tarian: $e', error: true);
     }
+  }
+
+  void _message(String text, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? Colors.red.shade700 : null,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFAF4),
+      backgroundColor: background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFFFAF4),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        foregroundColor: Colors.black87,
-        title: Text('Tarian - ${widget.namaSanggar}'),
+        title: Text(
+          'Tarian — ${widget.namaSanggar}',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _bukaForm(),
         backgroundColor: orange,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Tambah Tarian', style: TextStyle(color: Colors.white)),
+        label: const Text(
+          'Tambah Tarian',
+          style: TextStyle(color: Colors.white),
+        ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))
           : karyaList.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Belum ada tarian. Tekan "Tambah Tarian" untuk menambahkan '
-                  'tarian unggulan sanggar ini -- ini yang akan dipilih '
-                  'pelanggan saat memesan paket.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+          ? const Center(child: Text('Belum ada tarian.'))
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
               itemCount: karyaList.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
                 final item = karyaList[index];
-                final isUnggulan = item['is_unggulan'] == true;
+                final photos = photosByKarya[item['id'].toString()] ?? [];
+                final cover = photos.isNotEmpty
+                    ? photos.first['foto_url']?.toString()
+                    : item['foto_url']?.toString();
 
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: ListTile(
-                    title: Text(
-                      item['nama_karya'] ?? '-',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: (item['deskripsi'] ?? '').toString().isNotEmpty
-                        ? Text(
-                            item['deskripsi'],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )
-                        : null,
-                    leading: CircleAvatar(
-                      backgroundColor: isUnggulan
-                          ? orange.withValues(alpha: 0.15)
-                          : Colors.grey.shade200,
-                      child: Icon(
-                        Icons.theater_comedy,
-                        color: isUnggulan ? orange : Colors.grey,
-                        size: 20,
+                  color: Colors.white,
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(5),
+                            child: Container(
+                              width: 82,
+                              height: 82,
+                              color: const Color(0xFFF0F0F0),
+                              child: cover != null && cover.isNotEmpty
+                                  ? Image.network(cover, fit: BoxFit.cover)
+                                  : const Center(
+                                      child: Text(
+                                        'Foto',
+                                        style: TextStyle(fontSize: 11),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['nama_karya']?.toString() ?? '-',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                if (item['is_unggulan'] == true) ...[
+                                  const SizedBox(height: 3),
+                                  const Text(
+                                    'Tarian Unggulan',
+                                    style: TextStyle(
+                                      color: orange,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 6),
+                                Text(
+                                  (item['deskripsi']?.toString() ?? '')
+                                          .trim()
+                                          .isEmpty
+                                      ? 'Belum ada deskripsi.'
+                                      : item['deskripsi'].toString(),
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    height: 1.35,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'edit') _bukaForm(existing: item);
+                              if (value == 'delete') _hapus(item);
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'edit', child: Text('Edit')),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Hapus'),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'edit') _bukaForm(existing: item);
-                        if (value == 'delete') _hapus(item);
-                      },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                      ],
-                    ),
+                      const Divider(height: 24),
+                      Row(
+                        children: [
+                          Text(
+                            '${photos.length} foto',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          const Spacer(),
+                          TextButton(
+                            onPressed: () => _bukaForm(existing: item),
+                            child: const Text(
+                              'Kelola Foto',
+                              style: TextStyle(color: orange),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 );
               },
             ),
+    );
+  }
+
+  Widget _dialogPhoto(String? url, {required VoidCallback onDelete}) {
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(5),
+          child: Container(
+            width: 72,
+            height: 72,
+            color: const Color(0xFFF0F0F0),
+            child: url != null && url.isNotEmpty
+                ? Image.network(url, fit: BoxFit.cover)
+                : const SizedBox.shrink(),
+          ),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          child: Material(
+            color: Colors.black54,
+            child: InkWell(
+              onTap: onDelete,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  'Hapus',
+                  style: TextStyle(color: Colors.white, fontSize: 8),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

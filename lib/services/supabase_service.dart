@@ -111,6 +111,8 @@ class SupabaseService {
 
     if (grade != null && grade.isNotEmpty) {
       query = query.eq('grade', grade);
+    } else {
+      query = query.inFilter('grade', ['A', 'B']);
     }
 
     final response = await query

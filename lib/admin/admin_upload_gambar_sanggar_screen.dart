@@ -1,0 +1,803 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AdminUploadGambarSanggarScreen extends StatefulWidget {
+  final String sanggarId;
+  final String namaSanggar;
+
+  const AdminUploadGambarSanggarScreen({
+    super.key,
+    required this.sanggarId,
+    required this.namaSanggar,
+  });
+
+  @override
+  State<AdminUploadGambarSanggarScreen> createState() =>
+      _AdminUploadGambarSanggarScreenState();
+}
+
+class _AdminUploadGambarSanggarScreenState
+    extends State<AdminUploadGambarSanggarScreen> {
+  static const orange = Color(0xFFFF6F00);
+  static const background = Color(0xFFF7F7F7);
+  static const maxPhotos = 10;
+
+  final supabase = Supabase.instance.client;
+  final picker = ImagePicker();
+
+  Uint8List? logoBytes;
+  Uint8List? ketuaBytes;
+  Uint8List? grupBytes;
+
+  List<Uint8List> berandaBytes = [];
+  final Map<String, List<Uint8List>> pendingTarianPhotos = {};
+
+  String? logoUrl;
+  String? ketuaUrl;
+  String? grupUrl;
+
+  List<Map<String, dynamic>> beranda = [];
+  List<Map<String, dynamic>> tarian = [];
+  final Map<String, List<Map<String, dynamic>>> fotoTarian = {};
+
+  bool loading = true;
+  bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final sanggar = await supabase
+          .from('sanggar')
+          .select('logo_url, foto_ketua_url, foto_grup_url, foto_url')
+          .eq('id', widget.sanggarId)
+          .single();
+
+      final berandaRows = await supabase
+          .from('sanggar_foto')
+          .select('id, foto_url, keterangan, urutan')
+          .eq('sanggar_id', widget.sanggarId)
+          .eq('jenis_foto', 'beranda')
+          .order('urutan');
+
+      final karyaRows = await supabase
+          .from('sanggar_karya')
+          .select('id, nama_karya, is_unggulan, urutan, foto_url')
+          .eq('sanggar_id', widget.sanggarId)
+          .order('urutan');
+
+      final karyaList = List<Map<String, dynamic>>.from(karyaRows);
+      final photoMap = <String, List<Map<String, dynamic>>>{};
+
+      if (karyaList.isNotEmpty) {
+        final ids = karyaList.map((e) => e['id'].toString()).toList();
+        final photoRows = await supabase
+            .from('sanggar_karya_foto')
+            .select('id, sanggar_karya_id, foto_url, urutan')
+            .inFilter('sanggar_karya_id', ids)
+            .order('urutan');
+
+        for (final row in List<Map<String, dynamic>>.from(photoRows)) {
+          final karyaId = row['sanggar_karya_id'].toString();
+          photoMap.putIfAbsent(karyaId, () => []).add(row);
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        logoUrl = sanggar['logo_url']?.toString();
+        ketuaUrl = sanggar['foto_ketua_url']?.toString();
+        grupUrl = sanggar['foto_grup_url']?.toString();
+        beranda = List<Map<String, dynamic>>.from(berandaRows);
+        tarian = karyaList;
+        fotoTarian
+          ..clear()
+          ..addAll(photoMap);
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      _message('Gagal memuat foto sanggar: $e', error: true);
+    }
+  }
+
+  Future<Uint8List?> _pickSingle() async {
+    final file = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 78,
+      maxWidth: 1600,
+      maxHeight: 1600,
+    );
+    return file == null ? null : file.readAsBytes();
+  }
+
+  Future<void> _pickBeranda() async {
+    try {
+      final files = await picker.pickMultiImage(
+        imageQuality: 78,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (files.isEmpty) return;
+
+      final current = beranda.length + berandaBytes.length;
+      final available = maxPhotos - current;
+      if (available <= 0) {
+        _message('Foto halaman utama sudah mencapai maksimal 10 foto.');
+        return;
+      }
+
+      final selected = files.take(available).toList();
+      final bytes = <Uint8List>[];
+      for (final file in selected) {
+        bytes.add(await file.readAsBytes());
+      }
+
+      if (!mounted) return;
+      setState(() => berandaBytes.addAll(bytes));
+
+      if (files.length > available) {
+        _message(
+          'Hanya $available foto yang ditambahkan karena batas 10 foto.',
+        );
+      }
+    } catch (e) {
+      _message('Gagal memilih foto halaman utama: $e', error: true);
+    }
+  }
+
+  Future<void> _pickTarian(String karyaId) async {
+    try {
+      final existing = fotoTarian[karyaId]?.length ?? 0;
+      final pending = pendingTarianPhotos[karyaId]?.length ?? 0;
+      final available = maxPhotos - existing - pending;
+
+      if (available <= 0) {
+        _message('Foto tarian ini sudah mencapai maksimal 10 foto.');
+        return;
+      }
+
+      final files = await picker.pickMultiImage(
+        imageQuality: 78,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (files.isEmpty) return;
+
+      final selected = files.take(available).toList();
+      final bytes = <Uint8List>[];
+      for (final file in selected) {
+        bytes.add(await file.readAsBytes());
+      }
+
+      if (!mounted) return;
+      setState(() {
+        pendingTarianPhotos.putIfAbsent(karyaId, () => []).addAll(bytes);
+      });
+
+      if (files.length > available) {
+        _message(
+          'Hanya $available foto yang ditambahkan karena batas 10 foto.',
+        );
+      }
+    } catch (e) {
+      _message('Gagal memilih foto tarian: $e', error: true);
+    }
+  }
+
+  Future<String> _uploadBytes(Uint8List bytes, String folder) async {
+    final path =
+        'sanggar/${widget.sanggarId}/$folder-${DateTime.now().microsecondsSinceEpoch}.jpg';
+
+    await supabase.storage
+        .from('galeri_sanggar')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: false,
+          ),
+        );
+
+    return supabase.storage.from('galeri_sanggar').getPublicUrl(path);
+  }
+
+  Future<String> _uploadTarian(Uint8List bytes, String karyaId) async {
+    final path =
+        'sanggar/${widget.sanggarId}/tarian/$karyaId-${DateTime.now().microsecondsSinceEpoch}.jpg';
+
+    await supabase.storage
+        .from('galeri_sanggar')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: false,
+          ),
+        );
+
+    return supabase.storage.from('galeri_sanggar').getPublicUrl(path);
+  }
+
+  Future<void> _save() async {
+    if (saving) return;
+    setState(() => saving = true);
+
+    try {
+      if (logoBytes != null) {
+        final url = await _uploadBytes(logoBytes!, 'logo');
+        await supabase
+            .from('sanggar')
+            .update({'logo_url': url})
+            .eq('id', widget.sanggarId);
+      }
+
+      if (ketuaBytes != null) {
+        final url = await _uploadBytes(ketuaBytes!, 'ketua');
+        await supabase
+            .from('sanggar')
+            .update({'foto_ketua_url': url})
+            .eq('id', widget.sanggarId);
+      }
+
+      if (grupBytes != null) {
+        final url = await _uploadBytes(grupBytes!, 'grup');
+        await supabase
+            .from('sanggar')
+            .update({'foto_grup_url': url, 'foto_url': url})
+            .eq('id', widget.sanggarId);
+      }
+
+      for (var i = 0; i < berandaBytes.length; i++) {
+        final url = await _uploadBytes(berandaBytes[i], 'beranda');
+        await supabase.from('sanggar_foto').insert({
+          'sanggar_id': widget.sanggarId,
+          'jenis_foto': 'beranda',
+          'foto_url': url,
+          'keterangan': 'Foto Halaman Utama',
+          'urutan': beranda.length + i + 1,
+        });
+      }
+
+      for (final entry in pendingTarianPhotos.entries) {
+        final karyaId = entry.key;
+        final currentCount = fotoTarian[karyaId]?.length ?? 0;
+        final photos = entry.value;
+
+        for (var i = 0; i < photos.length; i++) {
+          final url = await _uploadTarian(photos[i], karyaId);
+          await supabase.from('sanggar_karya_foto').insert({
+            'sanggar_karya_id': karyaId,
+            'foto_url': url,
+            'urutan': currentCount + i + 1,
+          });
+        }
+
+        final after = await supabase
+            .from('sanggar_karya_foto')
+            .select('foto_url, urutan')
+            .eq('sanggar_karya_id', karyaId)
+            .order('urutan');
+
+        if (after.isNotEmpty) {
+          await supabase
+              .from('sanggar_karya')
+              .update({'foto_url': after.first['foto_url']})
+              .eq('id', karyaId);
+        }
+      }
+
+      logoBytes = null;
+      ketuaBytes = null;
+      grupBytes = null;
+      berandaBytes = [];
+      pendingTarianPhotos.clear();
+
+      await _load();
+      if (!mounted) return;
+      _message('Semua foto berhasil disimpan.');
+    } catch (e) {
+      if (!mounted) return;
+      _message('Gagal menyimpan foto: $e', error: true);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> _deleteBeranda(Map<String, dynamic> item) async {
+    try {
+      await supabase.from('sanggar_foto').delete().eq('id', item['id']);
+      await _load();
+      _message('Foto halaman utama dihapus.');
+    } catch (e) {
+      _message('Gagal menghapus foto: $e', error: true);
+    }
+  }
+
+  Future<void> _deleteTarianPhoto(
+    String karyaId,
+    Map<String, dynamic> photo,
+  ) async {
+    try {
+      await supabase.from('sanggar_karya_foto').delete().eq('id', photo['id']);
+
+      final remaining = await supabase
+          .from('sanggar_karya_foto')
+          .select('foto_url, urutan')
+          .eq('sanggar_karya_id', karyaId)
+          .order('urutan');
+
+      await supabase
+          .from('sanggar_karya')
+          .update({
+            'foto_url': remaining.isEmpty ? null : remaining.first['foto_url'],
+          })
+          .eq('id', karyaId);
+
+      await _load();
+      _message('Foto tarian dihapus.');
+    } catch (e) {
+      _message('Gagal menghapus foto tarian: $e', error: true);
+    }
+  }
+
+  Future<void> _replaceSingle(String type) async {
+    try {
+      final bytes = await _pickSingle();
+      if (bytes == null || !mounted) return;
+
+      setState(() {
+        if (type == 'logo') logoBytes = bytes;
+        if (type == 'ketua') ketuaBytes = bytes;
+        if (type == 'grup') grupBytes = bytes;
+      });
+    } catch (e) {
+      _message('Gagal memilih foto: $e', error: true);
+    }
+  }
+
+  void _removePendingBeranda(int index) {
+    setState(() => berandaBytes.removeAt(index));
+  }
+
+  void _removePendingTarian(String karyaId, int index) {
+    setState(() {
+      final list = pendingTarianPhotos[karyaId];
+      if (list == null) return;
+      list.removeAt(index);
+      if (list.isEmpty) pendingTarianPhotos.remove(karyaId);
+    });
+  }
+
+  void _message(String text, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? Colors.red.shade700 : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(
+          'Kelola Foto Sanggar',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator(color: orange))
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+              children: [
+                Text(
+                  widget.namaSanggar,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  'Semua pengaturan gambar sanggar ada di halaman ini. Foto halaman utama dan foto setiap tarian dipisahkan agar tidak tertukar.',
+                  style: TextStyle(color: Colors.grey.shade600, height: 1.45),
+                ),
+                const SizedBox(height: 24),
+                _singleSection(
+                  title: 'Logo Sanggar',
+                  subtitle: '1 foto. Disarankan gambar persegi.',
+                  currentUrl: logoUrl,
+                  pending: logoBytes,
+                  onPick: () => _replaceSingle('logo'),
+                ),
+                const SizedBox(height: 16),
+                _singleSection(
+                  title: 'Foto Ketua Sanggar',
+                  subtitle: '1 foto.',
+                  currentUrl: ketuaUrl,
+                  pending: ketuaBytes,
+                  onPick: () => _replaceSingle('ketua'),
+                ),
+                const SizedBox(height: 16),
+                _singleSection(
+                  title: 'Foto Grup Tari',
+                  subtitle: '1 foto grup yang mewakili sanggar.',
+                  currentUrl: grupUrl,
+                  pending: grupBytes,
+                  onPick: () => _replaceSingle('grup'),
+                ),
+                const SizedBox(height: 16),
+                _berandaSection(),
+                const SizedBox(height: 16),
+                _tarianSection(),
+                const SizedBox(height: 28),
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: saving ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: orange,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: const RoundedRectangleBorder(),
+                    ),
+                    child: Text(saving ? 'Menyimpan...' : 'Simpan Semua Foto'),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _singleSection({
+    required String title,
+    required String subtitle,
+    required String? currentUrl,
+    required Uint8List? pending,
+    required VoidCallback onPick,
+  }) {
+    return _section(
+      title: title,
+      subtitle: subtitle,
+      child: Row(
+        children: [
+          _imagePreview(pending: pending, url: currentUrl, size: 96),
+          const SizedBox(width: 14),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: saving ? null : onPick,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: orange,
+                side: const BorderSide(color: orange),
+                minimumSize: const Size.fromHeight(44),
+                shape: const RoundedRectangleBorder(),
+              ),
+              child: Text(pending == null ? 'Pilih Foto' : 'Ganti Foto'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _berandaSection() {
+    final total = beranda.length + berandaBytes.length;
+
+    return _section(
+      title: 'Foto Halaman Utama',
+      subtitle:
+          'Ini khusus galeri yang tampil di halaman utama/detail sanggar. Maksimal 10 foto.',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _photoWrap(
+            existing: beranda
+                .map(
+                  (item) => _ExistingPhoto(
+                    url: item['foto_url']?.toString(),
+                    onDelete: () => _deleteBeranda(item),
+                  ),
+                )
+                .toList(),
+            pending: berandaBytes
+                .asMap()
+                .entries
+                .map(
+                  (entry) => _PendingPhoto(
+                    bytes: entry.value,
+                    onDelete: () => _removePendingBeranda(entry.key),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: saving || total >= maxPhotos ? null : _pickBeranda,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: orange,
+              side: const BorderSide(color: orange),
+              minimumSize: const Size.fromHeight(44),
+              shape: const RoundedRectangleBorder(),
+            ),
+            child: Text(
+              total >= maxPhotos
+                  ? 'Maksimal 10 Foto'
+                  : 'Tambah Foto Halaman Utama',
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '$total/10 foto',
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tarianSection() {
+    return _section(
+      title: 'Foto Tarian',
+      subtitle:
+          'Setiap tarian punya galeri sendiri. Tarian unggulan tetap dipisahkan dari foto halaman utama. Maksimal 10 foto untuk setiap tarian.',
+      child: tarian.isEmpty
+          ? const Text('Belum ada data tarian.')
+          : Column(
+              children: [
+                for (var i = 0; i < tarian.length; i++) ...[
+                  _tarianItem(tarian[i]),
+                  if (i != tarian.length - 1) const Divider(height: 28),
+                ],
+              ],
+            ),
+    );
+  }
+
+  Widget _tarianItem(Map<String, dynamic> item) {
+    final karyaId = item['id'].toString();
+    final existing = fotoTarian[karyaId] ?? [];
+    final pending = pendingTarianPhotos[karyaId] ?? [];
+    final total = existing.length + pending.length;
+    final unggulan = item['is_unggulan'] == true;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item['nama_karya']?.toString() ?? 'Tarian',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    unggulan ? 'Tarian Unggulan' : 'Tarian',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: unggulan ? orange : Colors.grey.shade600,
+                      fontWeight: unggulan ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '$total/10',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _photoWrap(
+          existing: existing
+              .map(
+                (photo) => _ExistingPhoto(
+                  url: photo['foto_url']?.toString(),
+                  onDelete: () => _deleteTarianPhoto(karyaId, photo),
+                ),
+              )
+              .toList(),
+          pending: pending
+              .asMap()
+              .entries
+              .map(
+                (entry) => _PendingPhoto(
+                  bytes: entry.value,
+                  onDelete: () => _removePendingTarian(karyaId, entry.key),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          onPressed: saving || total >= maxPhotos
+              ? null
+              : () => _pickTarian(karyaId),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: orange,
+            side: const BorderSide(color: orange),
+            minimumSize: const Size.fromHeight(42),
+            shape: const RoundedRectangleBorder(),
+          ),
+          child: Text(
+            total >= maxPhotos ? 'Maksimal 10 Foto' : 'Tambah Foto Tarian',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _photoWrap({
+    required List<_ExistingPhoto> existing,
+    required List<_PendingPhoto> pending,
+  }) {
+    if (existing.isEmpty && pending.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        alignment: Alignment.center,
+        color: const Color(0xFFF4F4F4),
+        child: Text(
+          'Belum ada foto',
+          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        ...existing.map(
+          (photo) => _galleryItem(url: photo.url, onDelete: photo.onDelete),
+        ),
+        ...pending.map(
+          (photo) => _pendingGalleryItem(photo.bytes, onDelete: photo.onDelete),
+        ),
+      ],
+    );
+  }
+
+  Widget _section({
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _imagePreview({Uint8List? pending, String? url, double size = 90}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        width: size,
+        height: size,
+        color: const Color(0xFFF0F0F0),
+        child: pending != null
+            ? Image.memory(pending, fit: BoxFit.cover)
+            : url != null && url.trim().isNotEmpty
+            ? Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Text('Gagal', style: TextStyle(fontSize: 11)),
+                ),
+              )
+            : const Center(
+                child: Text('Belum ada', style: TextStyle(fontSize: 11)),
+              ),
+      ),
+    );
+  }
+
+  Widget _galleryItem({required String? url, required VoidCallback onDelete}) {
+    return Stack(
+      children: [
+        _imagePreview(url: url, size: 82),
+        Positioned(
+          right: 2,
+          top: 2,
+          child: Material(
+            color: Colors.black54,
+            child: InkWell(
+              onTap: saving ? null : onDelete,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                child: Text(
+                  'Hapus',
+                  style: TextStyle(color: Colors.white, fontSize: 9),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _pendingGalleryItem(
+    Uint8List bytes, {
+    required VoidCallback onDelete,
+  }) {
+    return Stack(
+      children: [
+        _imagePreview(pending: bytes, size: 82),
+        Positioned(
+          right: 2,
+          top: 2,
+          child: Material(
+            color: Colors.black54,
+            child: InkWell(
+              onTap: saving ? null : onDelete,
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                child: Text(
+                  'Batal',
+                  style: TextStyle(color: Colors.white, fontSize: 9),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ExistingPhoto {
+  final String? url;
+  final VoidCallback onDelete;
+
+  const _ExistingPhoto({required this.url, required this.onDelete});
+}
+
+class _PendingPhoto {
+  final Uint8List bytes;
+  final VoidCallback onDelete;
+
+  const _PendingPhoto({required this.bytes, required this.onDelete});
+}

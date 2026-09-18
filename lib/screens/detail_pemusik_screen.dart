@@ -519,386 +519,692 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Widget _buildEtalase({required List<String> alat, required String kontak}) {
     if (loadingProduk) {
       return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
+        padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: CircularProgressIndicator(strokeWidth: 2, color: orange),
         ),
       );
     }
 
-    // Karya utama tetap ditampilkan terpisah dari jasa berbayar.
-    // Jawara Ngotek adalah karya utama, bukan produk jasa.
-    Map<String, dynamic>? karyaUtama;
-    for (final produk in produkList) {
-      final judul = produk['judul_karya']?.toString().trim() ?? '';
-      if (judul.toLowerCase() == 'jawara ngotek') {
-        karyaUtama = produk;
-        break;
-      }
-    }
+    // Karya utama tetap berasal dari pemusik_karya, tetapi ditampilkan
+    // sebagai produk yang bisa dipesan sendiri. Produk lain tetap tampil
+    // sebagai layanan per alat musik.
+    final karyaUtama = produkList.isNotEmpty
+        ? produkList.firstWhere(
+            (produk) => produk['is_unggulan'] == true,
+            orElse: () => produkList.first,
+          )
+        : null;
 
-    final jasaList = produkList.where((produk) {
-      final harga = _toDouble(produk['harga']);
-      final judul = produk['judul_karya']?.toString().trim() ?? '';
-      return harga > 0 &&
-          judul.isNotEmpty &&
-          judul.toLowerCase() != 'jawara ngotek';
-    }).toList();
-
-    final fallbackInstruments = <String>[];
+    final instruments = <String>[];
     for (final value in alat) {
       final text = value.trim();
       if (text.isNotEmpty &&
-          !fallbackInstruments.any(
-            (e) => e.toLowerCase() == text.toLowerCase(),
-          )) {
-        fallbackInstruments.add(text);
+          !instruments.any((e) => e.toLowerCase() == text.toLowerCase())) {
+        instruments.add(text);
       }
     }
 
-    if (karyaUtama == null && jasaList.isEmpty && fallbackInstruments.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+    // Jika kolom alat_musik kosong, tetap tampilkan produk yang sudah
+    // dibuat admin sebagai fallback.
+    if (instruments.isEmpty) {
+      for (final produk in produkList) {
+        final instrumen = _arrayToString(produk['instrumen']).trim();
+        if (instrumen.isNotEmpty &&
+            !instruments.any(
+              (e) => e.toLowerCase() == instrumen.toLowerCase(),
+            )) {
+          instruments.add(instrumen);
+        }
+      }
+    }
+
+    if (instruments.isEmpty && karyaUtama == null) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
         child: Text(
-          'Belum ada jasa alat musik yang bisa dipesan.',
+          'Belum ada alat musik yang didaftarkan oleh pemusik ini.',
           style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
         ),
       );
     }
 
-    final jumlah = jasaList.isNotEmpty
-        ? jasaList.length
-        : fallbackInstruments.length;
-    final visibleCount = jumlah > 4 ? 4 : jumlah;
+    final visibleCount = instruments.length > 3 ? 3 : instruments.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // --------------------------------------------------------
-        // KARYA UTAMA
-        // --------------------------------------------------------
         if (karyaUtama != null) ...[
-          _karyaUtamaSimple(karyaUtama),
-          if (jasaList.isNotEmpty || fallbackInstruments.isNotEmpty)
-            const SizedBox(height: 28),
+          _karyaUtamaCard(karyaUtama, kontak: kontak),
+          const SizedBox(height: 12),
         ],
-
-        // --------------------------------------------------------
-        // JASA YANG BISA DIPESAN
-        // --------------------------------------------------------
-        if (jasaList.isNotEmpty || fallbackInstruments.isNotEmpty) ...[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF7F0),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFFE2CC)),
+          ),
+          child: Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'Jasa Alat Musik',
-                  style: TextStyle(
-                    color: textDark,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Etalase Alat Musik',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${instruments.length} pilihan alat untuk dipesan',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (jumlah > 4)
-                GestureDetector(
-                  onTap: () =>
-                      setState(() => etalaseExpanded = !etalaseExpanded),
+              if (instruments.length > 3)
+                TextButton(
+                  onPressed: () {
+                    setState(() => etalaseExpanded = !etalaseExpanded);
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: orange,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   child: Text(
                     etalaseExpanded ? 'Tutup' : 'Lihat semua',
                     style: const TextStyle(
-                      color: orange,
                       fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Pilih jasa alat musik untuk acara kamu',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-          ),
-          const SizedBox(height: 14),
-          if (!etalaseExpanded)
-            SizedBox(
-              // Tinggi sengaja cukup untuk seluruh isi kartu agar tidak
-              // terjadi Bottom overflow pada layar kecil.
-              height: 318,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.only(right: 12, bottom: 2),
-                itemCount: visibleCount,
-                separatorBuilder: (_, __) => const SizedBox(width: 20),
-                itemBuilder: (context, index) {
-                  if (jasaList.isNotEmpty) {
-                    return _simpleProdukCard(jasaList[index]);
-                  }
-
-                  final alatNama = fallbackInstruments[index];
-                  return _simpleProdukCard(
-                    _findProdukUntukAlat(alatNama),
-                    fallbackNama: alatNama,
-                  );
-                },
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: EdgeInsets.zero,
-              itemCount: jasaList.isNotEmpty
-                  ? jasaList.length
-                  : fallbackInstruments.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 20,
-                mainAxisSpacing: 24,
-                // Seluruh isi kartu muat di sini, termasuk tombol.
-                mainAxisExtent: 318,
-              ),
+        ),
+        const SizedBox(height: 10),
+        if (!etalaseExpanded)
+          SizedBox(
+            height: 314,
+            child: ListView.separated(
+              padding: const EdgeInsets.only(right: 4),
+              scrollDirection: Axis.horizontal,
+              itemCount: visibleCount,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                if (jasaList.isNotEmpty) {
-                  return _simpleProdukCard(jasaList[index]);
-                }
-
-                final alatNama = fallbackInstruments[index];
-                return _simpleProdukCard(
-                  _findProdukUntukAlat(alatNama),
-                  fallbackNama: alatNama,
+                final alatNama = instruments[index];
+                final produk = _findProdukUntukAlat(alatNama);
+                return _alatEtalaseCard(
+                  alatNama: alatNama,
+                  produk: produk,
+                  kontak: kontak,
                 );
               },
             ),
-          if (!etalaseExpanded && jumlah > 4) ...[
-            const SizedBox(height: 7),
-            Center(
-              child: Text(
-                'Geser untuk melihat lainnya',
-                style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: instruments.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              mainAxisExtent: 300,
+            ),
+            itemBuilder: (context, index) {
+              final alatNama = instruments[index];
+              final produk = _findProdukUntukAlat(alatNama);
+              return _alatEtalaseCard(
+                alatNama: alatNama,
+                produk: produk,
+                kontak: kontak,
+                cardWidth: double.infinity,
+              );
+            },
+          ),
+        if (!etalaseExpanded && instruments.length > 3) ...[
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              'Geser untuk melihat pilihan lainnya',
+              style: TextStyle(fontSize: 10.5, color: Colors.grey.shade500),
+            ),
+          ),
+        ],
+        if (etalaseExpanded && instruments.length > 3) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: OutlinedButton(
+              onPressed: () => setState(() => etalaseExpanded = false),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: textDark,
+                side: BorderSide(color: Colors.grey.shade300),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              child: const Text(
+                'Tutup etalase',
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
-          ],
+          ),
         ],
       ],
     );
   }
 
-  Widget _karyaUtamaSimple(Map<String, dynamic> produk) {
-    final judul = produk['judul_karya']?.toString().trim() ?? 'Jawara Ngotek';
+  Widget _karyaUtamaCard(
+    Map<String, dynamic> produk, {
+    required String kontak,
+  }) {
+    final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
+        ? produk['judul_karya'].toString()
+        : 'Karya Utama';
     final instrumen = _arrayToString(produk['instrumen']);
     final deskripsi = produk['deskripsi']?.toString().trim() ?? '';
+    final durasi = produk['durasi']?.toString().trim() ?? '';
     final foto = produk['foto_url']?.toString().trim() ?? '';
+    final harga = _toDouble(produk['harga']);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => _lihatDetailProduk(produk),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (foto.isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: AspectRatio(
-                  aspectRatio: 2.15,
-                  child: Image.network(
-                    foto,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: const Color(0xFFFFD9BF)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Karya Utama',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (foto.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(7),
+              child: SizedBox(
+                width: double.infinity,
+                height: 170,
+                child: Image.network(
+                  foto,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _placeholderProduk(instrumen),
+                ),
+              ),
+            )
+          else
+            SizedBox(
+              width: double.infinity,
+              height: 120,
+              child: _placeholderProduk(instrumen),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            judul,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: textDark,
+            ),
+          ),
+          if (instrumen.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              instrumen,
+              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            ),
+          ],
+          if (durasi.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(
+              'Durasi $durasi',
+              style: TextStyle(fontSize: 10.5, color: Colors.grey.shade500),
+            ),
+          ],
+          if (deskripsi.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              deskripsi,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            ),
+          ],
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  harga > 0 ? _formatRupiah(harga) : 'Harga belum diatur',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: orange,
                   ),
                 ),
               ),
-            if (foto.isNotEmpty) const SizedBox(height: 12),
-            const Text(
-              'Karya utama',
-              style: TextStyle(
-                color: orange,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                letterSpacing: .4,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              judul,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: textDark,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (instrumen.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                instrumen,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-              ),
-            ],
-            if (deskripsi.isNotEmpty) ...[
-              const SizedBox(height: 7),
-              Text(
-                deskripsi,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 12,
-                  height: 1.4,
+              SizedBox(
+                height: 36,
+                child: OutlinedButton(
+                  onPressed: harga > 0
+                      ? () => _bukaBookingProduk(produk)
+                      : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: orange,
+                    side: BorderSide(
+                      color: harga > 0 ? orange : Colors.grey.shade300,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  child: Text(
+                    harga > 0 ? 'Pesan Karya' : 'Belum tersedia',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            const Text(
-              'Lihat detail',
-              style: TextStyle(
-                color: orange,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Map<String, dynamic>? _findProdukUntukAlat(String alatNama) {
     final target = alatNama.toLowerCase().trim();
+
+    // Jangan memakai karya utama sebagai kartu layanan alat musik.
+    // Cari dulu produk layanan biasa (mis. Sewa Gambang / Sewa Kromong),
+    // baru fallback ke produk lain bila memang tidak ada.
     for (final produk in produkList) {
-      if (_toDouble(produk['harga']) <= 0) continue;
-      final judul = produk['judul_karya']?.toString().toLowerCase() ?? '';
-      if (judul == 'jawara ngotek') continue;
+      if (produk['is_unggulan'] == true) continue;
       final instrumen = _arrayToList(produk['instrumen']);
       if (instrumen.any((e) => e.toLowerCase().trim() == target)) {
         return produk;
       }
+      final judul = produk['judul_karya']?.toString().toLowerCase() ?? '';
       if (judul.contains(target)) return produk;
     }
+
+    for (final produk in produkList) {
+      final instrumen = _arrayToList(produk['instrumen']);
+      if (instrumen.any((e) => e.toLowerCase().trim() == target)) {
+        return produk;
+      }
+      final judul = produk['judul_karya']?.toString().toLowerCase() ?? '';
+      if (judul.contains(target)) return produk;
+    }
+
     return null;
   }
 
-  Widget _simpleProdukCard(
-    Map<String, dynamic>? produk, {
-    String? fallbackNama,
+  Widget _alatEtalaseCard({
+    required String alatNama,
+    required Map<String, dynamic>? produk,
+    required String kontak,
+    double? cardWidth,
   }) {
-    final alatNama = fallbackNama ?? _arrayToString(produk?['instrumen']);
     final judul = produk?['judul_karya']?.toString().trim().isNotEmpty == true
-        ? produk!['judul_karya'].toString().trim()
-        : 'Jasa ${alatNama.isNotEmpty ? alatNama : 'Alat Musik'}';
-    final instrumen = _arrayToString(produk?['instrumen']);
+        ? produk!['judul_karya'].toString()
+        : 'Jasa Main $alatNama';
+    final deskripsi = produk?['deskripsi']?.toString().trim() ?? '';
+    final durasi = produk?['durasi']?.toString().trim() ?? '';
     final foto = produk?['foto_url']?.toString().trim() ?? '';
     final harga = _toDouble(produk?['harga']);
-    final bisaDipesan = produk != null && harga > 0;
+    final unggulan = produk?['is_unggulan'] == true;
 
     return SizedBox(
-      width: 214,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: bisaDipesan ? () => _bukaBookingProduk(produk) : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 1.22,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: foto.isNotEmpty
-                    ? Image.network(
-                        foto,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            _simplePlaceholder(alatNama),
-                      )
-                    : _simplePlaceholder(alatNama),
-              ),
+      width: cardWidth ?? 208,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(9),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: produk == null ? null : () => _lihatDetailProduk(produk),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(9),
             ),
-            const SizedBox(height: 9),
-            Text(
-              judul,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: textDark,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (instrumen.isNotEmpty) ...[
-              const SizedBox(height: 3),
-              Text(
-                instrumen,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 10.5),
-              ),
-            ],
-            const SizedBox(height: 6),
-            Text(
-              harga > 0 ? _formatRupiah(harga) : 'Harga belum diatur',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: textDark,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (harga > 0)
-              Text(
-                'per acara',
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 9.5),
-              ),
-            const SizedBox(height: 6),
-            SizedBox(
-              height: 32,
-              width: double.infinity,
-              child: TextButton(
-                onPressed: bisaDipesan
-                    ? () => _bukaBookingProduk(produk)
-                    : null,
-                style: TextButton.styleFrom(
-                  foregroundColor: bisaDipesan ? orange : Colors.grey.shade400,
-                  padding: EdgeInsets.zero,
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(7),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 142,
+                  child: foto.isNotEmpty
+                      ? Image.network(
+                          foto,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              _placeholderProduk(alatNama),
+                        )
+                      : _placeholderProduk(alatNama),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                judul,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: textDark,
+                                ),
+                              ),
+                            ),
+                            if (unggulan) ...[
+                              const SizedBox(width: 5),
+                              _tag('PILIHAN', orange),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          alatNama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: orange,
+                          ),
+                        ),
+                        if (durasi.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Durasi $durasi',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
+                        if (deskripsi.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            deskripsi,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.2,
+                              height: 1.2,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Text(
+                          harga > 0
+                              ? _formatRupiah(harga)
+                              : 'Harga belum diatur',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: orange,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 32,
+                          child: OutlinedButton(
+                            onPressed: produk != null && harga > 0
+                                ? () => _bukaBookingProduk(produk)
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: orange,
+                              side: BorderSide(
+                                color: produk != null && harga > 0
+                                    ? orange
+                                    : Colors.grey.shade300,
+                              ),
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            child: Text(
+                              produk == null
+                                  ? 'Belum ada harga'
+                                  : harga > 0
+                                  ? 'Pesan $alatNama'
+                                  : 'Belum tersedia',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                child: Text(
-                  bisaDipesan ? 'Pesan sekarang' : 'Belum tersedia',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _simplePlaceholder(String instrumen) {
-    return Container(
-      color: const Color(0xFFEFEFEF),
-      alignment: Alignment.center,
-      child: Text(
-        instrumen.isNotEmpty ? instrumen : 'Alat Musik',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: Colors.grey.shade500,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+  Widget _produkCard(Map<String, dynamic> produk, {required String kontak}) {
+    final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
+        ? produk['judul_karya'].toString()
+        : 'Produk Musik';
+    final instrumen = _arrayToString(produk['instrumen']);
+    final deskripsi = produk['deskripsi']?.toString().trim() ?? '';
+    final durasi = produk['durasi']?.toString().trim() ?? '';
+    final foto = produk['foto_url']?.toString().trim() ?? '';
+    final harga = _toDouble(produk['harga']);
+    final unggulan = produk['is_unggulan'] == true;
+
+    return SizedBox(
+      width: 205,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _lihatDetailProduk(produk),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 145,
+                  child: foto.isNotEmpty
+                      ? Image.network(
+                          foto,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              _placeholderProduk(instrumen),
+                        )
+                      : _placeholderProduk(instrumen),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                judul,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark,
+                                ),
+                              ),
+                            ),
+                            if (unggulan)
+                              Container(
+                                margin: const EdgeInsets.only(left: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: orange.withValues(alpha: .10),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text(
+                                  'PILIHAN',
+                                  style: TextStyle(
+                                    color: orange,
+                                    fontSize: 7,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (instrumen.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            instrumen,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                        if (durasi.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            durasi,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
+                        if (deskripsi.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            deskripsi,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.2,
+                              height: 1.2,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Text(
+                          harga > 0
+                              ? _formatRupiah(harga)
+                              : 'Harga belum tersedia',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: orange,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 32,
+                          child: OutlinedButton(
+                            onPressed: harga > 0
+                                ? () => _bukaBookingProduk(produk)
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: orange,
+                              side: BorderSide(
+                                color: harga > 0
+                                    ? orange
+                                    : Colors.grey.shade300,
+                              ),
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            child: Text(
+                              harga > 0 ? 'Pesan' : 'Belum tersedia',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

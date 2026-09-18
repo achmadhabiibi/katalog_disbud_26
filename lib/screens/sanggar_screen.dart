@@ -189,7 +189,8 @@ class _SanggarScreenState extends State<SanggarScreen> {
   }
 
   Widget _gradeFilter() {
-    final grades = <String?>[null, 'A', 'B', 'C'];
+    final grades = <String?>[null, 'A', 'B'];
+
     return SizedBox(
       height: 48,
       child: ListView.separated(
@@ -197,15 +198,23 @@ class _SanggarScreenState extends State<SanggarScreen> {
         scrollDirection: Axis.horizontal,
         itemCount: grades.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
+
         itemBuilder: (context, index) {
           final grade = grades[index];
           final selected = selectedGrade == grade;
+
           return ChoiceChip(
             label: Text(grade == null ? 'Semua grade' : 'Grade $grade'),
+
             selected: selected,
+
             selectedColor: Colors.orange.shade100,
+
             onSelected: (_) {
-              setState(() => selectedGrade = grade);
+              setState(() {
+                selectedGrade = grade;
+              });
+
               loadSanggar(search: searchController.text.trim());
             },
           );

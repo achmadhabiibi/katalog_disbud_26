@@ -391,7 +391,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('user_id', _uid)
@@ -411,7 +411,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('id', groupId)

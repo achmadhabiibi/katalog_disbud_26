@@ -83,6 +83,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       text: existing?['deskripsi']?.toString() ?? '',
     );
 
+    final hargaController = TextEditingController(
+      text: existing?['harga']?.toString().replaceAll('.0', '') ?? '',
+    );
+
     Uint8List? newFotoBytes;
     String? currentFotoUrl = existing?['foto_url']?.toString();
 
@@ -166,6 +170,17 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                 ),
                 const SizedBox(height: 12),
                 TextField(
+                  controller: hargaController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Harga (Rp)',
+                    hintText: 'Contoh: 350000',
+                    prefixText: 'Rp ',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
                   controller: deskripsiController,
                   maxLines: 3,
                   decoration: const InputDecoration(
@@ -196,11 +211,25 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
 
     if (saved != true) return;
 
+    final harga =
+        double.tryParse(
+          hargaController.text.replaceAll('.', '').replaceAll(',', '').trim(),
+        ) ??
+        0;
+
     if (judulController.text.trim().isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Judul produk wajib diisi')));
+      return;
+    }
+
+    if (harga <= 0) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Harga produk harus lebih dari Rp 0')),
+      );
       return;
     }
 
@@ -237,6 +266,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
           'judul_karya': judulController.text.trim(),
           'instrumen': instrumenList,
           'deskripsi': deskripsiController.text.trim(),
+          'harga': harga,
           'foto_url': fotoUrl,
           'urutan': produkList.length + 1,
         });
@@ -247,6 +277,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
               'judul_karya': judulController.text.trim(),
               'instrumen': instrumenList,
               'deskripsi': deskripsiController.text.trim(),
+              'harga': harga,
               'foto_url': fotoUrl,
             })
             .eq('id', existing['id']);
@@ -335,6 +366,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                 final instrumen = item['instrumen'] is List
                     ? (item['instrumen'] as List).join(', ')
                     : '';
+                final hargaItem = item['harga'] is num
+                    ? (item['harga'] as num).toDouble()
+                    : double.tryParse(item['harga']?.toString() ?? '') ?? 0;
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 10),
@@ -365,7 +399,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                     subtitle: Text(
-                      instrumen.isEmpty ? 'Belum ada alat musik' : instrumen,
+                      '${instrumen.isEmpty ? 'Belum ada alat musik' : instrumen} • ${hargaItem > 0 ? 'Rp ${hargaItem.round()}' : 'Harga belum diatur'}',
                     ),
                     trailing: PopupMenuButton<String>(
                       onSelected: (value) {

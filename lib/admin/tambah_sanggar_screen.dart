@@ -43,10 +43,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
 
       _showMessage(
         'Sanggar berhasil ditambahkan. Tambahkan foto lewat menu '
-        'Upload Gambar.',
+        'Kelola Foto Sanggar.',
       );
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     } catch (e) {
       _showMessage('Gagal menyimpan: $e');
     } finally {
@@ -78,7 +78,6 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tambah Sanggar')),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -110,13 +109,14 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
               items: const [
                 DropdownMenuItem(value: 'A', child: Text('Grade A')),
                 DropdownMenuItem(value: 'B', child: Text('Grade B')),
-                DropdownMenuItem(value: 'C', child: Text('Grade C')),
               ],
-              onChanged: (value) {
-                setState(() {
-                  grade = value ?? 'A';
-                });
-              },
+              onChanged: loading
+                  ? null
+                  : (value) {
+                      setState(() {
+                        grade = value ?? 'A';
+                      });
+                    },
             ),
 
             const SizedBox(height: 16),
@@ -163,39 +163,6 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
               ),
             ),
 
-            const SizedBox(height: 16),
-
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.blue.shade100),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    color: Colors.blue.shade700,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Foto sanggar belum bisa diunggah di sini. Setelah '
-                      'sanggar disimpan, tambahkan fotonya lewat menu '
-                      '"Upload Gambar" di halaman admin.',
-                      style: TextStyle(
-                        color: Colors.blue.shade900,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             const SizedBox(height: 28),
 
             SizedBox(
@@ -204,7 +171,11 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
               child: ElevatedButton(
                 onPressed: loading ? null : simpan,
                 child: loading
-                    ? const CircularProgressIndicator()
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : const Text('Simpan Sanggar'),
               ),
             ),

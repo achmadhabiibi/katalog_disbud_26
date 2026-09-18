@@ -46,6 +46,7 @@ class KeranjangItem {
   final double harga;
   final String? namaPemesan;
   final String? nomorTelepon;
+  final String? kontakSanggar;
   final DateTime tanggalAcara;
   final String? waktuAcara;
   final String lokasiAcara;
@@ -69,6 +70,7 @@ class KeranjangItem {
     required this.harga,
     this.namaPemesan,
     this.nomorTelepon,
+    this.kontakSanggar,
     required this.tanggalAcara,
     this.waktuAcara,
     required this.lokasiAcara,
@@ -112,6 +114,10 @@ class KeranjangItem {
       harga: _toDouble(map['harga']),
       namaPemesan: map['nama_pemesan']?.toString(),
       nomorTelepon: map['nomor_telepon']?.toString(),
+      kontakSanggar:
+          map['sanggar']?['nomor_pic']?.toString() ??
+          map['pemusik']?['kontak_wa']?.toString() ??
+          map['komunitas']?['nomor_kontak_pic']?.toString(),
       tanggalAcara:
           DateTime.tryParse(map['tanggal_acara']?.toString() ?? '') ??
           DateTime.now(),

@@ -25,6 +25,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   Map<String, dynamic>? sanggar;
 
   List<Map<String, dynamic>> karya = [];
+  Map<String, List<Map<String, dynamic>>> karyaPhotos = {};
   List<Map<String, dynamic>> prestasi = [];
   List<Map<String, dynamic>> foto = [];
   List<Map<String, dynamic>> reviews = [];
@@ -82,6 +83,25 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         karyaData = List<Map<String, dynamic>>.from(result);
       } catch (e) {
         debugPrint('Data karya tidak tersedia: $e');
+      }
+
+      final karyaPhotosData = <String, List<Map<String, dynamic>>>{};
+      if (karyaData.isNotEmpty) {
+        try {
+          final karyaIds = karyaData.map((e) => e['id'].toString()).toList();
+          final photoRows = await supabase
+              .from('sanggar_karya_foto')
+              .select('id, sanggar_karya_id, foto_url, urutan')
+              .inFilter('sanggar_karya_id', karyaIds)
+              .order('urutan');
+
+          for (final row in List<Map<String, dynamic>>.from(photoRows)) {
+            final id = row['sanggar_karya_id'].toString();
+            karyaPhotosData.putIfAbsent(id, () => []).add(row);
+          }
+        } catch (e) {
+          debugPrint('Foto tarian tidak tersedia: $e');
+        }
       }
 
       // --------------------------------------------------------
@@ -172,6 +192,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         sanggar = Map<String, dynamic>.from(sanggarData);
 
         karya = karyaData;
+        karyaPhotos = karyaPhotosData;
         prestasi = prestasiData;
         foto = fotoData;
         reviews = reviewData;
@@ -448,6 +469,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 ),
               ),
 
+              const SizedBox(height: 18),
+
+              _buildProfilFoto(),
+
               const SizedBox(height: 10),
 
               _sectionTitle('Ulasan pembeli'),
@@ -537,25 +562,92 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       list.add({'url': url, 'caption': caption});
     }
 
-    addPhoto(sanggar!['foto_url']?.toString(), 'Foto Utama Sanggar');
+    // Foto grup adalah foto profil/representasi sanggar.
+    addPhoto(sanggar!['foto_grup_url']?.toString(), 'Foto Grup Tari');
 
+    // Galeri halaman utama HANYA mengambil foto dengan jenis_foto = beranda.
+    // Foto tarian tidak pernah masuk ke carousel ini karena setiap tarian
+    // memiliki galeri sendiri di section Tarian.
     for (final item in foto) {
       final jenis = item['jenis_foto']?.toString() ?? '';
-
-      // Foto tarian hanya muncul di section Tari Unggulan.
-      if (jenis == 'tari') continue;
+      if (jenis != 'beranda') continue;
 
       final url = item['foto_url']?.toString();
-      final keterangan = item['keterangan']?.toString();
-
-      final caption = (keterangan != null && keterangan.trim().isNotEmpty)
-          ? keterangan
-          : (jenis == 'beranda' ? 'Foto Utama Sanggar' : 'Galeri Sanggar');
-
-      addPhoto(url, caption);
+      addPhoto(url, 'Foto Halaman Utama');
     }
 
     return list;
+  }
+
+  Widget _buildProfilFoto() {
+    final logo = sanggar!['logo_url']?.toString() ?? '';
+    final ketua = sanggar!['foto_ketua_url']?.toString() ?? '';
+
+    if (logo.trim().isEmpty && ketua.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (logo.trim().isNotEmpty)
+            Expanded(
+              child: _profilePhotoTile(
+                title: 'Logo Sanggar',
+                url: logo,
+                aspectRatio: 1,
+              ),
+            ),
+          if (logo.trim().isNotEmpty && ketua.trim().isNotEmpty)
+            const SizedBox(width: 10),
+          if (ketua.trim().isNotEmpty)
+            Expanded(
+              child: _profilePhotoTile(
+                title: 'Ketua Sanggar',
+                url: ketua,
+                aspectRatio: 1,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _profilePhotoTile({
+    required String title,
+    required String url,
+    required double aspectRatio,
+  }) {
+    return GestureDetector(
+      onTap: () => _showFullImage(url, title),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AspectRatio(
+            aspectRatio: aspectRatio,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => Container(
+                  color: const Color(0xFFF0F0F0),
+                  alignment: Alignment.center,
+                  child: const Text('Foto tidak tersedia'),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildFotoUtama() {
@@ -1083,7 +1175,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               fallback: '',
             );
 
-            final fotoUrl = item['foto_url']?.toString();
+            final fotoList =
+                karyaPhotos[item['id'].toString()] ??
+                const <Map<String, dynamic>>[];
+            final fotoUrl = fotoList.isNotEmpty
+                ? fotoList.first['foto_url']?.toString()
+                : item['foto_url']?.toString();
             final harga = hargaSatuTarian;
 
             return Container(
@@ -1118,6 +1215,33 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                           )
                         : _karyaPlaceholder(),
                   ),
+
+                  if (fotoList.length > 1)
+                    SizedBox(
+                      height: 64,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: fotoList.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, fotoIndex) {
+                          final url =
+                              fotoList[fotoIndex]['foto_url']?.toString() ?? '';
+                          return GestureDetector(
+                            onTap: () => _showFullImage(url, nama.toString()),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: Image.network(
+                                url,
+                                width: 64,
+                                height: 54,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
 
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
@@ -1211,9 +1335,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         Row(
                           children: [
                             Expanded(
-                              child: OutlinedButton(
+                              child: OutlinedButton.icon(
                                 onPressed: () =>
                                     _bukaPaketTari(item, langsungPesan: false),
+                                label: const Text('+ Keranjang', maxLines: 1),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: const Color(0xFFE87519),
                                   side: const BorderSide(
@@ -1226,14 +1351,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                     borderRadius: BorderRadius.circular(11),
                                   ),
                                 ),
-                                child: const Text('+ Keranjang', maxLines: 1),
                               ),
                             ),
                             const SizedBox(width: 9),
                             Expanded(
-                              child: ElevatedButton(
+                              child: ElevatedButton.icon(
                                 onPressed: () =>
                                     _bukaPaketTari(item, langsungPesan: true),
+                                label: const Text(
+                                  'Pesan Sekarang',
+                                  maxLines: 1,
+                                ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: const Color(0xFFE87519),
                                   foregroundColor: Colors.white,
@@ -1244,10 +1372,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(11),
                                   ),
-                                ),
-                                child: const Text(
-                                  'Pesan Sekarang',
-                                  maxLines: 1,
                                 ),
                               ),
                             ),

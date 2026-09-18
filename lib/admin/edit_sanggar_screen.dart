@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'admin_upload_gambar_screen.dart';
-
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
 
@@ -13,7 +11,7 @@ class EditSanggarScreen extends StatefulWidget {
 }
 
 class _EditSanggarScreenState extends State<EditSanggarScreen> {
-  static const bucket = 'galeri_sanggar';
+  final supabase = Supabase.instance.client;
 
   late final TextEditingController namaController;
   late final TextEditingController taglineController;
@@ -21,11 +19,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   late final TextEditingController waController;
   late final TextEditingController deskripsiController;
 
-  late String grade;
-  String? fotoUrl;
-
+  String grade = 'A';
   bool loading = false;
-  bool deletingFoto = false;
 
   @override
   void initState() {
@@ -33,31 +28,45 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
     final data = widget.sanggar;
 
-    namaController = TextEditingController(text: data['nama_sanggar'] ?? '');
-
-    taglineController = TextEditingController(text: data['tagline'] ?? '');
-
-    alamatController = TextEditingController(
-      text: data['alamat_sanggar'] ?? '',
+    namaController = TextEditingController(
+      text: data['nama_sanggar']?.toString() ?? '',
     );
 
-    waController = TextEditingController(text: data['nomor_pic'] ?? '');
+    taglineController = TextEditingController(
+      text: data['tagline']?.toString() ?? '',
+    );
 
-    deskripsiController = TextEditingController(text: data['deskripsi'] ?? '');
+    alamatController = TextEditingController(
+      text: data['alamat_sanggar']?.toString() ?? '',
+    );
 
-    grade = data['grade'] ?? 'A';
-    fotoUrl = (data['foto_url'] as String?)?.trim().isNotEmpty == true
-        ? data['foto_url'] as String
-        : null;
+    waController = TextEditingController(
+      text: data['nomor_pic']?.toString() ?? '',
+    );
+
+    deskripsiController = TextEditingController(
+      text: data['deskripsi']?.toString() ?? '',
+    );
+
+    final gradeData = data['grade']?.toString().trim().toUpperCase();
+
+    // Hanya Grade A dan B.
+    // Jika data lama bukan A/B, otomatis diarahkan ke Grade A.
+    grade = gradeData == 'B' ? 'B' : 'A';
   }
 
   Future<void> updateSanggar() async {
+    if (namaController.text.trim().isEmpty) {
+      _showMessage('Nama sanggar wajib diisi');
+      return;
+    }
+
     setState(() {
       loading = true;
     });
 
     try {
-      await Supabase.instance.client
+      await supabase
           .from('sanggar')
           .update({
             'nama_sanggar': namaController.text.trim(),
@@ -71,15 +80,13 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Data sanggar berhasil diperbarui')),
-      );
+      _showMessage('Data sanggar berhasil diperbarui');
 
-      Navigator.pop(context);
+      Navigator.pop(context, true);
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memperbarui: $e')));
+      if (!mounted) return;
+
+      _showMessage('Gagal memperbarui sanggar: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -89,68 +96,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     }
   }
 
-  String? _storagePathFromUrl(String url) {
-    final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
-    final bucketIndex = segments.indexOf(bucket);
-    if (bucketIndex == -1 || bucketIndex + 1 >= segments.length) return null;
-    return segments.sublist(bucketIndex + 1).join('/');
-  }
-
-  Future<void> _hapusFoto() async {
-    final url = fotoUrl;
-    if (url == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus foto sanggar?'),
-        content: const Text(
-          'Foto utama sanggar ini akan dihapus dari penyimpanan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-
-    setState(() => deletingFoto = true);
-    try {
-      final storagePath = _storagePathFromUrl(url);
-      if (storagePath != null) {
-        await Supabase.instance.client.storage.from(bucket).remove([
-          storagePath,
-        ]);
-      }
-
-      await Supabase.instance.client
-          .from('sanggar')
-          .update({'foto_url': null})
-          .eq('id', widget.sanggar['id']);
-
-      if (!mounted) return;
-      setState(() {
-        fotoUrl = null;
-      });
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Foto berhasil dihapus')));
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus foto: $e')));
-    } finally {
-      if (mounted) setState(() => deletingFoto = false);
-    }
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -167,86 +116,17 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Sanggar')),
+
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
+
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+
           children: [
-            Text(
-              'Foto Sanggar',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: Colors.grey.shade800,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: fotoUrl != null
-                  ? Image.network(
-                      fotoUrl!,
-                      width: double.infinity,
-                      height: 160,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        width: double.infinity,
-                        height: 160,
-                        color: Colors.grey.shade200,
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
-                    )
-                  : Container(
-                      width: double.infinity,
-                      height: 160,
-                      color: Colors.grey.shade200,
-                      child: Icon(
-                        Icons.storefront_outlined,
-                        size: 40,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-            ),
-
-            const SizedBox(height: 10),
-
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AdminUploadGambarScreen(),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-                    label: Text(fotoUrl == null ? 'Upload Foto' : 'Ganti Foto'),
-                  ),
-                ),
-                if (fotoUrl != null) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: deletingFoto ? null : _hapusFoto,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.red),
-                      ),
-                      icon: deletingFoto
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.delete_outline, size: 18),
-                      label: const Text('Hapus Foto'),
-                    ),
-                  ),
-                ],
-              ],
+            const Text(
+              'Informasi Sanggar',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 20),
@@ -263,20 +143,25 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
             DropdownButtonFormField<String>(
               initialValue: grade,
+
               decoration: const InputDecoration(
                 labelText: 'Grade',
                 border: OutlineInputBorder(),
               ),
+
+              // HANYA A DAN B
               items: const [
                 DropdownMenuItem(value: 'A', child: Text('Grade A')),
                 DropdownMenuItem(value: 'B', child: Text('Grade B')),
-                DropdownMenuItem(value: 'C', child: Text('Grade C')),
               ],
-              onChanged: (value) {
-                setState(() {
-                  grade = value ?? 'A';
-                });
-              },
+
+              onChanged: loading
+                  ? null
+                  : (value) {
+                      setState(() {
+                        grade = value ?? 'A';
+                      });
+                    },
             ),
 
             const SizedBox(height: 16),
@@ -304,6 +189,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
             TextField(
               controller: waController,
+              keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'WhatsApp',
                 border: OutlineInputBorder(),
@@ -318,6 +204,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               decoration: const InputDecoration(
                 labelText: 'Deskripsi',
                 border: OutlineInputBorder(),
+                alignLabelWithHint: true,
               ),
             ),
 
@@ -326,10 +213,16 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             SizedBox(
               width: double.infinity,
               height: 52,
+
               child: ElevatedButton(
                 onPressed: loading ? null : updateSanggar,
+
                 child: loading
-                    ? const CircularProgressIndicator()
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : const Text('Simpan Perubahan'),
               ),
             ),

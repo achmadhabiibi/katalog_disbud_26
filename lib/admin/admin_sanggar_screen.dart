@@ -3,8 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'tambah_sanggar_screen.dart';
 import 'edit_sanggar_screen.dart';
-import 'kelola_karya_screen.dart';
 import 'kelola_prestasi_screen.dart';
+import 'admin_upload_gambar_sanggar_screen.dart';
 
 class AdminSanggarScreen extends StatefulWidget {
   const AdminSanggarScreen({super.key});
@@ -14,71 +14,164 @@ class AdminSanggarScreen extends StatefulWidget {
 }
 
 class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
+  static const orange = Color(0xFFFF6F00);
+  static const background = Color(0xFFF7F7F7);
+
+  final supabase = Supabase.instance.client;
+  final TextEditingController _searchController = TextEditingController();
+
   List<Map<String, dynamic>> sanggar = [];
+
   bool loading = true;
+  String _search = '';
 
   @override
   void initState() {
     super.initState();
+
+    _searchController.addListener(() {
+      if (!mounted) return;
+
+      setState(() {
+        _search = _searchController.text.trim().toLowerCase();
+      });
+    });
+
     loadSanggar();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> loadSanggar() async {
-    setState(() {
-      loading = true;
-    });
+    if (mounted) {
+      setState(() {
+        loading = true;
+      });
+    }
 
     try {
-      final data = await Supabase.instance.client
-          .from('sanggar')
-          .select()
-          .order('nama_sanggar');
+      final data = await supabase.from('sanggar').select().inFilter('grade', [
+        'A',
+        'B',
+      ]);
+
+      final rows = List<Map<String, dynamic>>.from(data);
+
+      _sortSanggar(rows);
+
+      if (!mounted) return;
 
       setState(() {
-        sanggar = List<Map<String, dynamic>>.from(data);
+        sanggar = rows;
+        loading = false;
       });
     } catch (e) {
-      _showMessage('Gagal mengambil data: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+      });
+
+      _message('Gagal mengambil data sanggar: $e', error: true);
+    }
+  }
+
+  void _sortSanggar(List<Map<String, dynamic>> rows) {
+    rows.sort((a, b) {
+      final gradeA = _gradeOrder(a['grade']);
+      final gradeB = _gradeOrder(b['grade']);
+
+      if (gradeA != gradeB) {
+        return gradeA.compareTo(gradeB);
       }
+
+      final namaA = (a['nama_sanggar']?.toString() ?? '').trim().toLowerCase();
+
+      final namaB = (b['nama_sanggar']?.toString() ?? '').trim().toLowerCase();
+
+      return namaA.compareTo(namaB);
+    });
+  }
+
+  int _gradeOrder(dynamic value) {
+    final grade = value?.toString().trim().toUpperCase() ?? '';
+
+    if (grade == 'A') {
+      return 0;
+    }
+
+    return 1;
+  }
+
+  List<Map<String, dynamic>> get _filteredSanggar {
+    if (_search.isEmpty) {
+      return sanggar;
+    }
+
+    return sanggar.where((item) {
+      final nama = item['nama_sanggar']?.toString().toLowerCase() ?? '';
+
+      final grade = item['grade']?.toString().toLowerCase() ?? '';
+
+      final alamat = item['alamat_sanggar']?.toString().toLowerCase() ?? '';
+
+      return nama.contains(_search) ||
+          grade.contains(_search) ||
+          alamat.contains(_search);
+    }).toList();
+  }
+
+  Future<void> _openFoto(Map<String, dynamic> item) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminUploadGambarSanggarScreen(
+          sanggarId: item['id'].toString(),
+          namaSanggar: item['nama_sanggar']?.toString() ?? 'Sanggar',
+        ),
+      ),
+    );
+
+    if (mounted) {
+      await loadSanggar();
     }
   }
 
   Future<void> deleteSanggar(String id) async {
     try {
-      await Supabase.instance.client.from('sanggar').delete().eq('id', id);
+      await supabase.from('sanggar').delete().eq('id', id);
 
       await loadSanggar();
 
-      _showMessage('Sanggar berhasil dihapus');
+      if (mounted) {
+        _message('Sanggar berhasil dihapus');
+      }
     } catch (e) {
-      _showMessage('Gagal menghapus sanggar: $e');
+      _message('Gagal menghapus sanggar: $e', error: true);
     }
   }
 
-  void confirmDelete(Map<String, dynamic> item) {
-    showDialog(
+  Future<void> confirmDelete(Map<String, dynamic> item) async {
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Hapus Sanggar?'),
-          content: Text(
-            'Apakah kamu yakin ingin menghapus '
-            '${item['nama_sanggar']}?',
-          ),
+          content: Text('Data ${item['nama_sanggar'] ?? ''} akan dihapus.'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
               child: const Text('Batal'),
             ),
             TextButton(
               onPressed: () {
-                Navigator.pop(context);
-                deleteSanggar(item['id']);
+                Navigator.pop(dialogContext, true);
               },
               child: const Text('Hapus', style: TextStyle(color: Colors.red)),
             ),
@@ -86,18 +179,40 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
         );
       },
     );
+
+    if (ok == true) {
+      await deleteSanggar(item['id'].toString());
+    }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+  void _message(String text, {bool error = false}) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? Colors.red.shade700 : null,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final filtered = _filteredSanggar;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Kelola Sanggar')),
+      backgroundColor: background,
+
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+
+        title: const Text(
+          'Kelola Sanggar',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
 
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
@@ -106,105 +221,254 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
             MaterialPageRoute(builder: (_) => const TambahSanggarScreen()),
           );
 
-          loadSanggar();
+          if (mounted) {
+            await loadSanggar();
+          }
         },
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
+        backgroundColor: orange,
+        label: const Text(
+          'Tambah Sanggar',
+          style: TextStyle(color: Colors.white),
+        ),
       ),
 
       body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : sanggar.isEmpty
-          ? const Center(child: Text('Belum ada data sanggar'))
-          : RefreshIndicator(
-              onRefresh: loadSanggar,
-              child: ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: sanggar.length,
-                itemBuilder: (context, index) {
-                  final item = sanggar[index];
+          ? const Center(child: CircularProgressIndicator(color: orange))
+          : Column(
+              children: [
+                Container(
+                  color: Colors.white,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
 
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundImage:
-                            item['foto_url'] != null &&
-                                item['foto_url'].toString().isNotEmpty
-                            ? NetworkImage(item['foto_url'].toString())
-                            : null,
-                        child: item['foto_url'] == null
-                            ? const SizedBox.shrink()
-                            : null,
+                    decoration: InputDecoration(
+                      hintText: 'Cari nama sanggar, grade, atau alamat',
+
+                      filled: true,
+                      fillColor: const Color(0xFFF5F5F5),
+
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
                       ),
 
-                      title: Text(
-                        item['nama_sanggar'] ?? '',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      border: const OutlineInputBorder(
+                        borderRadius: BorderRadius.zero,
+                        borderSide: BorderSide.none,
                       ),
 
-                      subtitle: Text('Grade ${item['grade'] ?? '-'}'),
+                      enabledBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.zero,
+                        borderSide: BorderSide.none,
+                      ),
 
-                      trailing: PopupMenuButton<String>(
-                        onSelected: (value) async {
-                          if (value == 'edit') {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    EditSanggarScreen(sanggar: item),
-                              ),
-                            );
+                      focusedBorder: const OutlineInputBorder(
+                        borderRadius: BorderRadius.zero,
+                        borderSide: BorderSide(color: orange),
+                      ),
 
-                            loadSanggar();
-                          }
+                      suffixIcon: _search.isEmpty
+                          ? null
+                          : TextButton(
+                              onPressed: _searchController.clear,
+                              child: const Text('Hapus'),
+                            ),
+                    ),
+                  ),
+                ),
 
-                          if (value == 'karya') {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => KelolaKaryaScreen(
-                                  sanggarId: item['id'].toString(),
-                                  namaSanggar: item['nama_sanggar'] ?? '-',
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: loadSanggar,
+
+                    child: filtered.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+
+                            padding: const EdgeInsets.all(24),
+
+                            children: [
+                              Center(
+                                child: Text(
+                                  sanggar.isEmpty
+                                      ? 'Belum ada data sanggar'
+                                      : 'Sanggar tidak ditemukan',
+
+                                  style: TextStyle(color: Colors.grey.shade600),
                                 ),
                               ),
-                            );
-                          }
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
 
-                          if (value == 'prestasi') {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => KelolaPrestasiScreen(
-                                  sanggarId: item['id'].toString(),
-                                  namaSanggar: item['nama_sanggar'] ?? '-',
-                                ),
+                            itemCount: filtered.length,
+
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 8),
+
+                            itemBuilder: (context, index) {
+                              final item = filtered[index];
+
+                              return _buildSanggarItem(item);
+                            },
+                          ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildSanggarItem(Map<String, dynamic> item) {
+    final grup = item['foto_grup_url']?.toString() ?? '';
+
+    final fallback = item['foto_url']?.toString() ?? '';
+
+    final foto = grup.trim().isNotEmpty ? grup : fallback;
+
+    return Container(
+      color: Colors.white,
+
+      padding: const EdgeInsets.all(12),
+
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+
+        children: [
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  color: const Color(0xFFF0F0F0),
+
+                  child: foto.trim().isNotEmpty
+                      ? Image.network(
+                          foto,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) {
+                            return const Center(
+                              child: Text(
+                                'Foto',
+                                style: TextStyle(fontSize: 10),
                               ),
                             );
-                          }
+                          },
+                        )
+                      : const Center(
+                          child: Text('Foto', style: TextStyle(fontSize: 10)),
+                        ),
+                ),
+              ),
 
-                          if (value == 'delete') {
-                            confirmDelete(item);
-                          }
-                        },
-                        itemBuilder: (context) => const [
-                          PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          PopupMenuItem(
-                            value: 'karya',
-                            child: Text('Kelola Tarian'),
-                          ),
-                          PopupMenuItem(
-                            value: 'prestasi',
-                            child: Text('Kelola Prestasi'),
-                          ),
-                          PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                        ],
+              const SizedBox(width: 12),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+
+                  children: [
+                    Text(
+                      item['nama_sanggar']?.toString() ?? '-',
+
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  );
-                },
+
+                    const SizedBox(height: 3),
+
+                    Text(
+                      'Grade ${item['grade'] ?? '-'}',
+
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+
+              PopupMenuButton<String>(
+                onSelected: (value) async {
+                  if (value == 'edit') {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EditSanggarScreen(sanggar: item),
+                      ),
+                    );
+
+                    if (mounted) {
+                      await loadSanggar();
+                    }
+                  }
+
+                  if (value == 'prestasi') {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => KelolaPrestasiScreen(
+                          sanggarId: item['id'].toString(),
+
+                          namaSanggar: item['nama_sanggar']?.toString() ?? '-',
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (value == 'hapus') {
+                    await confirmDelete(item);
+                  }
+                },
+
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'edit', child: Text('Edit Data')),
+
+                  PopupMenuItem(
+                    value: 'prestasi',
+                    child: Text('Kelola Prestasi'),
+                  ),
+
+                  PopupMenuItem(value: 'hapus', child: Text('Hapus')),
+                ],
+              ),
+            ],
+          ),
+
+          const Divider(height: 24),
+
+          SizedBox(
+            width: double.infinity,
+            height: 44,
+
+            child: OutlinedButton(
+              onPressed: () => _openFoto(item),
+
+              style: OutlinedButton.styleFrom(
+                foregroundColor: orange,
+
+                side: const BorderSide(color: orange),
+
+                shape: const RoundedRectangleBorder(),
+              ),
+
+              child: const Text('Kelola Foto Sanggar'),
             ),
+          ),
+        ],
+      ),
     );
   }
 }
