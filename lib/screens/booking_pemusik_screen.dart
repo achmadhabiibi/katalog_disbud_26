@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/keranjang_service.dart';
+import 'location_picker_screen.dart';
 import 'keranjang_screen.dart';
 
 class BookingPemusikScreen extends StatefulWidget {
@@ -62,6 +64,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   TimeOfDay? waktuAcara;
 
   bool submitting = false;
+  double? lokasiLatitude;
+  double? lokasiLongitude;
 
   @override
   void initState() {
@@ -70,6 +74,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     // ==========================================================
     // PRODUK OTOMATIS MASUK CATATAN
     // ==========================================================
+
+    _loadProfileDefaults();
 
     if (widget.produkNama != null && widget.produkNama!.trim().isNotEmpty) {
       final instrumen =
@@ -83,6 +89,70 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
           '${widget.produkNama}'
           '$instrumen';
     }
+  }
+
+  Future<void> _loadProfileDefaults() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final metadata = user?.userMetadata;
+
+      final nama =
+          metadata?['nama']?.toString() ??
+          metadata?['full_name']?.toString() ??
+          metadata?['name']?.toString() ??
+          '';
+      final nomor =
+          metadata?['nomor_telepon']?.toString() ??
+          metadata?['phone']?.toString() ??
+          user?.phone ??
+          '';
+
+      final lokasi = metadata?['lokasi_default'];
+      String alamat = '';
+      double? lat;
+      double? lng;
+      if (lokasi is Map) {
+        alamat = lokasi['alamat']?.toString() ?? '';
+        lat = double.tryParse(lokasi['latitude']?.toString() ?? '');
+        lng = double.tryParse(lokasi['longitude']?.toString() ?? '');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (namaController.text.trim().isEmpty)
+          namaController.text = nama.trim();
+        if (nomorController.text.trim().isEmpty)
+          nomorController.text = nomor.trim();
+        if (lokasiController.text.trim().isEmpty)
+          lokasiController.text = alamat.trim();
+        lokasiLatitude = lat;
+        lokasiLongitude = lng;
+      });
+    } catch (e) {
+      debugPrint('LOAD PROFILE BOOKING PEMUSIK ERROR: $e');
+    }
+  }
+
+  Future<void> _pickLocation() async {
+    final result = await Navigator.push<PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LocationPickerScreen(
+          initialAddress: lokasiController.text.trim().isEmpty
+              ? null
+              : lokasiController.text.trim(),
+          initialLatitude: lokasiLatitude,
+          initialLongitude: lokasiLongitude,
+        ),
+      ),
+    );
+
+    if (!mounted || result == null) return;
+    setState(() {
+      lokasiController.text = result.address;
+      lokasiLatitude = result.latitude;
+      lokasiLongitude = result.longitude;
+    });
   }
 
   @override
@@ -403,9 +473,41 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             ),
 
             // ==================================================
-            // LOKASI
+            // LOKASI ACARA - PETA
             // ==================================================
-            _field(lokasiController, 'Lokasi acara'),
+            InkWell(
+              onTap: _pickLocation,
+              borderRadius: BorderRadius.circular(14),
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: 'Lokasi acara',
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                  suffixText: 'Pilih di peta',
+                ),
+                child: Text(
+                  lokasiController.text.trim().isEmpty
+                      ? 'Pilih lokasi acara di peta'
+                      : lokasiController.text.trim(),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: lokasiController.text.trim().isEmpty
+                        ? Colors.grey.shade600
+                        : Colors.black87,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // ==================================================
             // TANGGAL + JAM
@@ -466,9 +568,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // ==================================================
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              child: ElevatedButton.icon(
                 onPressed: submitting ? null : _submit,
-                child: submitting
+                icon: submitting
                     ? const SizedBox(
                         width: 18,
                         height: 18,
@@ -477,11 +579,18 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : Text(
+                    : Icon(
                         widget.langsungKeKeranjang
-                            ? 'Pesan Sekarang'
-                            : 'Tambahkan ke Keranjang',
+                            ? Icons.shopping_bag_outlined
+                            : Icons.shopping_cart_outlined,
                       ),
+                label: Text(
+                  submitting
+                      ? 'Menyimpan...'
+                      : widget.langsungKeKeranjang
+                      ? 'Pesan Sekarang'
+                      : 'Tambahkan ke Keranjang',
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFF7A00),
                   foregroundColor: Colors.white,
@@ -550,9 +659,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
 
   Widget _dateButton() {
-    return OutlinedButton(
+    return OutlinedButton.icon(
       onPressed: _pickDate,
-      child: Text(
+      icon: const Icon(Icons.calendar_month_outlined),
+      label: Text(
         tanggalAcara == null
             ? 'Tanggal acara'
             : DateFormat('d MMM y', 'id_ID').format(tanggalAcara!),
@@ -572,9 +682,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
 
   Widget _timeButton() {
-    return OutlinedButton(
+    return OutlinedButton.icon(
       onPressed: _pickTime,
-      child: Text(
+      icon: const Icon(Icons.schedule_outlined),
+      label: Text(
         waktuAcara == null ? 'Jam acara' : waktuAcara!.format(context),
         overflow: TextOverflow.ellipsis,
       ),
