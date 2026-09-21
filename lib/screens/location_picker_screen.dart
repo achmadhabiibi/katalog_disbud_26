@@ -33,32 +33,43 @@ class LocationPickerScreen extends StatefulWidget {
 }
 
 class _LocationPickerScreenState extends State<LocationPickerScreen> {
-  static const _orange = Color(0xFFFF7A00);
-  static const _background = Color(0xFFFFFAF4);
+  static const Color _orange = Color(0xFFFF7A00);
+  static const Color _background = Color(0xFFFFFAF4);
+
+  // Titik awal Jakarta apabila belum ada lokasi dari profil.
+  static const LatLng _defaultCenter = LatLng(-6.200000, 106.816666);
 
   final MapController _mapController = MapController();
+
+  // PENTING:
+  // geocoding versi 5 menggunakan object Geocoding.
   final Geocoding _geocoding = Geocoding(locale: const Locale('id', 'ID'));
+
   final TextEditingController _searchController = TextEditingController();
+
   final TextEditingController _addressController = TextEditingController();
 
-  LatLng _position = const LatLng(-6.200000, 106.816666);
+  LatLng _position = _defaultCenter;
+
   bool _loading = false;
   bool _searching = false;
+  bool _mapReady = false;
 
   @override
   void initState() {
     super.initState();
 
-    if (widget.initialLatitude != null && widget.initialLongitude != null) {
-      _position = LatLng(widget.initialLatitude!, widget.initialLongitude!);
+    final lat = widget.initialLatitude;
+    final lng = widget.initialLongitude;
+
+    if (lat != null && lng != null && lat.isFinite && lng.isFinite) {
+      _position = LatLng(lat, lng);
     }
 
-    _searchController.text = widget.initialAddress ?? '';
-    _addressController.text = widget.initialAddress ?? '';
+    final initialAddress = widget.initialAddress?.trim() ?? '';
 
-    if (widget.initialLatitude == null || widget.initialLongitude == null) {
-      _useCurrentLocation(showMessage: false);
-    }
+    _searchController.text = initialAddress;
+    _addressController.text = initialAddress;
   }
 
   @override
@@ -68,80 +79,79 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     super.dispose();
   }
 
-  Future<bool> _ensurePermission() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      if (mounted) {
+  // ============================================================
+  // IZIN LOKASI
+  // ============================================================
+
+  Future<bool> _requestLocationPermission() async {
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+
+      if (!serviceEnabled) {
+        if (!mounted) return false;
+
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Layanan lokasi/GPS sedang mati.')),
+          const SnackBar(
+            content: Text('GPS/lokasi perangkat sedang tidak aktif.'),
+          ),
         );
+
+        return false;
       }
-      return false;
-    }
 
-    var permission = await Geolocator.checkPermission();
+      var permission = await Geolocator.checkPermission();
 
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
 
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      if (mounted) {
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        if (!mounted) return false;
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'Izin lokasi ditolak. Kamu tetap bisa memilih titik di peta.',
+              'Izin lokasi ditolak. Kamu tetap bisa memilih titik langsung di peta.',
             ),
           ),
         );
+
+        return false;
       }
-      return false;
-    }
 
-    return true;
-  }
+      return true;
+    } catch (e) {
+      if (!mounted) return false;
 
-  Future<void> _useCurrentLocation({bool showMessage = true}) async {
-    if (_loading) return;
-
-    setState(() => _loading = true);
-
-    try {
-      final allowed = await _ensurePermission();
-      if (!allowed) return;
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tidak dapat mengakses lokasi: $e')),
       );
 
-      final point = LatLng(position.latitude, position.longitude);
-
-      if (!mounted) return;
-
-      setState(() {
-        _position = point;
-      });
-
-      _mapController.move(point, 17);
-      await _reverseGeocode(point);
-
-      if (showMessage && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Lokasi saat ini berhasil digunakan.')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal mengambil lokasi: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return false;
     }
   }
+
+  // ============================================================
+  // SET POSISI
+  // ============================================================
+
+  void _setPosition(LatLng point) {
+    if (!mounted) return;
+
+    if (!point.latitude.isFinite || !point.longitude.isFinite) {
+      return;
+    }
+
+    setState(() {
+      _position = point;
+    });
+  }
+
+  // ============================================================
+  // REVERSE GEOCODING
+  // KOORDINAT -> ALAMAT
+  // ============================================================
 
   Future<void> _reverseGeocode(LatLng point) async {
     try {
@@ -150,71 +160,177 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         point.longitude,
       );
 
-      if (!mounted || places.isEmpty) return;
+      if (!mounted || places.isEmpty) {
+        return;
+      }
 
-      final p = places.first;
-      final parts = <String>[
-        if ((p.name ?? '').trim().isNotEmpty) p.name!.trim(),
-        if ((p.street ?? '').trim().isNotEmpty) p.street!.trim(),
-        if ((p.subLocality ?? '').trim().isNotEmpty) p.subLocality!.trim(),
-        if ((p.locality ?? '').trim().isNotEmpty) p.locality!.trim(),
-        if ((p.subAdministrativeArea ?? '').trim().isNotEmpty)
-          p.subAdministrativeArea!.trim(),
-        if ((p.administrativeArea ?? '').trim().isNotEmpty)
-          p.administrativeArea!.trim(),
-      ];
+      final place = places.first;
+
+      final parts = <String>[];
+
+      void addPart(String? value) {
+        final text = value?.trim() ?? '';
+
+        if (text.isNotEmpty && !parts.contains(text)) {
+          parts.add(text);
+        }
+      }
+
+      addPart(place.name);
+      addPart(place.street);
+      addPart(place.subLocality);
+      addPart(place.locality);
+      addPart(place.subAdministrativeArea);
+      addPart(place.administrativeArea);
+      addPart(place.postalCode);
+      addPart(place.country);
 
       if (parts.isNotEmpty) {
-        _addressController.text = parts.toSet().join(', ');
+        _addressController.text = parts.join(', ');
       }
-    } catch (_) {
-      // Reverse geocoding boleh gagal; pengguna masih dapat mengisi alamat manual.
+    } catch (e) {
+      debugPrint('REVERSE GEOCODING ERROR: $e');
+
+      // Tidak menggagalkan pemilihan lokasi.
+      // User masih bisa menulis alamat manual.
     }
   }
 
-  Future<void> _searchAddress() async {
-    final query = _searchController.text.trim();
-    if (query.isEmpty || _searching) return;
+  // ============================================================
+  // GUNAKAN LOKASI PERANGKAT
+  // ============================================================
 
-    setState(() => _searching = true);
+  Future<void> _useCurrentLocation() async {
+    if (_loading) return;
+
+    setState(() {
+      _loading = true;
+    });
 
     try {
-      final locations = await _geocoding.locationFromAddress(query);
+      final allowed = await _requestLocationPermission();
 
-      if (locations.isEmpty) {
-        throw Exception('Lokasi tidak ditemukan.');
+      if (!allowed) {
+        return;
       }
 
-      final location = locations.first;
-      final point = LatLng(location.latitude, location.longitude);
+      final current = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
 
       if (!mounted) return;
 
-      setState(() {
-        _position = point;
-        _addressController.text = query;
-      });
+      final point = LatLng(current.latitude, current.longitude);
 
-      _mapController.move(point, 17);
+      _setPosition(point);
+
+      if (_mapReady) {
+        _mapController.move(point, 17);
+      }
+
       await _reverseGeocode(point);
 
-      // Kalau reverse geocoding menghasilkan alamat yang lebih lengkap,
-      // pengguna tetap dapat mengeditnya.
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lokasi perangkat berhasil digunakan.')),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Lokasi tidak ditemukan: $e')));
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengambil lokasi perangkat: $e')),
+      );
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
     }
   }
 
-  Future<void> _onMapTap(TapPosition _, LatLng point) async {
-    setState(() => _position = point);
+  // ============================================================
+  // CARI ALAMAT
+  // ALAMAT -> KOORDINAT
+  // ============================================================
+
+  Future<void> _searchAddress() async {
+    final query = _searchController.text.trim();
+
+    if (query.isEmpty || _searching) {
+      return;
+    }
+
+    setState(() {
+      _searching = true;
+    });
+
+    try {
+      // PENTING:
+      // geocoding 5.0 menggunakan object _geocoding.
+      final locations = await _geocoding.locationFromAddress(query);
+
+      if (locations.isEmpty) {
+        throw Exception('Alamat tidak ditemukan.');
+      }
+
+      final location = locations.first;
+
+      final lat = location.latitude;
+      final lng = location.longitude;
+
+      if (!lat.isFinite || !lng.isFinite) {
+        throw Exception('Koordinat lokasi tidak valid.');
+      }
+
+      final point = LatLng(lat, lng);
+
+      if (!mounted) return;
+
+      _setPosition(point);
+
+      _addressController.text = query;
+
+      if (_mapReady) {
+        _mapController.move(point, 17);
+      }
+
+      await _reverseGeocode(point);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Lokasi tidak ditemukan: $e')));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _searching = false;
+        });
+      }
+    }
+  }
+
+  // ============================================================
+  // TAP PETA
+  // ============================================================
+
+  Future<void> _onMapTap(TapPosition tapPosition, LatLng point) async {
+    if (!point.latitude.isFinite || !point.longitude.isFinite) {
+      return;
+    }
+
+    _setPosition(point);
+
     await _reverseGeocode(point);
   }
+
+  // ============================================================
+  // SIMPAN LOKASI
+  // ============================================================
 
   void _save() {
     final address = _addressController.text.trim();
@@ -222,14 +338,24 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     if (address.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Isi nama gedung/alamat lokasi terlebih dahulu.'),
+          content: Text(
+            'Pilih titik di peta atau isi alamat lokasi terlebih dahulu.',
+          ),
         ),
       );
+
       return;
     }
 
-    Navigator.pop(
-      context,
+    if (!_position.latitude.isFinite || !_position.longitude.isFinite) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Koordinat lokasi belum valid.')),
+      );
+
+      return;
+    }
+
+    Navigator.of(context).pop(
       PickedLocation(
         address: address,
         latitude: _position.latitude,
@@ -238,77 +364,148 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     );
   }
 
+  // ============================================================
+  // UI
+  // ============================================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _background,
+
       appBar: AppBar(
         backgroundColor: _background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+
         title: const Text(
           'Pilih Lokasi',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
+
       body: Column(
         children: [
+          // ======================================================
+          // SEARCH
+          // ======================================================
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _searchController,
+
                     textInputAction: TextInputAction.search,
+
                     onSubmitted: (_) => _searchAddress(),
+
                     decoration: InputDecoration(
                       hintText: 'Cari gedung, jalan, atau tempat...',
-                      prefixIcon: const Icon(Icons.search_rounded),
+
                       filled: true,
+
                       fillColor: Colors.white,
+
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(12),
+
+                        borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
+                      ),
+
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+
+                        borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
+                      ),
+
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
                       ),
                     ),
                   ),
                 ),
+
                 const SizedBox(width: 8),
-                IconButton.filled(
-                  onPressed: _searching ? null : _searchAddress,
-                  icon: _searching
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.search),
+
+                SizedBox(
+                  height: 48,
+
+                  child: OutlinedButton(
+                    onPressed: _searching ? null : _searchAddress,
+
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _orange,
+
+                      side: const BorderSide(color: _orange),
+
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+
+                    child: _searching
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Cari'),
+                  ),
                 ),
               ],
             ),
           ),
+
+          // ======================================================
+          // MAP
+          // ======================================================
           Expanded(
             child: FlutterMap(
               mapController: _mapController,
+
               options: MapOptions(
                 initialCenter: _position,
+
                 initialZoom: 15,
+
+                minZoom: 3,
+
+                maxZoom: 19,
+
+                onMapReady: () {
+                  _mapReady = true;
+
+                  // Pastikan posisi awal benar-benar
+                  // dipasang setelah map siap.
+                  _mapController.move(_position, 15);
+                },
+
                 onTap: _onMapTap,
               ),
+
               children: [
                 TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+
                   userAgentPackageName: 'com.disbud.katalog_disbud',
                 ),
+
                 MarkerLayer(
                   markers: [
                     Marker(
                       point: _position,
-                      width: 48,
-                      height: 48,
+
+                      width: 46,
+
+                      height: 46,
+
                       child: const Icon(
                         Icons.location_on,
-                        size: 46,
+                        size: 44,
                         color: _orange,
                       ),
                     ),
@@ -317,58 +514,95 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               ],
             ),
           ),
+
+          // ======================================================
+          // ALAMAT + BUTTON
+          // ======================================================
           Container(
+            width: double.infinity,
+
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+
+              border: Border(top: BorderSide(color: Color(0xFFE7E0D8))),
             ),
+
             child: SafeArea(
               top: false,
+
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+
                 children: [
                   const Text(
-                    'Nama gedung / alamat acara',
+                    'Alamat lokasi acara',
+
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
+
                   const SizedBox(height: 8),
+
                   TextField(
                     controller: _addressController,
+
                     maxLines: 2,
+
                     decoration: InputDecoration(
-                      hintText:
-                          'Contoh: Gedung Kesenian Jakarta, Jl. Gedung Kesenian No. 1',
+                      hintText: 'Alamat akan muncul setelah memilih titik.',
+
                       filled: true,
+
                       fillColor: _background,
+
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(12),
+
+                        borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 10),
+
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton.icon(
+                        child: OutlinedButton(
                           onPressed: _loading ? null : _useCurrentLocation,
-                          icon: const Icon(Icons.my_location_rounded),
-                          label: Text(
+
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _orange,
+
+                            side: const BorderSide(color: _orange),
+
+                            minimumSize: const Size(0, 48),
+                          ),
+
+                          child: Text(
                             _loading ? 'Mengambil...' : 'Lokasi Saya',
                           ),
                         ),
                       ),
+
                       const SizedBox(width: 10),
+
                       Expanded(
-                        child: FilledButton.icon(
+                        child: ElevatedButton(
                           onPressed: _save,
-                          style: FilledButton.styleFrom(
+
+                          style: ElevatedButton.styleFrom(
                             backgroundColor: _orange,
+
                             foregroundColor: Colors.white,
+
+                            minimumSize: const Size(0, 48),
+
+                            elevation: 0,
                           ),
-                          icon: const Icon(Icons.check_rounded),
-                          label: const Text('Simpan Lokasi'),
+
+                          child: const Text('Simpan Lokasi'),
                         ),
                       ),
                     ],

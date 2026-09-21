@@ -3,8 +3,8 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/keranjang_service.dart';
-import 'location_picker_screen.dart';
 import 'keranjang_screen.dart';
+import 'location_picker_screen.dart';
 
 class BookingPemusikScreen extends StatefulWidget {
   final String providerId;
@@ -51,6 +51,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
   final service = KeranjangService();
 
+  final supabase = Supabase.instance.client;
+
   final namaController = TextEditingController();
 
   final nomorController = TextEditingController();
@@ -64,6 +66,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   TimeOfDay? waktuAcara;
 
   bool submitting = false;
+
   double? lokasiLatitude;
   double? lokasiLongitude;
 
@@ -75,7 +78,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     // PRODUK OTOMATIS MASUK CATATAN
     // ==========================================================
 
-    _loadProfileDefaults();
+    _loadProfileData();
 
     if (widget.produkNama != null && widget.produkNama!.trim().isNotEmpty) {
       final instrumen =
@@ -91,49 +94,48 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     }
   }
 
-  Future<void> _loadProfileDefaults() async {
-    try {
-      final user = Supabase.instance.client.auth.currentUser;
-      final metadata = user?.userMetadata;
+  void _loadProfileData() {
+    final user = supabase.auth.currentUser;
+    final metadata = user?.userMetadata;
 
-      final nama =
-          metadata?['nama']?.toString() ??
-          metadata?['full_name']?.toString() ??
-          metadata?['name']?.toString() ??
-          '';
-      final nomor =
-          metadata?['nomor_telepon']?.toString() ??
-          metadata?['phone']?.toString() ??
-          user?.phone ??
-          '';
+    final nama =
+        (metadata?['nama'] ?? metadata?['name'] ?? metadata?['full_name'])
+            ?.toString()
+            .trim();
 
-      final lokasi = metadata?['lokasi_default'];
-      String alamat = '';
-      double? lat;
-      double? lng;
-      if (lokasi is Map) {
-        alamat = lokasi['alamat']?.toString() ?? '';
-        lat = double.tryParse(lokasi['latitude']?.toString() ?? '');
-        lng = double.tryParse(lokasi['longitude']?.toString() ?? '');
+    if (nama != null && nama.isNotEmpty) {
+      namaController.text = nama;
+    }
+
+    final nomor =
+        (metadata?['nomor_whatsapp'] ??
+                metadata?['nomor_telepon'] ??
+                metadata?['phone'] ??
+                user?.phone ??
+                '')
+            .toString()
+            .trim();
+
+    if (nomor.isNotEmpty) {
+      nomorController.text = nomor;
+    }
+
+    final lokasi = metadata?['lokasi_default'];
+    if (lokasi is Map) {
+      lokasiController.text = (lokasi['alamat'] ?? '').toString().trim();
+      lokasiLatitude = double.tryParse((lokasi['latitude'] ?? '').toString());
+      lokasiLongitude = double.tryParse((lokasi['longitude'] ?? '').toString());
+    } else {
+      final alamat = (metadata?['alamat'] ?? metadata?['alamat_lengkap'] ?? '')
+          .toString()
+          .trim();
+      if (alamat.isNotEmpty) {
+        lokasiController.text = alamat;
       }
-
-      if (!mounted) return;
-      setState(() {
-        if (namaController.text.trim().isEmpty)
-          namaController.text = nama.trim();
-        if (nomorController.text.trim().isEmpty)
-          nomorController.text = nomor.trim();
-        if (lokasiController.text.trim().isEmpty)
-          lokasiController.text = alamat.trim();
-        lokasiLatitude = lat;
-        lokasiLongitude = lng;
-      });
-    } catch (e) {
-      debugPrint('LOAD PROFILE BOOKING PEMUSIK ERROR: $e');
     }
   }
 
-  Future<void> _pickLocation() async {
+  Future<void> _pickEventLocation() async {
     final result = await Navigator.push<PickedLocation>(
       context,
       MaterialPageRoute(
@@ -148,6 +150,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     );
 
     if (!mounted || result == null) return;
+
     setState(() {
       lokasiController.text = result.address;
       lokasiLatitude = result.latitude;
@@ -473,41 +476,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             ),
 
             // ==================================================
-            // LOKASI ACARA - PETA
+            // LOKASI
             // ==================================================
-            InkWell(
-              onTap: _pickLocation,
-              borderRadius: BorderRadius.circular(14),
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Lokasi acara',
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: Colors.grey.shade200),
-                  ),
-                  suffixText: 'Pilih di peta',
-                ),
-                child: Text(
-                  lokasiController.text.trim().isEmpty
-                      ? 'Pilih lokasi acara di peta'
-                      : lokasiController.text.trim(),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: lokasiController.text.trim().isEmpty
-                        ? Colors.grey.shade600
-                        : Colors.black87,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
+            _locationCard(),
 
             // ==================================================
             // TANGGAL + JAM
@@ -610,6 +581,65 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
   // FIELD
   // ============================================================
+
+  Widget _locationCard() {
+    final lokasi = lokasiController.text.trim();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Lokasi acara',
+            style: TextStyle(fontSize: 12, color: Colors.grey),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            lokasi.isEmpty
+                ? 'Belum ada lokasi. Pilih lokasi acara di peta.'
+                : lokasi,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.4,
+              color: lokasi.isEmpty ? Colors.grey : Colors.black87,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _pickEventLocation,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFF7A00),
+                side: const BorderSide(color: Color(0xFFFF7A00)),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: Text(
+                lokasi.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi di Peta',
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Lokasi default dari Profil otomatis dipakai. Untuk acara di tempat lain, ubah lokasi di sini.',
+            style: TextStyle(fontSize: 10, color: Colors.grey, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _field(
     TextEditingController controller,

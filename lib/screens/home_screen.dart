@@ -317,8 +317,27 @@ class _HomeHeader extends StatelessWidget {
 
           const SizedBox(width: 10),
 
+          TextButton(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PesanScreen()),
+              );
+            },
+            style: TextButton.styleFrom(
+              foregroundColor: _T.orangeDeep,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'Pesan',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(width: 4),
           const CartIconButton(color: _T.ink, compact: true),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           _LanguageButton(onLanguageChanged: onLanguageChanged),
         ],
       ),
@@ -454,10 +473,13 @@ class _SearchBoxState extends State<_SearchBox> {
                   ),
                   splashRadius: 20,
                   tooltip: 'Search',
-                  icon: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: _T.orangeDeep,
-                    size: 22,
+                  icon: const Text(
+                    'Cari',
+                    style: TextStyle(
+                      color: _T.orangeDeep,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),

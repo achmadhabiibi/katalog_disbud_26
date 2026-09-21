@@ -29,11 +29,7 @@ class _AdminKonfirmasiPembayaranScreenState
   final _service = KeranjangService();
   late TabController _tabController;
 
-  final List<String> statuses = [
-    'menunggu_konfirmasi',
-    'dibayar',
-    'ditolak',
-  ];
+  final List<String> statuses = ['menunggu_konfirmasi', 'dibayar', 'ditolak'];
 
   bool loading = true;
   List<Map<String, dynamic>> items = [];
@@ -104,7 +100,10 @@ class _AdminKonfirmasiPembayaranScreenState
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            child: const Text('Konfirmasi', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Konfirmasi',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),

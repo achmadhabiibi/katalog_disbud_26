@@ -100,152 +100,277 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
     var saving = false;
     Uint8List? fotoBytes;
 
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Bagikan pengalamanmu'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('Bagaimana pesanan tarian dari $namaSanggar?'),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (index) {
-                    final star = index + 1;
-                    return IconButton(
-                      onPressed: saving
-                          ? null
-                          : () => setDialogState(() => rating = star),
-                      icon: Icon(
-                        star <= rating
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        color: Colors.amber.shade700,
-                        size: 32,
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetContext) {
+          return StatefulBuilder(
+            builder: (context, setSheetState) {
+              final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+              return SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: bottom),
+                  child: Container(
+                    constraints: const BoxConstraints(maxHeight: 620),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(18),
                       ),
-                    );
-                  }),
-                ),
-                TextField(
-                  controller: controller,
-                  enabled: !saving,
-                  maxLines: 4,
-                  maxLength: 500,
-                  decoration: const InputDecoration(
-                    labelText: 'Ulasan',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                OutlinedButton.icon(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          try {
-                            final file = await ImagePicker().pickImage(
-                              source: ImageSource.gallery,
-                              imageQuality: 85,
-                            );
-                            if (file == null) return;
-                            final bytes = await file.readAsBytes();
-                            if (context.mounted && bytes.isNotEmpty) {
-                              setDialogState(() => fotoBytes = bytes);
-                            }
-                          } catch (e) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text('Gagal memilih foto: $e'),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                  label: Text(
-                    fotoBytes == null
-                        ? 'Tambahkan foto (opsional)'
-                        : 'Ganti foto',
-                  ),
-                ),
-                if (fotoBytes != null)
-                  Image.memory(
-                    fotoBytes!,
-                    height: 110,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, error, _) =>
-                        const Text('Foto tidak dapat ditampilkan'),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      final text = controller.text.trim();
-                      if (text.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Ulasan wajib diisi.')),
-                        );
-                        return;
-                      }
-                      setDialogState(() => saving = true);
-                      try {
-                        String? fotoUrl;
-                        if (fotoBytes != null) {
-                          final path =
-                              'review/pesanan_${item['id']}_'
-                              '${DateTime.now().millisecondsSinceEpoch}.jpg';
-                          await _supabase.storage
-                              .from('bukti_transfer')
-                              .uploadBinary(
-                                path,
-                                fotoBytes!,
-                                fileOptions: const FileOptions(
-                                  contentType: 'image/jpeg',
-                                ),
-                              );
-                          fotoUrl = _supabase.storage
-                              .from('bukti_transfer')
-                              .getPublicUrl(path);
-                        }
-                        await _supabase.from('ulasan_pesanan').insert({
-                          'pesanan_item_id': item['id'].toString(),
-                          'pesanan_group_id': group['id'].toString(),
-                          'user_id': _supabase.auth.currentUser!.id,
-                          'sanggar_id': item['sanggar_id'].toString(),
-                          'rating': rating,
-                          'ulasan': text,
-                          'foto_url': fotoUrl,
-                        });
-                        reviewedItemIds.add(item['id'].toString());
-                        if (dialogContext.mounted) {
-                          Navigator.of(dialogContext).pop();
-                        }
-                        if (mounted) setState(() {});
-                      } catch (e) {
-                        setDialogState(() => saving = false);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Gagal mengirim ulasan: $e'),
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Bagikan pengalamanmu',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
                             ),
-                          );
-                        }
-                      }
-                    },
-              child: Text(saving ? 'Mengirim...' : 'Kirim Ulasan'),
-            ),
-          ],
-        ),
-      ),
-    );
-    controller.dispose();
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Pesanan dari $namaSanggar',
+                            style: const TextStyle(color: Colors.black54),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Rating',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: List.generate(5, (index) {
+                              final star = index + 1;
+                              return Expanded(
+                                child: OutlinedButton(
+                                  onPressed: saving
+                                      ? null
+                                      : () =>
+                                            setSheetState(() => rating = star),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(0, 44),
+                                    padding: EdgeInsets.zero,
+                                    side: BorderSide(
+                                      color: star <= rating
+                                          ? orange
+                                          : Colors.grey.shade300,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '$star',
+                                    style: TextStyle(
+                                      color: star <= rating
+                                          ? orange
+                                          : Colors.black54,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: controller,
+                            enabled: !saving,
+                            maxLines: 4,
+                            maxLength: 500,
+                            decoration: const InputDecoration(
+                              labelText: 'Ulasan',
+                              hintText: 'Ceritakan pengalamanmu',
+                              border: OutlineInputBorder(),
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton(
+                            onPressed: saving
+                                ? null
+                                : () async {
+                                    try {
+                                      final file = await ImagePicker()
+                                          .pickImage(
+                                            source: ImageSource.gallery,
+                                            imageQuality: 78,
+                                            maxWidth: 1600,
+                                            maxHeight: 1600,
+                                          );
+                                      if (file == null) return;
+                                      final bytes = await file.readAsBytes();
+                                      if (!context.mounted || bytes.isEmpty) {
+                                        return;
+                                      }
+                                      setSheetState(() => fotoBytes = bytes);
+                                    } catch (e) {
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Gagal memilih foto: $e',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  },
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                              alignment: Alignment.centerLeft,
+                            ),
+                            child: Text(
+                              fotoBytes == null
+                                  ? 'Tambahkan foto (opsional)'
+                                  : 'Ganti foto',
+                            ),
+                          ),
+                          if (fotoBytes != null) ...[
+                            const SizedBox(height: 10),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxHeight: 180,
+                                ),
+                                child: Image.memory(
+                                  fotoBytes!,
+                                  width: double.infinity,
+                                  fit: BoxFit.contain,
+                                  gaplessPlayback: true,
+                                ),
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: saving
+                                  ? null
+                                  : () async {
+                                      final text = controller.text.trim();
+                                      if (text.isEmpty) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Ulasan wajib diisi.',
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
+
+                                      setSheetState(() => saving = true);
+                                      try {
+                                        String? fotoUrl;
+                                        if (fotoBytes != null) {
+                                          final user =
+                                              _supabase.auth.currentUser;
+                                          if (user == null) {
+                                            throw Exception(
+                                              'Sesi login tidak ditemukan.',
+                                            );
+                                          }
+
+                                          final path =
+                                              '${user.id}/review/pesanan_${item['id']}_'
+                                              '${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+                                          await _supabase.storage
+                                              .from('bukti_transfer')
+                                              .uploadBinary(
+                                                path,
+                                                fotoBytes!,
+                                                fileOptions: const FileOptions(
+                                                  contentType: 'image/jpeg',
+                                                  upsert: false,
+                                                ),
+                                              );
+
+                                          fotoUrl = _supabase.storage
+                                              .from('bukti_transfer')
+                                              .getPublicUrl(path);
+                                        }
+
+                                        await _supabase
+                                            .from('ulasan_pesanan')
+                                            .insert({
+                                              'pesanan_item_id': item['id']
+                                                  .toString(),
+                                              'pesanan_group_id': group['id']
+                                                  .toString(),
+                                              'user_id': _supabase
+                                                  .auth
+                                                  .currentUser!
+                                                  .id,
+                                              'sanggar_id': item['sanggar_id']
+                                                  ?.toString(),
+                                              'rating': rating,
+                                              'ulasan': text,
+                                              'foto_url': fotoUrl,
+                                            });
+
+                                        reviewedItemIds.add(
+                                          item['id'].toString(),
+                                        );
+
+                                        if (sheetContext.mounted) {
+                                          Navigator.of(sheetContext).pop();
+                                        }
+                                        if (mounted) {
+                                          setState(() {});
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Ulasan berhasil dikirim.',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          setSheetState(() => saving = false);
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Gagal mengirim ulasan: $e',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
+                              child: Text(
+                                saving ? 'Mengirim...' : 'Kirim Ulasan',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   String formatRupiah(num value) {

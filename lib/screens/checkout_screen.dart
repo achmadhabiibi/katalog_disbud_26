@@ -8,7 +8,6 @@ import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
 import '../services/booking_events.dart';
 import 'location_picker_screen.dart';
-import '../services/whatsapp_helper.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CheckoutScreen extends StatefulWidget {
@@ -34,7 +33,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   List<KeranjangItem> items = [];
   Uint8List? buktiBytes;
   Map<String, dynamic>? pesananGroup;
-  List<Map<String, String>> _kontakSanggarSetelahCheckout = [];
 
   final _lokasiAcaraController = TextEditingController();
   String _metodePembayaran = 'Bayar di Tempat';
@@ -87,6 +85,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final data = await _service.getKeranjang();
       if (!mounted) return;
+      if (_lokasiAcaraController.text.trim().isEmpty && data.isNotEmpty) {
+        final lokasiKeranjang = data.first.lokasiAcara.trim();
+        if (lokasiKeranjang.isNotEmpty && lokasiKeranjang != '-') {
+          _lokasiAcaraController.text = lokasiKeranjang;
+        }
+      }
+
+      if (!mounted) return;
+
       setState(() {
         items = data;
         isLoading = false;
@@ -152,20 +159,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
 
-      final kontakUnik = <String, Map<String, String>>{};
-      for (final item in items) {
-        final nomor = item.kontakSanggar?.trim() ?? '';
-        final nama = item.namaSanggar.trim().isEmpty
-            ? 'Sanggar'
-            : item.namaSanggar.trim();
-        if (nomor.isNotEmpty) {
-          kontakUnik[nomor] = {'nama': nama, 'nomor': nomor};
-        }
-      }
-
       setState(() {
         pesananGroup = result;
-        _kontakSanggarSetelahCheckout = kontakUnik.values.toList();
         isCreatingOrder = false;
       });
 
@@ -540,7 +535,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               selected
                   ? Icons.radio_button_checked
                   : Icons.radio_button_unchecked,
-              color: selected ? _orange : Colors.grey.shade400,
+              color: selected ? Colors.green.shade600 : Colors.grey.shade400,
               size: 25,
             ),
           ],
@@ -706,7 +701,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: ElevatedButton(
                 onPressed: disabled ? null : _konfirmasiBayarNanti,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _orange,
+                  backgroundColor: Colors.green.shade600,
                   disabledBackgroundColor: Colors.grey.shade300,
                   foregroundColor: Colors.white,
                   disabledForegroundColor: Colors.grey.shade600,
@@ -820,69 +815,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-
-              if (_kontakSanggarSetelahCheckout.isNotEmpty) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: _orange.withValues(alpha: 0.35)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Hubungi Sanggar',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Untuk meminta nomor rekening dan konfirmasi pembayaran, hubungi sanggar langsung melalui WhatsApp.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.45,
-                          color: _inkSoft,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ..._kontakSanggarSetelahCheckout.map((kontak) {
-                        final nama = kontak['nama'] ?? 'Sanggar';
-                        final nomor = kontak['nomor'];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: 44,
-                            child: OutlinedButton(
-                              onPressed: () async {
-                                await WhatsAppHelper.open(
-                                  nomor: nomor,
-                                  pesan:
-                                      'Halo $nama, saya baru saja membuat pesanan ${orderCode}. Mohon diinformasikan nomor rekening dan tata cara pembayaran untuk pesanan saya. Terima kasih.',
-                                );
-                              },
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: _orange,
-                                side: const BorderSide(color: _orange),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              ),
-                              child: Text('Hubungi $nama via WhatsApp'),
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
 
               // ==================================================
               // BUKTI TRANSFER TETAP ADA
