@@ -46,7 +46,6 @@ class KeranjangItem {
   final double harga;
   final String? namaPemesan;
   final String? nomorTelepon;
-  final String? kontakSanggar;
   final DateTime tanggalAcara;
   final String? waktuAcara;
   final String lokasiAcara;
@@ -70,7 +69,6 @@ class KeranjangItem {
     required this.harga,
     this.namaPemesan,
     this.nomorTelepon,
-    this.kontakSanggar,
     required this.tanggalAcara,
     this.waktuAcara,
     required this.lokasiAcara,
@@ -85,9 +83,9 @@ class KeranjangItem {
   }) {
     return KeranjangItem(
       id: map['id'].toString(),
-      sanggarId: map['sanggar_id'].toString(),
-      pemusikId: map['pemusik_id']?.toString(),
-      komunitasId: map['komunitas_id']?.toString(),
+      sanggarId: _nullableStringUuid(map['sanggar_id']),
+      pemusikId: _nullableStringUuid(map['pemusik_id']),
+      komunitasId: _nullableStringUuid(map['komunitas_id']),
       namaSanggar:
           namaSanggar ??
           map['sanggar']?['nama_sanggar']?.toString() ??
@@ -99,8 +97,8 @@ class KeranjangItem {
           map['sanggar']?['nama_sanggar_en']?.toString() ??
           map['sanggar']?['nama_sanggar_english']?.toString() ??
           map['sanggar']?['nama_sanggar_inggris']?.toString(),
-      paketId: map['paket_id']?.toString(),
-      pemusikKaryaId: map['pemusik_karya_id']?.toString(),
+      paketId: _nullableStringUuid(map['paket_id']),
+      pemusikKaryaId: _nullableStringUuid(map['pemusik_karya_id']),
       namaProduk:
           map['pemusik_karya']?['judul_karya']?.toString() ??
           map['nama_produk']?.toString(),
@@ -114,10 +112,6 @@ class KeranjangItem {
       harga: _toDouble(map['harga']),
       namaPemesan: map['nama_pemesan']?.toString(),
       nomorTelepon: map['nomor_telepon']?.toString(),
-      kontakSanggar:
-          map['sanggar']?['nomor_pic']?.toString() ??
-          map['pemusik']?['kontak_wa']?.toString() ??
-          map['komunitas']?['nomor_kontak_pic']?.toString(),
       tanggalAcara:
           DateTime.tryParse(map['tanggal_acara']?.toString() ?? '') ??
           DateTime.now(),
@@ -126,6 +120,13 @@ class KeranjangItem {
       catatan: map['catatan']?.toString(),
       tarian: tarian,
     );
+  }
+
+  static String? _nullableStringUuid(dynamic value) {
+    if (value == null) return null;
+    final text = value.toString().trim();
+    if (text.isEmpty || text.toLowerCase() == 'null') return null;
+    return text;
   }
 
   // ------------------------------------------------------------

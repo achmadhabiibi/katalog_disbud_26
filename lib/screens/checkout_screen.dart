@@ -85,15 +85,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       final data = await _service.getKeranjang();
       if (!mounted) return;
-      if (_lokasiAcaraController.text.trim().isEmpty && data.isNotEmpty) {
-        final lokasiKeranjang = data.first.lokasiAcara.trim();
-        if (lokasiKeranjang.isNotEmpty && lokasiKeranjang != '-') {
-          _lokasiAcaraController.text = lokasiKeranjang;
-        }
-      }
-
-      if (!mounted) return;
-
       setState(() {
         items = data;
         isLoading = false;
@@ -264,8 +255,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             children: [
               Icon(
                 Icons.shopping_cart_outlined,
-                size: 56,
-                color: Colors.grey.shade400,
+                size: 64,
+                color: Colors.orange.shade200,
               ),
               const SizedBox(height: 14),
               const Text(
@@ -288,14 +279,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       children: [
         Expanded(
           child: ListView(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
             children: [
+              _sectionTitle('LOKASI ACARA'),
               _buildLocationCard(),
-              const SizedBox(height: 8),
-              _buildOrderSection(),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
+              _sectionTitle('KONFIRMASI PESANAN'),
+              ...items.map(_buildItemCard),
+              const SizedBox(height: 6),
               _buildPaymentInfo(),
-              const SizedBox(height: 100),
+              const SizedBox(height: 16),
+              _buildNotice(),
             ],
           ),
         ),
@@ -304,46 +298,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _buildOrderSection() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Pesanan',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...items.map(_buildItemCard),
-        ],
+  Widget _sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.only(left: 2, bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: _ink,
       ),
-    );
-  }
+    ),
+  );
 
   Widget _buildItemCard(KeranjangItem item) {
     final isMusic = item.pemusikId != null || item.komunitasId != null;
     final hargaBelumAda = item.harga <= 0;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
-      ),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(13),
             child: SizedBox(
-              width: 72,
-              height: 72,
+              width: 58,
+              height: 58,
               child:
                   item.fotoSanggarUrl != null &&
                       item.fotoSanggarUrl!.trim().isNotEmpty
@@ -363,11 +345,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               children: [
                 Text(
                   item.namaSanggar,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                    fontSize: 14.5,
                     color: _ink,
                   ),
                 ),
@@ -378,26 +358,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       : 'Paket ${item.jumlahTarian} Tarian',
                   style: const TextStyle(
                     fontSize: 12,
-                    color: _orangeDark,
                     fontWeight: FontWeight.w700,
+                    color: _orangeDark,
                   ),
                 ),
                 if (item.tarian.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   Text(
                     item.tarian.map((t) => t.namaTarian).join(', '),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: _inkSoft),
+                    style: const TextStyle(fontSize: 11.5, color: _inkSoft),
                   ),
                 ],
                 const SizedBox(height: 7),
                 Row(
                   children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
+                    const Icon(
+                      Icons.calendar_month_rounded,
                       size: 13,
-                      color: Colors.grey.shade600,
+                      color: _inkSoft,
                     ),
                     const SizedBox(width: 5),
                     Expanded(
@@ -408,28 +386,62 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 13,
+                      color: _inkSoft,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        item.lokasiAcara,
+                        style: const TextStyle(fontSize: 11.5, color: _inkSoft),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
           const SizedBox(width: 8),
-          if (hargaBelumAda)
-            const Text(
-              'Konfirmasi harga',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-                color: _orangeDark,
-              ),
-            )
-          else
-            Text(
-              formatRupiah(item.harga),
-              style: const TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: 14,
-                color: _ink,
-              ),
-            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (hargaBelumAda)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    'Konfirmasi harga',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: _orangeDark,
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  formatRupiah(item.harga),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                    color: _ink,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -445,45 +457,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   );
 
   Widget _buildPaymentInfo() => Container(
-    color: Colors.white,
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+    padding: const EdgeInsets.all(18),
+    decoration: _cardDecoration(),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Metode pembayaran',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: _ink,
-              ),
-            ),
-            Text(
-              'Pilih',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: _orangeDark,
-              ),
-            ),
-          ],
+        const Text(
+          'METODE PEMBAYARAN',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: _ink,
+          ),
         ),
         const SizedBox(height: 10),
         _paymentOption(
           value: 'Bayar di Tempat',
           icon: Icons.payments_outlined,
           title: 'Bayar di Tempat',
-          subtitle: 'Pembayaran dilakukan langsung kepada sanggar.',
+          subtitle:
+              'Pembayaran dilakukan langsung sesuai kesepakatan dengan sanggar.',
         ),
         const SizedBox(height: 8),
         _paymentOption(
           value: 'Tanya Pembayaran via WhatsApp',
           icon: Icons.chat_outlined,
           title: 'Tanya Pembayaran via WhatsApp',
-          subtitle: 'Hubungi sanggar untuk rekening atau metode pembayaran.',
+          subtitle:
+              'Setelah pesanan dibuat, hubungi sanggar untuk rekening atau metode pembayaran lain.',
         ),
       ],
     ),
@@ -498,33 +499,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final selected = _metodePembayaran == value;
 
     return InkWell(
+      borderRadius: BorderRadius.circular(14),
       onTap: () => setState(() => _metodePembayaran = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+        padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: Colors.grey.shade200)),
+          color: selected ? _background : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? _orange : _cardBorder,
+            width: selected ? 1.5 : 1,
+          ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: _ink, size: 24),
-            const SizedBox(width: 12),
+            Icon(icon, color: _orangeDark),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     subtitle,
                     style: const TextStyle(
                       fontSize: 11.5,
-                      height: 1.35,
+                      height: 1.4,
                       color: _inkSoft,
                     ),
                   ),
@@ -535,8 +539,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               selected
                   ? Icons.radio_button_checked
                   : Icons.radio_button_unchecked,
-              color: selected ? Colors.green.shade600 : Colors.grey.shade400,
-              size: 25,
+              color: selected ? _orange : Colors.grey,
             ),
           ],
         ),
@@ -548,187 +551,194 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final text = _lokasiAcaraController.text.trim();
 
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      padding: const EdgeInsets.all(16),
+      decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Lokasi acara',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
-          ),
-          const SizedBox(height: 8),
-          InkWell(
-            onTap: _pickEventLocation,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.location_on, color: Colors.green.shade600, size: 23),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        text.isEmpty
-                            ? 'Lokasi acara belum dipilih'
-                            : 'Lokasi acara',
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: _ink,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        text.isEmpty
-                            ? 'Pilih lokasi acara menggunakan peta'
-                            : text,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.4,
-                          color: text.isEmpty ? _inkSoft : Colors.grey.shade700,
-                        ),
-                      ),
-                    ],
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.location_on_outlined,
+                  color: _orangeDark,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Lokasi Acara',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: _ink,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right, color: Colors.grey.shade600),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            text.isEmpty
+                ? 'Belum ada lokasi. Pilih lokasi acara di peta.'
+                : text,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.45,
+              color: text.isEmpty ? _inkSoft : _ink,
             ),
           ),
           const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 44,
-            child: OutlinedButton(
+            child: OutlinedButton.icon(
               onPressed: _pickEventLocation,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: _ink,
-                side: BorderSide(color: Colors.grey.shade300),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: Text(
-                text.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi di Peta',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                ),
+              icon: const Icon(Icons.map_outlined),
+              label: Text(
+                text.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi Acara',
               ),
             ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Lokasi default dari Profil akan otomatis dipakai. Untuk acara di gedung/tempat lain, ubah lokasi di sini.',
+            style: TextStyle(fontSize: 11.5, height: 1.4, color: _inkSoft),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildNotice() => const SizedBox.shrink();
-
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-          color: _ink,
+  Widget _buildNotice() => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: _cardBorder),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.verified_user_outlined,
+          size: 19,
+          color: Colors.green.shade700,
         ),
-      ),
-    );
-  }
+        const SizedBox(width: 9),
+        const Expanded(
+          child: Text(
+            'Dengan menekan tombol konfirmasi, pesanan akan dibuat '
+            'dan masuk ke Riwayat Pesanan.',
+            style: TextStyle(fontSize: 11.5, height: 1.45, color: _inkSoft),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildBottomBar() {
-    final bool disabled =
-        isCreatingOrder ||
-        items.isEmpty ||
-        _lokasiAcaraController.text.trim().isEmpty;
-
     return Container(
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(20, 15, 20, 16),
+      decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(24),
+          topRight: Radius.circular(24),
+        ),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: SafeArea(
         top: false,
-        child: Row(
+        child: Column(
           children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Total tagihan',
-                    style: TextStyle(fontSize: 12.5, color: _ink),
-                  ),
-                  const SizedBox(height: 2),
-                  if (adaHargaMenunggu)
-                    const Text(
-                      'Menunggu konfirmasi',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: _orangeDark,
-                      ),
-                    )
-                  else
-                    Text(
-                      formatRupiah(totalHarga),
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: _orangeDark,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              width: 178,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: disabled ? null : _konfirmasiBayarNanti,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade600,
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  foregroundColor: Colors.white,
-                  disabledForegroundColor: Colors.grey.shade600,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(7),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Total Pesanan',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _inkSoft,
                   ),
                 ),
-                child: isCreatingOrder
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
+                if (adaHargaMenunggu)
+                  const Text(
+                    'Menunggu konfirmasi',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: _orangeDark,
+                    ),
+                  )
+                else
+                  Text(
+                    formatRupiah(totalHarga),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: _orangeDark,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 13),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: isCreatingOrder
+                      ? null
+                      : const LinearGradient(
+                          colors: [_orange, _orangeDark],
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
                         ),
-                      )
-                    : Text(
-                        _metodePembayaran == 'Bayar di Tempat'
-                            ? 'Konfirmasi Pesanan'
-                            : 'Lanjutkan Pesanan',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
-                      ),
+                  color: isCreatingOrder ? Colors.grey.shade300 : null,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: isCreatingOrder ? null : _konfirmasiBayarNanti,
+                    child: Center(
+                      child: isCreatingOrder
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  color: Colors.white,
+                                  size: 19,
+                                ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'Konfirmasi & Bayar Nanti',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -759,14 +769,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 width: 76,
                 height: 76,
                 decoration: BoxDecoration(
-                  color: Colors.green.shade50,
+                  color: Colors.orange.shade50,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 44,
-                  color: Colors.green.shade700,
-                ),
+                child: Icon(Icons.check_rounded, size: 44, color: _orangeDark),
               ),
               const SizedBox(height: 18),
               const Text(
@@ -810,6 +816,58 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         fontWeight: FontWeight.w900,
                         color: _orangeDark,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // ==================================================
+              // LOKASI ACARA TETAP DITAMPILKAN SETELAH CHECKOUT
+              // ==================================================
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _cardBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'LOKASI ACARA',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: _inkSoft,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 18,
+                          color: _orangeDark,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _lokasiAcaraController.text.trim().isEmpty
+                                ? 'Lokasi acara belum tersedia.'
+                                : _lokasiAcaraController.text.trim(),
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: _ink,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

@@ -313,39 +313,41 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        _buildLogoSanggar(),
+                        const SizedBox(width: 14),
                         Expanded(
-                          child: Text(
-                            namaSanggar,
-
-                            style: const TextStyle(
-                              fontSize: 23,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                namaSanggar,
+                                style: const TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              if (tagline.isNotEmpty) ...[
+                                const SizedBox(height: 5),
+                                Text(
+                                  tagline,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: Colors.deepOrange,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-
                         const SizedBox(width: 10),
-
                         _gradeBadge(sanggar!['grade']),
                       ],
                     ),
 
-                    const SizedBox(height: 10),
-
-                    if (tagline.isNotEmpty)
-                      Text(
-                        tagline,
-
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: Colors.deepOrange,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     _ratingSummary(),
                     const SizedBox(height: 14),
                     Row(
@@ -917,20 +919,25 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
+
       child: Container(
         width: double.infinity,
+
         padding: const EdgeInsets.all(15),
+
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: Colors.grey.shade200),
         ),
-        child: value.isEmpty
-            ? Text(
-                AppLocalizations.of(context).translate('noDescription'),
-                style: const TextStyle(fontSize: 14, height: 1.5),
-              )
-            : _ExpandableText(text: value, maxLines: 5),
+
+        child: Text(
+          value.isEmpty
+              ? AppLocalizations.of(context).translate('noDescription')
+              : value,
+
+          style: const TextStyle(fontSize: 14, height: 1.5),
+        ),
       ),
     );
   }
@@ -986,8 +993,33 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     );
 
     if (layanan.isNotEmpty) {
-      return _ExpandableServiceList(
-        items: layanan.map((e) => e.toString()).toList(),
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+
+          children: layanan.map<Widget>((item) {
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(10),
+              ),
+
+              child: Text(
+                item.toString(),
+
+                style: const TextStyle(
+                  color: Colors.deepOrange,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
       );
     }
 
@@ -1078,15 +1110,24 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   // ------------------------------------------------------
                   // FOTO TARI
                   // ------------------------------------------------------
+                  // Foto tari memakai bidang 16:9 seperti sebelumnya,
+                  // tetapi gambar tidak lagi di-crop. BoxFit.contain menjaga
+                  // seluruh foto tetap terlihat meskipun rasio foto berbeda.
                   AspectRatio(
                     aspectRatio: 16 / 9,
-                    child: fotoUrl != null && fotoUrl.trim().isNotEmpty
-                        ? Image.network(
-                            fotoUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _karyaPlaceholder(),
-                          )
-                        : _karyaPlaceholder(),
+                    child: Container(
+                      color: const Color(0xFFF7F3EE),
+                      alignment: Alignment.center,
+                      child: fotoUrl != null && fotoUrl.trim().isNotEmpty
+                          ? Image.network(
+                              fotoUrl,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => _karyaPlaceholder(),
+                            )
+                          : _karyaPlaceholder(),
+                    ),
                   ),
 
                   Padding(
@@ -1124,10 +1165,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
                         if (deskripsi.trim().isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          _ExpandableText(
-                            text: deskripsi,
+                          Text(
+                            deskripsi,
                             maxLines: 3,
-                            textStyle: const TextStyle(
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
                               color: Colors.black54,
                               height: 1.4,
                               fontSize: 13,
@@ -1411,10 +1453,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                           Padding(
                             padding: const EdgeInsets.only(top: 5),
 
-                            child: _ExpandableText(
-                              text: deskripsi,
-                              maxLines: 4,
-                              textStyle: const TextStyle(
+                            child: Text(
+                              deskripsi,
+
+                              style: const TextStyle(
                                 color: Colors.black54,
                                 height: 1.4,
                               ),
@@ -1561,6 +1603,73 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           );
         },
       ),
+    );
+  }
+
+  // ============================================================
+  // LOGO SANGGAR
+  // ============================================================
+
+  Widget _buildLogoSanggar() {
+    final logoUrl = sanggar?['logo_url']?.toString().trim() ?? '';
+
+    return GestureDetector(
+      onTap: logoUrl.isEmpty ? null : () => _showFullLogo(logoUrl),
+      child: Container(
+        width: 78,
+        height: 78,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFFFF4E8),
+          border: Border.all(color: const Color(0xFFE87519), width: 2),
+        ),
+        child: ClipOval(
+          child: logoUrl.isEmpty
+              ? const Icon(
+                  Icons.storefront_outlined,
+                  color: Color(0xFFB94B0A),
+                  size: 30,
+                )
+              : Image.network(
+                  logoUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.storefront_outlined,
+                    color: Color(0xFFB94B0A),
+                    size: 30,
+                  ),
+                ),
+        ),
+      ),
+    );
+  }
+
+  void _showFullLogo(String url) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (_) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(20),
+          child: GestureDetector(
+            onTap: () => Navigator.pop(context),
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4,
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Container(
+                  padding: const EdgeInsets.all(30),
+                  color: Colors.white,
+                  child: const Icon(Icons.broken_image_outlined, size: 50),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -1789,136 +1898,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExpandableText extends StatefulWidget {
-  final String text;
-  final int maxLines;
-  final TextStyle? textStyle;
-
-  const _ExpandableText({
-    required this.text,
-    this.maxLines = 4,
-    this.textStyle,
-  });
-
-  @override
-  State<_ExpandableText> createState() => _ExpandableTextState();
-}
-
-class _ExpandableTextState extends State<_ExpandableText> {
-  bool expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = widget.text.trim();
-    final style =
-        widget.textStyle ?? const TextStyle(fontSize: 14, height: 1.5);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          text,
-          maxLines: expanded ? null : widget.maxLines,
-          overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: style,
-        ),
-        if (!expanded && text.length > 180)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: GestureDetector(
-              onTap: () => setState(() => expanded = true),
-              child: const Text(
-                'Selengkapnya',
-                style: TextStyle(
-                  color: Color(0xFFE87519),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        if (expanded && text.length > 180)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: GestureDetector(
-              onTap: () => setState(() => expanded = false),
-              child: const Text(
-                'Lebih sedikit',
-                style: TextStyle(
-                  color: Color(0xFFE87519),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ExpandableServiceList extends StatefulWidget {
-  final List<String> items;
-  const _ExpandableServiceList({required this.items});
-
-  @override
-  State<_ExpandableServiceList> createState() => _ExpandableServiceListState();
-}
-
-class _ExpandableServiceListState extends State<_ExpandableServiceList> {
-  bool expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = expanded ? widget.items : widget.items.take(4).toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: visible
-                .map(
-                  (item) => Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.shade50,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      item,
-                      style: const TextStyle(
-                        color: Colors.deepOrange,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-          if (widget.items.length > 4)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: GestureDetector(
-                onTap: () => setState(() => expanded = !expanded),
-                child: Text(
-                  expanded ? 'Lebih sedikit' : 'Selengkapnya',
-                  style: const TextStyle(
-                    color: Color(0xFFE87519),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
