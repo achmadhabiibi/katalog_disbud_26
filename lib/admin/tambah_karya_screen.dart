@@ -7,10 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class TambahKaryaScreen extends StatefulWidget {
   final String sanggarId;
 
-  const TambahKaryaScreen({
-    super.key,
-    required this.sanggarId,
-  });
+  const TambahKaryaScreen({super.key, required this.sanggarId});
 
   @override
   State<TambahKaryaScreen> createState() => _TambahKaryaScreenState();
@@ -24,6 +21,8 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
 
   final TextEditingController namaController = TextEditingController();
   final TextEditingController deskripsiController = TextEditingController();
+  final TextEditingController namaEnController = TextEditingController();
+  final TextEditingController deskripsiEnController = TextEditingController();
 
   Uint8List? fotoBytes;
   String? namaFile;
@@ -35,6 +34,8 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
   void dispose() {
     namaController.dispose();
     deskripsiController.dispose();
+    namaEnController.dispose();
+    deskripsiEnController.dispose();
     super.dispose();
   }
 
@@ -65,11 +66,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memilih foto: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
     }
   }
 
@@ -82,20 +81,16 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     final deskripsi = deskripsiController.text.trim();
 
     if (nama.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nama tari wajib diisi'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Nama tari wajib diisi')));
       return;
     }
 
     if (fotoBytes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Foto tari wajib dipilih'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Foto tari wajib dipilih')));
       return;
     }
 
@@ -156,7 +151,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       await supabase.from('sanggar_karya').insert({
         'sanggar_id': widget.sanggarId,
         'nama_karya': nama,
+        'nama_karya_en': namaEnController.text.trim(),
         'deskripsi': deskripsi,
+        'deskripsi_en': deskripsiEnController.text.trim(),
         'urutan': urutan,
         'is_unggulan': isUnggulan,
         'foto_url': fotoUrl,
@@ -175,11 +172,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan tari: $e'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan tari: $e')));
     } finally {
       if (mounted) {
         setState(() {
@@ -204,9 +199,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
         elevation: 0,
         title: const Text(
           'Tambah Tari',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
 
@@ -218,13 +211,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // FOTO
             // ======================================================
-
             const Text(
               'Foto Tari',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -238,9 +227,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: Colors.grey.shade300,
-                  ),
+                  border: Border.all(color: Colors.grey.shade300),
                 ),
                 child: fotoBytes != null
                     ? ClipRRect(
@@ -263,9 +250,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                           const SizedBox(height: 12),
                           const Text(
                             'Pilih foto tari',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 5),
                           Text(
@@ -284,10 +269,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
               const SizedBox(height: 8),
               Text(
                 namaFile!,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.grey.shade600,
-                ),
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
               ),
             ],
 
@@ -296,13 +278,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // NAMA TARI
             // ======================================================
-
             const Text(
               'Nama Tari',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -320,16 +298,11 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                    color: Colors.grey.shade300,
-                  ),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: orange,
-                    width: 1.5,
-                  ),
+                  borderSide: const BorderSide(color: orange, width: 1.5),
                 ),
               ),
             ),
@@ -339,13 +312,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // DESKRIPSI
             // ======================================================
-
             const Text(
               'Deskripsi Tari',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -364,17 +333,34 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                    color: Colors.grey.shade300,
-                  ),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(
-                    color: orange,
-                    width: 1.5,
-                  ),
+                  borderSide: const BorderSide(color: orange, width: 1.5),
                 ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            TextField(
+              controller: namaEnController,
+              decoration: const InputDecoration(
+                labelText: 'Dance Name (English)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            TextField(
+              controller: deskripsiEnController,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Dance Description (English)',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
               ),
             ),
 
@@ -383,32 +369,22 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // TARI UNGGULAN
             // ======================================================
-
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 4,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: Colors.grey.shade300,
-                ),
+                border: Border.all(color: Colors.grey.shade300),
               ),
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
                   'Tari Unggulan',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: const Text(
                   'Tampilkan tari ini sebagai tari unggulan sanggar',
-                  style: TextStyle(
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(fontSize: 11),
                 ),
                 value: isUnggulan,
                 activeThumbColor: orange,
@@ -427,7 +403,6 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // TOMBOL SIMPAN
             // ======================================================
-
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -452,9 +427,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                     : const Icon(Icons.save_outlined),
                 label: Text(
                   isLoading ? 'Menyimpan...' : 'Simpan Tari',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),

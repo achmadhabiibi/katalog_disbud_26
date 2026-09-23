@@ -4,10 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class EditPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
 
-  const EditPemusikScreen({
-    super.key,
-    required this.pemusik,
-  });
+  const EditPemusikScreen({super.key, required this.pemusik});
 
   @override
   State<EditPemusikScreen> createState() => _EditPemusikScreenState();
@@ -66,13 +63,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
       text: _joinList(data['genre_musik']),
     );
 
-    alatController = TextEditingController(
-      text: _joinList(data['alat_musik']),
-    );
+    alatController = TextEditingController(text: _joinList(data['alat_musik']));
 
-    layananController = TextEditingController(
-      text: _joinList(data['layanan']),
-    );
+    layananController = TextEditingController(text: _joinList(data['layanan']));
 
     alamatController = TextEditingController(
       text: _stringValue(data['alamat_lengkap']),
@@ -82,9 +75,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
       text: _stringValue(data['kontak_wa']),
     );
 
-    emailController = TextEditingController(
-      text: _stringValue(data['email']),
-    );
+    emailController = TextEditingController(text: _stringValue(data['email']));
 
     bioController = TextEditingController(
       text: _stringValue(data['deskripsi_biografi']),
@@ -154,20 +145,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     final nama = namaController.text.trim();
 
     if (nama.isEmpty) {
-      _showMessage(
-        'Nama musisi wajib diisi.',
-        error: true,
-      );
+      _showMessage('Nama musisi wajib diisi.', error: true);
       return;
     }
 
     final id = widget.pemusik['id'];
 
     if (id == null) {
-      _showMessage(
-        'ID pemusik tidak ditemukan.',
-        error: true,
-      );
+      _showMessage('ID pemusik tidak ditemukan.', error: true);
       return;
     }
 
@@ -206,23 +191,15 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         return;
       }
 
-      _showMessage(
-        'Data pemusik berhasil diperbarui.',
-      );
+      _showMessage('Data pemusik berhasil diperbarui.');
 
-      Navigator.pop(
-        context,
-        Map<String, dynamic>.from(refreshed),
-      );
+      Navigator.pop(context, Map<String, dynamic>.from(refreshed));
     } catch (e) {
       if (!mounted) {
         return;
       }
 
-      _showMessage(
-        'Gagal memperbarui data pemusik:\n$e',
-        error: true,
-      );
+      _showMessage('Gagal memperbarui data pemusik:\n$e', error: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -236,10 +213,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   // MESSAGE
   // ============================================================
 
-  void _showMessage(
-    String message, {
-    bool error = false,
-  }) {
+  void _showMessage(String message, {bool error = false}) {
     if (!mounted) {
       return;
     }
@@ -249,8 +223,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(message),
-          backgroundColor:
-              error ? Colors.red.shade700 : Colors.green.shade700,
+          backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
         ),
@@ -297,26 +270,18 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         foregroundColor: textDark,
         title: const Text(
           'Edit Pemusik',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
 
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          20,
-          10,
-          20,
-          30,
-        ),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // ======================================================
             // FOTO
             // ======================================================
-
             const Text(
               'Foto Pemusik',
               style: TextStyle(
@@ -334,20 +299,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: const Color(0xFFECE4DC),
-                ),
+                border: Border.all(color: const Color(0xFFECE4DC)),
               ),
               clipBehavior: Clip.antiAlias,
               child: fotoUrl != null
                   ? Image.network(
                       fotoUrl!,
                       fit: BoxFit.cover,
-                      errorBuilder: (
-                        context,
-                        error,
-                        stackTrace,
-                      ) {
+                      errorBuilder: (context, error, stackTrace) {
                         return _fotoPlaceholder();
                       },
                     )
@@ -362,18 +321,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               decoration: BoxDecoration(
                 color: orange.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: orange.withValues(alpha: 0.20),
-                ),
+                border: Border.all(color: orange.withValues(alpha: 0.20)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
-                    Icons.info_outline,
-                    color: orange,
-                    size: 20,
-                  ),
+                  const Icon(Icons.info_outline, color: orange, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -397,10 +350,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // INFORMASI DASAR
             // ======================================================
-
-            _sectionTitle(
-              'Informasi Dasar',
-            ),
+            _sectionTitle('Informasi Dasar'),
 
             const SizedBox(height: 14),
 
@@ -433,10 +383,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // MUSIK
             // ======================================================
-
-            _sectionTitle(
-              'Informasi Musik',
-            ),
+            _sectionTitle('Informasi Musik'),
 
             const SizedBox(height: 14),
 
@@ -471,10 +418,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // KONTAK
             // ======================================================
-
-            _sectionTitle(
-              'Kontak & Lokasi',
-            ),
+            _sectionTitle('Kontak & Lokasi'),
 
             const SizedBox(height: 14),
 
@@ -508,10 +452,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // PROFIL
             // ======================================================
-
-            _sectionTitle(
-              'Profil & Prestasi',
-            ),
+            _sectionTitle('Profil & Prestasi'),
 
             const SizedBox(height: 14),
 
@@ -536,10 +477,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // MEDIA SOSIAL
             // ======================================================
-
-            _sectionTitle(
-              'Media Sosial',
-            ),
+            _sectionTitle('Media Sosial'),
 
             const SizedBox(height: 14),
 
@@ -573,7 +511,6 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // SIMPAN
             // ======================================================
-
             SizedBox(
               width: double.infinity,
               height: 54,
@@ -582,8 +519,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: orange,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor:
-                      orange.withValues(alpha: 0.45),
+                  disabledBackgroundColor: orange.withValues(alpha: 0.45),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -599,12 +535,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
                         ),
                       )
                     : const Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            Icons.save_outlined,
-                          ),
+                          Icon(Icons.save_outlined),
                           SizedBox(width: 8),
                           Text(
                             'Simpan Perubahan',
@@ -627,9 +560,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   // SECTION TITLE
   // ============================================================
 
-  Widget _sectionTitle(
-    String title,
-  ) {
+  Widget _sectionTitle(String title) {
     return Row(
       children: [
         Container(
@@ -669,38 +600,27 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
       controller: controller,
       maxLines: maxLines,
       keyboardType: keyboardType,
-      textInputAction:
-          maxLines > 1
-              ? TextInputAction.newline
-              : TextInputAction.next,
+      textInputAction: maxLines > 1
+          ? TextInputAction.newline
+          : TextInputAction.next,
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(
-          icon,
-          color: orange,
-        ),
+        prefixIcon: Icon(icon, color: orange),
         alignLabelWithHint: maxLines > 1,
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Colors.grey.shade200,
-          ),
+          borderSide: BorderSide(color: Colors.grey.shade200),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: Colors.grey.shade200,
-          ),
+          borderSide: BorderSide(color: Colors.grey.shade200),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: orange,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: orange, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,

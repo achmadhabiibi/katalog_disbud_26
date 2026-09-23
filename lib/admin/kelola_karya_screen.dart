@@ -115,6 +115,12 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     final deskripsi = TextEditingController(
       text: existing?['deskripsi']?.toString() ?? '',
     );
+    final namaEn = TextEditingController(
+      text: existing?['nama_karya_en']?.toString() ?? '',
+    );
+    final deskripsiEn = TextEditingController(
+      text: existing?['deskripsi_en']?.toString() ?? '',
+    );
     bool unggulan = existing?['is_unggulan'] == true;
     List<Uint8List> newPhotos = [];
 
@@ -149,6 +155,24 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                       maxLines: 5,
                       decoration: const InputDecoration(
                         labelText: 'Deskripsi Tarian',
+                        alignLabelWithHint: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: namaEn,
+                      decoration: const InputDecoration(
+                        labelText: 'Dance Name (English)',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: deskripsiEn,
+                      maxLines: 5,
+                      decoration: const InputDecoration(
+                        labelText: 'Description (English)',
                         alignLabelWithHint: true,
                         border: OutlineInputBorder(),
                       ),
@@ -263,8 +287,12 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
 
     final namaValue = nama.text.trim();
     final deskripsiValue = deskripsi.text.trim();
+    final namaEnValue = namaEn.text.trim();
+    final deskripsiEnValue = deskripsiEn.text.trim();
     nama.dispose();
     deskripsi.dispose();
+    namaEn.dispose();
+    deskripsiEn.dispose();
     if (saved != true) return;
     if (!mounted) return;
 
@@ -281,7 +309,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
             .insert({
               'sanggar_id': widget.sanggarId,
               'nama_karya': namaValue,
+              'nama_karya_en': namaEnValue,
               'deskripsi': deskripsiValue,
+              'deskripsi_en': deskripsiEnValue,
               'urutan': karyaList.length + 1,
               'is_unggulan': unggulan,
             })
@@ -294,7 +324,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
             .from('sanggar_karya')
             .update({
               'nama_karya': namaValue,
+              'nama_karya_en': namaEnValue,
               'deskripsi': deskripsiValue,
+              'deskripsi_en': deskripsiEnValue,
               'is_unggulan': unggulan,
             })
             .eq('id', karyaId);

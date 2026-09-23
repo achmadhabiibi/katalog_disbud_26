@@ -14,10 +14,18 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   final supabase = Supabase.instance.client;
 
   late final TextEditingController namaController;
+  late final TextEditingController namaEnController;
   late final TextEditingController taglineController;
+  late final TextEditingController taglineEnController;
   late final TextEditingController alamatController;
+  late final TextEditingController alamatEnController;
   late final TextEditingController waController;
   late final TextEditingController deskripsiController;
+  late final TextEditingController deskripsiEnController;
+  late final TextEditingController layananController;
+  late final TextEditingController layananEnController;
+  late final TextEditingController ketuaController;
+  late final TextEditingController ketuaEnController;
 
   String grade = 'A';
   bool loading = false;
@@ -31,13 +39,22 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     namaController = TextEditingController(
       text: data['nama_sanggar']?.toString() ?? '',
     );
+    namaEnController = TextEditingController(
+      text: data['nama_sanggar_en']?.toString() ?? '',
+    );
 
     taglineController = TextEditingController(
       text: data['tagline']?.toString() ?? '',
     );
+    taglineEnController = TextEditingController(
+      text: data['tagline_en']?.toString() ?? '',
+    );
 
     alamatController = TextEditingController(
       text: data['alamat_sanggar']?.toString() ?? '',
+    );
+    alamatEnController = TextEditingController(
+      text: data['alamat_sanggar_en']?.toString() ?? '',
     );
 
     waController = TextEditingController(
@@ -47,12 +64,33 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     deskripsiController = TextEditingController(
       text: data['deskripsi']?.toString() ?? '',
     );
+    deskripsiEnController = TextEditingController(
+      text: data['deskripsi_en']?.toString() ?? '',
+    );
+    layananController = TextEditingController(text: _joinList(data['layanan']));
+    layananEnController = TextEditingController(
+      text: _joinList(data['layanan_en']),
+    );
+    ketuaController = TextEditingController(
+      text: data['ketua_sanggar']?.toString() ?? '',
+    );
+    ketuaEnController = TextEditingController(
+      text: data['ketua_sanggar_en']?.toString() ?? '',
+    );
 
     final gradeData = data['grade']?.toString().trim().toUpperCase();
 
     // Hanya Grade A dan B.
     // Jika data lama bukan A/B, otomatis diarahkan ke Grade A.
     grade = gradeData == 'B' ? 'B' : 'A';
+  }
+
+  List<String> _splitCsv(String value) =>
+      value.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
+  String _joinList(dynamic value) {
+    if (value is List) return value.map((e) => e.toString()).join(', ');
+    return value?.toString() ?? '';
   }
 
   Future<void> updateSanggar() async {
@@ -72,9 +110,17 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             'nama_sanggar': namaController.text.trim(),
             'grade': grade,
             'tagline': taglineController.text.trim(),
+            'nama_sanggar_en': namaEnController.text.trim(),
+            'tagline_en': taglineEnController.text.trim(),
             'alamat_sanggar': alamatController.text.trim(),
+            'alamat_sanggar_en': alamatEnController.text.trim(),
             'nomor_pic': waController.text.trim(),
             'deskripsi': deskripsiController.text.trim(),
+            'deskripsi_en': deskripsiEnController.text.trim(),
+            'layanan': _splitCsv(layananController.text),
+            'layanan_en': _splitCsv(layananEnController.text),
+            'ketua_sanggar': ketuaController.text.trim(),
+            'ketua_sanggar_en': ketuaEnController.text.trim(),
           })
           .eq('id', widget.sanggar['id']);
 
@@ -105,10 +151,14 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   @override
   void dispose() {
     namaController.dispose();
+    namaEnController.dispose();
     taglineController.dispose();
+    taglineEnController.dispose();
     alamatController.dispose();
+    alamatEnController.dispose();
     waController.dispose();
     deskripsiController.dispose();
+    deskripsiEnController.dispose();
     super.dispose();
   }
 
@@ -135,6 +185,15 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               controller: namaController,
               decoration: const InputDecoration(
                 labelText: 'Nama Sanggar',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: namaEnController,
+              decoration: const InputDecoration(
+                labelText: 'Nama Sanggar — English',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -174,6 +233,15 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               ),
             ),
 
+            const SizedBox(height: 10),
+            TextField(
+              controller: taglineEnController,
+              decoration: const InputDecoration(
+                labelText: 'Tagline — English',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
             const SizedBox(height: 16),
 
             TextField(
@@ -181,6 +249,16 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Alamat',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: alamatEnController,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Alamat — English',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -205,6 +283,57 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 labelText: 'Deskripsi',
                 border: OutlineInputBorder(),
                 alignLabelWithHint: true,
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: deskripsiEnController,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Description — English',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+
+            const SizedBox(height: 16),
+            TextField(
+              controller: layananController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Layanan',
+                hintText: 'Pisahkan dengan koma',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: layananEnController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Services — English',
+                hintText: 'Separate with commas',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+            TextField(
+              controller: ketuaController,
+              decoration: const InputDecoration(
+                labelText: 'Ketua Sanggar',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: ketuaEnController,
+              decoration: const InputDecoration(
+                labelText: 'Ketua Sanggar — English',
+                border: OutlineInputBorder(),
               ),
             ),
 

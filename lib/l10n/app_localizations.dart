@@ -234,6 +234,14 @@ class AppLocalizations {
       'noFeaturedDances': 'Belum ada data tari unggulan.',
       'noAchievements': 'Belum ada data prestasi.',
       'achievement': 'Prestasi',
+      'biography': 'Biografi',
+      'address': 'Alamat',
+      'whatsappContact': 'Kontak WhatsApp',
+      'musicGenre': 'Genre Musik',
+      'musicalInstruments': 'Alat Musik',
+      'services': 'Layanan',
+      'chooseMusicalInstrument':
+          'Pilih alat musik yang ingin dimainkan oleh pemusik ini.',
 
       // PROFILE
       'profileTitle': 'Akun Saya',
@@ -577,6 +585,14 @@ class AppLocalizations {
       'noFeaturedDances': 'No featured dances yet.',
       'noAchievements': 'No achievements yet.',
       'achievement': 'Achievement',
+      'biography': 'Biography',
+      'address': 'Address',
+      'whatsappContact': 'WhatsApp Contact',
+      'musicGenre': 'Music Genre',
+      'musicalInstruments': 'Musical Instruments',
+      'services': 'Services',
+      'chooseMusicalInstrument':
+          'Choose the musical instrument this musician performs.',
 
       // PROFILE
       'profileTitle': 'My Account',

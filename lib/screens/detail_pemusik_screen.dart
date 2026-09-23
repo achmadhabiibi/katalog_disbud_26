@@ -440,14 +440,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           if (bio.isNotEmpty)
             _detailSection(
               title: 'Biografi',
-              child: Text(
-                bio,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.55,
-                  color: textDark,
-                ),
-              ),
+              child: _readMoreText(bio, maxLines: 5),
             ),
           if (alamat.isNotEmpty)
             _detailSection(
@@ -490,10 +483,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           if (prestasi.isNotEmpty)
             _detailSection(
               title: 'Prestasi / Penghargaan',
-              child: Text(
-                prestasi,
-                style: const TextStyle(fontSize: 13, height: 1.55),
-              ),
+              child: _readMoreText(prestasi, maxLines: 5),
             ),
           if (instagram.isNotEmpty || youtube.isNotEmpty || tiktok.isNotEmpty)
             _detailSection(
@@ -632,7 +622,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         const SizedBox(height: 10),
         if (!etalaseExpanded)
           SizedBox(
-            height: 350,
+            height: 314,
             child: ListView.separated(
               padding: const EdgeInsets.only(right: 4),
               scrollDirection: Axis.horizontal,
@@ -1320,6 +1310,55 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
   // DETAIL SECTION
   // ============================================================
+
+  Widget _readMoreText(String text, {int maxLines = 5, TextStyle? style}) {
+    final value = text.trim();
+    if (value.isEmpty) return const SizedBox.shrink();
+    final textStyle =
+        style ?? const TextStyle(fontSize: 13, height: 1.55, color: textDark);
+    return StatefulBuilder(
+      builder: (context, setLocalState) {
+        var expanded = false;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final painter = TextPainter(
+              text: TextSpan(text: value, style: textStyle),
+              textDirection: Directionality.of(context),
+              maxLines: maxLines,
+            )..layout(maxWidth: constraints.maxWidth);
+            final hasMore = painter.didExceedMaxLines;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: expanded ? null : maxLines,
+                  overflow: expanded
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  style: textStyle,
+                ),
+                if (hasMore) ...[
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: () => setLocalState(() => expanded = !expanded),
+                    child: Text(
+                      expanded ? 'Tutup' : 'Selengkapnya',
+                      style: const TextStyle(
+                        color: orange,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 
   Widget _detailSection({required String title, required Widget child}) {
     return Container(

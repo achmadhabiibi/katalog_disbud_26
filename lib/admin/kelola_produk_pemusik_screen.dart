@@ -75,6 +75,15 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     final description = TextEditingController(
       text: existing?['deskripsi']?.toString() ?? '',
     );
+    final titleEn = TextEditingController(
+      text: existing?['judul_karya_en']?.toString() ?? '',
+    );
+    final instrumentEn = TextEditingController(
+      text: _arrayToList(existing?['instrumen_en']).join(', '),
+    );
+    final descriptionEn = TextEditingController(
+      text: existing?['deskripsi_en']?.toString() ?? '',
+    );
     final photo = TextEditingController(
       text: existing?['foto_url']?.toString() ?? '',
     );
@@ -156,6 +165,32 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                     ),
                     const SizedBox(height: 12),
                     TextField(
+                      controller: titleEn,
+                      decoration: const InputDecoration(
+                        labelText: 'Service Name (English)',
+                        prefixIcon: Icon(Icons.translate_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: instrumentEn,
+                      decoration: const InputDecoration(
+                        labelText: 'Instrument (English)',
+                        prefixIcon: Icon(Icons.translate_outlined),
+                        hintText: 'Example: Gambang, Kromong',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: descriptionEn,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Service Description (English)',
+                        prefixIcon: Icon(Icons.translate_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
                       controller: photo,
                       decoration: const InputDecoration(
                         labelText: 'URL foto (opsional)',
@@ -195,6 +230,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                       instrument: selectedInstrument,
                       harga: harga,
                       deskripsi: description.text.trim(),
+                      judulEn: titleEn.text.trim(),
+                      instrumenEn: _splitCsv(instrumentEn.text),
+                      deskripsiEn: descriptionEn.text.trim(),
                       fotoUrl: photo.text.trim(),
                     );
                   },
@@ -210,6 +248,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     title.dispose();
     price.dispose();
     description.dispose();
+    titleEn.dispose();
+    instrumentEn.dispose();
+    descriptionEn.dispose();
     photo.dispose();
 
     if (result == true && mounted) {
@@ -223,6 +264,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     required String instrument,
     required double harga,
     required String deskripsi,
+    required String judulEn,
+    required List<String> instrumenEn,
+    required String deskripsiEn,
     required String fotoUrl,
   }) async {
     setState(() => saving = true);
@@ -230,9 +274,12 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       final payload = <String, dynamic>{
         'pemusik_id': widget.pemusikId,
         'judul_karya': nama,
+        'judul_karya_en': judulEn,
         'jenis_karya': 'jasa',
         'instrumen': [instrument],
+        'instrumen_en': instrumenEn,
         'deskripsi': deskripsi,
+        'deskripsi_en': deskripsiEn,
         'harga': harga,
       };
 
@@ -491,6 +538,14 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
     ),
   );
+
+  List<String> _splitCsv(String text) {
+    return text
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
 
   List<String> _arrayToList(dynamic value) {
     if (value == null) return [];

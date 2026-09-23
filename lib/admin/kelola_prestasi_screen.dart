@@ -72,6 +72,12 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
     final deskripsiController = TextEditingController(
       text: existing?['deskripsi']?.toString() ?? '',
     );
+    final judulEnController = TextEditingController(
+      text: existing?['judul_en']?.toString() ?? '',
+    );
+    final deskripsiEnController = TextEditingController(
+      text: existing?['deskripsi_en']?.toString() ?? '',
+    );
 
     final saved = await showDialog<bool>(
       context: context,
@@ -96,6 +102,24 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
                 maxLines: 3,
                 decoration: const InputDecoration(
                   labelText: 'Deskripsi (opsional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: judulEnController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Achievement Title (English)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: deskripsiEnController,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Description (English)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -131,7 +155,9 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
         await supabase.from('sanggar_prestasi').insert({
           'sanggar_id': widget.sanggarId,
           'judul': judulController.text.trim(),
+          'judul_en': judulEnController.text.trim(),
           'deskripsi': deskripsiController.text.trim(),
+          'deskripsi_en': deskripsiEnController.text.trim(),
           'urutan': prestasiList.length + 1,
         });
       } else {
@@ -139,7 +165,9 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
             .from('sanggar_prestasi')
             .update({
               'judul': judulController.text.trim(),
+              'judul_en': judulEnController.text.trim(),
               'deskripsi': deskripsiController.text.trim(),
+              'deskripsi_en': deskripsiEnController.text.trim(),
             })
             .eq('id', existing['id']);
       }

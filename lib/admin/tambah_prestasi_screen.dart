@@ -13,6 +13,8 @@ class TambahPrestasiScreen extends StatefulWidget {
 class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
   final judulController = TextEditingController();
   final deskripsiController = TextEditingController();
+  final judulEnController = TextEditingController();
+  final deskripsiEnController = TextEditingController();
 
   bool loading = false;
 
@@ -32,7 +34,9 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
       await Supabase.instance.client.from('sanggar_prestasi').insert({
         'sanggar_id': widget.sanggarId,
         'judul': judulController.text.trim(),
+        'judul_en': judulEnController.text.trim(),
         'deskripsi': deskripsiController.text.trim(),
+        'deskripsi_en': deskripsiEnController.text.trim(),
         'urutan': 1,
       });
 
@@ -56,6 +60,8 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
   void dispose() {
     judulController.dispose();
     deskripsiController.dispose();
+    judulEnController.dispose();
+    deskripsiEnController.dispose();
     super.dispose();
   }
 
@@ -75,6 +81,15 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
               ),
             ),
 
+            const SizedBox(height: 10),
+            TextField(
+              controller: judulEnController,
+              decoration: const InputDecoration(
+                labelText: 'Achievement Title — English',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
             const SizedBox(height: 16),
 
             TextField(
@@ -82,6 +97,17 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
               maxLines: 7,
               decoration: const InputDecoration(
                 labelText: 'Deskripsi Prestasi',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: deskripsiEnController,
+              maxLines: 7,
+              decoration: const InputDecoration(
+                labelText: 'Achievement Description — English',
                 border: OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
