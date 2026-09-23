@@ -9,6 +9,18 @@ class KeranjangService {
 
   String get _uid => supabase.auth.currentUser!.id;
 
+  String? _nullableUuid(dynamic value) {
+    if (value == null) return null;
+
+    final text = value.toString().trim();
+
+    if (text.isEmpty || text.toLowerCase() == 'null') {
+      return null;
+    }
+
+    return text;
+  }
+
   // ============================================================
   // TAMBAH KE KERANJANG
   // ============================================================
@@ -44,49 +56,6 @@ class KeranjangService {
       throw ArgumentError('Tepat satu provider harus dipilih');
     }
 
-    double hargaFinal = harga;
-
-    if (pemusikId != null) {
-      if (pemusikKaryaId == null || pemusikKaryaId.trim().isEmpty) {
-        throw ArgumentError('Produk alat musik wajib dipilih');
-      }
-
-      final produk = await supabase
-          .from('pemusik_karya')
-          .select('id, pemusik_id, harga, judul_karya')
-          .eq('id', pemusikKaryaId)
-          .eq('pemusik_id', pemusikId)
-          .maybeSingle();
-
-      if (produk == null) {
-        throw Exception(
-          'Produk musik tidak ditemukan atau bukan milik pemusik ini',
-        );
-      }
-
-      final rawHarga = produk['harga'];
-      hargaFinal = rawHarga is num
-          ? rawHarga.toDouble()
-          : double.tryParse(rawHarga?.toString() ?? '') ?? 0;
-
-      if (hargaFinal <= 0) {
-        throw Exception('Harga produk belum diatur oleh admin');
-      }
-
-      final existing = await supabase
-          .from('keranjang')
-          .select('id, pemusik_karya_id')
-          .eq('user_id', _uid)
-          .eq('pemusik_id', pemusikId)
-          .maybeSingle();
-
-      if (existing != null) {
-        throw Exception(
-          'Pemusik ini sudah ada di keranjang. Satu pemusik hanya boleh dipesan untuk satu alat musik.',
-        );
-      }
-    }
-
     final tanggalString =
         '${tanggalAcara.year.toString().padLeft(4, '0')}-'
         '${tanggalAcara.month.toString().padLeft(2, '0')}-'
@@ -96,13 +65,13 @@ class KeranjangService {
         .from('keranjang')
         .insert({
           'user_id': _uid,
-          'sanggar_id': sanggarId,
-          'pemusik_id': pemusikId,
-          'komunitas_id': komunitasId,
-          'paket_id': paketId,
-          'pemusik_karya_id': pemusikKaryaId,
+          'sanggar_id': _nullableUuid(sanggarId),
+          'pemusik_id': _nullableUuid(pemusikId),
+          'komunitas_id': _nullableUuid(komunitasId),
+          'paket_id': _nullableUuid(paketId),
+          'pemusik_karya_id': _nullableUuid(pemusikKaryaId),
           'jumlah_tarian': jumlahTarian,
-          'harga': hargaFinal,
+          'harga': harga,
           'nama_pemesan': namaPemesan,
           'nomor_telepon': nomorTelepon,
           'tanggal_acara': tanggalString,
@@ -139,9 +108,7 @@ class KeranjangService {
   Future<List<KeranjangItem>> getKeranjang() async {
     final data = await supabase
         .from('keranjang')
-        .select(
-          '*, sanggar(*), pemusik(*), komunitas:komunitas_pemusik(*), pemusik_karya:pemusik_karya_id(*)',
-        )
+        .select('*, sanggar(*), pemusik(*), komunitas:komunitas_pemusik(*)')
         .eq('user_id', _uid)
         .order('created_at');
 
@@ -213,32 +180,121 @@ class KeranjangService {
     String? metodePembayaran,
     String? lokasiAcara,
   }) async {
-    final lokasi = lokasiAcara?.trim() ?? '';
+    final items = await getKeranjang();
 
-    if (lokasi.isEmpty) {
-      throw Exception('Lokasi acara belum dipilih.');
+    if (items.isEmpty) {
+      throw Exception('Keranjang kosong');
     }
 
-    final data = await supabase.rpc(
-      'checkout_keranjang',
-      params: {
-        'p_lokasi_acara': lokasi,
-        'p_alamat_pemesan':
-            (alamatPemesan == null || alamatPemesan.trim().isEmpty)
-            ? null
-            : alamatPemesan.trim(),
-        'p_metode_pembayaran':
-            (metodePembayaran == null || metodePembayaran.trim().isEmpty)
-            ? 'Bayar di Tempat'
-            : metodePembayaran.trim(),
-      },
-    );
+    final totalHarga = items.fold<double>(0, (sum, item) => sum + item.harga);
 
-    if (data is! Map) {
-      throw Exception('Respons checkout dari server tidak valid.');
+    final orderCode =
+        'ORD-${DateTime.now().millisecondsSinceEpoch.toString().substring(3)}';
+
+    // ==========================================================
+    // BUAT PESANAN GROUP
+    // ==========================================================
+    //
+    // Status sengaja ditulis secara eksplisit agar pesanan baru
+    // SELALU masuk sebagai "menunggu_pembayaran".
+    //
+    // Jadi tombol "Bayar Nanti" di checkout akan menghasilkan:
+    //
+    // menunggu_pembayaran
+    //
+    // lalu pelanggan dapat upload bukti transfer nanti.
+    // ==========================================================
+
+    final group = await supabase
+        .from('pesanan_group')
+        .insert({
+          'user_id': _uid,
+          'order_code': orderCode,
+          'total_harga': totalHarga,
+          'status': metodePembayaran == 'Bayar di Tempat'
+              ? 'menunggu_konfirmasi'
+              : 'menunggu_pembayaran',
+        })
+        .select()
+        .single();
+
+    final groupId = group['id'].toString();
+
+    // ==========================================================
+    // PINDAHKAN ITEM KERANJANG -> PESANAN ITEM
+    // ==========================================================
+
+    for (final item in items) {
+      final itemInserted = await supabase
+          .from('pesanan_item')
+          .insert({
+            'pesanan_group_id': groupId,
+            'user_id': _uid,
+            'sanggar_id': _nullableUuid(item.sanggarId),
+            'pemusik_id': _nullableUuid(item.pemusikId),
+            'komunitas_id': _nullableUuid(item.komunitasId),
+            'paket_id': _nullableUuid(item.paketId),
+            'pemusik_karya_id': _nullableUuid(item.pemusikKaryaId),
+            'jumlah_tarian': item.jumlahTarian,
+            'harga': item.harga,
+            'nama_pemesan': item.namaPemesan,
+            'nomor_telepon': item.nomorTelepon,
+            'tanggal_acara':
+                '${item.tanggalAcara.year.toString().padLeft(4, '0')}-'
+                '${item.tanggalAcara.month.toString().padLeft(2, '0')}-'
+                '${item.tanggalAcara.day.toString().padLeft(2, '0')}',
+            'waktu_acara': item.waktuAcara,
+            'lokasi_acara':
+                (lokasiAcara != null && lokasiAcara.trim().isNotEmpty)
+                ? lokasiAcara.trim()
+                : item.lokasiAcara,
+            'catatan': _gabungkanCatatan(
+              item.catatan,
+              alamatPemesan: alamatPemesan,
+              metodePembayaran: metodePembayaran,
+            ),
+          })
+          .select()
+          .single();
+
+      final itemId = itemInserted['id'].toString();
+
+      // ========================================================
+      // PINDAHKAN TARIAN YANG DIPILIH
+      // ========================================================
+
+      if (item.tarian.isNotEmpty) {
+        await supabase
+            .from('pesanan_item_tarian')
+            .insert(
+              item.tarian
+                  .map(
+                    (t) => {
+                      'pesanan_item_id': itemId,
+                      'sanggar_karya_id': t.sanggarKaryaId,
+                      'nama_tarian': t.namaTarian,
+                      'user_id': _uid,
+                    },
+                  )
+                  .toList(),
+            );
+      }
+
+      // ========================================================
+      // HAPUS ITEM DARI KERANJANG
+      // ========================================================
+
+      await supabase.from('keranjang').delete().eq('id', item.id);
     }
 
-    return Map<String, dynamic>.from(data);
+    return {
+      'id': groupId,
+      'order_code': orderCode,
+      'total_harga': totalHarga,
+      'status': metodePembayaran == 'Bayar di Tempat'
+          ? 'menunggu_konfirmasi'
+          : 'menunggu_pembayaran',
+    };
   }
 
   String? _gabungkanCatatan(
@@ -247,6 +303,7 @@ class KeranjangService {
     String? metodePembayaran,
   }) {
     final parts = <String>[];
+
     if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {
       parts.add(catatanAsli.trim());
     }
@@ -256,6 +313,7 @@ class KeranjangService {
     if (metodePembayaran != null && metodePembayaran.trim().isNotEmpty) {
       parts.add('Metode pembayaran: ${metodePembayaran.trim()}');
     }
+
     return parts.isEmpty ? null : parts.join('\n');
   }
 
@@ -302,7 +360,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('user_id', _uid)
@@ -322,7 +380,7 @@ class KeranjangService {
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, kontak_wa), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('id', groupId)

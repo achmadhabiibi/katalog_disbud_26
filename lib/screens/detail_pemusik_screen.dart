@@ -28,7 +28,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   late Map<String, dynamic> item;
 
   bool deleting = false;
-  bool loadingProfil = true;
   bool loadingProduk = true;
   bool isAdmin = false;
 
@@ -39,62 +38,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   void initState() {
     super.initState();
 
-    item = Map<String, dynamic>.from(widget.pemusik);
+    item = widget.pemusik;
 
-    _loadDataTerbaru();
+    _loadProduk();
     _checkAdmin();
-  }
-
-  // ============================================================
-  // LOAD PROFIL TERBARU DARI SUPABASE
-  // ============================================================
-
-  Future<void> _loadDataTerbaru() async {
-    final pemusikId = item['id']?.toString();
-
-    if (pemusikId == null || pemusikId.isEmpty) {
-      if (!mounted) return;
-
-      setState(() {
-        loadingProfil = false;
-      });
-
-      await _loadProduk();
-      return;
-    }
-
-    try {
-      final data = await supabase
-          .from('pemusik')
-          .select()
-          .eq('id', pemusikId)
-          .maybeSingle();
-
-      if (!mounted) return;
-
-      if (data != null) {
-        setState(() {
-          item = Map<String, dynamic>.from(data);
-          loadingProfil = false;
-        });
-      } else {
-        setState(() {
-          loadingProfil = false;
-        });
-      }
-
-      await _loadProduk();
-    } catch (e) {
-      debugPrint('LOAD PROFIL PEMUSIK ERROR: $e');
-
-      if (!mounted) return;
-
-      setState(() {
-        loadingProfil = false;
-      });
-
-      await _loadProduk();
-    }
   }
 
   // ============================================================
@@ -181,10 +128,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
     if (updated != null && mounted) {
       setState(() {
-        item = Map<String, dynamic>.from(updated);
+        item = updated;
       });
-
-      await _loadDataTerbaru();
     }
   }
 
@@ -315,13 +260,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (loadingProfil) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFF5F5F5),
-        body: Center(child: CircularProgressIndicator(color: orange)),
-      );
-    }
-
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
         : 'Pemusik';
@@ -339,12 +277,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final tiktok = item['link_tiktok']?.toString().trim() ?? '';
     final kontak = item['kontak_wa']?.toString().trim() ?? '';
     final foto = item['foto_url']?.toString().trim() ?? '';
-    final portfolio = item['link_portofolio']?.toString().trim() ?? '';
-    final pengalamanTahun = _toInt(item['pengalaman_tahun']);
-    final pengalaman = _pengalamanBerkesenian;
-    final komunitas = _keanggotaanKomunitas;
-    final karyaMusik = _arrayToList(item['karya_musik']);
-    final deskripsiKarya = item['deskripsi_karya']?.toString().trim() ?? '';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F5),
@@ -537,8 +469,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
           if (genre.isNotEmpty)
             _detailSection(title: 'Genre Musik', child: _chipList(genre)),
-          if (_karyaUtamaList.isNotEmpty)
-            _detailSection(title: 'Karya Utama', child: _buildKaryaUtama()),
           if (alat.isNotEmpty || produkList.isNotEmpty) ...[
             _detailSection(
               title: 'Alat Musik',
@@ -560,72 +490,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           if (prestasi.isNotEmpty)
             _detailSection(
               title: 'Prestasi / Penghargaan',
-              child: _numberedTextList(prestasi),
-            ),
-          if (pengalaman.isNotEmpty || pengalamanTahun > 0)
-            _detailSection(
-              title: 'Pengalaman Berkesenian',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (pengalamanTahun > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Text(
-                        '$pengalamanTahun tahun pengalaman berkesenian',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: orange,
-                        ),
-                      ),
-                    ),
-                  _bulletList(pengalaman),
-                ],
-              ),
-            ),
-          if (komunitas.isNotEmpty)
-            _detailSection(
-              title: 'Keanggotaan Komunitas / Organisasi',
               child: Text(
-                komunitas,
+                prestasi,
                 style: const TextStyle(fontSize: 13, height: 1.55),
               ),
             ),
-          if (karyaMusik.isNotEmpty || deskripsiKarya.isNotEmpty)
-            _detailSection(
-              title: 'Data Karya Musik',
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (karyaMusik.isNotEmpty) _bulletList(karyaMusik),
-                  if (deskripsiKarya.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Deskripsi Karya',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      deskripsiKarya,
-                      style: const TextStyle(fontSize: 13, height: 1.55),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          if (portfolio.isNotEmpty)
-            _detailSection(
-              title: 'Portofolio',
-              child: _portfolioButton(portfolio),
-            ),
-          if (instagram.isNotEmpty ||
-              youtube.isNotEmpty ||
-              tiktok.isNotEmpty ||
-              _mediaSosial.isNotEmpty)
+          if (instagram.isNotEmpty || youtube.isNotEmpty || tiktok.isNotEmpty)
             _detailSection(
               title: 'Media Sosial',
               child: Column(
@@ -634,246 +504,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   if (instagram.isNotEmpty) _socialRow('Instagram', instagram),
                   if (youtube.isNotEmpty) _socialRow('YouTube', youtube),
                   if (tiktok.isNotEmpty) _socialRow('TikTok', tiktok),
-                  if (_mediaSosial['Facebook']?.toString().trim().isNotEmpty ==
-                      true)
-                    _socialRow(
-                      'Facebook',
-                      _mediaSosial['Facebook'].toString().trim(),
-                    ),
                 ],
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Map<String, dynamic> get _mediaSosial {
-    final raw = item['media_sosial'];
-    if (raw is Map) {
-      return Map<String, dynamic>.from(raw);
-    }
-    return <String, dynamic>{};
-  }
-
-  List<String> get _pengalamanBerkesenian {
-    final raw = item['deskripsi']?.toString() ?? '';
-    if (raw.isEmpty) return [];
-
-    final marker = 'Keanggotaan Komunitas/Organisasi:';
-    final beforeCommunity = raw.split(marker).first;
-    final lines = beforeCommunity.split(RegExp(r'\r?\n'));
-
-    return lines
-        .map((line) => line.trim())
-        .where(
-          (line) =>
-              line.isNotEmpty &&
-              !line.toLowerCase().startsWith('pengalaman berkesenian'),
-        )
-        .map((line) => line.replaceFirst(RegExp(r'^\d+\.\s*'), ''))
-        .where((line) => line.isNotEmpty)
-        .toList();
-  }
-
-  String get _keanggotaanKomunitas {
-    final raw = item['deskripsi']?.toString() ?? '';
-    if (raw.isEmpty) return '';
-
-    final marker = 'Keanggotaan Komunitas/Organisasi:';
-    final index = raw.indexOf(marker);
-    if (index == -1) return '';
-
-    return raw.substring(index + marker.length).trim();
-  }
-
-  Widget _numberedTextList(String text) {
-    final lines = text
-        .split(RegExp(r'\r?\n'))
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .map((line) => line.replaceFirst(RegExp(r'^\d+\.\s*'), ''))
-        .toList();
-
-    if (lines.isEmpty) {
-      return Text(text, style: const TextStyle(fontSize: 13, height: 1.55));
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < lines.length; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: i == lines.length - 1 ? 0 : 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 22,
-                  child: Text(
-                    '${i + 1}.',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text(
-                    lines[i],
-                    style: const TextStyle(fontSize: 13, height: 1.45),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _portfolioButton(String url) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        border: Border.all(color: Colors.grey.shade200),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.folder_open_outlined, color: orange),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SelectableText(
-              url,
-              style: const TextStyle(fontSize: 12.5, color: textDark),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  int _toInt(dynamic value) {
-    if (value == null) return 0;
-    if (value is int) return value;
-    return int.tryParse(value.toString()) ?? 0;
-  }
-
-  List<Map<String, dynamic>> get _karyaUtamaList {
-    final result = produkList.where((produk) {
-      final harga = _toDouble(produk['harga']);
-      return harga <= 0;
-    }).toList();
-
-    return result;
-  }
-
-  Widget _buildKaryaUtama() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final produk in _karyaUtamaList) ...[
-          _karyaUtamaCard(produk),
-          if (produk != _karyaUtamaList.last) const SizedBox(height: 10),
-        ],
-      ],
-    );
-  }
-
-  Widget _karyaUtamaCard(Map<String, dynamic> produk) {
-    final judul = produk['judul_karya']?.toString().trim();
-    final instrumen = _arrayToString(produk['instrumen']).trim();
-    final deskripsi = produk['deskripsi']?.toString().trim() ?? '';
-    final foto = produk['foto_url']?.toString().trim() ?? '';
-
-    return InkWell(
-      onTap: () => _lihatDetailProduk(produk),
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: Colors.grey.shade200),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 88,
-              height: 70,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: foto.isNotEmpty
-                    ? Image.network(
-                        foto,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _placeholderProduk(
-                          instrumen.isEmpty ? 'Karya' : instrumen,
-                        ),
-                      )
-                    : _placeholderProduk(
-                        instrumen.isEmpty ? 'Karya' : instrumen,
-                      ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    (judul == null || judul.isEmpty) ? 'Karya Utama' : judul,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: textDark,
-                    ),
-                  ),
-                  if (instrumen.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(
-                      instrumen,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                  if (deskripsi.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      deskripsi,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Karya utama',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: orange,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -892,36 +526,39 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       );
     }
 
-    // Data etalase berasal langsung dari kolom alat_musik di Supabase.
-    // Karya pada tabel pemusik_karya hanya ditampilkan jika memang ada
-    // karya yang terkait dengan instrumen tersebut. Tidak ada data dummy.
+    // Etalase mengikuti daftar ALAT MUSIK milik pemusik.
+    // Data pemusik_karya hanya dipakai untuk melengkapi harga, foto,
+    // durasi, dan deskripsi dari alat yang bersangkutan.
     final instruments = <String>[];
     for (final value in alat) {
-      final name = value.trim();
-      if (name.isNotEmpty &&
-          !instruments.any((e) => e.toLowerCase() == name.toLowerCase())) {
-        instruments.add(name);
+      final text = value.trim();
+      if (text.isNotEmpty &&
+          !instruments.any((e) => e.toLowerCase() == text.toLowerCase())) {
+        instruments.add(text);
       }
     }
 
+    // Jika kolom alat_musik kosong, tetap tampilkan produk yang sudah
+    // dibuat admin sebagai fallback.
     if (instruments.isEmpty) {
       for (final produk in produkList) {
-        for (final value in _arrayToList(produk['instrumen'])) {
-          if (!instruments.any((e) => e.toLowerCase() == value.toLowerCase())) {
-            instruments.add(value);
-          }
+        final instrumen = _arrayToString(produk['instrumen']).trim();
+        if (instrumen.isNotEmpty &&
+            !instruments.any(
+              (e) => e.toLowerCase() == instrumen.toLowerCase(),
+            )) {
+          instruments.add(instrumen);
         }
       }
     }
 
     if (instruments.isEmpty) {
       return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 18),
         decoration: BoxDecoration(
           color: Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.grey.shade200),
-          borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           'Belum ada alat musik yang didaftarkan oleh pemusik ini.',
@@ -935,39 +572,70 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Etalase Alat Musik',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  color: textDark,
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF7F0),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFFE2CC)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Etalase Alat Musik',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${instruments.length} pilihan alat untuk dipesan',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-            if (instruments.length > 3)
-              TextButton(
-                onPressed: () =>
-                    setState(() => etalaseExpanded = !etalaseExpanded),
-                style: TextButton.styleFrom(
-                  foregroundColor: orange,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              if (instruments.length > 3)
+                TextButton(
+                  onPressed: () {
+                    setState(() => etalaseExpanded = !etalaseExpanded);
+                  },
+                  style: TextButton.styleFrom(
+                    foregroundColor: orange,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(
+                    etalaseExpanded ? 'Tutup' : 'Lihat semua',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-                child: Text(etalaseExpanded ? 'Tutup' : 'Lihat semua'),
-              ),
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         if (!etalaseExpanded)
           SizedBox(
-            height: 292,
+            height: 350,
             child: ListView.separated(
-              scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.only(right: 4),
+              scrollDirection: Axis.horizontal,
               itemCount: visibleCount,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
@@ -990,7 +658,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               crossAxisCount: 2,
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
-              mainAxisExtent: 292,
+              mainAxisExtent: 300,
             ),
             itemBuilder: (context, index) {
               final alatNama = instruments[index];
@@ -1004,10 +672,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             },
           ),
         if (!etalaseExpanded && instruments.length > 3) ...[
-          const SizedBox(height: 7),
+          const SizedBox(height: 8),
           Center(
             child: Text(
-              'Geser untuk melihat alat musik lainnya',
+              'Geser untuk melihat pilihan lainnya',
               style: TextStyle(fontSize: 10.5, color: Colors.grey.shade500),
             ),
           ),
@@ -1024,7 +692,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              child: const Text('Tutup etalase'),
+              child: const Text(
+                'Tutup etalase',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],
@@ -1032,40 +703,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     );
   }
 
-  Map<String, dynamic>? _findKaryaUntukAlat(String alatNama) {
-    final target = alatNama.toLowerCase().trim();
-    for (final produk in produkList) {
-      final instrumen = _arrayToList(produk['instrumen']);
-      if (instrumen.any((e) => e.toLowerCase().trim() == target)) {
-        return produk;
-      }
-    }
-    return null;
-  }
-
   Map<String, dynamic>? _findProdukUntukAlat(String alatNama) {
     final target = alatNama.toLowerCase().trim();
-
-    // Cari produk yang instrumennya tepat cocok dengan alat.
     for (final produk in produkList) {
-      final harga = _toDouble(produk['harga']);
-      if (harga <= 0) continue;
-
       final instrumen = _arrayToList(produk['instrumen']);
       if (instrumen.any((e) => e.toLowerCase().trim() == target)) {
         return produk;
       }
-    }
-
-    // Fallback: cocokkan nama alat dengan judul produk.
-    for (final produk in produkList) {
-      final harga = _toDouble(produk['harga']);
-      if (harga <= 0) continue;
-
       final judul = produk['judul_karya']?.toString().toLowerCase() ?? '';
       if (judul.contains(target)) return produk;
     }
-
     return null;
   }
 
@@ -1075,149 +722,334 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     required String kontak,
     double? cardWidth,
   }) {
-    final hasKarya = produk != null;
-    final bisaDipesan = produk != null && _toDouble(produk!['harga']) > 0;
-    final foto = hasKarya ? produk!['foto_url']?.toString().trim() ?? '' : '';
-    final karya = hasKarya
-        ? produk!['judul_karya']?.toString().trim() ?? ''
-        : '';
-    final instrumen = hasKarya
-        ? _arrayToString(produk!['instrumen']).trim()
-        : alatNama;
+    final judul = produk?['judul_karya']?.toString().trim().isNotEmpty == true
+        ? produk!['judul_karya'].toString()
+        : 'Jasa Main $alatNama';
+    final deskripsi = produk?['deskripsi']?.toString().trim() ?? '';
+    final durasi = produk?['durasi']?.toString().trim() ?? '';
+    final foto = produk?['foto_url']?.toString().trim() ?? '';
+    final harga = _toDouble(produk?['harga']);
+    final unggulan = produk?['is_unggulan'] == true;
 
     return SizedBox(
       width: cardWidth ?? 208,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: Colors.grey.shade200),
-          borderRadius: BorderRadius.circular(8),
-        ),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(9),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: double.infinity,
-              height: 105,
-              child: foto.isNotEmpty
-                  ? Image.network(
-                      foto,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          _placeholderProduk(alatNama),
-                    )
-                  : _placeholderProduk(alatNama),
+        child: InkWell(
+          onTap: produk == null ? null : () => _lihatDetailProduk(produk),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(9),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Alat musik dikuasai',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: orange,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 142,
+                  child: foto.isNotEmpty
+                      ? Image.network(
+                          foto,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              _placeholderProduk(alatNama),
+                        )
+                      : _placeholderProduk(alatNama),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                judul,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: textDark,
+                                ),
+                              ),
+                            ),
+                            if (unggulan) ...[
+                              const SizedBox(width: 5),
+                              _tag('PILIHAN', orange),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          alatNama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: orange,
+                          ),
+                        ),
+                        if (durasi.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Durasi $durasi',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
+                        if (deskripsi.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            deskripsi,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.2,
+                              height: 1.2,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Text(
+                          harga > 0
+                              ? _formatRupiah(harga)
+                              : 'Harga belum diatur',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: orange,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 32,
+                          child: OutlinedButton(
+                            onPressed: produk != null && harga > 0
+                                ? () => _bukaBookingProduk(produk)
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: orange,
+                              side: BorderSide(
+                                color: produk != null && harga > 0
+                                    ? orange
+                                    : Colors.grey.shade300,
+                              ),
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            child: Text(
+                              produk == null
+                                  ? 'Belum ada harga'
+                                  : harga > 0
+                                  ? 'Pesan $alatNama'
+                                  : 'Belum tersedia',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    alatNama,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      color: textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  if (hasKarya) ...[
-                    Text(
-                      bisaDipesan
-                          ? 'Jasa pemusik: $karya'
-                          : 'Karya terkait: $karya',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                    if (instrumen.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        instrumen,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: Colors.grey.shade500,
-                        ),
-                      ),
-                    ],
-                  ] else
-                    Text(
-                      'Belum ada karya etalase khusus untuk alat ini.',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        height: 1.35,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  if (bisaDipesan)
-                    Text(
-                      _formatRupiah(_toDouble(produk!['harga'])) + ' / layanan',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: orange,
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 36,
-                    child: ElevatedButton(
-                      onPressed: bisaDipesan
-                          ? () => _bukaBookingProduk(produk!)
-                          : (hasKarya
-                                ? () => _lihatDetailProduk(produk!)
-                                : null),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: bisaDipesan ? orange : Colors.white,
-                        foregroundColor: bisaDipesan ? Colors.white : orange,
-                        disabledForegroundColor: Colors.grey.shade500,
-                        side: BorderSide(
-                          color: bisaDipesan ? orange : Colors.grey.shade300,
-                        ),
-                        padding: EdgeInsets.zero,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                      child: Text(
-                        bisaDipesan
-                            ? 'Pesan jasa ini'
-                            : (hasKarya ? 'Lihat Karya' : 'Belum Tersedia'),
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _produkCard(Map<String, dynamic> produk, {required String kontak}) {
+    final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
+        ? produk['judul_karya'].toString()
+        : 'Produk Musik';
+    final instrumen = _arrayToString(produk['instrumen']);
+    final deskripsi = produk['deskripsi']?.toString().trim() ?? '';
+    final durasi = produk['durasi']?.toString().trim() ?? '';
+    final foto = produk['foto_url']?.toString().trim() ?? '';
+    final harga = _toDouble(produk['harga']);
+    final unggulan = produk['is_unggulan'] == true;
+
+    return SizedBox(
+      width: 205,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _lihatDetailProduk(produk),
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  height: 145,
+                  child: foto.isNotEmpty
+                      ? Image.network(
+                          foto,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              _placeholderProduk(instrumen),
+                        )
+                      : _placeholderProduk(instrumen),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                judul,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: textDark,
+                                ),
+                              ),
+                            ),
+                            if (unggulan)
+                              Container(
+                                margin: const EdgeInsets.only(left: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: orange.withValues(alpha: .10),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text(
+                                  'PILIHAN',
+                                  style: TextStyle(
+                                    color: orange,
+                                    fontSize: 7,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (instrumen.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            instrumen,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                        if (durasi.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            durasi,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
+                        if (deskripsi.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            deskripsi,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.2,
+                              height: 1.2,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        Text(
+                          harga > 0
+                              ? _formatRupiah(harga)
+                              : 'Harga belum tersedia',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: orange,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 32,
+                          child: OutlinedButton(
+                            onPressed: harga > 0
+                                ? () => _bukaBookingProduk(produk)
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: orange,
+                              side: BorderSide(
+                                color: harga > 0
+                                    ? orange
+                                    : Colors.grey.shade300,
+                              ),
+                              padding: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                            child: Text(
+                              harga > 0 ? 'Pesan' : 'Belum tersedia',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

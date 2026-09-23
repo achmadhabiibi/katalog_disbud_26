@@ -317,27 +317,28 @@ class _HomeHeader extends StatelessWidget {
 
           const SizedBox(width: 10),
 
-          TextButton(
+          // Pesan diletakkan di header seperti pola marketplace:
+          // ikon sederhana tanpa kotak/background dekoratif.
+          IconButton(
             onPressed: () {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const PesanScreen()),
               );
             },
-            style: TextButton.styleFrom(
-              foregroundColor: _T.orangeDeep,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text(
-              'Pesan',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            tooltip: 'Pesan',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            splashRadius: 20,
+            icon: const Icon(
+              Icons.chat_bubble_outline_rounded,
+              color: _T.ink,
+              size: 23,
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           const CartIconButton(color: _T.ink, compact: true),
-          const SizedBox(width: 4),
+          const SizedBox(width: 6),
           _LanguageButton(onLanguageChanged: onLanguageChanged),
         ],
       ),
@@ -473,13 +474,10 @@ class _SearchBoxState extends State<_SearchBox> {
                   ),
                   splashRadius: 20,
                   tooltip: 'Search',
-                  icon: const Text(
-                    'Cari',
-                    style: TextStyle(
-                      color: _T.orangeDeep,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  icon: const Icon(
+                    Icons.arrow_forward_rounded,
+                    color: _T.orangeDeep,
+                    size: 22,
                   ),
                 ),
               ),
@@ -766,18 +764,6 @@ class _CategoryList extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => const SanggarScreen()),
-          );
-        },
-      ),
-      _CategoryItem(
-        title: l10n.translate('categoryPesan'),
-        icon: Icons.chat_bubble_rounded,
-        iconColor: const Color(0xFF3272C8),
-        backgroundColor: const Color(0xFFDCEBFF),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const PesanScreen()),
           );
         },
       ),

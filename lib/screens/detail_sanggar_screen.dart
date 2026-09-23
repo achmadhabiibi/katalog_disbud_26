@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -316,25 +315,56 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _buildLogoSanggar(),
-                        const SizedBox(width: 14),
+                        if ((sanggar!['logo_url']?.toString().trim() ?? '')
+                            .isNotEmpty) ...[
+                          GestureDetector(
+                            onTap: () => _showFullImage(
+                              sanggar!['logo_url'].toString(),
+                              'Logo $namaSanggar',
+                            ),
+                            child: ClipOval(
+                              child: SizedBox(
+                                width: 58,
+                                height: 58,
+                                child: Image.network(
+                                  sanggar!['logo_url'].toString(),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    color: const Color(0xFFF4E8DA),
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.image_outlined,
+                                      size: 24,
+                                      color: Colors.orange,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 namaSanggar,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 23,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
                               if (tagline.isNotEmpty) ...[
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 7),
                                 Text(
                                   tagline,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 16,
                                     color: Colors.deepOrange,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -347,8 +377,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         _gradeBadge(sanggar!['grade']),
                       ],
                     ),
-
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     _ratingSummary(),
                     const SizedBox(height: 14),
                     Row(
@@ -1046,9 +1075,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Colors.grey.shade200),
           ),
-          child: Text(
-            AppLocalizations.of(context).translate('noFeaturedDances'),
-            style: const TextStyle(color: Colors.black54),
+          child: Row(
+            children: [
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context).translate('noFeaturedDances'),
+                  style: const TextStyle(color: Colors.black54),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -1059,270 +1095,227 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         : karya.take(_listPreviewCount).toList();
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          const gap = 10.0;
-          final cardWidth = (constraints.maxWidth - gap) / 2;
-          final narrowCard = cardWidth < 155;
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
+        children: [
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: tampil.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              mainAxisExtent: 430,
+            ),
+            itemBuilder: (context, index) {
+              final item = tampil[index];
 
-          // Jangan memakai tinggi kartu yang terlalu pendek.
-          // Tinggi dihitung dari lebar agar gambar + isi + tombol
-          // selalu punya ruang dan tidak muncul RenderFlex overflow.
-          final imageHeight = cardWidth;
-          final contentHeight = narrowCard ? 235.0 : 220.0;
-          final cardHeight = imageHeight + contentHeight;
+              final nama = localizedDataValue(
+                context,
+                item,
+                idKeys: const ['nama_karya', 'nama_tari', 'nama'],
+                enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
+                fallback: 'Tari',
+              );
 
-          return Column(
-            children: [
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: tampil.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: gap,
-                  mainAxisSpacing: gap,
-                  mainAxisExtent: cardHeight,
+              final deskripsi = localizedDataValue(
+                context,
+                item,
+                idKeys: const ['deskripsi'],
+                enKeys: const ['deskripsi_en', 'description_en'],
+                fallback: '',
+              );
+
+              final fotoUrl = item['foto_url']?.toString();
+              final harga = hargaSatuTarian;
+
+              return Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.grey.shade200),
                 ),
-                itemBuilder: (context, index) {
-                  final item = tampil[index];
-
-                  final nama = localizedDataValue(
-                    context,
-                    item,
-                    idKeys: const ['nama_karya', 'nama_tari', 'nama'],
-                    enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
-                    fallback: 'Tari',
-                  );
-
-                  final deskripsi = localizedDataValue(
-                    context,
-                    item,
-                    idKeys: const ['deskripsi'],
-                    enKeys: const ['deskripsi_en', 'description_en'],
-                    fallback: '',
-                  );
-
-                  final fotoUrl = item['foto_url']?.toString();
-                  final harga = hargaSatuTarian;
-
-                  Widget tombolKeranjang() {
-                    return OutlinedButton(
-                      onPressed: () =>
-                          _bukaPaketTari(item, langsungPesan: false),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFE87519),
-                        side: const BorderSide(color: Color(0xFFE87519)),
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Background foto tetap putih dan gambar tidak dipaksa
+                    // memenuhi seluruh area dengan crop.
+                    SizedBox(
+                      height: 175,
+                      width: double.infinity,
+                      child: Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(5),
+                        child: fotoUrl != null && fotoUrl.trim().isNotEmpty
+                            ? Image.network(
+                                fotoUrl,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) =>
+                                    _karyaPlaceholder(),
+                              )
+                            : _karyaPlaceholder(),
                       ),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('+ Keranjang', maxLines: 1),
-                      ),
-                    );
-                  }
-
-                  Widget tombolPesan() {
-                    return ElevatedButton(
-                      onPressed: () =>
-                          _bukaPaketTari(item, langsungPesan: true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE87519),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Pesan Sekarang', maxLines: 1),
-                      ),
-                    );
-                  }
-
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade200),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x0D000000),
-                          blurRadius: 7,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
                     ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // FOTO ETALASE:
-                        // - area thumbnail tetap seragam 1:1
-                        // - foto asli tetap utuh (tidak di-crop)
-                        // - tidak ada bidang putih/cream saat foto portrait
-                        //   atau landscape karena area kosong diisi dengan
-                        //   versi foto yang sama, dibuat blur dan redup.
-                        SizedBox(
-                          width: double.infinity,
-                          height: imageHeight,
-                          child: ClipRect(
-                            child: fotoUrl != null && fotoUrl.trim().isNotEmpty
-                                ? Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      // Latar pengisi mengikuti foto sehingga
-                                      // tidak terlihat seperti ada frame putih.
-                                      ImageFiltered(
-                                        imageFilter: ui.ImageFilter.blur(
-                                          sigmaX: 18,
-                                          sigmaY: 18,
+
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              nama.toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Tari / Pertunjukan',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.black54,
+                              ),
+                            ),
+                            if (deskripsi.trim().isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                deskripsi,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.black54,
+                                  height: 1.3,
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ],
+                            const Spacer(),
+                            const Text(
+                              'Mulai dari',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: Colors.black45,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            if (harga != null)
+                              Text(
+                                formatRupiah(harga),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFFE87519),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              )
+                            else
+                              const Text(
+                                'Harga menyesuaikan paket',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.black54,
+                                  fontSize: 9.5,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            const SizedBox(height: 7),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 34,
+                                    child: OutlinedButton(
+                                      onPressed: () => _bukaPaketTari(
+                                        item,
+                                        langsungPesan: false,
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: const Color(
+                                          0xFFE87519,
                                         ),
-                                        child: Image.network(
-                                          fotoUrl,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (_, _, _) => Container(
-                                            color: const Color(0xFFF2EDE6),
+                                        side: const BorderSide(
+                                          color: Color(0xFFE87519),
+                                        ),
+                                        padding: EdgeInsets.zero,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
                                           ),
                                         ),
                                       ),
-                                      Container(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.16,
+                                      child: const Text(
+                                        '+ Keranjang',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 10),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 34,
+                                    child: ElevatedButton(
+                                      onPressed: () => _bukaPaketTari(
+                                        item,
+                                        langsungPesan: true,
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: const Color(
+                                          0xFFE87519,
+                                        ),
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: EdgeInsets.zero,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                       ),
-                                      // Foto asli ditampilkan penuh.
-                                      // Tidak ada crop dan tidak ditarik/gepeng.
-                                      Image.network(
-                                        fotoUrl,
-                                        width: double.infinity,
-                                        height: double.infinity,
-                                        fit: BoxFit.contain,
-                                        errorBuilder: (_, _, _) =>
-                                            _karyaPlaceholder(),
+                                      child: const Text(
+                                        'Pesan Sekarang',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 10),
                                       ),
-                                    ],
-                                  )
-                                : _karyaPlaceholder(),
-                          ),
-                        ),
-
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(9, 9, 9, 8),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  nama.toString(),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.15,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Tari / Pertunjukan',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    color: Colors.black45,
-                                  ),
-                                ),
-                                if (deskripsi.trim().isNotEmpty) ...[
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    deskripsi,
-                                    maxLines: narrowCard ? 2 : 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.black54,
-                                      height: 1.25,
-                                      fontSize: 10.5,
-                                    ),
-                                  ),
-                                ],
-                                const Spacer(),
-                                if (harga != null) ...[
-                                  const Text(
-                                    'Mulai dari',
-                                    style: TextStyle(
-                                      fontSize: 9.5,
-                                      color: Colors.black45,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 1),
-                                  Text(
-                                    formatRupiah(harga),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFFE87519),
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: 7),
-
-                                // Pada layar sangat sempit tombol dibuat
-                                // vertikal agar tidak pernah overflow horizontal.
-                                if (narrowCard) ...[
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: tombolKeranjang(),
-                                  ),
-                                  const SizedBox(height: 5),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: tombolPesan(),
-                                  ),
-                                ] else
-                                  Row(
-                                    children: [
-                                      Expanded(child: tombolKeranjang()),
-                                      const SizedBox(width: 6),
-                                      Expanded(child: tombolPesan()),
-                                    ],
-                                  ),
                               ],
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
-
-              if (!showAllKarya && karya.length > _listPreviewCount)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => setState(() => showAllKarya = true),
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFE87519),
-                    ),
-                    child: Text('Lihat Semua (${karya.length} Tarian)'),
-                  ),
+                  ],
                 ),
-            ],
-          );
-        },
+              );
+            },
+          ),
+
+          if (!showAllKarya && karya.length > _listPreviewCount)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => showAllKarya = true),
+                icon: const Icon(Icons.expand_more_rounded, size: 18),
+                label: Text('Lihat Semua (${karya.length} Tarian)'),
+                style: TextButton.styleFrom(foregroundColor: Colors.deepOrange),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1643,73 +1636,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           );
         },
       ),
-    );
-  }
-
-  // ============================================================
-  // LOGO SANGGAR
-  // ============================================================
-
-  Widget _buildLogoSanggar() {
-    final logoUrl = sanggar?['logo_url']?.toString().trim() ?? '';
-
-    return GestureDetector(
-      onTap: logoUrl.isEmpty ? null : () => _showFullLogo(logoUrl),
-      child: Container(
-        width: 78,
-        height: 78,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFFFFF4E8),
-          border: Border.all(color: const Color(0xFFE87519), width: 2),
-        ),
-        child: ClipOval(
-          child: logoUrl.isEmpty
-              ? const Icon(
-                  Icons.storefront_outlined,
-                  color: Color(0xFFB94B0A),
-                  size: 30,
-                )
-              : Image.network(
-                  logoUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Icon(
-                    Icons.storefront_outlined,
-                    color: Color(0xFFB94B0A),
-                    size: 30,
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
-
-  void _showFullLogo(String url) {
-    showDialog(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (_) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          insetPadding: const EdgeInsets.all(20),
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: InteractiveViewer(
-              minScale: 0.8,
-              maxScale: 4,
-              child: Image.network(
-                url,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => Container(
-                  padding: const EdgeInsets.all(30),
-                  color: Colors.white,
-                  child: const Icon(Icons.broken_image_outlined, size: 50),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 

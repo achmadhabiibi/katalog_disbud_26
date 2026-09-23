@@ -6,7 +6,6 @@ import '../models/paket_sanggar.dart';
 import '../services/paket_service.dart';
 import '../services/keranjang_service.dart';
 import '../widgets/cart_icon_button.dart';
-import 'keranjang_screen.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
 
@@ -553,6 +552,14 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             width: double.infinity,
             child: ElevatedButton(
               onPressed: isSubmitting ? null : _tambahKeKeranjang,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _orange,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               child: isSubmitting
                   ? const SizedBox(
                       width: 18,
@@ -563,14 +570,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                       ),
                     )
                   : const Text('Pesan Sekarang'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _orange,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
             ),
           ),
           const SizedBox(height: 24),

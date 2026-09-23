@@ -116,7 +116,7 @@ class _AdminUploadGambarSanggarScreenState
       maxWidth: 1600,
       maxHeight: 1600,
     );
-    return file == null ? null : file.readAsBytes();
+    return file?.readAsBytes();
   }
 
   Future<void> _pickBeranda() async {

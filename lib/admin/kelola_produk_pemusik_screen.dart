@@ -1,18 +1,5 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-// ============================================================
-// ADMIN: KELOLA PRODUK PEMUSIK (ETALASE)
-// ============================================================
-//
-// Satu produk = satu alat musik yang bisa dipesan dari seorang
-// pemusik (tabel pemusik_karya). Tiap produk punya foto sendiri
-// -- ini yang muncul di etalase saat pelanggan geser-geser di
-// halaman detail pemusik.
-// ============================================================
 
 class KelolaProdukPemusikScreen extends StatefulWidget {
   final String pemusikId;
@@ -30,391 +17,529 @@ class KelolaProdukPemusikScreen extends StatefulWidget {
 }
 
 class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
-  static const Color orange = Color(0xFFF57C00);
-  static const bucket = 'galeri_sanggar';
-
   final supabase = Supabase.instance.client;
+  static const orange = Color(0xFFFF7A00);
+  static const background = Color(0xFFFFFAF4);
+  static const textDark = Color(0xFF2D2925);
+
   bool loading = true;
-  List<Map<String, dynamic>> produkList = [];
+  bool saving = false;
+  List<Map<String, dynamic>> produk = [];
+  List<String> alatMusik = [];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    loadData();
   }
 
-  Future<void> _load() async {
+  Future<void> loadData() async {
     setState(() => loading = true);
-
     try {
-      final data = await supabase
-          .from('pemusik_karya')
-          .select()
-          .eq('pemusik_id', widget.pemusikId)
-          .order('urutan');
+      final results = await Future.wait([
+        supabase
+            .from('pemusik_karya')
+            .select()
+            .eq('pemusik_id', widget.pemusikId)
+            .order('urutan', ascending: true),
+        supabase
+            .from('pemusik')
+            .select('alat_musik')
+            .eq('id', widget.pemusikId)
+            .maybeSingle(),
+      ]);
 
+      final alat = _arrayToList((results[1] as Map?)?['alat_musik']);
       if (!mounted) return;
-
       setState(() {
-        produkList = List<Map<String, dynamic>>.from(data);
+        produk = List<Map<String, dynamic>>.from(results[0] as List);
+        alatMusik = _unique(alat);
         loading = false;
       });
     } catch (e) {
       if (!mounted) return;
-
       setState(() => loading = false);
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat produk: $e')));
+      _snack('Gagal memuat etalase: $e', error: true);
     }
   }
 
-  Future<void> _bukaForm({Map<String, dynamic>? existing}) async {
-    final judulController = TextEditingController(
+  Future<void> showForm({Map<String, dynamic>? existing}) async {
+    final title = TextEditingController(
       text: existing?['judul_karya']?.toString() ?? '',
     );
-    final instrumenController = TextEditingController(
-      text: existing?['instrumen'] is List
-          ? (existing!['instrumen'] as List).join(', ')
-          : '',
+    final price = TextEditingController(
+      text: existing == null
+          ? ''
+          : _toDouble(existing['harga']).round().toString(),
     );
-    final deskripsiController = TextEditingController(
+    final description = TextEditingController(
       text: existing?['deskripsi']?.toString() ?? '',
     );
-
-    final hargaController = TextEditingController(
-      text: existing?['harga']?.toString().replaceAll('.0', '') ?? '',
+    final photo = TextEditingController(
+      text: existing?['foto_url']?.toString() ?? '',
     );
 
-    Uint8List? newFotoBytes;
-    String? currentFotoUrl = existing?['foto_url']?.toString();
+    String selectedInstrument = _arrayToList(existing?['instrumen']).isNotEmpty
+        ? _arrayToList(existing?['instrumen']).first
+        : (alatMusik.isNotEmpty ? alatMusik.first : '');
 
-    final saved = await showDialog<bool>(
+    if (alatMusik.isEmpty) {
+      _snack('Data alat musik pemusik belum tersedia.', error: true);
+      title.dispose();
+      price.dispose();
+      description.dispose();
+      photo.dispose();
+      return;
+    }
+
+    final result = await showDialog<bool>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Tambah Produk' : 'Edit Produk'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                InkWell(
-                  onTap: () async {
-                    final picker = ImagePicker();
-                    final file = await picker.pickImage(
-                      source: ImageSource.gallery,
-                      imageQuality: 85,
-                    );
-                    if (file == null) return;
-                    final bytes = await file.readAsBytes();
-                    setDialogState(() => newFotoBytes = bytes);
-                  },
-                  child: Container(
-                    height: 140,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFAF7F2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.grey.shade300),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(
+                existing == null ? 'Tambah Jasa Musik' : 'Edit Jasa Musik',
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: selectedInstrument,
+                      decoration: const InputDecoration(
+                        labelText: 'Alat musik',
+                        prefixIcon: Icon(Icons.music_note_outlined),
+                      ),
+                      items: alatMusik
+                          .map(
+                            (alat) => DropdownMenuItem(
+                              value: alat,
+                              child: Text(alat),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          setDialogState(() => selectedInstrument = value);
+                        }
+                      },
                     ),
-                    child: newFotoBytes != null
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.memory(
-                              newFotoBytes!,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : (currentFotoUrl != null &&
-                              currentFotoUrl.trim().isNotEmpty)
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              currentFotoUrl,
-                              fit: BoxFit.cover,
-                            ),
-                          )
-                        : const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.add_a_photo_outlined,
-                                  color: Colors.grey,
-                                ),
-                                SizedBox(height: 6),
-                                Text('Foto produk (mis. sedang main tehyan)'),
-                              ],
-                            ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: title,
+                      decoration: const InputDecoration(
+                        labelText: 'Nama jasa',
+                        hintText: 'Contoh: Jasa Pemusik - Gambang',
+                        prefixIcon: Icon(Icons.title_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: price,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Harga',
+                        hintText: 'Contoh: 750000',
+                        prefixText: 'Rp ',
+                        prefixIcon: Icon(Icons.payments_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: description,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Deskripsi jasa',
+                        prefixIcon: Icon(Icons.description_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: photo,
+                      decoration: const InputDecoration(
+                        labelText: 'URL foto (opsional)',
+                        prefixIcon: Icon(Icons.image_outlined),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: orange),
+                  onPressed: () async {
+                    final nama = title.text.trim();
+                    final harga = double.tryParse(
+                      price.text.trim().replaceAll('.', '').replaceAll(',', ''),
+                    );
+                    if (nama.isEmpty || harga == null || harga <= 0) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Nama jasa dan harga harus diisi dengan benar.',
                           ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: judulController,
-                  decoration: const InputDecoration(
-                    labelText: 'Judul Produk',
-                    hintText: 'Contoh: Main Tehyan untuk Acara',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: instrumenController,
-                  decoration: const InputDecoration(
-                    labelText: 'Alat Musik',
-                    hintText: 'Contoh: Tehyan',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: hargaController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Harga (Rp)',
-                    hintText: 'Contoh: 350000',
-                    prefixText: 'Rp ',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: deskripsiController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Deskripsi (opsional)',
-                    border: OutlineInputBorder(),
-                  ),
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext, true);
+                    await saveProduct(
+                      existing: existing,
+                      nama: nama,
+                      instrument: selectedInstrument,
+                      harga: harga,
+                      deskripsi: description.text.trim(),
+                      fotoUrl: photo.text.trim(),
+                    );
+                  },
+                  child: const Text('Simpan'),
                 ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: orange),
-              child: const Text(
-                'Simpan',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
 
-    if (saved != true) return;
+    title.dispose();
+    price.dispose();
+    description.dispose();
+    photo.dispose();
 
-    final harga =
-        double.tryParse(
-          hargaController.text.replaceAll('.', '').replaceAll(',', '').trim(),
-        ) ??
-        0;
-
-    if (judulController.text.trim().isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Judul produk wajib diisi')));
-      return;
+    if (result == true && mounted) {
+      await loadData();
     }
+  }
 
-    if (harga <= 0) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Harga produk harus lebih dari Rp 0')),
-      );
-      return;
-    }
-
+  Future<void> saveProduct({
+    required Map<String, dynamic>? existing,
+    required String nama,
+    required String instrument,
+    required double harga,
+    required String deskripsi,
+    required String fotoUrl,
+  }) async {
+    setState(() => saving = true);
     try {
-      String? fotoUrl = currentFotoUrl;
+      final payload = <String, dynamic>{
+        'pemusik_id': widget.pemusikId,
+        'judul_karya': nama,
+        'jenis_karya': 'jasa',
+        'instrumen': [instrument],
+        'deskripsi': deskripsi,
+        'harga': harga,
+      };
 
-      if (newFotoBytes != null) {
-        final path =
-            'produk_pemusik/${widget.pemusikId}_${DateTime.now().microsecondsSinceEpoch}.jpg';
-
-        await supabase.storage
-            .from(bucket)
-            .uploadBinary(
-              path,
-              newFotoBytes!,
-              fileOptions: const FileOptions(
-                contentType: 'image/jpeg',
-                upsert: false,
-              ),
-            );
-
-        fotoUrl = supabase.storage.from(bucket).getPublicUrl(path);
+      if (fotoUrl.isNotEmpty) {
+        payload['foto_url'] = fotoUrl;
+      } else {
+        payload['foto_url'] = null;
       }
 
-      final instrumenList = instrumenController.text
-          .split(',')
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
-
       if (existing == null) {
-        await supabase.from('pemusik_karya').insert({
-          'pemusik_id': widget.pemusikId,
-          'judul_karya': judulController.text.trim(),
-          'instrumen': instrumenList,
-          'deskripsi': deskripsiController.text.trim(),
-          'harga': harga,
-          'foto_url': fotoUrl,
-          'urutan': produkList.length + 1,
-        });
+        payload['is_unggulan'] = false;
+        payload['urutan'] = _nextUrutan();
+        await supabase.from('pemusik_karya').insert(payload);
       } else {
         await supabase
             .from('pemusik_karya')
-            .update({
-              'judul_karya': judulController.text.trim(),
-              'instrumen': instrumenList,
-              'deskripsi': deskripsiController.text.trim(),
-              'harga': harga,
-              'foto_url': fotoUrl,
-            })
+            .update(payload)
             .eq('id', existing['id']);
       }
 
-      await _load();
+      if (!mounted) return;
+      _snack(
+        existing == null
+            ? 'Jasa berhasil ditambahkan.'
+            : 'Jasa berhasil diubah.',
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
+      _snack('Gagal menyimpan jasa: $e', error: true);
+    } finally {
+      if (mounted) setState(() => saving = false);
     }
   }
 
-  Future<void> _hapus(Map<String, dynamic> item) async {
-    final konfirmasi = await showDialog<bool>(
+  int _nextUrutan() {
+    if (produk.isEmpty) return 1;
+    final values = produk.map((e) => int.tryParse('${e['urutan']}') ?? 0);
+    return values.reduce((a, b) => a > b ? a : b) + 1;
+  }
+
+  Future<void> deleteProduct(Map<String, dynamic> item) async {
+    final nama = item['judul_karya']?.toString() ?? 'jasa ini';
+    final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus produk?'),
-        content: Text(item['judul_karya'] ?? ''),
+        title: const Text('Hapus jasa?'),
+        content: Text('Jasa "$nama" akan dihapus dari etalase.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Batal'),
           ),
-          TextButton(
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+            child: const Text('Hapus'),
           ),
         ],
       ),
     );
-
-    if (konfirmasi != true) return;
+    if (ok != true) return;
 
     try {
       await supabase.from('pemusik_karya').delete().eq('id', item['id']);
-      await _load();
+      if (!mounted) return;
+      _snack('Jasa berhasil dihapus.');
+      await loadData();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      _snack('Gagal menghapus jasa: $e', error: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFAF4),
+      backgroundColor: background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFFFAF4),
+        backgroundColor: background,
         elevation: 0,
-        foregroundColor: Colors.black87,
-        title: Text('Produk - ${widget.namaPemusik}'),
+        title: const Text(
+          'Kelola Etalase Pemusik',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _bukaForm(),
         backgroundColor: orange,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'Tambah Produk',
-          style: TextStyle(color: Colors.white),
-        ),
+        foregroundColor: Colors.white,
+        onPressed: saving ? null : () => showForm(),
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah Jasa'),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))
-          : produkList.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Belum ada produk. Tekan "Tambah Produk" untuk menambahkan '
-                  'alat musik yang bisa dipesan dari pemusik ini -- lengkap '
-                  'dengan fotonya.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-              itemCount: produkList.length,
-              itemBuilder: (context, index) {
-                final item = produkList[index];
-                final fotoUrl = item['foto_url']?.toString();
-                final instrumen = item['instrumen'] is List
-                    ? (item['instrumen'] as List).join(', ')
-                    : '';
-                final hargaItem = item['harga'] is num
-                    ? (item['harga'] as num).toDouble()
-                    : double.tryParse(item['harga']?.toString() ?? '') ?? 0;
-
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.grey.shade200),
+          : RefreshIndicator(
+              onRefresh: loadData,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
+                children: [
+                  Text(
+                    widget.namaPemusik,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      color: textDark,
+                    ),
                   ),
-                  child: ListTile(
-                    leading: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: fotoUrl != null && fotoUrl.trim().isNotEmpty
-                            ? Image.network(fotoUrl, fit: BoxFit.cover)
-                            : Container(
-                                color: Colors.orange.shade50,
-                                child: const Icon(
-                                  Icons.music_note,
-                                  color: Colors.orange,
-                                ),
-                              ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Atur alat musik yang dapat dipesan, harga, deskripsi, dan foto etalase.',
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                  const SizedBox(height: 18),
+                  if (produk.isEmpty) _empty() else ...produk.map(_productCard),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _productCard(Map<String, dynamic> item) {
+    final harga = _toDouble(item['harga']);
+    final instrument = _arrayToString(item['instrumen']);
+    final isJasa = item['jenis_karya']?.toString().toLowerCase() == 'jasa';
+    final foto = item['foto_url']?.toString().trim() ?? '';
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.grey.shade200),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 82,
+                height: 82,
+                child: foto.isNotEmpty
+                    ? Image.network(
+                        foto,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) =>
+                            _imagePlaceholder(instrument),
+                      )
+                    : _imagePlaceholder(instrument),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isJasa ? 'JASA PEMUSIK' : 'KARYA',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: orange,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item['judul_karya']?.toString() ?? '-',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: textDark,
+                    ),
+                  ),
+                  if (instrument.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      instrument,
+                      style: TextStyle(color: Colors.grey.shade600),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  Text(
+                    _formatRupiah(harga),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: orange,
+                    ),
+                  ),
+                  if ((item['deskripsi']?.toString() ?? '')
+                      .trim()
+                      .isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      item['deskripsi'].toString(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade600,
                       ),
                     ),
-                    title: Text(
-                      item['judul_karya'] ?? '-',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${instrumen.isEmpty ? 'Belum ada alat musik' : instrumen} • ${hargaItem > 0 ? 'Rp ${hargaItem.round()}' : 'Harga belum diatur'}',
-                    ),
-                    trailing: PopupMenuButton<String>(
-                      onSelected: (value) {
-                        if (value == 'edit') _bukaForm(existing: item);
-                        if (value == 'delete') _hapus(item);
-                      },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(value: 'delete', child: Text('Hapus')),
-                      ],
-                    ),
-                  ),
-                );
-              },
+                  ],
+                ],
+              ),
             ),
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') showForm(existing: item);
+                if (value == 'delete') deleteProduct(item);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'edit', child: Text('Ubah')),
+                PopupMenuItem(value: 'delete', child: Text('Hapus')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _empty() => Container(
+    padding: const EdgeInsets.all(22),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.grey.shade200),
+    ),
+    child: const Column(
+      children: [
+        Icon(Icons.music_off_outlined, size: 42, color: Colors.grey),
+        SizedBox(height: 10),
+        Text(
+          'Belum ada jasa di etalase.',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        SizedBox(height: 5),
+        Text(
+          'Tekan Tambah Jasa untuk memasukkan alat musik yang dapat dipesan.',
+          textAlign: TextAlign.center,
+        ),
+      ],
+    ),
+  );
+
+  Widget _imagePlaceholder(String text) => Container(
+    color: const Color(0xFFF2F2F2),
+    alignment: Alignment.center,
+    padding: const EdgeInsets.all(8),
+    child: Text(
+      text.isEmpty ? 'Alat musik' : text,
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+    ),
+  );
+
+  List<String> _arrayToList(dynamic value) {
+    if (value == null) return [];
+    if (value is List)
+      return value
+          .map((e) => e.toString())
+          .where((e) => e.trim().isNotEmpty)
+          .toList();
+    return value
+        .toString()
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+
+  List<String> _unique(List<String> values) {
+    final result = <String>[];
+    for (final value in values) {
+      if (!result.any((e) => e.toLowerCase() == value.toLowerCase()))
+        result.add(value);
+    }
+    return result;
+  }
+
+  String _arrayToString(dynamic value) => _arrayToList(value).join(', ');
+
+  double _toDouble(dynamic value) {
+    if (value == null) return 0;
+    if (value is num) return value.toDouble();
+    return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0;
+  }
+
+  String _formatRupiah(num value) {
+    final chars = value.round().toString().split('').reversed.toList();
+    final out = <String>[];
+    for (var i = 0; i < chars.length; i++) {
+      if (i > 0 && i % 3 == 0) out.add('.');
+      out.add(chars[i]);
+    }
+    return 'Rp ${out.reversed.join()}';
+  }
+
+  void _snack(String message, {bool error = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: error ? Colors.red : null,
+      ),
     );
   }
 }
