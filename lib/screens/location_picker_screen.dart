@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -38,25 +38,34 @@ class LocationPickerScreen extends StatefulWidget {
   State<LocationPickerScreen> createState() => _LocationPickerScreenState();
 }
 
-class _LocationPickerScreenState extends State<LocationPickerScreen> {
-  static const Color _orange = Color(0xFFFF7A00);
-  static const Color _background = Color(0xFFFFFAF4);
+class _LocationPickerScreenState extends State<LocationPickerScreen>
+    with SingleTickerProviderStateMixin {
+  // ── Luxury Theme Palette ──
+  static const Color _accent = Color(0xFFFF7A00);
+  static const Color _accentDark = Color(0xFFE06500);
+  static const Color _surface = Colors.white;
+  static const Color _textDark = Color(0xFF1E2022);
+  static const Color _textMuted = Color(0xFF8E959E);
   static const LatLng _defaultCenter = LatLng(-6.200000, 106.816666);
-
-  DateTime? _lastNominatimRequest;
-  Timer? _autocompleteTimer;
 
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
   final MapController _mapController = MapController();
+  final FocusNode _searchFocus = FocusNode();
 
   late LatLng _position;
   bool _mapReady = false;
-
   bool _loading = false;
   bool _searching = false;
+  bool _isPanning = false;
+  bool _isGeocoding = false;
+
   List<Map<String, dynamic>> _searchResults = [];
-  bool _showSearchResults = false;
+  bool _showResults = false;
+
+  DateTime? _lastNominatimRequest;
+  Timer? _autocompleteTimer;
+  Timer? _geocodeDebounce;
 
   @override
   void initState() {
@@ -76,26 +85,143 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       _position = LatLng(lat, lng);
     } else {
       _position = _defaultCenter;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _initLocationQuietly();
+      });
     }
 
     final initialAddress = widget.initialAddress?.trim() ?? '';
     _searchController.text = initialAddress;
     _addressController.text = initialAddress;
+
+    _searchFocus.addListener(() {
+      if (_searchFocus.hasFocus) {
+        setState(() => _showResults = true);
+      }
+    });
+  }
+
+  Future<void> _initLocationQuietly() async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) return;
+      final perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.always ||
+          perm == LocationPermission.whileInUse) {
+        final pos = await Geolocator.getLastKnownPosition();
+        if (pos != null && mounted) {
+          final pt = LatLng(pos.latitude, pos.longitude);
+          _position = pt;
+          if (_mapReady) {
+            _mapController.move(pt, 16);
+          }
+          _scheduleReverseGeocode(pt);
+        }
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _autocompleteTimer?.cancel();
+    _geocodeDebounce?.cancel();
     _searchController.dispose();
     _addressController.dispose();
+    _searchFocus.dispose();
     super.dispose();
   }
+
+  // ── Smart Indonesian Query Decomposition ──
+
+  String _extractRtRw(String query) {
+    final match = RegExp(
+      r'\b(rt\s*\.?\s*\d+(\s*/\s*rw\s*\.?\s*\d+)?|rw\s*\.?\s*\d+|no\s*\.?\s*\d+)\b',
+      caseSensitive: false,
+    ).firstMatch(query);
+    return match?.group(0)?.toUpperCase().trim() ?? '';
+  }
+
+  List<String> _generateQueryVariations(String rawQuery) {
+    final query = rawQuery.trim();
+    if (query.isEmpty) return [];
+
+    final variations = <String>[];
+    void add(String q) {
+      final clean = q.replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (clean.length >= 2 && !variations.contains(clean)) {
+        variations.add(clean);
+      }
+    }
+
+    add(query);
+
+    // 1. Strip RT / RW / No / Blok
+    final strippedRtRw = query
+        .replaceAll(RegExp(r'\brt\s*\.?\s*\d+\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\brw\s*\.?\s*\d+\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\bno\s*\.?\s*\d+\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\bblok\s*\.?\s*\w+\b', caseSensitive: false), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (strippedRtRw.isNotEmpty) add(strippedRtRw);
+
+    // 2. Expand common Indonesian address abbreviations
+    final expanded = strippedRtRw
+        .replaceAll(RegExp(r'\b(jl|jln)\.?\b', caseSensitive: false), 'jalan')
+        .replaceAll(RegExp(r'\bkp\.?\b', caseSensitive: false), 'kampung')
+        .replaceAll(RegExp(r'\bgg\.?\b', caseSensitive: false), 'gang')
+        .replaceAll(RegExp(r'\bkomp\.?\b', caseSensitive: false), 'komplek')
+        .replaceAll(RegExp(r'\bkel\.?\b', caseSensitive: false), 'kelurahan')
+        .replaceAll(RegExp(r'\bkec\.?\b', caseSensitive: false), 'kecamatan')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (expanded.isNotEmpty) add(expanded);
+
+    // 3. Remove road & place type prefixes
+    final withoutJalan = expanded
+        .replaceAll(
+          RegExp(r'^(jalan|gang|lorong)\s+', caseSensitive: false),
+          '',
+        )
+        .trim();
+    if (withoutJalan.isNotEmpty) add(withoutJalan);
+
+    final withoutKampung = withoutJalan
+        .replaceAll(
+          RegExp(
+            r'^(kampung|desa|kelurahan|kecamatan)\s+',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .trim();
+    if (withoutKampung.isNotEmpty) add(withoutKampung);
+
+    // 4. Strip generic POI words (warkop, warung kopi, cafe, dll.)
+    final withoutPoi = strippedRtRw
+        .replaceAll(
+          RegExp(
+            r'\b(warkop|warung kopi|warung|cafe|kafe|kopi|kedai|toko|masjid|mushola|musholla|gedung|hotel)\b',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (withoutPoi.isNotEmpty) {
+      add(withoutPoi);
+      add('jalan $withoutPoi');
+    }
+
+    return variations;
+  }
+
+  // ── Address formatting ──
 
   String _formatAddress(Map<String, dynamic>? address) {
     if (address == null) return '';
 
     final parts = <String>[];
-
     void add(dynamic value) {
       final text = value?.toString().trim() ?? '';
       if (text.isNotEmpty && !parts.contains(text)) {
@@ -103,15 +229,29 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       }
     }
 
-    add(address['house_number']);
-    add(address['road']);
-    add(address['neighbourhood']);
-    add(address['village']);
+    final houseNumber = address['house_number']?.toString().trim() ?? '';
+    final road =
+        (address['road'] ??
+                address['pedestrian'] ??
+                address['footway'] ??
+                address['street'] ??
+                address['path'])
+            ?.toString()
+            .trim() ??
+        '';
+
+    if (houseNumber.isNotEmpty && road.isNotEmpty) {
+      add('$road No. $houseNumber');
+    } else if (road.isNotEmpty) {
+      add(road);
+    }
+
+    add(address['neighbourhood'] ?? address['residential']);
+    add(address['village'] ?? address['hamlet']);
     add(address['suburb']);
     add(address['town']);
-    add(address['city_district']);
-    add(address['city']);
-    add(address['municipality']);
+    add(address['city_district'] ?? address['district']);
+    add(address['city'] ?? address['municipality']);
     add(address['county']);
     add(address['state']);
     add(address['postcode']);
@@ -120,13 +260,22 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     return parts.join(', ');
   }
 
+  // ── Debounced Reverse Geocode (Lightweight & Smooth) ──
+
+  void _scheduleReverseGeocode(LatLng point) {
+    _geocodeDebounce?.cancel();
+    _geocodeDebounce = Timer(const Duration(milliseconds: 400), () {
+      _reverseGeocode(point);
+    });
+  }
+
   Future<void> _respectNominatimRateLimit() async {
     final last = _lastNominatimRequest;
     if (last != null) {
       final elapsed = DateTime.now().difference(last);
-      if (elapsed.inMilliseconds < 1100) {
+      if (elapsed.inMilliseconds < 1000) {
         await Future<void>.delayed(
-          Duration(milliseconds: 1100 - elapsed.inMilliseconds),
+          Duration(milliseconds: 1000 - elapsed.inMilliseconds),
         );
       }
     }
@@ -134,6 +283,12 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 
   Future<String?> _reverseGeocode(LatLng point) async {
+    if (!mounted) return null;
+    setState(() => _isGeocoding = true);
+
+    final languageCode = mounted
+        ? Localizations.localeOf(context).languageCode
+        : 'id';
     try {
       await _respectNominatimRateLimit();
       final uri =
@@ -143,21 +298,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             'lon': point.longitude.toString(),
             'zoom': '18',
             'addressdetails': '1',
-            'accept-language': Localizations.localeOf(context).languageCode,
+            'accept-language': languageCode,
           });
 
-      final response = await http.get(
-        uri,
-        headers: const {
-          'Accept': 'application/json',
-          'User-Agent': 'KatalogDisbud/1.0 (Flutter app)',
-        },
-      );
+      final response = await http
+          .get(
+            uri,
+            headers: const {
+              'Accept': 'application/json',
+              'User-Agent': 'KatalogDisbud/1.0 (Flutter app)',
+            },
+          )
+          .timeout(const Duration(seconds: 5));
 
-      if (response.statusCode != 200) {
-        debugPrint('Nominatim reverse status: ${response.statusCode}');
-        return null;
-      }
+      if (response.statusCode != 200) return null;
 
       final data = jsonDecode(response.body);
       if (data is! Map<String, dynamic>) return null;
@@ -172,20 +326,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       final result = address.isNotEmpty ? address : displayName;
 
       if (result.isNotEmpty && mounted) {
-        _addressController.text = result;
+        setState(() {
+          _addressController.text = result;
+        });
       }
 
       return result.isEmpty ? null : result;
-    } catch (e) {
-      debugPrint('Nominatim reverse error: $e');
+    } catch (_) {
       return null;
+    } finally {
+      if (mounted) setState(() => _isGeocoding = false);
     }
   }
 
-  void _moveMapTo(LatLng point, {double zoom = 17}) {
-    if (!_mapReady) return;
-    _mapController.move(point, zoom);
-  }
+  // ── Photon Search (Fast & Lightweight) ──
 
   Map<String, dynamic>? _photonToResult(Map<String, dynamic> feature) {
     final geometry = feature['geometry'];
@@ -213,33 +367,55 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
     String value(String key) => properties[key]?.toString().trim() ?? '';
 
-    final name = value('name');
+    var name = value('name');
     final street = value('street');
+    final housenumber = value('housenumber');
+    final neighbourhood = value('neighbourhood');
+    final village = value('village');
     final district = value('district');
+    final suburb = value('suburb');
     final city = value('city');
     final state = value('state');
     final country = value('country');
 
-    final addressParts = <String>[];
-    void add(String value) {
-      if (value.isNotEmpty && !addressParts.contains(value)) {
-        addressParts.add(value);
+    if (name.isEmpty) {
+      if (housenumber.isNotEmpty && street.isNotEmpty) {
+        name = '$street No. $housenumber';
+      } else if (street.isNotEmpty) {
+        name = street;
+      } else if (village.isNotEmpty) {
+        name = village;
+      } else if (district.isNotEmpty) {
+        name = district;
+      } else if (city.isNotEmpty) {
+        name = city;
       }
     }
 
-    // Deliberately do not force a street number into the UI.
-    add(street);
+    final addressParts = <String>[];
+    void add(String val) {
+      if (val.isNotEmpty && !addressParts.contains(val)) {
+        addressParts.add(val);
+      }
+    }
+
+    if (housenumber.isNotEmpty && street.isNotEmpty) {
+      add('$street No. $housenumber');
+    } else {
+      add(street);
+    }
+    add(neighbourhood);
+    add(village);
     add(district);
+    add(suburb);
     add(city);
     add(state);
     add(country);
 
     final address = addressParts.join(', ');
-    final osmId = properties['osm_id']?.toString() ?? '';
 
     return <String, dynamic>{
       'source': 'photon',
-      'place_id': osmId.isNotEmpty ? 'photon:$osmId' : '',
       'name': name,
       'display_name': address.isNotEmpty ? address : name,
       'formatted_address': address,
@@ -250,156 +426,180 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   Future<List<Map<String, dynamic>>> _searchPhoton(String query) async {
     final languageCode = Localizations.localeOf(context).languageCode;
-    final uri = Uri.https('photon.komoot.io', '/api/', <String, String>{
+    final queryParams = <String, String>{
       'q': query,
-      'limit': '50',
+      'limit': '20',
       'lang': languageCode,
-    });
+    };
 
-    final response = await http
-        .get(
-          uri,
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent': 'KatalogDisbud/1.0 (Flutter web app)',
-          },
-        )
-        .timeout(const Duration(seconds: 6));
+    if (_position.latitude.isFinite && _position.longitude.isFinite) {
+      queryParams['lat'] = _position.latitude.toString();
+      queryParams['lon'] = _position.longitude.toString();
+    }
 
-    if (response.statusCode != 200) {
-      debugPrint('Photon status: ${response.statusCode}');
+    final uri = Uri.https('photon.komoot.io', '/api/', queryParams);
+
+    try {
+      final response = await http
+          .get(
+            uri,
+            headers: const {
+              'Accept': 'application/json',
+              'User-Agent': 'KatalogDisbud/1.0 (Flutter app)',
+            },
+          )
+          .timeout(const Duration(seconds: 4));
+
+      if (response.statusCode != 200) return <Map<String, dynamic>>[];
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic>) return <Map<String, dynamic>>[];
+
+      final features = data['features'];
+      if (features is! List) return <Map<String, dynamic>>[];
+
+      final results = <Map<String, dynamic>>[];
+      for (final feature in features.whereType<Map<String, dynamic>>()) {
+        final mapped = _photonToResult(feature);
+        if (mapped != null) results.add(mapped);
+      }
+      return results;
+    } catch (_) {
       return <Map<String, dynamic>>[];
     }
-
-    final data = jsonDecode(response.body);
-    if (data is! Map<String, dynamic>) return <Map<String, dynamic>>[];
-
-    final features = data['features'];
-    if (features is! List) return <Map<String, dynamic>>[];
-
-    final results = <Map<String, dynamic>>[];
-    for (final feature in features.whereType<Map<String, dynamic>>()) {
-      final mapped = _photonToResult(feature);
-      if (mapped != null) results.add(mapped);
-    }
-    return results;
   }
 
-  // MESIN PENCARIAN RINGAN:
-  // 1) Photon = pencarian nama tempat/jalan (termasuk autocomplete).
-  // 2) Nominatim = geocoding/reverse geocoding sebagai fallback dan alamat.
-  // Tidak memakai Overpass di setiap pencarian karena request area besar
-  // membuat aplikasi terasa berat dan mudah timeout.
+  // ── Nominatim Search (Fallback Only) ──
+
+  Future<List<Map<String, dynamic>>> _searchNominatim(String query) async {
+    final languageCode = mounted
+        ? Localizations.localeOf(context).languageCode
+        : 'id';
+    await _respectNominatimRateLimit();
+
+    final queryParams = <String, String>{
+      'q': query,
+      'format': 'jsonv2',
+      'limit': '10',
+      'countrycodes': 'id',
+      'addressdetails': '1',
+      'accept-language': languageCode,
+    };
+
+    final uri = Uri.https(
+      'nominatim.openstreetmap.org',
+      '/search',
+      queryParams,
+    );
+
+    try {
+      final response = await http
+          .get(
+            uri,
+            headers: const {
+              'Accept': 'application/json',
+              'User-Agent': 'KatalogDisbud/1.0 (Flutter app)',
+            },
+          )
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode != 200) return <Map<String, dynamic>>[];
+
+      final data = jsonDecode(response.body);
+      if (data is! List) return <Map<String, dynamic>>[];
+
+      final results = <Map<String, dynamic>>[];
+      for (final item in data.whereType<Map<String, dynamic>>()) {
+        final lat = double.tryParse(item['lat']?.toString() ?? '');
+        final lng = double.tryParse(item['lon']?.toString() ?? '');
+        if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
+          continue;
+        }
+
+        final copy = <String, dynamic>{...item};
+        final address = copy['address'] is Map<String, dynamic>
+            ? copy['address'] as Map<String, dynamic>
+            : null;
+
+        String name = copy['name']?.toString().trim() ?? '';
+        if (name.isEmpty) {
+          name = (copy['display_name']?.toString() ?? '')
+              .split(',')
+              .first
+              .trim();
+        }
+
+        copy['name'] = name;
+        copy['formatted_address'] = _formatAddress(address);
+        if (copy['formatted_address'].toString().trim().isEmpty) {
+          copy['formatted_address'] = copy['display_name']?.toString() ?? '';
+        }
+        copy['source'] = 'nominatim';
+        results.add(copy);
+      }
+      return results;
+    } catch (_) {
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  // ── Result Merge & Proximity Scoring ──
 
   String _resultKey(Map<String, dynamic> result) {
     final name = (result['name']?.toString() ?? '').trim().toLowerCase();
     final lat = double.tryParse(result['lat']?.toString() ?? '') ?? 0;
     final lng = double.tryParse(result['lon']?.toString() ?? '') ?? 0;
-    return '$name|${lat.toStringAsFixed(4)}|${lng.toStringAsFixed(4)}';
+    return '$name|${lat.toStringAsFixed(3)}|${lng.toStringAsFixed(3)}';
   }
 
-  List<Map<String, dynamic>> _mergeSearchResults(
-    List<Map<String, dynamic>> first,
-    List<Map<String, dynamic>> second,
-  ) {
-    final merged = <Map<String, dynamic>>[];
-    final seen = <String>{};
-
-    for (final result in [...first, ...second]) {
-      if (seen.add(_resultKey(result))) merged.add(result);
-    }
-    return merged;
-  }
-
-  Future<List<Map<String, dynamic>>> _searchNominatim(String query) async {
-    await _respectNominatimRateLimit();
-
-    final uri =
-        Uri.https('nominatim.openstreetmap.org', '/search', <String, String>{
-          'q': query,
-          'format': 'jsonv2',
-          'limit': '10',
-          'addressdetails': '1',
-          'namedetails': '1',
-          'accept-language': Localizations.localeOf(context).languageCode,
-        });
-
-    final response = await http
-        .get(
-          uri,
-          headers: const {
-            'Accept': 'application/json',
-            'User-Agent': 'KatalogDisbud/1.0 (Flutter web app)',
-          },
-        )
-        .timeout(const Duration(seconds: 8));
-
-    if (response.statusCode != 200) return <Map<String, dynamic>>[];
-
-    final data = jsonDecode(response.body);
-    if (data is! List) return <Map<String, dynamic>>[];
-
-    final results = <Map<String, dynamic>>[];
-    for (final item in data.whereType<Map<String, dynamic>>()) {
-      final lat = double.tryParse(item['lat']?.toString() ?? '');
-      final lng = double.tryParse(item['lon']?.toString() ?? '');
-      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
-        continue;
-      }
-
-      final copy = <String, dynamic>{...item};
-      final address = copy['address'];
-      copy['name'] = copy['name']?.toString().trim().isNotEmpty == true
-          ? copy['name'].toString().trim()
-          : (address is Map<String, dynamic>
-                ? (address['amenity'] ??
-                          address['shop'] ??
-                          address['building'] ??
-                          address['road'] ??
-                          '')
-                      .toString()
-                      .trim()
-                : '');
-      copy['formatted_address'] = _formatAddress(
-        address is Map<String, dynamic> ? address : null,
-      );
-      if (copy['formatted_address'].toString().trim().isEmpty) {
-        copy['formatted_address'] = copy['display_name']?.toString() ?? '';
-      }
-      copy['source'] = 'nominatim';
-      results.add(copy);
-    }
-    return results;
-  }
-
-  String _normalizedText(Map<String, dynamic> result) {
-    return <String>[
-      result['name']?.toString() ?? '',
-      result['display_name']?.toString() ?? '',
-      result['formatted_address']?.toString() ?? '',
-    ].join(' ').toLowerCase();
-  }
-
-  List<Map<String, dynamic>> _sortSearchResults(
+  List<Map<String, dynamic>> _rankResults(
     List<Map<String, dynamic>> results,
     String query,
   ) {
     final q = query.trim().toLowerCase();
     final words = q
         .split(RegExp(r'[^a-z0-9]+'))
-        .where((word) => word.length >= 2)
+        .where((w) => w.length >= 2)
         .toList();
 
-    int score(Map<String, dynamic> result) {
-      final text = _normalizedText(result);
-      var score = 0;
-      if (text == q) score += 100;
-      if (text.startsWith(q)) score += 60;
-      if (text.contains(q)) score += 35;
-      for (final word in words) {
-        if (text.contains(word)) score += 10;
+    int score(Map<String, dynamic> r) {
+      final name = (r['name']?.toString() ?? '').toLowerCase().trim();
+      final all = <String>[
+        name,
+        r['display_name']?.toString() ?? '',
+        r['formatted_address']?.toString() ?? '',
+      ].join(' ').toLowerCase();
+
+      var s = 0;
+      if (name == q) {
+        s += 200;
+      } else if (name.startsWith(q)) {
+        s += 120;
+      } else if (name.contains(q)) {
+        s += 70;
+      } else if (all.contains(q)) {
+        s += 40;
       }
-      return score;
+      for (final w in words) {
+        s += name.contains(w) ? 25 : (all.contains(w) ? 10 : 0);
+      }
+
+      final lat = double.tryParse(r['lat']?.toString() ?? '');
+      final lng = double.tryParse(r['lon']?.toString() ?? '');
+      if (lat != null && lng != null) {
+        final dLat = lat - _position.latitude;
+        final dLng = lng - _position.longitude;
+        final d2 = dLat * dLat + dLng * dLng;
+        if (d2 < 0.01) {
+          s += 50;
+        } else if (d2 < 0.1) {
+          s += 25;
+        } else if (d2 < 1.0) {
+          s += 10;
+        }
+      }
+
+      return s;
     }
 
     final sorted = [...results];
@@ -407,92 +607,118 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     return sorted;
   }
 
-  Future<List<Map<String, dynamic>>> _searchAutocomplete(String query) async {
-    // HANYA SATU request untuk autocomplete. Ini sengaja supaya ringan.
-    try {
-      return await _searchPhoton(query);
-    } catch (e) {
-      debugPrint('Photon autocomplete failed: $e');
-      return <Map<String, dynamic>>[];
-    }
-  }
+  // ── Autocomplete (Ultra Fast & Debounced) ──
 
   void _scheduleAutocomplete(String value) {
     _autocompleteTimer?.cancel();
     final query = value.trim();
 
-    if (query.length < 3) {
+    if (query.length < 2) {
       if (mounted) {
         setState(() {
           _searchResults = [];
-          _showSearchResults = false;
+          _showResults = true;
         });
       }
       return;
     }
 
-    _autocompleteTimer = Timer(const Duration(milliseconds: 650), () async {
+    _autocompleteTimer = Timer(const Duration(milliseconds: 350), () async {
       if (!mounted || query != _searchController.text.trim()) return;
 
-      final results = await _searchAutocomplete(query);
-      if (!mounted || query != _searchController.text.trim()) return;
+      try {
+        final variations = _generateQueryVariations(query);
+        final allResults = <Map<String, dynamic>>[];
 
-      final ranked = _sortSearchResults(results, query).take(8).toList();
-      setState(() {
-        _searchResults = ranked;
-        _showSearchResults = ranked.isNotEmpty;
-      });
+        for (final v in variations.take(2)) {
+          final photon = await _searchPhoton(v);
+          allResults.addAll(photon);
+          if (allResults.length >= 5) break;
+        }
+
+        // Only fallback to Nominatim if Photon yielded nothing
+        if (allResults.isEmpty && variations.isNotEmpty) {
+          final nom = await _searchNominatim(variations.last);
+          allResults.addAll(nom);
+        }
+
+        if (!mounted || query != _searchController.text.trim()) return;
+
+        final deDuped = <Map<String, dynamic>>[];
+        final seen = <String>{};
+        for (final r in allResults) {
+          if (seen.add(_resultKey(r))) deDuped.add(r);
+        }
+
+        final ranked = _rankResults(deDuped, query).take(8).toList();
+        setState(() {
+          _searchResults = ranked;
+          _showResults = true;
+        });
+      } catch (_) {}
     });
   }
+
+  // ── Full Search ──
 
   Future<void> _searchAddress() async {
     final query = _searchController.text.trim();
     if (query.length < 2 || _searching) return;
 
-    FocusScope.of(context).unfocus();
+    _searchFocus.unfocus();
     setState(() => _searching = true);
 
     try {
-      // Dua mesin saja:
-      // Photon untuk POI/jalan + Nominatim sebagai geocoding fallback.
-      final photonFuture = _searchPhoton(query);
-      final photonResults = await photonFuture;
+      final variations = _generateQueryVariations(query);
+      final allResults = <Map<String, dynamic>>[];
 
-      // Jangan selalu menunggu Nominatim kalau Photon sudah menemukan hasil.
-      // Nominatim hanya dipakai sebagai fallback/enrichment saat diperlukan.
-      List<Map<String, dynamic>> nominatimResults = [];
-      if (photonResults.isEmpty) {
-        nominatimResults = await _searchNominatim(query);
+      for (final v in variations) {
+        final photon = await _searchPhoton(v);
+        allResults.addAll(photon);
+        if (allResults.length >= 8) break;
       }
 
-      final merged = _mergeSearchResults(photonResults, nominatimResults);
-      final results = _sortSearchResults(merged, query).take(20).toList();
+      if (allResults.length < 3 && variations.isNotEmpty) {
+        final nom = await _searchNominatim(
+          variations.length > 1 ? variations[1] : variations.first,
+        );
+        allResults.addAll(nom);
+      }
+
+      final deDuped = <Map<String, dynamic>>[];
+      final seen = <String>{};
+      for (final r in allResults) {
+        if (seen.add(_resultKey(r))) deDuped.add(r);
+      }
+
+      final results = _rankResults(deDuped, query).take(15).toList();
 
       if (!mounted) return;
       setState(() {
         _searchResults = results;
-        _showSearchResults = true;
+        _showResults = true;
       });
 
-      if (results.isNotEmpty) {
-        // Tidak otomatis memilih hasil pertama. User tetap memilih hasilnya.
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t(context, 'Lokasi tidak ditemukan.', 'Location not found.'),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (mounted) {
+      if (results.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              t(context, 'Pencarian lokasi gagal.', 'Location search failed.'),
+              t(
+                context,
+                'Lokasi tidak ditemukan. Gunakan tombol "Lokasi Saya" atau geser peta langsung.',
+                'Location not found. Try "My Location" or pan the map directly.',
+              ),
             ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(t(context, 'Pencarian gagal', 'Search failed')),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -501,13 +727,16 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     }
   }
 
-  void _selectSearchResult(Map<String, dynamic> result) {
+  // ── Select Search Result ──
+
+  void _selectResult(Map<String, dynamic> result) {
+    HapticFeedback.lightImpact();
     final lat = double.tryParse(result['lat']?.toString() ?? '');
     final lng = double.tryParse(result['lon']?.toString() ?? '');
     if (lat == null || lng == null) return;
 
     final point = LatLng(lat, lng);
-    final address =
+    var address =
         result['formatted_address']?.toString().trim().isNotEmpty == true
         ? result['formatted_address'].toString().trim()
         : _formatAddress(
@@ -516,46 +745,49 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 : null,
           );
     final displayName = result['display_name']?.toString().trim() ?? '';
+    final name = result['name']?.toString().trim() ?? '';
+
+    final rtRw = _extractRtRw(_searchController.text);
+    if (rtRw.isNotEmpty &&
+        !address.toUpperCase().contains(rtRw.toUpperCase())) {
+      if (name.isNotEmpty && address.startsWith(name)) {
+        address =
+            '$name, $rtRw, ${address.substring(name.length).replaceFirst(RegExp(r'^,\s*'), '')}';
+      } else {
+        address = '$rtRw, $address';
+      }
+    }
 
     setState(() {
       _position = point;
-      _searchController.text =
-          result['name']?.toString().trim().isNotEmpty == true
-          ? result['name'].toString().trim()
-          : _searchController.text;
+      _searchController.text = name.isNotEmpty ? name : _searchController.text;
       _addressController.text = address.isNotEmpty ? address : displayName;
       _searchResults = [];
-      _showSearchResults = false;
+      _showResults = false;
     });
 
-    _moveMapTo(point, zoom: 17);
+    if (_mapReady) {
+      _mapController.move(point, 17);
+    }
   }
 
-  Future<void> _onMapTap(TapPosition tapPosition, LatLng point) async {
-    if (!point.latitude.isFinite || !point.longitude.isFinite) return;
-
-    setState(() {
-      _position = point;
-      _addressController.text =
-          'Lokasi dipilih: ${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
-    });
-    _moveMapTo(point);
-
-    await _reverseGeocode(point);
-  }
+  // ── GPS My Location ──
 
   Future<bool> _requestLocationPermission() async {
     try {
-      // Browser Chrome berjalan di secure context pada localhost/HTTPS.
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-
       if (!serviceEnabled) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Lokasi perangkat tidak tersedia. Pilih titik langsung di peta.',
+                t(
+                  context,
+                  'GPS perangkat belum aktif. Aktifkan GPS kamu.',
+                  'Device GPS is disabled. Please turn on GPS.',
+                ),
               ),
+              behavior: SnackBarBehavior.floating,
             ),
           );
         }
@@ -571,10 +803,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
           permission == LocationPermission.deniedForever) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Izin lokasi ditolak. Kamu tetap bisa memilih titik langsung di peta.',
+                t(
+                  context,
+                  'Izin lokasi belum diberikan. Izinkan akses lokasi di pengaturan.',
+                  'Location permission denied. Please allow location access.',
+                ),
               ),
+              behavior: SnackBarBehavior.floating,
             ),
           );
         }
@@ -582,32 +819,54 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       }
 
       return true;
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lokasi perangkat tidak tersedia: $e')),
-        );
-      }
+    } catch (_) {
       return false;
     }
   }
 
   Future<void> _useCurrentLocation() async {
     if (_loading) return;
+    HapticFeedback.mediumImpact();
 
+    _searchFocus.unfocus();
     setState(() {
       _loading = true;
+      _showResults = false;
     });
 
     try {
       final allowed = await _requestLocationPermission();
       if (!allowed) return;
 
-      final current = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-        ),
-      );
+      Position? current;
+      try {
+        current = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
+        );
+      } catch (_) {
+        current = await Geolocator.getLastKnownPosition();
+      }
+
+      if (current == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                t(
+                  context,
+                  'Gagal mendeteksi lokasi GPS.',
+                  'Failed to detect GPS location.',
+                ),
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
 
       if (!mounted) return;
 
@@ -615,47 +874,55 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
       setState(() {
         _position = point;
-        _addressController.text =
-            'Mencari alamat lokasi saya...\n${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+        _addressController.text = t(
+          context,
+          'Mendeteksi alamat...',
+          'Detecting address...',
+        );
       });
-      _moveMapTo(point, zoom: 17);
 
-      final address = await _reverseGeocode(point);
-      if (mounted && (address == null || address.trim().isEmpty)) {
-        _addressController.text =
-            'Lokasi saya\n${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+      if (_mapReady) {
+        _mapController.move(point, 17);
       }
+
+      _scheduleReverseGeocode(point);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal mengambil lokasi perangkat: $e')),
+          SnackBar(
+            content: Text('Error GPS: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
+      if (mounted) setState(() => _loading = false);
     }
   }
 
+  // ── Save Location ──
+
   void _save() {
+    HapticFeedback.mediumImpact();
     final address = _addressController.text.trim();
 
     if (address.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih titik di peta terlebih dahulu.')),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Tunggu hingga alamat terdeteksi atau pilih titik di peta.',
+              'Wait until address is detected or pick a point on the map.',
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
       return;
     }
 
-    if (!_position.latitude.isFinite || !_position.longitude.isFinite) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Koordinat lokasi belum valid.')),
-      );
-      return;
-    }
+    if (!_position.latitude.isFinite || !_position.longitude.isFinite) return;
 
     Navigator.of(context).pop(
       PickedLocation(
@@ -666,129 +933,375 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     );
   }
 
+  // ── Build UI ──
+
   @override
   Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.of(context).padding.bottom;
+    final topPad = MediaQuery.of(context).padding.top;
+
     return Scaffold(
-      backgroundColor: _background,
-      appBar: AppBar(
-        backgroundColor: _background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          t(context, 'Pilih Lokasi', 'Choose Location'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-      body: Column(
+      backgroundColor: const Color(0xFFF6F7F9),
+      resizeToAvoidBottomInset: false,
+      body: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _searchAddress(),
-              onChanged: (value) {
-                _scheduleAutocomplete(value);
-              },
-              decoration: InputDecoration(
-                hintText: t(
-                  context,
-                  'Cari gedung, jalan, atau tempat...',
-                  'Search for a building, street, or place...',
+          // ── 1. Lightweight Full-Screen Map (Zero-Lag Center Pin Architecture) ──
+          Positioned.fill(
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: _position,
+                initialZoom: 16,
+                minZoom: 4,
+                maxZoom: 19,
+                // Disable rotation: saves heavy projection math on mobile GPU
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
-                suffixIcon: _searching
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                onMapReady: () {
+                  _mapReady = true;
+                  _mapController.move(_position, 16);
+                },
+                // Fixed Center Pin sync: updates smoothly when user pans map
+                onPositionChanged: (camera, hasGesture) {
+                  if (hasGesture) {
+                    if (!_isPanning) {
+                      setState(() {
+                        _isPanning = true;
+                        if (_showResults) _showResults = false;
+                      });
+                    }
+                    _position = camera.center;
+                    _scheduleReverseGeocode(camera.center);
+                  } else {
+                    if (_isPanning) {
+                      setState(() => _isPanning = false);
+                      _position = camera.center;
+                      _scheduleReverseGeocode(camera.center);
+                    }
+                  }
+                },
+                onTap: (tapPosition, point) {
+                  if (_showResults) {
+                    setState(() => _showResults = false);
+                    _searchFocus.unfocus();
+                  }
+                  _position = point;
+                  if (_mapReady) {
+                    _mapController.move(point, _mapController.camera.zoom);
+                  }
+                  _scheduleReverseGeocode(point);
+                },
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.disbud.katalog_disbud',
+                  panBuffer: 1, // Only load immediate surrounding tiles
+                  keepBuffer: 2, // Minimal memory footprint
+                  maxZoom: 19,
+                ),
+              ],
+            ),
+          ),
+
+          // ── 2. Fixed Luxury Center Pin (Google Maps / Uber Aesthetic) ──
+          // The pin is anchored in the center: smooth 60fps pan without MarkerLayer lag!
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: Padding(
+                  // Offset by half pin height so pin tip points exactly to map center
+                  padding: const EdgeInsets.only(bottom: 38),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Floating helper pill when panning
+                      AnimatedOpacity(
+                        duration: const Duration(milliseconds: 200),
+                        opacity: _isPanning ? 1.0 : 0.0,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _textDark.withValues(alpha: 0.88),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x24000000),
+                                blurRadius: 10,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            t(
+                              context,
+                              'Lepas untuk memilih titik',
+                              'Release to select point',
+                            ),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
                         ),
-                      )
-                    : IconButton(
-                        tooltip: t(context, 'Cari', 'Search'),
-                        icon: const Icon(Icons.search),
-                        onPressed: _searchAddress,
                       ),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
+
+                      // Animated Luxury Pin Head
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        transform: Matrix4.translationValues(
+                          0,
+                          _isPanning ? -10 : 0,
+                          0,
+                        ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Custom Luxury Sculpted Pin
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [_accent, _accentDark],
+                                ),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 3.5,
+                                ),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x3D000000),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.place,
+                                color: Colors.white,
+                                size: 24,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Pin needle stem
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        width: 3,
+                        height: _isPanning ? 18 : 8,
+                        decoration: BoxDecoration(
+                          color: _accentDark,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+
+                      // Realistic Pin Ground Shadow
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        width: _isPanning ? 14 : 8,
+                        height: _isPanning ? 5 : 4,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(
+                            alpha: _isPanning ? 0.18 : 0.35,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
           ),
-          if (_showSearchResults)
-            Expanded(
-              child: _searchResults.isEmpty && _searching
-                  ? const Center(child: CircularProgressIndicator())
-                  : _searchResults.isEmpty
-                  ? Center(
-                      child: Text(
-                        t(
-                          context,
-                          'Tidak ada hasil lokasi',
-                          'No locations found',
-                        ),
-                        style: const TextStyle(color: Color(0xFF777777)),
+
+          // ── 3. Back Button (Luxury Floating Circle) ──
+          Positioned(
+            top: topPad + 12,
+            left: 14,
+            child: Material(
+              color: _surface,
+              borderRadius: BorderRadius.circular(24),
+              elevation: 2,
+              shadowColor: const Color(0x1F000000),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  Navigator.of(context).pop();
+                },
+                child: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: const Color(0x0F000000),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back,
+                    size: 21,
+                    color: _textDark,
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // ── 4. Floating Luxury Search Bar (Google Maps Style) ──
+          Positioned(
+            top: topPad + 12,
+            left: 68,
+            right: 14,
+            child: Material(
+              color: _surface,
+              borderRadius: BorderRadius.circular(28),
+              elevation: 3,
+              shadowColor: const Color(0x24000000),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: const Color(0x0F000000),
+                    width: 0.8,
+                  ),
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  focusNode: _searchFocus,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _searchAddress(),
+                  onChanged: _scheduleAutocomplete,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    color: _textDark,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: t(
+                      context,
+                      'Cari jalan, tempat, atau warkop...',
+                      'Search street, place, or cafe...',
+                    ),
+                    hintStyle: const TextStyle(
+                      color: Color(0xFF9E9E9E),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                    ),
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.only(left: 14, right: 8),
+                      child: Icon(
+                        Icons.search_rounded,
+                        color: _accent,
+                        size: 22,
                       ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: _searchResults.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final result = _searchResults[index];
-                        final name = result['name']?.toString().trim() ?? '';
-                        final displayName =
-                            result['display_name']?.toString().trim() ?? '';
-                        final address =
-                            result['formatted_address']
-                                    ?.toString()
-                                    .trim()
-                                    .isNotEmpty ==
-                                true
-                            ? result['formatted_address'].toString().trim()
-                            : _formatAddress(
-                                result['address'] is Map<String, dynamic>
-                                    ? result['address'] as Map<String, dynamic>
-                                    : null,
-                              );
-                        final title = name.isNotEmpty
-                            ? name
-                            : displayName.split(',').first.trim();
-                        final subtitle = address.isNotEmpty
-                            ? address
-                            : displayName
-                                  .replaceFirst(title, '')
-                                  .replaceFirst(RegExp(r'^,\s*'), '');
+                    ),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 46,
+                    ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 19,
+                              color: Color(0xFF757575),
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchResults = [];
+                                _showResults = false;
+                              });
+                            },
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 13,
+                      horizontal: 4,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
 
-                        final source = result['source']?.toString() ?? '';
-
-                        return InkWell(
-                          onTap: () => _selectSearchResult(result),
-                          borderRadius: BorderRadius.circular(14),
+          // ── 5. Search Results Dropdown (Clean, Fast & Minimalist) ──
+          if (_showResults)
+            Positioned(
+              top: topPad + 66,
+              left: 14,
+              right: 14,
+              child: Material(
+                color: _surface,
+                borderRadius: BorderRadius.circular(20),
+                elevation: 6,
+                shadowColor: const Color(0x2E000000),
+                child: Container(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.42,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: const Color(0x0D000000),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      shrinkWrap: true,
+                      children: [
+                        // Quick Action: "Gunakan Lokasi Saya Saat Ini"
+                        InkWell(
+                          onTap: _useCurrentLocation,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                              vertical: 16,
-                              horizontal: 4,
+                              horizontal: 16,
+                              vertical: 12,
                             ),
                             child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Padding(
-                                  padding: EdgeInsets.only(top: 2),
-                                  child: Icon(
-                                    Icons.location_on_outlined,
-                                    size: 28,
-                                    color: Color(0xFF666666),
+                                Container(
+                                  width: 38,
+                                  height: 38,
+                                  decoration: BoxDecoration(
+                                    color: _accent.withValues(alpha: 0.12),
+                                    shape: BoxShape.circle,
                                   ),
+                                  child: _loading
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(9),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: _accent,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.my_location_rounded,
+                                          size: 19,
+                                          color: _accent,
+                                        ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
@@ -797,192 +1310,416 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
+                                        t(
+                                          context,
+                                          'Gunakan Lokasi Saya Saat Ini',
+                                          'Use My Current Location',
                                         ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        subtitle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           fontSize: 14,
-                                          color: Color(0xFF777777),
-                                          height: 1.35,
+                                          fontWeight: FontWeight.w700,
+                                          color: _textDark,
                                         ),
                                       ),
-                                      if (source.isNotEmpty) ...[
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          source == 'photon'
-                                              ? 'OpenStreetMap / Photon'
-                                              : source == 'overpass'
-                                              ? 'OpenStreetMap / Photon + Nominatim'
-                                              : 'OpenStreetMap',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF999999),
-                                          ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        t(
+                                          context,
+                                          'Deteksi otomatis melalui GPS perangkat',
+                                          'Auto-detect via device GPS',
                                         ),
-                                      ],
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: _textMuted,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        );
-                      },
-                    ),
-            )
-          else
-            Expanded(
-              child: FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: _position,
-                  initialZoom: 15,
-                  minZoom: 3,
-                  maxZoom: 19,
-                  onTap: _onMapTap,
-                  onMapReady: () {
-                    _mapReady = true;
-                    _mapController.move(_position, 15);
-                  },
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.disbud.katalog_disbud',
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: _position,
-                        width: 56,
-                        height: 56,
-                        child: const Icon(
-                          Icons.location_pin,
-                          size: 48,
-                          color: _orange,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black26,
-                              blurRadius: 5,
-                              offset: Offset(0, 2),
+                        ),
+
+                        if (_searchResults.isNotEmpty)
+                          const Divider(height: 1, indent: 16, endIndent: 16),
+
+                        // Search Results List
+                        ..._searchResults.map((r) {
+                          final name = r['name']?.toString().trim() ?? '';
+                          final displayName =
+                              r['display_name']?.toString().trim() ?? '';
+                          final address =
+                              r['formatted_address']
+                                      ?.toString()
+                                      .trim()
+                                      .isNotEmpty ==
+                                  true
+                              ? r['formatted_address'].toString().trim()
+                              : _formatAddress(
+                                  r['address'] is Map<String, dynamic>
+                                      ? r['address'] as Map<String, dynamic>
+                                      : null,
+                                );
+
+                          final title = name.isNotEmpty
+                              ? name
+                              : displayName.split(',').first.trim();
+                          final subtitle = address.isNotEmpty
+                              ? address
+                              : displayName
+                                    .replaceFirst(title, '')
+                                    .replaceFirst(RegExp(r'^,\s*'), '');
+
+                          return InkWell(
+                            onTap: () => _selectResult(r),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 11,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.place_outlined,
+                                    size: 21,
+                                    color: Color(0xFF9E9E9E),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: _textDark,
+                                          ),
+                                        ),
+                                        if (subtitle.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: _textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ],
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // ── 6. Floating Search Progress Banner ──
+          if (_searching)
+            Positioned(
+              top: topPad + 66,
+              left: 14,
+              right: 14,
+              child: Material(
+                color: _surface,
+                borderRadius: BorderRadius.circular(16),
+                elevation: 4,
+                shadowColor: const Color(0x1F000000),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _accent,
+                        ),
+                      ),
+                      SizedBox(width: 12),
+                      Text(
+                        'Mencari lokasi...',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: _textDark,
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+            ),
+
+          // ── 7. Floating GPS "Lokasi Saya" Pill Button ──
+          Positioned(
+            right: 14,
+            bottom: 228 + bottomPad,
+            child: Material(
+              color: _surface,
+              borderRadius: BorderRadius.circular(24),
+              elevation: 3,
+              shadowColor: const Color(0x26000000),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onTap: _loading ? null : _useCurrentLocation,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(
+                      color: const Color(0x0A000000),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _loading
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: _accent,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.my_location_rounded,
+                              size: 18,
+                              color: _accent,
+                            ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _loading
+                            ? t(context, 'Mencari...', 'Locating...')
+                            : t(context, 'Lokasi Saya', 'My Location'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: _textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // ── 8. Bottom Sheet: Luxury Confirmation Card ──
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              decoration: const BoxDecoration(
+                color: _surface,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x1F000000),
+                    blurRadius: 18,
+                    offset: Offset(0, -3),
                   ),
                 ],
               ),
-            ),
-          if (!_showSearchResults)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFE7E0D8))),
-              ),
               child: SafeArea(
                 top: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t(
-                        context,
-                        'Alamat lokasi acara',
-                        'Event location address',
-                      ),
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _addressController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        hintText: t(
-                          context,
-                          'Pilih titik di peta.',
-                          'Select a point on the map.',
-                        ),
-                        filled: true,
-                        fillColor: _background,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFE2E2E2),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Elegant Center Handle
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          margin: const EdgeInsets.only(bottom: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE2E4E8),
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: _loading ? null : _useCurrentLocation,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: _orange,
-                              side: const BorderSide(color: _orange),
-                              minimumSize: const Size(0, 48),
-                            ),
-                            child: Text(
-                              _loading
-                                  ? t(
-                                      context,
-                                      'Mengambil...',
-                                      'Getting location...',
-                                    )
-                                  : t(context, 'Lokasi Saya', 'My Location'),
-                            ),
+
+                      // Header: Title & GPS Action
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: _accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                t(
+                                  context,
+                                  'Titik Lokasi Acara',
+                                  'Event Location Pin',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textDark,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: _save,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _orange,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(0, 48),
-                              elevation: 0,
+                          if (_isGeocoding)
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.8,
+                                color: _accent,
+                              ),
+                            )
+                          else
+                            InkWell(
+                              onTap: _loading ? null : _useCurrentLocation,
+                              borderRadius: BorderRadius.circular(6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  t(
+                                    context,
+                                    'GPS Lokasi Saya',
+                                    'GPS My Location',
+                                  ),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _accent,
+                                  ),
+                                ),
+                              ),
                             ),
-                            child: Text(
-                              t(context, 'Simpan Lokasi', 'Save Location'),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (kIsWeb) ...[
+                        ],
+                      ),
                       const SizedBox(height: 8),
-                      Text(
-                        t(
-                          context,
-                          'Dibuka di Chrome: pilih titik langsung di peta atau gunakan pencarian alamat.',
-                          'Opened in Chrome: select a point on the map or search for an address.',
+
+                      // Address Display & Edit Box
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF7F8FA),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFFEAEBED),
+                            width: 0.8,
+                          ),
                         ),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF888078),
+                        child: TextField(
+                          controller: _addressController,
+                          maxLines: 2,
+                          minLines: 1,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: _textDark,
+                            height: 1.35,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: t(
+                              context,
+                              'Geser peta untuk menentukan titik lokasi...',
+                              'Pan map to pinpoint location...',
+                            ),
+                            hintStyle: const TextStyle(
+                              color: Color(0xFFB0B5BD),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w400,
+                            ),
+                            border: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Luxury Gradient CTA Button: "Pilih Lokasi Ini"
+                      Container(
+                        width: double.infinity,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [_accent, _accentDark],
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x38FF7A00),
+                              blurRadius: 10,
+                              offset: Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: ElevatedButton(
+                          onPressed: _save,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            t(
+                              context,
+                              'Pilih Lokasi Ini',
+                              'Pick This Location',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
                         ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

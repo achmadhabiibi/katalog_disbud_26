@@ -21,35 +21,53 @@ class DetailSanggarScreen extends StatefulWidget {
 class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   final supabase = Supabase.instance.client;
 
+  // ── Palette (Tokopedia Luxury Edition) ──
+  static const Color _primary = Color(0xFFFF7A00); // Toko / DisBud Warm Amber
+  static const Color _primaryDark = Color(0xFFE06500);
+  static const Color _verifiedGreen = Color(
+    0xFF00AA5B,
+  ); // Tokopedia Official Green
+  static const Color _bgGrey = Color(0xFFF3F4F6); // Tokopedia Section Spacer
+  static const Color _textDark = Color(0xFF212121);
+  static const Color _textMuted = Color(0xFF6D7588);
+  static const Color _borderColor = Color(0xFFE5E7EB);
+
   bool isLoading = true;
 
   Map<String, dynamic>? sanggar;
-
   List<Map<String, dynamic>> karya = [];
   List<Map<String, dynamic>> prestasi = [];
   List<Map<String, dynamic>> foto = [];
   Map<String, List<String>> fotoTarian = {};
   List<Map<String, dynamic>> reviews = [];
+  List<Map<String, dynamic>> paketSanggar = [];
+
   double ratingAverage = 0;
   int ratingCount = 0;
   bool showAllReviews = false;
   bool showAllKarya = false;
   bool showAllPrestasi = false;
 
-  final PageController _fotoController = PageController();
-  int _fotoIndex = 0;
+  final PageController _heroCarouselController = PageController();
+  int _currentCarouselIndex = 0;
+  int _selectedCategoryIndex = 0;
 
   static const int _listPreviewCount = 4;
 
-  // Harga paket 1 Tarian -- ditampilkan di tiap kartu tarian
-  // unggulan supaya harga langsung kelihatan sebelum pelanggan
-  // menekannya.
   double? hargaSatuTarian;
+  double? minHargaPaket;
+  double? maxHargaPaket;
 
   @override
   void initState() {
     super.initState();
     loadData();
+  }
+
+  @override
+  void dispose() {
+    _heroCarouselController.dispose();
+    super.dispose();
   }
 
   // ============================================================
@@ -58,74 +76,53 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
   Future<void> loadData() async {
     try {
-      // --------------------------------------------------------
-      // DATA SANGGAR
-      // --------------------------------------------------------
-
+      // 1. DATA SANGGAR
       final sanggarData = await supabase
           .from('sanggar')
           .select()
           .eq('id', widget.sanggarId)
           .single();
 
-      // --------------------------------------------------------
-      // TARI / KARYA UNGGULAN
-      // --------------------------------------------------------
-
+      // 2. KARYA / TARIAN UNGGULAN
       List<Map<String, dynamic>> karyaData = [];
-
       try {
         final result = await supabase
             .from('sanggar_karya')
             .select()
             .eq('sanggar_id', widget.sanggarId)
             .order('urutan');
-
         karyaData = List<Map<String, dynamic>>.from(result);
       } catch (e) {
         debugPrint('Data karya tidak tersedia: $e');
       }
 
-      // --------------------------------------------------------
-      // PRESTASI
-      // --------------------------------------------------------
-
+      // 3. PRESTASI
       List<Map<String, dynamic>> prestasiData = [];
-
       try {
         final result = await supabase
             .from('sanggar_prestasi')
             .select()
             .eq('sanggar_id', widget.sanggarId)
             .order('urutan');
-
         prestasiData = List<Map<String, dynamic>>.from(result);
       } catch (e) {
         debugPrint('Data prestasi tidak tersedia: $e');
       }
 
-      // --------------------------------------------------------
-      // GALERI
-      // --------------------------------------------------------
-
+      // 4. GALERI SANGGAR
       List<Map<String, dynamic>> fotoData = [];
-
       try {
         final result = await supabase
             .from('sanggar_foto')
             .select()
             .eq('sanggar_id', widget.sanggarId);
-
         fotoData = List<Map<String, dynamic>>.from(result);
       } catch (e) {
         debugPrint('Data galeri tidak tersedia: $e');
       }
 
-      // --------------------------------------------------------
-      // FOTO SETIAP TARIAN
-      // --------------------------------------------------------
+      // 5. FOTO SETIAP TARIAN
       final fotoTarianData = <String, List<String>>{};
-
       try {
         final karyaIds = karyaData
             .map((item) => item['id']?.toString())
@@ -141,7 +138,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               .order('urutan');
 
           final seenByKarya = <String, Set<String>>{};
-
           for (final row in List<Map<String, dynamic>>.from(result)) {
             final karyaId = row['sanggar_karya_id']?.toString().trim() ?? '';
             final url = row['foto_url']?.toString().trim() ?? '';
@@ -157,15 +153,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         debugPrint('Foto tarian tidak tersedia: $e');
       }
 
+      // 6. ULASAN & RATING
       final ratings = <double>[];
       final reviewData = <Map<String, dynamic>>[];
       for (final table in ['ulasan_booking', 'ulasan_pesanan']) {
         try {
-          final reviews = await supabase
+          final revs = await supabase
               .from(table)
               .select()
               .eq('sanggar_id', widget.sanggarId);
-          final rows = List<Map<String, dynamic>>.from(reviews);
+          final rows = List<Map<String, dynamic>>.from(revs);
           reviewData.addAll(rows);
           ratings.addAll(
             rows
@@ -182,438 +179,64 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           : ratings.reduce((a, b) => a + b) / ratings.length;
       final totalRatings = ratings.length;
 
-      // --------------------------------------------------------
-      // HARGA PAKET 1 TARIAN (ditampilkan di kartu tarian unggulan)
-      // --------------------------------------------------------
-
+      // 7. PAKET SANGGAR
+      List<Map<String, dynamic>> paketData = [];
+      double? minP;
+      double? maxP;
       double? hargaSatu;
-
       try {
         final result = await supabase
             .from('paket_sanggar')
-            .select('harga')
+            .select()
             .eq('sanggar_id', widget.sanggarId)
-            .eq('jumlah_tarian', 1)
             .eq('is_aktif', true)
-            .maybeSingle();
+            .order('jumlah_tarian');
+        paketData = List<Map<String, dynamic>>.from(result);
 
-        if (result != null) {
-          hargaSatu = (result['harga'] as num).toDouble();
+        for (final p in paketData) {
+          final harga = (p['harga'] as num?)?.toDouble();
+          if (harga != null) {
+            if (minP == null || harga < minP) minP = harga;
+            if (maxP == null || harga > maxP) maxP = harga;
+            if (p['jumlah_tarian'] == 1 && hargaSatu == null) {
+              hargaSatu = harga;
+            }
+          }
         }
       } catch (e) {
-        debugPrint('Harga paket 1 tarian tidak tersedia: $e');
+        debugPrint('Data paket tidak tersedia: $e');
       }
 
       if (!mounted) return;
 
       setState(() {
         sanggar = Map<String, dynamic>.from(sanggarData);
-
         karya = karyaData;
         prestasi = prestasiData;
         foto = fotoData;
         fotoTarian = fotoTarianData;
         reviews = reviewData;
+        paketSanggar = paketData;
         ratingAverage = averageRating;
         ratingCount = totalRatings;
-        hargaSatuTarian = hargaSatu;
-
+        hargaSatuTarian = hargaSatu ?? minP;
+        minHargaPaket = minP;
+        maxHargaPaket = maxP;
         isLoading = false;
       });
     } catch (e) {
       debugPrint('Gagal mengambil data sanggar: $e');
-
       if (!mounted) return;
-
-      setState(() {
-        isLoading = false;
-      });
+      setState(() => isLoading = false);
     }
   }
 
   // ============================================================
-  // FOTO BERDASARKAN JENIS
-  // ============================================================
-  @override
-  void dispose() {
-    _fotoController.dispose();
-    super.dispose();
-  }
-
-  String? getFoto(String jenis) {
-    final data = foto.where((item) => item['jenis_foto']?.toString() == jenis);
-
-    if (data.isEmpty) {
-      return null;
-    }
-
-    final url = data.first['foto_url']?.toString();
-
-    if (url == null || url.trim().isEmpty) {
-      return null;
-    }
-
-    return url;
-  }
-
-  // ============================================================
-  // BUILD
-  // ============================================================
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    if (isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFFFAF7F2),
-        body: Center(child: CircularProgressIndicator(color: Colors.orange)),
-      );
-    }
-
-    if (sanggar == null) {
-      return Scaffold(
-        backgroundColor: const Color(0xFFFAF7F2),
-        appBar: AppBar(
-          backgroundColor: const Color(0xFFFAF7F2),
-          elevation: 0,
-          title: Text(
-            l10n.translate('studioDetailTitle'),
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ),
-        body: const Center(child: Text('Data sanggar tidak ditemukan')),
-      );
-    }
-
-    final namaSanggar = localizedDataValue(
-      context,
-      sanggar!,
-      idKeys: const ['nama_sanggar'],
-      enKeys: const ['nama_sanggar_en', 'nama_sanggar_english', 'english_name'],
-      fallback: 'Sanggar',
-    );
-    final tagline = localizedDataValue(
-      context,
-      sanggar!,
-      idKeys: const ['tagline'],
-      enKeys: const ['tagline_en', 'tagline_english', 'tagline_inggris'],
-      fallback: '',
-    );
-    final deskripsi = localizedDataValue(
-      context,
-      sanggar!,
-      idKeys: const ['deskripsi'],
-      enKeys: const [
-        'deskripsi_en',
-        'deskripsi_english',
-        'description_en',
-        'deskripsi_inggris',
-      ],
-      fallback: '',
-    );
-
-    // Alamat/lokasi harus tetap tampil saat bahasa aplikasi diubah ke English.
-    // Jika alamat English belum diisi, gunakan alamat Indonesia sebagai fallback
-    // karena ini adalah data lokasi faktual dan tidak boleh menjadi kosong.
-    String alamatSanggar = localizedDataValue(
-      context,
-      sanggar!,
-      idKeys: const ['alamat_sanggar', 'alamat'],
-      enKeys: const [
-        'alamat_sanggar_en',
-        'alamat_sanggar_english',
-        'address_en',
-      ],
-      fallback: '',
-    );
-
-    if (alamatSanggar.trim().isEmpty) {
-      alamatSanggar = localizedDataValue(
-        context,
-        sanggar!,
-        idKeys: const ['alamat_sanggar', 'alamat'],
-        enKeys: const ['alamat_sanggar', 'alamat'],
-        fallback: '-',
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFFAF7F2),
-
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFFAF7F2),
-        elevation: 0,
-        title: Text(
-          l10n.translate('studioDetailTitle'),
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [const CartIconButton(), const SizedBox(width: 4)],
-      ),
-
-      body: RefreshIndicator(
-        color: Colors.orange,
-        onRefresh: loadData,
-
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-
-            children: [
-              // ==================================================
-              // FOTO UTAMA
-              // ==================================================
-              _buildFotoUtama(),
-
-              // ==================================================
-              // IDENTITAS SANGGAR
-              // ==================================================
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if ((sanggar!['logo_url']?.toString().trim() ?? '')
-                            .isNotEmpty) ...[
-                          GestureDetector(
-                            onTap: () => _showFullImage(
-                              sanggar!['logo_url'].toString(),
-                              'Logo $namaSanggar',
-                            ),
-                            child: ClipOval(
-                              child: SizedBox(
-                                width: 58,
-                                height: 58,
-                                child: Image.network(
-                                  sanggar!['logo_url'].toString(),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Container(
-                                    color: const Color(0xFFF4E8DA),
-                                    alignment: Alignment.center,
-                                    child: const Icon(
-                                      Icons.image_outlined,
-                                      size: 24,
-                                      color: Colors.orange,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                        ],
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                namaSanggar,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              if (tagline.isNotEmpty) ...[
-                                const SizedBox(height: 7),
-                                Text(
-                                  tagline,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    color: Colors.deepOrange,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        _gradeBadge(sanggar!['grade']),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    _ratingSummary(),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 16,
-                          color: Colors.black54,
-                        ),
-                        const SizedBox(width: 5),
-                        Expanded(
-                          child: Text(
-                            alamatSanggar,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              // ==================================================
-              // CEK JADWAL
-              // ==================================================
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-
-                child: SizedBox(
-                  width: double.infinity,
-
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => KalenderSanggarScreen(
-                            sanggarId: sanggar!['id'].toString(),
-
-                            namaSanggar: namaSanggar,
-                          ),
-                        ),
-                      );
-                    },
-
-                    label: Text(l10n.translate('checkScheduleRent')),
-
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFE87519),
-                      foregroundColor: Colors.white,
-
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // ==================================================
-              // PESAN PAKET TARIAN (1/2/3 tarian, harga tetap)
-              // ==================================================
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PilihPaketScreen(
-                                sanggarId: sanggar!['id'].toString(),
-                                namaSanggar: namaSanggar,
-                              ),
-                            ),
-                          );
-                        },
-                        label: Text(l10n.translate('orderDancePackage')),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFB94B0A),
-                          side: const BorderSide(color: Color(0xFFE87519)),
-                          padding: const EdgeInsets.symmetric(vertical: 15),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              _sectionTitle('Ulasan pembeli'),
-              _buildReviews(),
-
-              // ==================================================
-              // TENTANG
-              // ==================================================
-              _sectionTitle(l10n.translate('aboutStudioTitle')),
-
-              _textSection(deskripsi),
-
-              // ==================================================
-              // ALAMAT
-              // ==================================================
-              _sectionTitle(l10n.translate('studioAddressTitle')),
-
-              _infoCard(Icons.location_on_outlined, alamatSanggar),
-
-              // ==================================================
-              // LAYANAN
-              // ==================================================
-              _sectionTitle(l10n.translate('studioServicesTitle')),
-
-              _buildLayanan(),
-
-              // ==================================================
-              // TARI UNGGULAN
-              // ==================================================
-              _sectionTitle(l10n.translate('featuredDancesTitle')),
-
-              _buildKarya(),
-
-              // ==================================================
-              // PRESTASI
-              // ==================================================
-              _sectionTitle(l10n.translate('achievementsTitle')),
-
-              _buildPrestasi(),
-
-              // ==================================================
-              // KONTAK
-              // ==================================================
-              _sectionTitle(l10n.translate('contactTitle')),
-
-              _buildKontak(),
-
-              const SizedBox(height: 40),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // GALERI FOTO SANGGAR
-  // ============================================================
-  // Sumber foto sengaja mengikuti struktur admin:
-  // - Foto Utama Sanggar  -> sanggar.foto_url
-  // - Foto Ketua Sanggar   -> sanggar.foto_ketua_url
-  // - Foto Grup Tari       -> sanggar.foto_grup_url
-  // - Foto Halaman Utama   -> sanggar_foto (jenis_foto = beranda)
-  // - Foto Tarian          -> sanggar_karya_foto, dikelompokkan
-  //                            berdasarkan nama karya/tarian.
+  // GALLERY COLLECTIONS
   // ============================================================
 
   List<Map<String, dynamic>> get _fotoCollections {
+    if (sanggar == null) return [];
     final collections = <Map<String, dynamic>>[];
     final globalSeen = <String>{};
 
@@ -634,30 +257,28 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     }
 
     // 1. Foto Utama Sanggar
-    addCollection('Foto Utama Sanggar', [sanggar!['foto_url']]);
+    addCollection('Utama', [sanggar!['foto_url']]);
 
-    // 2. Foto Ketua Sanggar
-    addCollection('Foto Ketua Sanggar', [sanggar!['foto_ketua_url']]);
+    // 2. Foto Grup Tari
+    addCollection('Grup Tari', [sanggar!['foto_grup_url']]);
 
-    // 3. Foto Grup Tari
-    addCollection('Foto Grup Tari', [sanggar!['foto_grup_url']]);
+    // 3. Foto Ketua Sanggar
+    addCollection('Ketua Sanggar', [sanggar!['foto_ketua_url']]);
 
-    // 4. Foto Halaman Utama. Semua foto yang di-upload admin sebagai
-    //    beranda dikumpulkan menjadi satu koleksi.
+    // 4. Foto Galeri Beranda
     final berandaUrls = <String>[];
     for (final item in foto) {
       final jenis = item['jenis_foto']?.toString().trim().toLowerCase() ?? '';
-      if (jenis != 'beranda') continue;
-      berandaUrls.add(item['foto_url']);
+      if (jenis == 'beranda' || jenis.isEmpty) {
+        berandaUrls.add(item['foto_url']);
+      }
     }
-    addCollection('Foto Halaman Utama', berandaUrls);
+    addCollection('Aktivitas', berandaUrls);
 
-    // 5. Foto masing-masing tarian. Nama koleksi mengikuti nama tarian
-    //    yang diisi admin pada sanggar_karya.
+    // 5. Foto Tarian
     for (final item in karya) {
       final karyaId = item['id']?.toString().trim() ?? '';
       if (karyaId.isEmpty) continue;
-
       final nama = localizedDataValue(
         context,
         item,
@@ -668,883 +289,58 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
       final urls = <String>[];
       urls.addAll(fotoTarian[karyaId] ?? const <String>[]);
-
-      // foto_url lama pada sanggar_karya tetap dipakai sebagai fallback.
       final cover = item['foto_url']?.toString().trim() ?? '';
       if (cover.isNotEmpty && urls.isEmpty) {
         urls.add(cover);
       }
-
       addCollection(nama.isEmpty ? 'Tari' : nama, urls);
     }
 
     return collections;
   }
 
-  Widget _buildFotoUtama() {
-    final collections = _fotoCollections;
-    final aspectRatio = MediaQuery.sizeOf(context).width >= 700 ? 2.3 : 1.35;
-
-    if (collections.isEmpty) {
-      return AspectRatio(
-        aspectRatio: aspectRatio,
-        child: Container(
-          width: double.infinity,
-          color: const Color(0xFFF0E4D4),
-          child: const Icon(
-            Icons.image_outlined,
-            size: 60,
-            color: Colors.orange,
-          ),
-        ),
-      );
+  List<String> get _allFlattenedPhotos {
+    final list = <String>[];
+    final seen = <String>{};
+    for (final col in _fotoCollections) {
+      final urls = List<String>.from(col['urls'] as List);
+      for (final u in urls) {
+        if (seen.add(u)) list.add(u);
+      }
     }
-
-    final selectedIndex = _fotoIndex < 0
-        ? 0
-        : (_fotoIndex >= collections.length
-              ? collections.length - 1
-              : _fotoIndex);
-    final selected = collections[selectedIndex];
-    final urls = List<String>.from(selected['urls'] as List);
-    final previewUrl = urls.first;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GestureDetector(
-          onTap: () => _showFullGallery(
-            urls,
-            selected['title']?.toString() ?? 'Galeri Sanggar',
-            0,
-          ),
-          child: AspectRatio(
-            aspectRatio: aspectRatio,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.network(
-                  previewUrl,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    color: const Color(0xFFF0E4D4),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.broken_image_outlined,
-                      size: 60,
-                      color: Colors.orange,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(18, 28, 18, 14),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Colors.black54],
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            selected['title']?.toString() ?? 'Galeri Sanggar',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        if (urls.length > 1)
-                          Text(
-                            '${urls.length} foto',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const Positioned(
-                  top: 14,
-                  right: 14,
-                  child: Icon(
-                    Icons.fullscreen_rounded,
-                    color: Colors.white,
-                    size: 25,
-                    shadows: [Shadow(color: Colors.black54, blurRadius: 5)],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 88,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: collections.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final collection = collections[index];
-              final collectionUrls = List<String>.from(
-                collection['urls'] as List,
-              );
-              final active = index == selectedIndex;
-
-              return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _fotoIndex = index;
-                  });
-                },
-                child: SizedBox(
-                  width: 82,
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: active
-                                ? const Color(0xFFE87519)
-                                : Colors.grey.shade300,
-                            width: active ? 2 : 1,
-                          ),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.network(
-                          collectionUrls.first,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            color: Colors.grey.shade100,
-                            child: const Icon(
-                              Icons.image_outlined,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        collection['title']?.toString() ?? 'Foto',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: active
-                              ? FontWeight.w800
-                              : FontWeight.w500,
-                          color: active
-                              ? const Color(0xFFE87519)
-                              : Colors.black54,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 4),
-      ],
-    );
+    return list;
   }
 
   // ============================================================
-  // GRADE
+  // HELPERS
   // ============================================================
 
-  Widget _gradeBadge(dynamic grade) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-
-      decoration: BoxDecoration(
-        color: Colors.orange.shade100,
-        borderRadius: BorderRadius.circular(8),
-      ),
-
-      child: Text(
-        'Grade ${grade?.toString() ?? '-'}',
-
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          color: Colors.orange,
-        ),
-      ),
-    );
+  String formatRupiah(num value) {
+    return NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
+    ).format(value);
   }
 
-  Widget _ratingSummary() {
-    if (ratingCount == 0) {
-      return const Text(
-        'Belum ada rating',
-        style: TextStyle(fontSize: 12, color: Colors.black54),
-      );
+  String _formatPriceDisplay() {
+    if (minHargaPaket != null && maxHargaPaket != null) {
+      if (minHargaPaket == maxHargaPaket) {
+        return formatRupiah(minHargaPaket!);
+      }
+      return '${formatRupiah(minHargaPaket!)} - ${formatRupiah(maxHargaPaket!)}';
     }
-
-    return Row(
-      children: [
-        Icon(Icons.star_rounded, color: Colors.amber.shade700, size: 20),
-        const SizedBox(width: 4),
-        Text(
-          ratingAverage.toStringAsFixed(1),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(width: 5),
-        Text(
-          '($ratingCount ulasan)',
-          style: const TextStyle(fontSize: 12, color: Colors.black54),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildReviews() {
-    if (reviews.isEmpty) {
-      return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 20),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: const Row(
-          children: [
-            SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                'Belum ada ulasan. Jadilah yang pertama membagikan pengalamanmu.',
-                style: TextStyle(color: Colors.black54, height: 1.4),
-              ),
-            ),
-          ],
-        ),
-      );
+    if (hargaSatuTarian != null) {
+      return 'Mulai dari ${formatRupiah(hargaSatuTarian!)}';
     }
-
-    final visibleReviews = showAllReviews ? reviews : reviews.take(3).toList();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Row(
-              children: [
-                Text(
-                  ratingAverage.toStringAsFixed(1),
-                  style: const TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _stars(ratingAverage),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$ratingCount ulasan pembeli',
-                      style: const TextStyle(
-                        color: Colors.black54,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          ...visibleReviews.map(_reviewCard),
-          if (reviews.length > visibleReviews.length)
-            TextButton(
-              onPressed: () => setState(() => showAllReviews = true),
-              child: const Text(
-                'Lihat semua ulasan',
-                style: TextStyle(
-                  color: Color(0xFF00A650),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+    return 'Harga Menyesuaikan Paket';
   }
 
-  Widget _reviewCard(Map<String, dynamic> review) {
-    final rating = (review['rating'] as num?)?.toDouble() ?? 0;
-    final text = review['ulasan']?.toString().trim() ?? '';
-    final photoUrl = review['foto_url']?.toString();
-    final date = review['created_at']?.toString();
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 18,
-                backgroundColor: Color(0xFFE8F7EF),
-                child: Icon(Icons.person_outline, color: Color(0xFF00A650)),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text(
-                  'Pembeli terverifikasi',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
-              if (date != null && date.isNotEmpty)
-                Text(
-                  date.length > 10 ? date.substring(0, 10) : date,
-                  style: const TextStyle(fontSize: 11, color: Colors.black45),
-                ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          _stars(rating),
-          if (text.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(text, style: const TextStyle(height: 1.45)),
-          ],
-          if (photoUrl != null && photoUrl.trim().isNotEmpty) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                photoUrl,
-                height: 80,
-                width: 80,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _stars(double rating) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (index) {
-        return Icon(
-          index < rating.round()
-              ? Icons.star_rounded
-              : Icons.star_border_rounded,
-          color: const Color(0xFFFFB800),
-          size: 17,
-        );
-      }),
-    );
-  }
-
-  // ============================================================
-  // SECTION TITLE
-  // ============================================================
-
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 20, top: 22, right: 20, bottom: 8),
-
-      child: Text(
-        title,
-
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-      ),
-    );
-  }
-
-  // ============================================================
-  // TEXT SECTION
-  // ============================================================
-
-  Widget _readMoreText(String text, {int maxLines = 5, TextStyle? style}) {
-    final value = text.trim();
-    if (value.isEmpty) return const SizedBox.shrink();
-    final textStyle = style ?? const TextStyle(fontSize: 14, height: 1.5);
-    return StatefulBuilder(
-      builder: (context, setLocalState) {
-        var expanded = false;
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final painter = TextPainter(
-              text: TextSpan(text: value, style: textStyle),
-              textDirection: Directionality.of(context),
-              maxLines: maxLines,
-            )..layout(maxWidth: constraints.maxWidth);
-            final hasMore = painter.didExceedMaxLines;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  maxLines: expanded ? null : maxLines,
-                  overflow: expanded
-                      ? TextOverflow.visible
-                      : TextOverflow.ellipsis,
-                  style: textStyle,
-                ),
-                if (hasMore) ...[
-                  const SizedBox(height: 6),
-                  GestureDetector(
-                    onTap: () => setLocalState(() => expanded = !expanded),
-                    child: Text(
-                      expanded ? 'Tutup' : 'Selengkapnya',
-                      style: const TextStyle(
-                        color: Colors.deepOrange,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _textSection(dynamic text) {
-    final value = text?.toString().trim() ?? '';
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-
-      child: Container(
-        width: double.infinity,
-
-        padding: const EdgeInsets.all(15),
-
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-
-        child: _readMoreText(
-          value.isEmpty
-              ? AppLocalizations.of(context).translate('noDescription')
-              : value,
-          maxLines: 5,
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // INFO CARD
-  // ============================================================
-
-  Widget _infoCard(IconData icon, dynamic text) {
-    final value = text?.toString().trim() ?? '';
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-
-      padding: const EdgeInsets.all(15),
-
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-
-        children: [
-          Icon(icon, color: Colors.orange),
-
-          const SizedBox(width: 12),
-
-          Expanded(
-            child: Text(
-              value.isEmpty ? '-' : value,
-
-              style: const TextStyle(height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // LAYANAN
-  // ============================================================
-
-  Widget _buildLayanan() {
-    final layanan = localizedDataList(
-      context,
-      sanggar!,
-      idKeys: const ['layanan'],
-      enKeys: const ['layanan_en', 'services_en', 'layanan_english'],
-    );
-
-    if (layanan.isNotEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-
-          children: layanan.map<Widget>((item) {
-            return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-
-              decoration: BoxDecoration(
-                color: Colors.orange.shade50,
-                borderRadius: BorderRadius.circular(10),
-              ),
-
-              child: Text(
-                item.toString(),
-
-                style: const TextStyle(
-                  color: Colors.deepOrange,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      );
-    }
-
-    return _infoCard(
-      Icons.theater_comedy_outlined,
-      AppLocalizations.of(context).translate('noServices'),
-    );
-  }
-
-  // ============================================================
-  // TARI UNGGULAN
-  // ============================================================
-
-  Widget _buildKarya() {
-    if (karya.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context).translate('noFeaturedDances'),
-                  style: const TextStyle(color: Colors.black54),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final tampil = showAllKarya
-        ? karya
-        : karya.take(_listPreviewCount).toList();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      child: Column(
-        children: [
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: tampil.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              mainAxisExtent: 430,
-            ),
-            itemBuilder: (context, index) {
-              final item = tampil[index];
-
-              final nama = localizedDataValue(
-                context,
-                item,
-                idKeys: const ['nama_karya', 'nama_tari', 'nama'],
-                enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
-                fallback: 'Tari',
-              );
-
-              final deskripsi = localizedDataValue(
-                context,
-                item,
-                idKeys: const ['deskripsi'],
-                enKeys: const ['deskripsi_en', 'description_en'],
-                fallback: '',
-              );
-
-              final fotoUrl = item['foto_url']?.toString();
-              final harga = hargaSatuTarian;
-
-              return Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Background foto tetap putih dan gambar tidak dipaksa
-                    // memenuhi seluruh area dengan crop.
-                    SizedBox(
-                      height: 175,
-                      width: double.infinity,
-                      child: Container(
-                        color: Colors.white,
-                        padding: const EdgeInsets.all(5),
-                        child: fotoUrl != null && fotoUrl.trim().isNotEmpty
-                            ? Image.network(
-                                fotoUrl,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    _karyaPlaceholder(),
-                              )
-                            : _karyaPlaceholder(),
-                      ),
-                    ),
-
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(9, 8, 9, 9),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              nama.toString(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Tari / Pertunjukan',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                color: Colors.black54,
-                              ),
-                            ),
-                            if (deskripsi.trim().isNotEmpty) ...[
-                              const SizedBox(height: 5),
-                              Text(
-                                deskripsi,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.black54,
-                                  height: 1.3,
-                                  fontSize: 10.5,
-                                ),
-                              ),
-                            ],
-                            const Spacer(),
-                            const Text(
-                              'Mulai dari',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                color: Colors.black45,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            if (harga != null)
-                              Text(
-                                formatRupiah(harga),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFFE87519),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              )
-                            else
-                              const Text(
-                                'Harga menyesuaikan paket',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.black54,
-                                  fontSize: 9.5,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            const SizedBox(height: 7),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SizedBox(
-                                    height: 34,
-                                    child: OutlinedButton(
-                                      onPressed: () => _bukaPaketTari(
-                                        item,
-                                        langsungPesan: false,
-                                      ),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: const Color(
-                                          0xFFE87519,
-                                        ),
-                                        side: const BorderSide(
-                                          color: Color(0xFFE87519),
-                                        ),
-                                        padding: EdgeInsets.zero,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        '+ Keranjang',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 10),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: SizedBox(
-                                    height: 34,
-                                    child: ElevatedButton(
-                                      onPressed: () => _bukaPaketTari(
-                                        item,
-                                        langsungPesan: true,
-                                      ),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(
-                                          0xFFE87519,
-                                        ),
-                                        foregroundColor: Colors.white,
-                                        elevation: 0,
-                                        padding: EdgeInsets.zero,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                      ),
-                                      child: const Text(
-                                        'Pesan Sekarang',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 10),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-
-          if (!showAllKarya && karya.length > _listPreviewCount)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      setState(() {
-                        showAllKarya = true;
-                      });
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 10,
-                      ),
-                      child: Text(
-                        '${t(context, 'Lihat Semua', 'See All')} (${karya.length} ${t(context, 'Tarian', 'Dances')})',
-                        style: const TextStyle(
-                          color: Colors.deepOrange,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // PESAN / KERANJANG TARI
-  // ============================================================
-
-  void _bukaPaketTari(Map<String, dynamic> item, {bool langsungPesan = false}) {
+  void _bukaPaketTari(
+    Map<String, dynamic>? item, {
+    bool langsungPesan = false,
+    String? preselectedPaketId,
+  }) {
     final namaSanggar = localizedDataValue(
       context,
       sanggar!,
@@ -1559,334 +355,75 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         builder: (_) => PilihPaketScreen(
           sanggarId: sanggar!['id'].toString(),
           namaSanggar: namaSanggar,
-          preselectedTarianId: item['id'].toString(),
+          preselectedTarianId: item?['id']?.toString(),
           langsungPesan: langsungPesan,
         ),
       ),
     );
   }
 
-  Widget _karyaPlaceholder() {
-    return Container(
-      width: double.infinity,
-      color: const Color(0xFFF8EBDD),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(height: 7),
-          const Text(
-            'Foto tari belum tersedia',
-            style: TextStyle(color: Colors.black45, fontSize: 12),
+  void _hubungiWhatsApp() async {
+    final namaSanggar = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['nama_sanggar'],
+      enKeys: const ['nama_sanggar_en', 'english_name'],
+      fallback: 'Sanggar',
+    );
+
+    final namaPic =
+        sanggar!['nama_pic']?.toString() ??
+        localizedDataValue(
+          context,
+          sanggar!,
+          idKeys: const ['ketua_sanggar'],
+          enKeys: const ['ketua_sanggar_en'],
+          fallback: '',
+        );
+
+    final nomor = WhatsAppHelper.firstAvailable([
+      sanggar!['nomor_pic'],
+      sanggar!['whatsapp_url'],
+      sanggar!['whatsapp'],
+      sanggar!['no_telepon'],
+      sanggar!['telepon'],
+    ]);
+
+    if (nomor == null || nomor.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Nomor WhatsApp sanggar belum tersedia.',
+              'Studio WhatsApp number is not available yet.',
+            ),
           ),
-        ],
-      ),
-    );
-  }
-
-  String formatRupiah(num value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(value);
-  }
-
-  // ============================================================
-  // PRESTASI
-  // ============================================================
-
-  Widget _buildPrestasi() {
-    if (prestasi.isEmpty) {
-      return Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20),
-
-        child: Text(
-          AppLocalizations.of(context).translate('noAchievements'),
-          style: TextStyle(color: Colors.black54),
         ),
       );
+      return;
     }
 
-    final tampil = showAllPrestasi
-        ? prestasi
-        : prestasi.take(_listPreviewCount).toList();
+    final greeting = namaPic.isNotEmpty ? 'Halo $namaPic' : 'Halo Admin';
+    final success = await WhatsAppHelper.open(
+      nomor: nomor,
+      pesan:
+          '$greeting, saya melihat sanggar $namaSanggar di Katalog Kebudayaan DisBud. Saya tertarik untuk berkonsultasi mengenai pertunjukan tari & layanan sanggar.',
+    );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-
-      child: Column(
-        children: [
-          ...tampil.map((item) {
-            final nama = localizedDataValue(
+    if (!success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
               context,
-              item,
-              idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
-              enKeys: const [
-                'judul_en',
-                'nama_prestasi_en',
-                'prestasi_en',
-                'nama_en',
-              ],
-              fallback: AppLocalizations.of(context).translate('achievement'),
-            );
-
-            final tahun = item['tahun']?.toString() ?? '';
-
-            final deskripsi = localizedDataValue(
-              context,
-              item,
-              idKeys: const ['deskripsi'],
-              enKeys: const ['deskripsi_en', 'description_en'],
-              fallback: '',
-            );
-
-            return Container(
-              width: double.infinity,
-
-              margin: const EdgeInsets.only(bottom: 10),
-
-              padding: const EdgeInsets.all(15),
-
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-
-                    decoration: BoxDecoration(
-                      color: Colors.amber.shade50,
-                      shape: BoxShape.circle,
-                    ),
-
-                    child: const Icon(
-                      Icons.emoji_events_outlined,
-                      color: Colors.amber,
-                    ),
-                  ),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-
-                      children: [
-                        Text(
-                          nama.toString(),
-
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-
-                        if (tahun.trim().isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-
-                            child: Text(
-                              tahun,
-
-                              style: const TextStyle(
-                                color: Colors.orange,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-
-                        if (deskripsi.trim().isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 5),
-
-                            child: _readMoreText(
-                              deskripsi,
-                              maxLines: 3,
-                              style: const TextStyle(
-                                color: Colors.black54,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-
-          if (!showAllPrestasi && prestasi.length > _listPreviewCount)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () {
-                      setState(() {
-                        showAllPrestasi = true;
-                      });
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 10,
-                      ),
-                      child: Text(
-                        '${AppLocalizations.of(context).translate('seeAll')} (${prestasi.length} ${AppLocalizations.of(context).translate('achievement')})',
-                        style: const TextStyle(
-                          color: Colors.deepOrange,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              'Tidak dapat membuka aplikasi WhatsApp.',
+              'Unable to open WhatsApp.',
             ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // GALERI
-  // ============================================================
-
-  Widget _buildGaleri() {
-    if (foto.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20),
-
-        child: Text(
-          'Belum ada foto galeri.',
-          style: TextStyle(color: Colors.black54),
+          ),
         ),
       );
     }
-
-    final validFoto = foto
-        .where(
-          (item) =>
-              item['foto_url'] != null &&
-              item['foto_url'].toString().trim().isNotEmpty,
-        )
-        .toList();
-
-    if (validFoto.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 20),
-
-        child: Text(
-          'Belum ada foto galeri.',
-          style: TextStyle(color: Colors.black54),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 190,
-
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-
-        scrollDirection: Axis.horizontal,
-
-        itemCount: validFoto.length,
-
-        separatorBuilder: (_, _) => const SizedBox(width: 12),
-
-        itemBuilder: (context, index) {
-          final item = validFoto[index];
-
-          final url = item['foto_url'].toString();
-
-          final caption =
-              item['caption']?.toString() ?? item['judul']?.toString() ?? '';
-
-          return GestureDetector(
-            onTap: () {
-              _showFullImage(url, caption);
-            },
-
-            child: SizedBox(
-              width: 220,
-
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-
-                child: Stack(
-                  fit: StackFit.expand,
-
-                  children: [
-                    Image.network(
-                      url,
-                      fit: BoxFit.cover,
-
-                      errorBuilder: (_, _, _) {
-                        return Container(
-                          color: Colors.grey.shade200,
-
-                          child: const Icon(
-                            Icons.broken_image_outlined,
-                            size: 40,
-                            color: Colors.grey,
-                          ),
-                        );
-                      },
-                    ),
-
-                    if (caption.trim().isNotEmpty)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-
-                        child: Container(
-                          padding: const EdgeInsets.all(10),
-
-                          color: Colors.black54,
-
-                          child: Text(
-                            caption,
-
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  // ============================================================
-  // FULL IMAGE
-  // ============================================================
-
-  void _showFullImage(String url, String caption) {
-    _showFullGallery([url], caption, 0);
   }
 
   void _showFullGallery(List<String> urls, String title, int initialIndex) {
@@ -1990,18 +527,557 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     );
   }
 
+  void _showFullImage(String url, String caption) {
+    _showFullGallery([url], caption, 0);
+  }
+
   // ============================================================
-  // KONTAK
+  // BUILD
   // ============================================================
 
-  Widget _buildKontak() {
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+
+    if (isLoading) {
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: CircularProgressIndicator(color: _primary)),
+      );
+    }
+
+    if (sanggar == null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0.5,
+          title: Text(
+            l10n.translate('studioDetailTitle'),
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+        ),
+        body: const Center(child: Text('Data sanggar tidak ditemukan')),
+      );
+    }
+
     final namaSanggar = localizedDataValue(
       context,
       sanggar!,
       idKeys: const ['nama_sanggar'],
-      enKeys: const ['nama_sanggar_en', 'english_name'],
+      enKeys: const ['nama_sanggar_en', 'nama_sanggar_english', 'english_name'],
       fallback: 'Sanggar',
     );
+
+    final tagline = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['tagline'],
+      enKeys: const ['tagline_en', 'tagline_english', 'tagline_inggris'],
+      fallback: '',
+    );
+
+    final deskripsi = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['deskripsi'],
+      enKeys: const [
+        'deskripsi_en',
+        'deskripsi_english',
+        'description_en',
+        'deskripsi_inggris',
+      ],
+      fallback: '',
+    );
+
+    String alamatSanggar = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['alamat_sanggar', 'alamat'],
+      enKeys: const [
+        'alamat_sanggar_en',
+        'alamat_sanggar_english',
+        'address_en',
+      ],
+      fallback: '',
+    );
+
+    if (alamatSanggar.trim().isEmpty) {
+      alamatSanggar = localizedDataValue(
+        context,
+        sanggar!,
+        idKeys: const ['alamat_sanggar', 'alamat'],
+        enKeys: const ['alamat_sanggar', 'alamat'],
+        fallback: 'Kota Depok, Jawa Barat',
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0.5,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: _textDark),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(
+          namaSanggar,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: _textDark,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        actions: const [CartIconButton(), SizedBox(width: 4)],
+      ),
+      body: RefreshIndicator(
+        color: _primary,
+        onRefresh: loadData,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge with 1/N badge) ──
+              _buildTokopediaHeroCarousel(),
+
+              // ── 2. PDP Main Pricing & Product Title (Tokopedia Style) ──
+              _buildMainPriceAndTitle(namaSanggar, tagline, alamatSanggar),
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 3. Official Store Merchant Card ──
+              _buildMerchantCard(namaSanggar, alamatSanggar),
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 4. Pilihan Paket Tarian (Tokopedia Variant Pills) ──
+              if (paketSanggar.isNotEmpty) ...[
+                _buildPaketTarianVariants(namaSanggar),
+                _dividerSpacer(),
+              ],
+
+              // ── 5. Katalog Tarian Unggulan (Tokopedia Catalog Cards) ──
+              _buildKatalogTarian(namaSanggar),
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 6. Sewa Gedung & Studio Latihan ──
+              _buildSewaGedungCard(namaSanggar, alamatSanggar),
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 7. Fasilitas & Layanan ──
+              _buildLayananSection(),
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 8. Ulasan Pembeli (Tokopedia Review Breakdown) ──
+              _buildReviewsSection(),
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 9. Tentang Sanggar & Prestasi ──
+              _buildTentangSanggarSection(deskripsi),
+
+              if (prestasi.isNotEmpty) ...[
+                _dividerSpacer(),
+                _buildPrestasiSection(),
+              ],
+
+              // Spacer
+              _dividerSpacer(),
+
+              // ── 10. Kontak & Media Sosial ──
+              _buildKontakSection(namaSanggar),
+
+              // Bottom padding so content is not obscured by sticky bottom bar
+              const SizedBox(height: 100),
+            ],
+          ),
+        ),
+      ),
+
+      // ── 11. Tokopedia Sticky Bottom Action Bar ──
+      bottomNavigationBar: _buildTokopediaBottomBar(namaSanggar),
+    );
+  }
+
+  // ============================================================
+  // 1. HERO CAROUSEL (Tokopedia Style with Swipe & 1/N Counter)
+  // ============================================================
+
+  Widget _buildTokopediaHeroCarousel() {
+    final photos = _allFlattenedPhotos;
+    final collections = _fotoCollections;
+    final aspectRatio = MediaQuery.sizeOf(context).width >= 700 ? 2.2 : 1.25;
+
+    if (photos.isEmpty) {
+      return AspectRatio(
+        aspectRatio: aspectRatio,
+        child: Container(
+          color: const Color(0xFFF9FAFB),
+          child: const Center(
+            child: Icon(
+              Icons.theater_comedy_outlined,
+              size: 64,
+              color: Color(0xFFD1D5DB),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final currentDisplayIndex = _currentCarouselIndex < photos.length
+        ? _currentCarouselIndex
+        : 0;
+
+    return Column(
+      children: [
+        Stack(
+          children: [
+            AspectRatio(
+              aspectRatio: aspectRatio,
+              child: PageView.builder(
+                controller: _heroCarouselController,
+                itemCount: photos.length,
+                onPageChanged: (idx) {
+                  setState(() => _currentCarouselIndex = idx);
+                },
+                itemBuilder: (context, index) {
+                  final url = photos[index];
+                  return GestureDetector(
+                    onTap: () =>
+                        _showFullGallery(photos, 'Galeri Sanggar', index),
+                    child: Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: const Color(0xFFF3F4F6),
+                        child: const Icon(
+                          Icons.broken_image_outlined,
+                          size: 48,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+
+            // Tokopedia Floating Page Indicator Pill: "1/6"
+            Positioned(
+              bottom: 12,
+              right: 14,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.62),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Text(
+                  '${currentDisplayIndex + 1}/${photos.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ),
+
+            // Fullscreen expand button
+            Positioned(
+              top: 12,
+              right: 14,
+              child: InkWell(
+                onTap: () => _showFullGallery(
+                  photos,
+                  'Galeri Sanggar',
+                  currentDisplayIndex,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.fullscreen_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+
+        // Collection categories chips (Tokopedia Media Filter)
+        if (collections.length > 1) ...[
+          Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              itemCount: collections.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final col = collections[index];
+                final isSelected = index == _selectedCategoryIndex;
+                final title = col['title']?.toString() ?? 'Foto';
+                final urls = List<String>.from(col['urls'] as List);
+
+                return InkWell(
+                  onTap: () {
+                    setState(() => _selectedCategoryIndex = index);
+                    // Find first photo index in photos list
+                    if (urls.isNotEmpty) {
+                      final targetIdx = photos.indexOf(urls.first);
+                      if (targetIdx != -1) {
+                        _heroCarouselController.animateToPage(
+                          targetIdx,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                        );
+                      }
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? _primary.withValues(alpha: 0.12)
+                          : const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isSelected ? _primary : Colors.transparent,
+                        width: 1,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$title (${urls.length})',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected ? _primaryDark : _textMuted,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ============================================================
+  // 2. MAIN PRICE & TITLE BLOCK (Tokopedia Style)
+  // ============================================================
+
+  Widget _buildMainPriceAndTitle(String nama, String tagline, String alamat) {
+    final grade = sanggar!['grade']?.toString();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Price Highlight (Tokopedia Style Bold Pricing)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                _formatPriceDisplay(),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: _primaryDark,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                '/ paket',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _textMuted,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Studio Name
+          Text(
+            nama,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+              height: 1.3,
+            ),
+          ),
+
+          // Tagline
+          if (tagline.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              tagline,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFFD9530F),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+
+          // Rating, Review, Grade & Location Badge Row (Tokopedia Social Proof)
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              // Rating
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFFFB800),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    ratingCount > 0 ? ratingAverage.toStringAsFixed(1) : '5.0',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      color: _textDark,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    '($ratingCount ulasan)',
+                    style: const TextStyle(fontSize: 12, color: _textMuted),
+                  ),
+                ],
+              ),
+
+              const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
+
+              // Tokopedia Official Partner Badge
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 2.5,
+                ),
+                decoration: BoxDecoration(
+                  color: _verifiedGreen.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.verified, size: 13, color: _verifiedGreen),
+                    SizedBox(width: 3),
+                    Text(
+                      'Mitra Resmi DisBud',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _verifiedGreen,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              if (grade != null && grade.isNotEmpty && grade != '-') ...[
+                const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amber.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    'Grade $grade',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+
+          // Location Row
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 15,
+                color: _textMuted,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  alamat,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5, color: _textMuted),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 3. OFFICIAL MERCHANT CARD (Tokopedia Store Badge)
+  // ============================================================
+
+  Widget _buildMerchantCard(String nama, String alamat) {
+    final logoUrl = sanggar!['logo_url']?.toString().trim() ?? '';
     final namaPic =
         sanggar!['nama_pic']?.toString() ??
         localizedDataValue(
@@ -2012,130 +1088,120 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           fallback: '',
         );
 
-    final nomor =
-        WhatsAppHelper.firstAvailable([
-          sanggar!['nomor_pic'],
-          sanggar!['whatsapp_url'],
-        ]) ??
-        '';
-
-    final instagram = sanggar!['instagram_url']?.toString() ?? '';
-
-    final facebook = sanggar!['facebook_url']?.toString() ?? '';
-
-    final tiktok = sanggar!['tiktok_url']?.toString() ?? '';
-
-    final youtube = sanggar!['youtube_url']?.toString() ?? '';
-
-    final website = sanggar!['website_url']?.toString() ?? '';
-
-    final maps = sanggar!['maps_url']?.toString() ?? '';
-
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Container(
-        width: double.infinity,
-
-        padding: const EdgeInsets.all(16),
-
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor, width: 0.8),
         ),
-
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-
+        child: Row(
           children: [
-            if (namaPic.isNotEmpty)
-              _contactRow(
-                Icons.person_outline,
-                t(context, 'Penanggung Jawab', 'Person in Charge'),
-                namaPic,
-              ),
+            // Logo / Avatar with Verified Tick
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    color: const Color(0xFFF3F4F6),
+                    child: logoUrl.isNotEmpty
+                        ? Image.network(
+                            logoUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.theater_comedy,
+                              color: _primary,
+                            ),
+                          )
+                        : const Icon(Icons.theater_comedy, color: _primary),
+                  ),
+                ),
+                const Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Icon(
+                    Icons.check_circle,
+                    size: 16,
+                    color: _verifiedGreen,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
 
-            if (nomor.isNotEmpty)
-              Column(
+            // Store Info
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _contactRow(
-                    Icons.phone_outlined,
-                    t(context, 'Nomor WhatsApp', 'WhatsApp Number'),
-                    nomor,
+                  Text(
+                    nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: _textDark,
+                    ),
                   ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final success = await WhatsAppHelper.open(
-                          nomor: nomor,
-                          pesan:
-                              'Halo $namaPic, saya ingin menanyakan pemesanan '
-                              'di $namaSanggar.',
-                        );
-                        if (!success && mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                t(
-                                  context,
-                                  'Tidak dapat membuka WhatsApp',
-                                  'Unable to open WhatsApp',
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.chat_outlined),
-                      label: Text(
-                        t(
-                          context,
-                          'Hubungi Sanggar via WhatsApp',
-                          'Contact Studio via WhatsApp',
+                  const SizedBox(height: 2),
+                  Text(
+                    namaPic.isNotEmpty ? 'Ketua: $namaPic' : 'Kota Depok',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: _textMuted),
+                  ),
+                  const SizedBox(height: 2),
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.shield_outlined,
+                        size: 12,
+                        color: _verifiedGreen,
+                      ),
+                      SizedBox(width: 3),
+                      Text(
+                        'Terverifikasi & Aktif',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: _verifiedGreen,
                         ),
                       ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.green.shade700,
-                        side: BorderSide(color: Colors.green.shade200),
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),
+            ),
+            const SizedBox(width: 8),
 
-            if (instagram.isNotEmpty)
-              _contactRow(Icons.camera_alt_outlined, 'Instagram', instagram),
-
-            if (facebook.isNotEmpty)
-              _contactRow(Icons.facebook_outlined, 'Facebook', facebook),
-
-            if (tiktok.isNotEmpty)
-              _contactRow(Icons.music_note_outlined, 'TikTok', tiktok),
-
-            if (youtube.isNotEmpty)
-              _contactRow(Icons.play_circle_outline, 'YouTube', youtube),
-
-            if (website.isNotEmpty)
-              _contactRow(Icons.language_outlined, 'Website', website),
-
-            if (maps.isNotEmpty)
-              _contactRow(Icons.map_outlined, 'Google Maps', maps),
-
-            if (namaPic.isEmpty &&
-                nomor.isEmpty &&
-                instagram.isEmpty &&
-                facebook.isEmpty &&
-                tiktok.isEmpty &&
-                youtube.isEmpty &&
-                website.isEmpty &&
-                maps.isEmpty)
-              const Text(
-                'Informasi kontak belum tersedia.',
-                style: TextStyle(color: Colors.black54),
+            // Chat WhatsApp Button (Tokopedia Store Chat)
+            OutlinedButton.icon(
+              onPressed: _hubungiWhatsApp,
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
+              label: const Text('Chat'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _verifiedGreen,
+                side: const BorderSide(color: _verifiedGreen, width: 1),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                visualDensity: VisualDensity.compact,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+            ),
           ],
         ),
       ),
@@ -2143,47 +1209,1250 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }
 
   // ============================================================
-  // CONTACT ROW
+  // 4. PILIHAN PAKET TARIAN (Tokopedia Variant Pills)
   // ============================================================
 
-  Widget _contactRow(IconData icon, String label, String value) {
+  Widget _buildPaketTarianVariants(String namaSanggar) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
-          Icon(icon, size: 20, color: Colors.orange),
-
-          const SizedBox(width: 12),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-                Text(
-                  label,
-
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
-                ),
-
-                const SizedBox(height: 2),
-
-                Text(
-                  value,
-
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pilihan Paket Tarian',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _textDark,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Pilih paket hemat tarian sesuai kebutuhan acara',
+                    style: TextStyle(fontSize: 12, color: _textMuted),
+                  ),
+                ],
+              ),
+              InkWell(
+                onTap: () => _bukaPaketTari(null),
+                child: const Text(
+                  'Lihat Semua',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: _primaryDark,
                   ),
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Horizontal Variant Cards (Tokopedia Product Variant Selector)
+          SizedBox(
+            height: 110,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: paketSanggar.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final p = paketSanggar[index];
+                final namaPaket = p['nama_paket']?.toString() ?? 'Paket Tarian';
+                final jumlahTarian = p['jumlah_tarian'] ?? 1;
+                final harga = (p['harga'] as num?)?.toDouble() ?? 0;
+
+                return InkWell(
+                  onTap: () => _bukaPaketTari(null),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 160,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: index == 0 ? _primary : _borderColor,
+                        width: index == 0 ? 1.5 : 1,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: index == 0
+                                    ? _primary.withValues(alpha: 0.12)
+                                    : const Color(0xFFF3F4F6),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                '$jumlahTarian Tarian',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: index == 0 ? _primaryDark : _textMuted,
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            if (index == 0)
+                              const Icon(
+                                Icons.check_circle,
+                                size: 14,
+                                color: _primary,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          namaPaket,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: _textDark,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          formatRupiah(harga),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: _primaryDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 5. KATALOG TARIAN UNGGULAN (Tokopedia Product Cards)
+  // ============================================================
+
+  Widget _buildKatalogTarian(String namaSanggar) {
+    if (karya.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: _borderColor),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.music_note_outlined, color: _textMuted),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Belum ada tarian unggulan yang ditambahkan.',
+                  style: TextStyle(color: _textMuted, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final tampil = showAllKarya
+        ? karya
+        : karya.take(_listPreviewCount).toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Karya & Tarian Unggulan',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${karya.length} karya tari siap dipesan',
+                    style: const TextStyle(fontSize: 12, color: _textMuted),
+                  ),
+                ],
+              ),
+              if (karya.length > _listPreviewCount)
+                InkWell(
+                  onTap: () => setState(() => showAllKarya = !showAllKarya),
+                  child: Text(
+                    showAllKarya
+                        ? 'Sembunyikan'
+                        : 'Lihat Semua (${karya.length})',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _primaryDark,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Tokopedia 2-Column Product Grid
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: tampil.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 0.64,
+            ),
+            itemBuilder: (context, index) {
+              final item = tampil[index];
+              final nama = localizedDataValue(
+                context,
+                item,
+                idKeys: const ['nama_karya', 'nama_tari', 'nama'],
+                enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
+                fallback: 'Tari Tradisional',
+              );
+
+              final deskripsi = localizedDataValue(
+                context,
+                item,
+                idKeys: const ['deskripsi'],
+                enKeys: const ['deskripsi_en', 'description_en'],
+                fallback: '',
+              );
+
+              final fotoUrl = item['foto_url']?.toString();
+              final harga = hargaSatuTarian;
+
+              return InkWell(
+                onTap: () => _bukaPaketTari(item, langsungPesan: false),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _borderColor, width: 0.8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.03),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Product Image
+                      AspectRatio(
+                        aspectRatio: 1.15,
+                        child: Container(
+                          color: const Color(0xFFF3F4F6),
+                          child: fotoUrl != null && fotoUrl.trim().isNotEmpty
+                              ? Image.network(
+                                  fotoUrl,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      _karyaPlaceholder(),
+                                )
+                              : _karyaPlaceholder(),
+                        ),
+                      ),
+
+                      // Product Details
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Dance Title
+                              Text(
+                                nama.toString(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textDark,
+                                  height: 1.25,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+
+                              // Description snippet
+                              if (deskripsi.trim().isNotEmpty) ...[
+                                Text(
+                                  deskripsi,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: _textMuted,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ],
+                              const Spacer(),
+
+                              // Price
+                              Text(
+                                harga != null
+                                    ? formatRupiah(harga)
+                                    : 'Sesuai Paket',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _primaryDark,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+
+                              // Order Buttons (Tokopedia "+ Keranjang" & "Pesan")
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => _bukaPaketTari(
+                                        item,
+                                        langsungPesan: false,
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: _primary,
+                                        side: const BorderSide(color: _primary),
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        '+ Keranjang',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: () => _bukaPaketTari(
+                                        item,
+                                        langsungPesan: true,
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: _primary,
+                                        foregroundColor: Colors.white,
+                                        elevation: 0,
+                                        padding: EdgeInsets.zero,
+                                        visualDensity: VisualDensity.compact,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'Pesan',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _karyaPlaceholder() {
+    return const Center(
+      child: Icon(Icons.theater_comedy, color: Color(0xFFD1D5DB), size: 36),
+    );
+  }
+
+  // ============================================================
+  // 6. SEWA GEDUNG & STUDIO (Booking Section)
+  // ============================================================
+
+  Widget _buildSewaGedungCard(String namaSanggar, String alamat) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _borderColor, width: 0.8),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: _primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.apartment_rounded,
+                    color: _primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sewa Studio & Gedung Sanggar',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: _textDark,
+                        ),
+                      ),
+                      Text(
+                        'Tersedia untuk latihan, pertunjukan & syuting',
+                        style: TextStyle(fontSize: 12, color: _textMuted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Facility Highlights
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                _featureChip(Icons.ac_unit, 'AC Nyaman'),
+                _featureChip(
+                  Icons.view_carousel_outlined,
+                  'Cermin Latihan Dinding',
+                ),
+                _featureChip(Icons.volume_up_outlined, 'Sound System'),
+                _featureChip(Icons.local_parking_outlined, 'Parkir Kendaraan'),
+                _featureChip(Icons.dry_cleaning_outlined, 'Ruang Ganti'),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Action Button: Cek Kalender & Sewa
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => KalenderSanggarScreen(
+                        sanggarId: sanggar!['id'].toString(),
+                        namaSanggar: namaSanggar,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                label: const Text('Cek Jadwal & Sewa Tempat'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _featureChip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9FAFB),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: _primaryDark),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: const TextStyle(
+              fontSize: 11,
+              color: _textDark,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 7. FASILITAS & LAYANAN
+  // ============================================================
+
+  Widget _buildLayananSection() {
+    final layanan = localizedDataList(
+      context,
+      sanggar!,
+      idKeys: const ['layanan'],
+      enKeys: const ['layanan_en', 'services_en', 'layanan_english'],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Layanan & Fasilitas Sanggar',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (layanan.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: layanan.map<Widget>((item) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _primary.withValues(alpha: 0.25),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.check, size: 14, color: _primary),
+                      const SizedBox(width: 6),
+                      Text(
+                        item.toString(),
+                        style: const TextStyle(
+                          color: _textDark,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            )
+          else
+            const Text(
+              'Layanan belum dicantumkan.',
+              style: TextStyle(fontSize: 12, color: _textMuted),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 8. ULASAN PEMBELI (Tokopedia Review Breakdown)
+  // ============================================================
+
+  Widget _buildReviewsSection() {
+    final visibleReviews = showAllReviews ? reviews : reviews.take(3).toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Ulasan Pembeli',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _textDark,
+                ),
+              ),
+              if (reviews.isNotEmpty)
+                Text(
+                  '${reviews.length} ulasan',
+                  style: const TextStyle(fontSize: 12.5, color: _textMuted),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Rating summary box (Tokopedia Score Card)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9FAFB),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _borderColor, width: 0.8),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  ratingAverage > 0 ? ratingAverage.toStringAsFixed(1) : '5.0',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    color: _textDark,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _stars(ratingAverage > 0 ? ratingAverage : 5.0),
+                    const SizedBox(height: 3),
+                    Text(
+                      ratingCount > 0
+                          ? '$ratingCount pembeli puas dengan layanan'
+                          : 'Sanggar resmi siap melayani pemesanan Anda',
+                      style: const TextStyle(fontSize: 11.5, color: _textMuted),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Review Cards
+          if (reviews.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: const Text(
+                'Belum ada ulasan pembeli untuk sanggar ini. Jadilah yang pertama memesan!',
+                style: TextStyle(color: _textMuted, fontSize: 12.5),
+              ),
+            )
+          else ...[
+            ...visibleReviews.map(_reviewCard),
+            if (reviews.length > visibleReviews.length)
+              Center(
+                child: TextButton(
+                  onPressed: () => setState(() => showAllReviews = true),
+                  child: const Text(
+                    'Lihat Semua Ulasan',
+                    style: TextStyle(
+                      color: _primaryDark,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reviewCard(Map<String, dynamic> review) {
+    final rating = (review['rating'] as num?)?.toDouble() ?? 5.0;
+    final text = review['ulasan']?.toString().trim() ?? '';
+    final photoUrl = review['foto_url']?.toString();
+    final date = review['created_at']?.toString();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _borderColor, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: _verifiedGreen.withValues(alpha: 0.12),
+                child: const Icon(
+                  Icons.person,
+                  size: 16,
+                  color: _verifiedGreen,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pembeli Terverifikasi',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (date != null && date.isNotEmpty)
+                Text(
+                  date.length > 10 ? date.substring(0, 10) : date,
+                  style: const TextStyle(fontSize: 11, color: _textMuted),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          _stars(rating),
+          if (text.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              text,
+              style: const TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: _textDark,
+              ),
+            ),
+          ],
+          if (photoUrl != null && photoUrl.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.network(
+                photoUrl,
+                height: 60,
+                width: 60,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stars(double rating) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(5, (index) {
+        return Icon(
+          index < rating.round()
+              ? Icons.star_rounded
+              : Icons.star_border_rounded,
+          color: const Color(0xFFFFB800),
+          size: 15,
+        );
+      }),
+    );
+  }
+
+  // ============================================================
+  // 9. TENTANG SANGGAR & PRESTASI
+  // ============================================================
+
+  Widget _buildTentangSanggarSection(String deskripsi) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Tentang Sanggar',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _readMoreText(
+            deskripsi.isEmpty
+                ? 'Sanggar seni dan tari tradisional terverifikasi resmi oleh Dinas Kebudayaan Kota Depok.'
+                : deskripsi,
+            maxLines: 4,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrestasiSection() {
+    final tampil = showAllPrestasi
+        ? prestasi
+        : prestasi.take(_listPreviewCount).toList();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Prestasi & Penghargaan',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _textDark,
+                ),
+              ),
+              if (prestasi.length > _listPreviewCount)
+                InkWell(
+                  onTap: () =>
+                      setState(() => showAllPrestasi = !showAllPrestasi),
+                  child: Text(
+                    showAllPrestasi
+                        ? 'Tutup'
+                        : 'Lihat Semua (${prestasi.length})',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _primaryDark,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...tampil.map((p) {
+            final nama = localizedDataValue(
+              context,
+              p,
+              idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
+              enKeys: const [
+                'judul_en',
+                'nama_prestasi_en',
+                'prestasi_en',
+                'nama_en',
+              ],
+              fallback: 'Penghargaan Sanggar',
+            );
+            final tahun = p['tahun']?.toString() ?? '';
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _borderColor, width: 0.8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.emoji_events_outlined,
+                    color: Color(0xFFD97706),
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          nama,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _textDark,
+                          ),
+                        ),
+                        if (tahun.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Tahun $tahun',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: _textMuted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 10. KONTAK SECTION
+  // ============================================================
+
+  Widget _buildKontakSection(String namaSanggar) {
+    final instagram = sanggar!['instagram_url']?.toString() ?? '';
+    final youtube = sanggar!['youtube_url']?.toString() ?? '';
+    final website = sanggar!['website_url']?.toString() ?? '';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Kontak & Media Sosial',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _borderColor, width: 0.8),
+            ),
+            child: Column(
+              children: [
+                _contactTile(
+                  Icons.chat_bubble_outline_rounded,
+                  'WhatsApp',
+                  'Chat langsung dengan pengurus sanggar',
+                  onTap: _hubungiWhatsApp,
+                  isAction: true,
+                ),
+                if (instagram.isNotEmpty) ...[
+                  const Divider(height: 16),
+                  _contactTile(
+                    Icons.camera_alt_outlined,
+                    'Instagram',
+                    instagram,
+                  ),
+                ],
+                if (youtube.isNotEmpty) ...[
+                  const Divider(height: 16),
+                  _contactTile(Icons.play_circle_outline, 'YouTube', youtube),
+                ],
+                if (website.isNotEmpty) ...[
+                  const Divider(height: 16),
+                  _contactTile(
+                    Icons.language_outlined,
+                    'Website Resmi',
+                    website,
+                  ),
+                ],
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _contactTile(
+    IconData icon,
+    String title,
+    String subtitle, {
+    VoidCallback? onTap,
+    bool isAction = false,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: isAction ? _verifiedGreen : _primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textDark,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isAction ? _verifiedGreen : _textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (isAction)
+            const Icon(
+              Icons.arrow_forward_ios,
+              size: 12,
+              color: _verifiedGreen,
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // 11. TOKOPEDIA STICKY BOTTOM ACTION BAR
+  // ============================================================
+
+  Widget _buildTokopediaBottomBar(String namaSanggar) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: Color(0xFFE5E7EB), width: 0.8),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            children: [
+              // 1. WhatsApp Chat Quick Button
+              Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: IconButton(
+                  tooltip: 'Chat WhatsApp',
+                  onPressed: _hubungiWhatsApp,
+                  icon: const Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    color: _verifiedGreen,
+                    size: 20,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // 2. Sewa Tempat Button (Secondary)
+              Expanded(
+                flex: 5,
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => KalenderSanggarScreen(
+                            sanggarId: sanggar!['id'].toString(),
+                            namaSanggar: namaSanggar,
+                          ),
+                        ),
+                      );
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _primaryDark,
+                      side: const BorderSide(color: _primary, width: 1.2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text(
+                      'Sewa Tempat',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // 3. Pesan Tarian Button (Primary Tokopedia Luxury CTA)
+              Expanded(
+                flex: 6,
+                child: SizedBox(
+                  height: 44,
+                  child: ElevatedButton(
+                    onPressed: () => _bukaPaketTari(null),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text(
+                      'Pesan Tarian',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // UTILITIES & READ MORE
+  // ============================================================
+
+  Widget _dividerSpacer() {
+    return Container(height: 8, color: _bgGrey);
+  }
+
+  Widget _readMoreText(String text, {int maxLines = 4}) {
+    final value = text.trim();
+    if (value.isEmpty) return const SizedBox.shrink();
+
+    return StatefulBuilder(
+      builder: (context, setLocalState) {
+        var expanded = false;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              maxLines: expanded ? null : maxLines,
+              overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                color: _textDark,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 4),
+            GestureDetector(
+              onTap: () => setLocalState(() => expanded = !expanded),
+              child: Text(
+                expanded ? 'Lihat Lebih Sedikit' : 'Selengkapnya',
+                style: const TextStyle(
+                  color: _primaryDark,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
