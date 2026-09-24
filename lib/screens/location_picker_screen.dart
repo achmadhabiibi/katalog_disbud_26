@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
+
+import '../l10n/localized_text.dart';
 
 class PickedLocation {
   final String address;
@@ -40,13 +43,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   static const Color _background = Color(0xFFFFFAF4);
   static const LatLng _defaultCenter = LatLng(-6.200000, 106.816666);
 
+  DateTime? _lastNominatimRequest;
+  Timer? _autocompleteTimer;
+
   final TextEditingController _searchController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
+  final MapController _mapController = MapController();
 
   late LatLng _position;
+  bool _mapReady = false;
 
   bool _loading = false;
   bool _searching = false;
+  List<Map<String, dynamic>> _searchResults = [];
+  bool _showSearchResults = false;
 
   @override
   void initState() {
@@ -75,6 +85,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   @override
   void dispose() {
+    _autocompleteTimer?.cancel();
     _searchController.dispose();
     _addressController.dispose();
     super.dispose();
@@ -109,8 +120,22 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     return parts.join(', ');
   }
 
+  Future<void> _respectNominatimRateLimit() async {
+    final last = _lastNominatimRequest;
+    if (last != null) {
+      final elapsed = DateTime.now().difference(last);
+      if (elapsed.inMilliseconds < 1100) {
+        await Future<void>.delayed(
+          Duration(milliseconds: 1100 - elapsed.inMilliseconds),
+        );
+      }
+    }
+    _lastNominatimRequest = DateTime.now();
+  }
+
   Future<String?> _reverseGeocode(LatLng point) async {
     try {
+      await _respectNominatimRateLimit();
       final uri =
           Uri.https('nominatim.openstreetmap.org', '/reverse', <String, String>{
             'format': 'jsonv2',
@@ -118,12 +143,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             'lon': point.longitude.toString(),
             'zoom': '18',
             'addressdetails': '1',
-            'accept-language': 'id',
+            'accept-language': Localizations.localeOf(context).languageCode,
           });
 
       final response = await http.get(
         uri,
-        headers: const {'Accept': 'application/json'},
+        headers: const {
+          'Accept': 'application/json',
+          'User-Agent': 'KatalogDisbud/1.0 (Flutter app)',
+        },
       );
 
       if (response.statusCode != 200) {
@@ -154,91 +182,353 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     }
   }
 
-  Future<void> _searchAddress() async {
-    final query = _searchController.text.trim();
-    if (query.isEmpty || _searching) return;
+  void _moveMapTo(LatLng point, {double zoom = 17}) {
+    if (!_mapReady) return;
+    _mapController.move(point, zoom);
+  }
 
-    FocusScope.of(context).unfocus();
+  Map<String, dynamic>? _photonToResult(Map<String, dynamic> feature) {
+    final geometry = feature['geometry'];
+    final properties = feature['properties'];
+    if (geometry is! Map<String, dynamic> ||
+        properties is! Map<String, dynamic>) {
+      return null;
+    }
 
-    setState(() {
-      _searching = true;
-    });
+    final coordinates = geometry['coordinates'];
+    if (coordinates is! List || coordinates.length < 2) return null;
 
-    try {
-      final uri =
-          Uri.https('nominatim.openstreetmap.org', '/search', <String, String>{
-            'q': '$query, Indonesia',
-            'format': 'jsonv2',
-            'limit': '1',
-            'addressdetails': '1',
-            'countrycodes': 'id',
-            'accept-language': 'id',
-          });
+    final lng = (coordinates[0] as num?)?.toDouble();
+    final lat = (coordinates[1] as num?)?.toDouble();
+    if (lat == null ||
+        lng == null ||
+        !lat.isFinite ||
+        !lng.isFinite ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180) {
+      return null;
+    }
 
-      final response = await http.get(
-        uri,
-        headers: const {'Accept': 'application/json'},
-      );
+    String value(String key) => properties[key]?.toString().trim() ?? '';
 
-      if (response.statusCode != 200) {
-        throw Exception('Layanan pencarian lokasi tidak tersedia.');
-      }
+    final name = value('name');
+    final street = value('street');
+    final district = value('district');
+    final city = value('city');
+    final state = value('state');
+    final country = value('country');
 
-      final data = jsonDecode(response.body);
-      if (data is! List || data.isEmpty) {
-        throw Exception('Alamat tidak ditemukan.');
-      }
-
-      final first = data.first;
-      if (first is! Map<String, dynamic>) {
-        throw Exception('Hasil lokasi tidak valid.');
-      }
-
-      final lat = double.tryParse(first['lat']?.toString() ?? '');
-      final lng = double.tryParse(first['lon']?.toString() ?? '');
-
-      if (lat == null ||
-          lng == null ||
-          !lat.isFinite ||
-          !lng.isFinite ||
-          lat < -90 ||
-          lat > 90 ||
-          lng < -180 ||
-          lng > 180) {
-        throw Exception('Koordinat lokasi tidak valid.');
-      }
-
-      final point = LatLng(lat, lng);
-      final address = _formatAddress(
-        first['address'] is Map<String, dynamic>
-            ? first['address'] as Map<String, dynamic>
-            : null,
-      );
-      final displayName = first['display_name']?.toString().trim() ?? '';
-
-      if (!mounted) return;
-
-      setState(() {
-        _position = point;
-        _addressController.text = address.isNotEmpty
-            ? address
-            : displayName.isNotEmpty
-            ? displayName
-            : query;
-      });
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Lokasi tidak ditemukan: $e')));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _searching = false;
-        });
+    final addressParts = <String>[];
+    void add(String value) {
+      if (value.isNotEmpty && !addressParts.contains(value)) {
+        addressParts.add(value);
       }
     }
+
+    // Deliberately do not force a street number into the UI.
+    add(street);
+    add(district);
+    add(city);
+    add(state);
+    add(country);
+
+    final address = addressParts.join(', ');
+    final osmId = properties['osm_id']?.toString() ?? '';
+
+    return <String, dynamic>{
+      'source': 'photon',
+      'place_id': osmId.isNotEmpty ? 'photon:$osmId' : '',
+      'name': name,
+      'display_name': address.isNotEmpty ? address : name,
+      'formatted_address': address,
+      'lat': lat.toString(),
+      'lon': lng.toString(),
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> _searchPhoton(String query) async {
+    final languageCode = Localizations.localeOf(context).languageCode;
+    final uri = Uri.https('photon.komoot.io', '/api/', <String, String>{
+      'q': query,
+      'limit': '50',
+      'lang': languageCode,
+    });
+
+    final response = await http
+        .get(
+          uri,
+          headers: const {
+            'Accept': 'application/json',
+            'User-Agent': 'KatalogDisbud/1.0 (Flutter web app)',
+          },
+        )
+        .timeout(const Duration(seconds: 6));
+
+    if (response.statusCode != 200) {
+      debugPrint('Photon status: ${response.statusCode}');
+      return <Map<String, dynamic>>[];
+    }
+
+    final data = jsonDecode(response.body);
+    if (data is! Map<String, dynamic>) return <Map<String, dynamic>>[];
+
+    final features = data['features'];
+    if (features is! List) return <Map<String, dynamic>>[];
+
+    final results = <Map<String, dynamic>>[];
+    for (final feature in features.whereType<Map<String, dynamic>>()) {
+      final mapped = _photonToResult(feature);
+      if (mapped != null) results.add(mapped);
+    }
+    return results;
+  }
+
+  // MESIN PENCARIAN RINGAN:
+  // 1) Photon = pencarian nama tempat/jalan (termasuk autocomplete).
+  // 2) Nominatim = geocoding/reverse geocoding sebagai fallback dan alamat.
+  // Tidak memakai Overpass di setiap pencarian karena request area besar
+  // membuat aplikasi terasa berat dan mudah timeout.
+
+  String _resultKey(Map<String, dynamic> result) {
+    final name = (result['name']?.toString() ?? '').trim().toLowerCase();
+    final lat = double.tryParse(result['lat']?.toString() ?? '') ?? 0;
+    final lng = double.tryParse(result['lon']?.toString() ?? '') ?? 0;
+    return '$name|${lat.toStringAsFixed(4)}|${lng.toStringAsFixed(4)}';
+  }
+
+  List<Map<String, dynamic>> _mergeSearchResults(
+    List<Map<String, dynamic>> first,
+    List<Map<String, dynamic>> second,
+  ) {
+    final merged = <Map<String, dynamic>>[];
+    final seen = <String>{};
+
+    for (final result in [...first, ...second]) {
+      if (seen.add(_resultKey(result))) merged.add(result);
+    }
+    return merged;
+  }
+
+  Future<List<Map<String, dynamic>>> _searchNominatim(String query) async {
+    await _respectNominatimRateLimit();
+
+    final uri =
+        Uri.https('nominatim.openstreetmap.org', '/search', <String, String>{
+          'q': query,
+          'format': 'jsonv2',
+          'limit': '10',
+          'addressdetails': '1',
+          'namedetails': '1',
+          'accept-language': Localizations.localeOf(context).languageCode,
+        });
+
+    final response = await http
+        .get(
+          uri,
+          headers: const {
+            'Accept': 'application/json',
+            'User-Agent': 'KatalogDisbud/1.0 (Flutter web app)',
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+
+    if (response.statusCode != 200) return <Map<String, dynamic>>[];
+
+    final data = jsonDecode(response.body);
+    if (data is! List) return <Map<String, dynamic>>[];
+
+    final results = <Map<String, dynamic>>[];
+    for (final item in data.whereType<Map<String, dynamic>>()) {
+      final lat = double.tryParse(item['lat']?.toString() ?? '');
+      final lng = double.tryParse(item['lon']?.toString() ?? '');
+      if (lat == null || lng == null || !lat.isFinite || !lng.isFinite) {
+        continue;
+      }
+
+      final copy = <String, dynamic>{...item};
+      final address = copy['address'];
+      copy['name'] = copy['name']?.toString().trim().isNotEmpty == true
+          ? copy['name'].toString().trim()
+          : (address is Map<String, dynamic>
+                ? (address['amenity'] ??
+                          address['shop'] ??
+                          address['building'] ??
+                          address['road'] ??
+                          '')
+                      .toString()
+                      .trim()
+                : '');
+      copy['formatted_address'] = _formatAddress(
+        address is Map<String, dynamic> ? address : null,
+      );
+      if (copy['formatted_address'].toString().trim().isEmpty) {
+        copy['formatted_address'] = copy['display_name']?.toString() ?? '';
+      }
+      copy['source'] = 'nominatim';
+      results.add(copy);
+    }
+    return results;
+  }
+
+  String _normalizedText(Map<String, dynamic> result) {
+    return <String>[
+      result['name']?.toString() ?? '',
+      result['display_name']?.toString() ?? '',
+      result['formatted_address']?.toString() ?? '',
+    ].join(' ').toLowerCase();
+  }
+
+  List<Map<String, dynamic>> _sortSearchResults(
+    List<Map<String, dynamic>> results,
+    String query,
+  ) {
+    final q = query.trim().toLowerCase();
+    final words = q
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((word) => word.length >= 2)
+        .toList();
+
+    int score(Map<String, dynamic> result) {
+      final text = _normalizedText(result);
+      var score = 0;
+      if (text == q) score += 100;
+      if (text.startsWith(q)) score += 60;
+      if (text.contains(q)) score += 35;
+      for (final word in words) {
+        if (text.contains(word)) score += 10;
+      }
+      return score;
+    }
+
+    final sorted = [...results];
+    sorted.sort((a, b) => score(b).compareTo(score(a)));
+    return sorted;
+  }
+
+  Future<List<Map<String, dynamic>>> _searchAutocomplete(String query) async {
+    // HANYA SATU request untuk autocomplete. Ini sengaja supaya ringan.
+    try {
+      return await _searchPhoton(query);
+    } catch (e) {
+      debugPrint('Photon autocomplete failed: $e');
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  void _scheduleAutocomplete(String value) {
+    _autocompleteTimer?.cancel();
+    final query = value.trim();
+
+    if (query.length < 3) {
+      if (mounted) {
+        setState(() {
+          _searchResults = [];
+          _showSearchResults = false;
+        });
+      }
+      return;
+    }
+
+    _autocompleteTimer = Timer(const Duration(milliseconds: 650), () async {
+      if (!mounted || query != _searchController.text.trim()) return;
+
+      final results = await _searchAutocomplete(query);
+      if (!mounted || query != _searchController.text.trim()) return;
+
+      final ranked = _sortSearchResults(results, query).take(8).toList();
+      setState(() {
+        _searchResults = ranked;
+        _showSearchResults = ranked.isNotEmpty;
+      });
+    });
+  }
+
+  Future<void> _searchAddress() async {
+    final query = _searchController.text.trim();
+    if (query.length < 2 || _searching) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() => _searching = true);
+
+    try {
+      // Dua mesin saja:
+      // Photon untuk POI/jalan + Nominatim sebagai geocoding fallback.
+      final photonFuture = _searchPhoton(query);
+      final photonResults = await photonFuture;
+
+      // Jangan selalu menunggu Nominatim kalau Photon sudah menemukan hasil.
+      // Nominatim hanya dipakai sebagai fallback/enrichment saat diperlukan.
+      List<Map<String, dynamic>> nominatimResults = [];
+      if (photonResults.isEmpty) {
+        nominatimResults = await _searchNominatim(query);
+      }
+
+      final merged = _mergeSearchResults(photonResults, nominatimResults);
+      final results = _sortSearchResults(merged, query).take(20).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _searchResults = results;
+        _showSearchResults = true;
+      });
+
+      if (results.isNotEmpty) {
+        // Tidak otomatis memilih hasil pertama. User tetap memilih hasilnya.
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(context, 'Lokasi tidak ditemukan.', 'Location not found.'),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(context, 'Pencarian lokasi gagal.', 'Location search failed.'),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  void _selectSearchResult(Map<String, dynamic> result) {
+    final lat = double.tryParse(result['lat']?.toString() ?? '');
+    final lng = double.tryParse(result['lon']?.toString() ?? '');
+    if (lat == null || lng == null) return;
+
+    final point = LatLng(lat, lng);
+    final address =
+        result['formatted_address']?.toString().trim().isNotEmpty == true
+        ? result['formatted_address'].toString().trim()
+        : _formatAddress(
+            result['address'] is Map<String, dynamic>
+                ? result['address'] as Map<String, dynamic>
+                : null,
+          );
+    final displayName = result['display_name']?.toString().trim() ?? '';
+
+    setState(() {
+      _position = point;
+      _searchController.text =
+          result['name']?.toString().trim().isNotEmpty == true
+          ? result['name'].toString().trim()
+          : _searchController.text;
+      _addressController.text = address.isNotEmpty ? address : displayName;
+      _searchResults = [];
+      _showSearchResults = false;
+    });
+
+    _moveMapTo(point, zoom: 17);
   }
 
   Future<void> _onMapTap(TapPosition tapPosition, LatLng point) async {
@@ -249,6 +539,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       _addressController.text =
           'Lokasi dipilih: ${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
     });
+    _moveMapTo(point);
 
     await _reverseGeocode(point);
   }
@@ -325,10 +616,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       setState(() {
         _position = point;
         _addressController.text =
-            'Lokasi saya: ${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+            'Mencari alamat lokasi saya...\n${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
       });
+      _moveMapTo(point, zoom: 17);
 
-      await _reverseGeocode(point);
+      final address = await _reverseGeocode(point);
+      if (mounted && (address == null || address.trim().isEmpty)) {
+        _addressController.text =
+            'Lokasi saya\n${point.latitude.toStringAsFixed(6)}, ${point.longitude.toStringAsFixed(6)}';
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -378,168 +674,315 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         backgroundColor: _background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          'Pilih Lokasi',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          t(context, 'Pilih Lokasi', 'Choose Location'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _searchAddress(),
-                    decoration: InputDecoration(
-                      hintText: 'Cari gedung, jalan, atau tempat...',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 13,
-                      ),
-                    ),
-                  ),
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _searchAddress(),
+              onChanged: (value) {
+                _scheduleAutocomplete(value);
+              },
+              decoration: InputDecoration(
+                hintText: t(
+                  context,
+                  'Cari gedung, jalan, atau tempat...',
+                  'Search for a building, street, or place...',
                 ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _searching ? null : _searchAddress,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _orange,
-                      side: const BorderSide(color: _orange),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: _searching
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Cari'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: FlutterMap(
-              options: MapOptions(
-                initialCenter: _position,
-                initialZoom: 15,
-                minZoom: 3,
-                maxZoom: 19,
-                onTap: _onMapTap,
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.disbud.katalog_disbud',
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: _position,
-                      width: 46,
-                      height: 46,
-                      child: const Icon(
-                        Icons.location_on,
-                        size: 44,
-                        color: _orange,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Color(0xFFE7E0D8))),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Alamat lokasi acara',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _addressController,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      hintText: 'Pilih titik di peta.',
-                      filled: true,
-                      fillColor: _background,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _loading ? null : _useCurrentLocation,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: _orange,
-                            side: const BorderSide(color: _orange),
-                            minimumSize: const Size(0, 48),
-                          ),
-                          child: Text(
-                            _loading ? 'Mengambil...' : 'Lokasi Saya',
-                          ),
+                suffixIcon: _searching
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         ),
+                      )
+                    : IconButton(
+                        tooltip: t(context, 'Cari', 'Search'),
+                        icon: const Icon(Icons.search),
+                        onPressed: _searchAddress,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: _save,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _orange,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(0, 48),
-                            elevation: 0,
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFFE2E2E2)),
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
+          ),
+          if (_showSearchResults)
+            Expanded(
+              child: _searchResults.isEmpty && _searching
+                  ? const Center(child: CircularProgressIndicator())
+                  : _searchResults.isEmpty
+                  ? Center(
+                      child: Text(
+                        t(
+                          context,
+                          'Tidak ada hasil lokasi',
+                          'No locations found',
+                        ),
+                        style: const TextStyle(color: Color(0xFF777777)),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      itemCount: _searchResults.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final result = _searchResults[index];
+                        final name = result['name']?.toString().trim() ?? '';
+                        final displayName =
+                            result['display_name']?.toString().trim() ?? '';
+                        final address =
+                            result['formatted_address']
+                                    ?.toString()
+                                    .trim()
+                                    .isNotEmpty ==
+                                true
+                            ? result['formatted_address'].toString().trim()
+                            : _formatAddress(
+                                result['address'] is Map<String, dynamic>
+                                    ? result['address'] as Map<String, dynamic>
+                                    : null,
+                              );
+                        final title = name.isNotEmpty
+                            ? name
+                            : displayName.split(',').first.trim();
+                        final subtitle = address.isNotEmpty
+                            ? address
+                            : displayName
+                                  .replaceFirst(title, '')
+                                  .replaceFirst(RegExp(r'^,\s*'), '');
+
+                        final source = result['source']?.toString() ?? '';
+
+                        return InkWell(
+                          onTap: () => _selectSearchResult(result),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 16,
+                              horizontal: 4,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    Icons.location_on_outlined,
+                                    size: 28,
+                                    color: Color(0xFF666666),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        subtitle,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          color: Color(0xFF777777),
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                      if (source.isNotEmpty) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          source == 'photon'
+                                              ? 'OpenStreetMap / Photon'
+                                              : source == 'overpass'
+                                              ? 'OpenStreetMap / Photon + Nominatim'
+                                              : 'OpenStreetMap',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF999999),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: const Text('Simpan Lokasi'),
+                        );
+                      },
+                    ),
+            )
+          else
+            Expanded(
+              child: FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: _position,
+                  initialZoom: 15,
+                  minZoom: 3,
+                  maxZoom: 19,
+                  onTap: _onMapTap,
+                  onMapReady: () {
+                    _mapReady = true;
+                    _mapController.move(_position, 15);
+                  },
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.disbud.katalog_disbud',
+                  ),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _position,
+                        width: 56,
+                        height: 56,
+                        child: const Icon(
+                          Icons.location_pin,
+                          size: 48,
+                          color: _orange,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black26,
+                              blurRadius: 5,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                  if (kIsWeb) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Dibuka di Chrome: pilih titik langsung di peta atau gunakan pencarian alamat.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF888078)),
-                    ),
-                  ],
                 ],
               ),
             ),
-          ),
+          if (!_showSearchResults)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Color(0xFFE7E0D8))),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t(
+                        context,
+                        'Alamat lokasi acara',
+                        'Event location address',
+                      ),
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _addressController,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        hintText: t(
+                          context,
+                          'Pilih titik di peta.',
+                          'Select a point on the map.',
+                        ),
+                        filled: true,
+                        fillColor: _background,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFE2E2E2),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _loading ? null : _useCurrentLocation,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _orange,
+                              side: const BorderSide(color: _orange),
+                              minimumSize: const Size(0, 48),
+                            ),
+                            child: Text(
+                              _loading
+                                  ? t(
+                                      context,
+                                      'Mengambil...',
+                                      'Getting location...',
+                                    )
+                                  : t(context, 'Lokasi Saya', 'My Location'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _save,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _orange,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 48),
+                              elevation: 0,
+                            ),
+                            child: Text(
+                              t(context, 'Simpan Lokasi', 'Save Location'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (kIsWeb) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        t(
+                          context,
+                          'Dibuka di Chrome: pilih titik langsung di peta atau gunakan pencarian alamat.',
+                          'Opened in Chrome: select a point on the map or search for an address.',
+                        ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF888078),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );

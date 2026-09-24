@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'admin_upload_gambar_sanggar_screen.dart';
 
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
@@ -337,12 +338,47 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
             SizedBox(
               width: double.infinity,
               height: 52,
+              child: OutlinedButton.icon(
+                onPressed: loading
+                    ? null
+                    : () async {
+                        final sanggarId = widget.sanggar['id']?.toString();
+                        if (sanggarId == null || sanggarId.isEmpty) {
+                          _showMessage('ID sanggar tidak ditemukan');
+                          return;
+                        }
 
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AdminUploadGambarSanggarScreen(
+                              sanggarId: sanggarId,
+                              namaSanggar: namaController.text.trim(),
+                            ),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('Kelola Foto Sanggar'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFFF6F00),
+                  side: const BorderSide(color: Color(0xFFFF6F00)),
+                  minimumSize: const Size.fromHeight(52),
+                  shape: const RoundedRectangleBorder(),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
               child: ElevatedButton(
                 onPressed: loading ? null : updateSanggar,
 

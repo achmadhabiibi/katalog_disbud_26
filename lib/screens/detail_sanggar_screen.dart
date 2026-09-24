@@ -28,6 +28,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   List<Map<String, dynamic>> karya = [];
   List<Map<String, dynamic>> prestasi = [];
   List<Map<String, dynamic>> foto = [];
+  Map<String, List<String>> fotoTarian = {};
   List<Map<String, dynamic>> reviews = [];
   double ratingAverage = 0;
   int ratingCount = 0;
@@ -120,6 +121,42 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         debugPrint('Data galeri tidak tersedia: $e');
       }
 
+      // --------------------------------------------------------
+      // FOTO SETIAP TARIAN
+      // --------------------------------------------------------
+      final fotoTarianData = <String, List<String>>{};
+
+      try {
+        final karyaIds = karyaData
+            .map((item) => item['id']?.toString())
+            .whereType<String>()
+            .where((id) => id.trim().isNotEmpty)
+            .toList();
+
+        if (karyaIds.isNotEmpty) {
+          final result = await supabase
+              .from('sanggar_karya_foto')
+              .select('sanggar_karya_id, foto_url, urutan')
+              .inFilter('sanggar_karya_id', karyaIds)
+              .order('urutan');
+
+          final seenByKarya = <String, Set<String>>{};
+
+          for (final row in List<Map<String, dynamic>>.from(result)) {
+            final karyaId = row['sanggar_karya_id']?.toString().trim() ?? '';
+            final url = row['foto_url']?.toString().trim() ?? '';
+            if (karyaId.isEmpty || url.isEmpty) continue;
+
+            final seen = seenByKarya.putIfAbsent(karyaId, () => <String>{});
+            if (!seen.add(url)) continue;
+
+            fotoTarianData.putIfAbsent(karyaId, () => <String>[]).add(url);
+          }
+        }
+      } catch (e) {
+        debugPrint('Foto tarian tidak tersedia: $e');
+      }
+
       final ratings = <double>[];
       final reviewData = <Map<String, dynamic>>[];
       for (final table in ['ulasan_booking', 'ulasan_pesanan']) {
@@ -175,6 +212,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         karya = karyaData;
         prestasi = prestasiData;
         foto = fotoData;
+        fotoTarian = fotoTarianData;
         reviews = reviewData;
         ratingAverage = averageRating;
         ratingCount = totalRatings;
@@ -564,51 +602,90 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }
 
   // ============================================================
-  // DAFTAR FOTO UNTUK CAROUSEL (foto utama + galeri umum)
+  // GALERI FOTO SANGGAR
   // ============================================================
-  //
-  // Foto tarian (jenis_foto == 'tari') SENGAJA tidak dimasukkan
-  // ke sini -- foto tarian hanya tampil di masing-masing kartu
-  // Tari Unggulan, supaya tidak dobel dengan galeri umum ini.
+  // Sumber foto sengaja mengikuti struktur admin:
+  // - Foto Utama Sanggar  -> sanggar.foto_url
+  // - Foto Ketua Sanggar   -> sanggar.foto_ketua_url
+  // - Foto Grup Tari       -> sanggar.foto_grup_url
+  // - Foto Halaman Utama   -> sanggar_foto (jenis_foto = beranda)
+  // - Foto Tarian          -> sanggar_karya_foto, dikelompokkan
+  //                            berdasarkan nama karya/tarian.
   // ============================================================
 
-  List<Map<String, String>> get _galleryPhotos {
-    final list = <Map<String, String>>[];
-    final seen = <String>{};
+  List<Map<String, dynamic>> get _fotoCollections {
+    final collections = <Map<String, dynamic>>[];
+    final globalSeen = <String>{};
 
-    void addPhoto(String? url, String caption) {
-      if (url == null || url.trim().isEmpty) return;
-      if (seen.contains(url)) return;
-      seen.add(url);
-      list.add({'url': url, 'caption': caption});
+    List<String> cleanUrls(Iterable<dynamic> values) {
+      final result = <String>[];
+      for (final value in values) {
+        final url = value?.toString().trim() ?? '';
+        if (url.isEmpty || !globalSeen.add(url)) continue;
+        result.add(url);
+      }
+      return result;
     }
 
-    addPhoto(sanggar!['foto_url']?.toString(), 'Foto Utama Sanggar');
+    void addCollection(String title, Iterable<dynamic> values) {
+      final urls = cleanUrls(values);
+      if (urls.isEmpty) return;
+      collections.add({'title': title, 'urls': urls});
+    }
 
+    // 1. Foto Utama Sanggar
+    addCollection('Foto Utama Sanggar', [sanggar!['foto_url']]);
+
+    // 2. Foto Ketua Sanggar
+    addCollection('Foto Ketua Sanggar', [sanggar!['foto_ketua_url']]);
+
+    // 3. Foto Grup Tari
+    addCollection('Foto Grup Tari', [sanggar!['foto_grup_url']]);
+
+    // 4. Foto Halaman Utama. Semua foto yang di-upload admin sebagai
+    //    beranda dikumpulkan menjadi satu koleksi.
+    final berandaUrls = <String>[];
     for (final item in foto) {
-      final jenis = item['jenis_foto']?.toString() ?? '';
+      final jenis = item['jenis_foto']?.toString().trim().toLowerCase() ?? '';
+      if (jenis != 'beranda') continue;
+      berandaUrls.add(item['foto_url']);
+    }
+    addCollection('Foto Halaman Utama', berandaUrls);
 
-      // Foto tarian hanya muncul di section Tari Unggulan.
-      if (jenis == 'tari') continue;
+    // 5. Foto masing-masing tarian. Nama koleksi mengikuti nama tarian
+    //    yang diisi admin pada sanggar_karya.
+    for (final item in karya) {
+      final karyaId = item['id']?.toString().trim() ?? '';
+      if (karyaId.isEmpty) continue;
 
-      final url = item['foto_url']?.toString();
-      final keterangan = item['keterangan']?.toString();
+      final nama = localizedDataValue(
+        context,
+        item,
+        idKeys: const ['nama_karya', 'nama_tari', 'nama'],
+        enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
+        fallback: 'Tari',
+      ).toString().trim();
 
-      final caption = (keterangan != null && keterangan.trim().isNotEmpty)
-          ? keterangan
-          : (jenis == 'beranda' ? 'Foto Utama Sanggar' : 'Galeri Sanggar');
+      final urls = <String>[];
+      urls.addAll(fotoTarian[karyaId] ?? const <String>[]);
 
-      addPhoto(url, caption);
+      // foto_url lama pada sanggar_karya tetap dipakai sebagai fallback.
+      final cover = item['foto_url']?.toString().trim() ?? '';
+      if (cover.isNotEmpty && urls.isEmpty) {
+        urls.add(cover);
+      }
+
+      addCollection(nama.isEmpty ? 'Tari' : nama, urls);
     }
 
-    return list;
+    return collections;
   }
 
   Widget _buildFotoUtama() {
-    final photos = _galleryPhotos;
+    final collections = _fotoCollections;
     final aspectRatio = MediaQuery.sizeOf(context).width >= 700 ? 2.3 : 1.35;
 
-    if (photos.isEmpty) {
+    if (collections.isEmpty) {
       return AspectRatio(
         aspectRatio: aspectRatio,
         child: Container(
@@ -623,109 +700,169 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       );
     }
 
-    return AspectRatio(
-      aspectRatio: aspectRatio,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          PageView.builder(
-            controller: _fotoController,
-            itemCount: photos.length,
-            onPageChanged: (index) => setState(() => _fotoIndex = index),
+    final selectedIndex = _fotoIndex < 0
+        ? 0
+        : (_fotoIndex >= collections.length
+              ? collections.length - 1
+              : _fotoIndex);
+    final selected = collections[selectedIndex];
+    final urls = List<String>.from(selected['urls'] as List);
+    final previewUrl = urls.first;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () => _showFullGallery(
+            urls,
+            selected['title']?.toString() ?? 'Galeri Sanggar',
+            0,
+          ),
+          child: AspectRatio(
+            aspectRatio: aspectRatio,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.network(
+                  previewUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: const Color(0xFFF0E4D4),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.broken_image_outlined,
+                      size: 60,
+                      color: Colors.orange,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(18, 28, 18, 14),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Colors.black54],
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selected['title']?.toString() ?? 'Galeri Sanggar',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (urls.length > 1)
+                          Text(
+                            '${urls.length} foto',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Positioned(
+                  top: 14,
+                  right: 14,
+                  child: Icon(
+                    Icons.fullscreen_rounded,
+                    color: Colors.white,
+                    size: 25,
+                    shadows: [Shadow(color: Colors.black54, blurRadius: 5)],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 88,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: collections.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
-              final url = photos[index]['url']!;
-              final caption = photos[index]['caption']!;
+              final collection = collections[index];
+              final collectionUrls = List<String>.from(
+                collection['urls'] as List,
+              );
+              final active = index == selectedIndex;
 
               return GestureDetector(
-                onTap: () => _showFullImage(url, caption),
-                child: Image.network(
-                  url,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      width: double.infinity,
-                      color: const Color(0xFFF0E4D4),
-                      child: const Icon(
-                        Icons.broken_image_outlined,
-                        size: 60,
-                        color: Colors.orange,
+                onTap: () {
+                  setState(() {
+                    _fotoIndex = index;
+                  });
+                },
+                child: SizedBox(
+                  width: 82,
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: active
+                                ? const Color(0xFFE87519)
+                                : Colors.grey.shade300,
+                            width: active ? 2 : 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Image.network(
+                          collectionUrls.first,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: Colors.grey.shade100,
+                            child: const Icon(
+                              Icons.image_outlined,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ),
                       ),
-                    );
-                  },
+                      const SizedBox(height: 4),
+                      Text(
+                        collection['title']?.toString() ?? 'Foto',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: active
+                              ? FontWeight.w800
+                              : FontWeight.w500,
+                          color: active
+                              ? const Color(0xFFE87519)
+                              : Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
           ),
-
-          // -- KETERANGAN FOTO --
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 12),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Colors.black54],
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      photos[_fotoIndex]['caption']!,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        shadows: [Shadow(color: Colors.black45, blurRadius: 4)],
-                      ),
-                    ),
-                  ),
-                  if (photos.length > 1)
-                    Text(
-                      '${_fotoIndex + 1}/${photos.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-
-          // -- DOT INDICATOR --
-          if (photos.length > 1)
-            Positioned(
-              top: 12,
-              left: 0,
-              right: 0,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(photos.length, (index) {
-                  final active = index == _fotoIndex;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: active ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? Colors.white
-                          : Colors.white.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  );
-                }),
-              ),
-            ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 4),
+      ],
     );
   }
 
@@ -1458,24 +1595,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // PRESTASI
   // ============================================================
 
-  String _localizeAchievementText(String value) {
-    final text = value.trim();
-    if (text.isEmpty || Localizations.localeOf(context).languageCode != 'en') {
-      return text;
-    }
-
-    const knownTranslations = <String, String>{
-      'Lebih dari 3.000 anggota/siswa Ayodya Pala':
-          'More than 3,000 Ayodya Pala members/students',
-      'Dipercaya tampil dalam berbagai acara nasional, pemerintahan, korporasi, dan internasional':
-          'Trusted to perform at various national, government, corporate, and international events',
-      'Pemegang Rekor MURI – 1.117 Penari dari Satu Sanggar':
-          'MURI Record Holder – 1,117 Dancers from a Single Studio',
-    };
-
-    return knownTranslations[text] ?? text;
-  }
-
   Widget _buildPrestasi() {
     if (prestasi.isEmpty) {
       return Padding(
@@ -1498,31 +1617,27 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: Column(
         children: [
           ...tampil.map((item) {
-            final nama = _localizeAchievementText(
-              localizedDataValue(
-                context,
-                item,
-                idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
-                enKeys: const [
-                  'judul_en',
-                  'nama_prestasi_en',
-                  'prestasi_en',
-                  'nama_en',
-                ],
-                fallback: AppLocalizations.of(context).translate('achievement'),
-              ),
+            final nama = localizedDataValue(
+              context,
+              item,
+              idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
+              enKeys: const [
+                'judul_en',
+                'nama_prestasi_en',
+                'prestasi_en',
+                'nama_en',
+              ],
+              fallback: AppLocalizations.of(context).translate('achievement'),
             );
 
             final tahun = item['tahun']?.toString() ?? '';
 
-            final deskripsi = _localizeAchievementText(
-              localizedDataValue(
-                context,
-                item,
-                idKeys: const ['deskripsi'],
-                enKeys: const ['deskripsi_en', 'description_en'],
-                fallback: '',
-              ),
+            final deskripsi = localizedDataValue(
+              context,
+              item,
+              idKeys: const ['deskripsi'],
+              enKeys: const ['deskripsi_en', 'description_en'],
+              fallback: '',
             );
 
             return Container(
@@ -1771,54 +1886,105 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
 
   void _showFullImage(String url, String caption) {
-    showDialog(
+    _showFullGallery([url], caption, 0);
+  }
+
+  void _showFullGallery(List<String> urls, String title, int initialIndex) {
+    final validUrls = urls
+        .map((url) => url.trim())
+        .where((url) => url.isNotEmpty)
+        .toList();
+
+    if (validUrls.isEmpty) return;
+
+    final safeInitialIndex = initialIndex < 0
+        ? 0
+        : (initialIndex >= validUrls.length
+              ? validUrls.length - 1
+              : initialIndex);
+
+    showDialog<void>(
       context: context,
+      barrierColor: Colors.black,
+      builder: (dialogContext) {
+        final controller = PageController(initialPage: safeInitialIndex);
+        var currentIndex = safeInitialIndex;
 
-      builder: (_) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-
-                child: Image.network(
-                  url,
-
-                  fit: BoxFit.contain,
-
-                  errorBuilder: (_, _, _) {
-                    return Container(
-                      padding: const EdgeInsets.all(30),
-
-                      color: Colors.white,
-
-                      child: const Icon(Icons.broken_image_outlined, size: 50),
-                    );
-                  },
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Material(
+              color: Colors.black,
+              child: SafeArea(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    PageView.builder(
+                      controller: controller,
+                      itemCount: validUrls.length,
+                      onPageChanged: (index) {
+                        setDialogState(() => currentIndex = index);
+                      },
+                      itemBuilder: (context, index) {
+                        return InteractiveViewer(
+                          minScale: 1,
+                          maxScale: 4,
+                          child: Center(
+                            child: Image.network(
+                              validUrls[index],
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.broken_image_outlined,
+                                color: Colors.white54,
+                                size: 55,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    Positioned(
+                      top: 10,
+                      left: 14,
+                      right: 14,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${currentIndex + 1}/${validUrls.length}',
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            tooltip: 'Tutup',
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-
-              if (caption.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-
-                  child: Text(
-                    caption,
-
-                    textAlign: TextAlign.center,
-
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

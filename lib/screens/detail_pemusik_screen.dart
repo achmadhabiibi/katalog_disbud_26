@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'edit_pemusik_screen.dart';
 import 'booking_pemusik_screen.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
+import '../utils/localized_data.dart';
 
 class DetailPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -260,18 +261,69 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
-        ? item['nama_musisi'].toString()
-        : 'Pemusik';
-    final panggung = item['nama_panggung']?.toString().trim() ?? '';
+    final nama = localizedDataValue(
+      context,
+      item,
+      idKeys: const ['nama_musisi', 'nama_panggung'],
+      enKeys: const ['nama_musisi_en', 'nama_panggung_en', 'english_name'],
+      fallback: 'Pemusik',
+    );
+    final panggung = localizedDataValue(
+      context,
+      item,
+      idKeys: const ['nama_panggung'],
+      enKeys: const ['nama_panggung_en'],
+      fallback: '',
+    ).trim();
     final jenis = item['jenis_pemusik']?.toString().trim() ?? '';
-    final alamat = item['alamat_lengkap']?.toString().trim() ?? '';
-    final bio = item['deskripsi_biografi']?.toString().trim() ?? '';
+    final alamat = localizedDataValue(
+      context,
+      item,
+      idKeys: const ['alamat_lengkap'],
+      enKeys: const ['alamat_lengkap_en', 'address_en'],
+      fallback: '',
+    ).trim();
+    final bio = localizedDataValue(
+      context,
+      item,
+      idKeys: const ['deskripsi_biografi'],
+      enKeys: const [
+        'deskripsi_biografi_en',
+        'deskripsi_biografi_english',
+        'description_en',
+      ],
+      fallback: '',
+    ).trim();
     final email = item['email']?.toString().trim() ?? '';
-    final genre = _arrayToList(item['genre_musik']);
-    final alat = _arrayToList(item['alat_musik']);
-    final layanan = _arrayToList(item['layanan']);
-    final prestasi = item['prestasi_penghargaan']?.toString().trim() ?? '';
+    final genre = localizedDataList(
+      context,
+      item,
+      idKeys: const ['genre_musik'],
+      enKeys: const ['genre_musik_en', 'genre_en'],
+    );
+    final alat = localizedDataList(
+      context,
+      item,
+      idKeys: const ['alat_musik'],
+      enKeys: const ['alat_musik_en', 'instruments_en'],
+    );
+    final layanan = localizedDataList(
+      context,
+      item,
+      idKeys: const ['layanan'],
+      enKeys: const ['layanan_en', 'services_en'],
+    );
+    final prestasi = localizedDataValue(
+      context,
+      item,
+      idKeys: const ['prestasi_penghargaan'],
+      enKeys: const [
+        'prestasi_penghargaan_en',
+        'prestasi_penghargaan_english',
+        'achievements_en',
+      ],
+      fallback: '',
+    ).trim();
     final instagram = item['link_instagram']?.toString().trim() ?? '';
     final youtube = item['link_youtube']?.toString().trim() ?? '';
     final tiktok = item['link_tiktok']?.toString().trim() ?? '';

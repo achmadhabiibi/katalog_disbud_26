@@ -23,19 +23,22 @@ class _AdminUploadGambarSanggarScreenState
     extends State<AdminUploadGambarSanggarScreen> {
   static const orange = Color(0xFFFF6F00);
   static const background = Color(0xFFF7F7F7);
+  static const bucketName = 'galeri_sanggar';
   static const maxPhotos = 10;
 
   final supabase = Supabase.instance.client;
   final picker = ImagePicker();
 
   Uint8List? logoBytes;
+  Uint8List? fotoUtamaBytes;
   Uint8List? ketuaBytes;
   Uint8List? grupBytes;
 
-  List<Uint8List> berandaBytes = [];
+  final List<Uint8List> berandaBytes = [];
   final Map<String, List<Uint8List>> pendingTarianPhotos = {};
 
   String? logoUrl;
+  String? fotoUtamaUrl;
   String? ketuaUrl;
   String? grupUrl;
 
@@ -56,7 +59,7 @@ class _AdminUploadGambarSanggarScreenState
     try {
       final sanggar = await supabase
           .from('sanggar')
-          .select('logo_url, foto_ketua_url, foto_grup_url, foto_url')
+          .select('logo_url, foto_url, foto_ketua_url, foto_grup_url')
           .eq('id', widget.sanggarId)
           .single();
 
@@ -78,6 +81,7 @@ class _AdminUploadGambarSanggarScreenState
 
       if (karyaList.isNotEmpty) {
         final ids = karyaList.map((e) => e['id'].toString()).toList();
+
         final photoRows = await supabase
             .from('sanggar_karya_foto')
             .select('id, sanggar_karya_id, foto_url, urutan')
@@ -91,15 +95,27 @@ class _AdminUploadGambarSanggarScreenState
       }
 
       if (!mounted) return;
+
       setState(() {
-        logoUrl = sanggar['logo_url']?.toString();
-        ketuaUrl = sanggar['foto_ketua_url']?.toString();
-        grupUrl = sanggar['foto_grup_url']?.toString();
-        beranda = List<Map<String, dynamic>>.from(berandaRows);
+        logoUrl = _cleanUrl(sanggar['logo_url']);
+        fotoUtamaUrl = _cleanUrl(sanggar['foto_url']);
+        ketuaUrl = _cleanUrl(sanggar['foto_ketua_url']);
+        grupUrl = _cleanUrl(sanggar['foto_grup_url']);
+
+        beranda = _deduplicateRows(
+          List<Map<String, dynamic>>.from(berandaRows),
+        );
+
         tarian = karyaList;
+
         fotoTarian
           ..clear()
-          ..addAll(photoMap);
+          ..addAll(
+            photoMap.map(
+              (key, value) => MapEntry(key, _deduplicateRows(value)),
+            ),
+          );
+
         loading = false;
       });
     } catch (e) {
@@ -109,6 +125,26 @@ class _AdminUploadGambarSanggarScreenState
     }
   }
 
+  String? _cleanUrl(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
+  List<Map<String, dynamic>> _deduplicateRows(List<Map<String, dynamic>> rows) {
+    final seen = <String>{};
+    final result = <Map<String, dynamic>>[];
+
+    for (final row in rows) {
+      final url = _cleanUrl(row['foto_url']);
+      if (url == null) continue;
+      if (!seen.add(url)) continue;
+
+      result.add(row);
+    }
+
+    return result;
+  }
+
   Future<Uint8List?> _pickSingle() async {
     final file = await picker.pickImage(
       source: ImageSource.gallery,
@@ -116,6 +152,7 @@ class _AdminUploadGambarSanggarScreenState
       maxWidth: 1600,
       maxHeight: 1600,
     );
+
     return file?.readAsBytes();
   }
 
@@ -126,10 +163,12 @@ class _AdminUploadGambarSanggarScreenState
         maxWidth: 1600,
         maxHeight: 1600,
       );
+
       if (files.isEmpty) return;
 
       final current = beranda.length + berandaBytes.length;
       final available = maxPhotos - current;
+
       if (available <= 0) {
         _message('Foto halaman utama sudah mencapai maksimal 10 foto.');
         return;
@@ -137,11 +176,13 @@ class _AdminUploadGambarSanggarScreenState
 
       final selected = files.take(available).toList();
       final bytes = <Uint8List>[];
+
       for (final file in selected) {
         bytes.add(await file.readAsBytes());
       }
 
       if (!mounted) return;
+
       setState(() => berandaBytes.addAll(bytes));
 
       if (files.length > available) {
@@ -170,15 +211,18 @@ class _AdminUploadGambarSanggarScreenState
         maxWidth: 1600,
         maxHeight: 1600,
       );
+
       if (files.isEmpty) return;
 
       final selected = files.take(available).toList();
       final bytes = <Uint8List>[];
+
       for (final file in selected) {
         bytes.add(await file.readAsBytes());
       }
 
       if (!mounted) return;
+
       setState(() {
         pendingTarianPhotos.putIfAbsent(karyaId, () => []).addAll(bytes);
       });
@@ -198,7 +242,7 @@ class _AdminUploadGambarSanggarScreenState
         'sanggar/${widget.sanggarId}/$folder-${DateTime.now().microsecondsSinceEpoch}.jpg';
 
     await supabase.storage
-        .from('galeri_sanggar')
+        .from(bucketName)
         .uploadBinary(
           path,
           bytes,
@@ -208,7 +252,7 @@ class _AdminUploadGambarSanggarScreenState
           ),
         );
 
-    return supabase.storage.from('galeri_sanggar').getPublicUrl(path);
+    return supabase.storage.from(bucketName).getPublicUrl(path);
   }
 
   Future<String> _uploadTarian(Uint8List bytes, String karyaId) async {
@@ -216,7 +260,7 @@ class _AdminUploadGambarSanggarScreenState
         'sanggar/${widget.sanggarId}/tarian/$karyaId-${DateTime.now().microsecondsSinceEpoch}.jpg';
 
     await supabase.storage
-        .from('galeri_sanggar')
+        .from(bucketName)
         .uploadBinary(
           path,
           bytes,
@@ -226,40 +270,65 @@ class _AdminUploadGambarSanggarScreenState
           ),
         );
 
-    return supabase.storage.from('galeri_sanggar').getPublicUrl(path);
+    return supabase.storage.from(bucketName).getPublicUrl(path);
   }
 
   Future<void> _save() async {
     if (saving) return;
+
     setState(() => saving = true);
 
     try {
+      // Logo hanya memperbarui logo_url.
       if (logoBytes != null) {
         final url = await _uploadBytes(logoBytes!, 'logo');
+
         await supabase
             .from('sanggar')
             .update({'logo_url': url})
             .eq('id', widget.sanggarId);
       }
 
+      // Foto utama hanya memperbarui foto_url.
+      if (fotoUtamaBytes != null) {
+        final url = await _uploadBytes(fotoUtamaBytes!, 'foto-utama');
+
+        await supabase
+            .from('sanggar')
+            .update({'foto_url': url})
+            .eq('id', widget.sanggarId);
+      }
+
+      // Foto ketua hanya memperbarui foto_ketua_url.
       if (ketuaBytes != null) {
         final url = await _uploadBytes(ketuaBytes!, 'ketua');
+
         await supabase
             .from('sanggar')
             .update({'foto_ketua_url': url})
             .eq('id', widget.sanggarId);
       }
 
+      // Foto grup tidak lagi otomatis menjadi foto_url.
       if (grupBytes != null) {
         final url = await _uploadBytes(grupBytes!, 'grup');
+
         await supabase
             .from('sanggar')
-            .update({'foto_grup_url': url, 'foto_url': url})
+            .update({'foto_grup_url': url})
             .eq('id', widget.sanggarId);
       }
 
+      // Galeri halaman utama/detail sanggar.
       for (var i = 0; i < berandaBytes.length; i++) {
         final url = await _uploadBytes(berandaBytes[i], 'beranda');
+
+        final alreadyExists = beranda.any(
+          (item) => _cleanUrl(item['foto_url']) == url,
+        );
+
+        if (alreadyExists) continue;
+
         await supabase.from('sanggar_foto').insert({
           'sanggar_id': widget.sanggarId,
           'jenis_foto': 'beranda',
@@ -269,13 +338,16 @@ class _AdminUploadGambarSanggarScreenState
         });
       }
 
+      // Galeri foto setiap tarian.
       for (final entry in pendingTarianPhotos.entries) {
         final karyaId = entry.key;
-        final currentCount = fotoTarian[karyaId]?.length ?? 0;
+        final currentPhotos = fotoTarian[karyaId] ?? [];
+        final currentCount = currentPhotos.length;
         final photos = entry.value;
 
         for (var i = 0; i < photos.length; i++) {
           final url = await _uploadTarian(photos[i], karyaId);
+
           await supabase.from('sanggar_karya_foto').insert({
             'sanggar_karya_id': karyaId,
             'foto_url': url,
@@ -294,29 +366,39 @@ class _AdminUploadGambarSanggarScreenState
               .from('sanggar_karya')
               .update({'foto_url': after.first['foto_url']})
               .eq('id', karyaId);
+        } else {
+          await supabase
+              .from('sanggar_karya')
+              .update({'foto_url': null})
+              .eq('id', karyaId);
         }
       }
 
       logoBytes = null;
+      fotoUtamaBytes = null;
       ketuaBytes = null;
       grupBytes = null;
-      berandaBytes = [];
+      berandaBytes.clear();
       pendingTarianPhotos.clear();
 
       await _load();
+
       if (!mounted) return;
       _message('Semua foto berhasil disimpan.');
     } catch (e) {
       if (!mounted) return;
       _message('Gagal menyimpan foto: $e', error: true);
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted) {
+        setState(() => saving = false);
+      }
     }
   }
 
   Future<void> _deleteBeranda(Map<String, dynamic> item) async {
     try {
       await supabase.from('sanggar_foto').delete().eq('id', item['id']);
+
       await _load();
       _message('Foto halaman utama dihapus.');
     } catch (e) {
@@ -354,12 +436,24 @@ class _AdminUploadGambarSanggarScreenState
   Future<void> _replaceSingle(String type) async {
     try {
       final bytes = await _pickSingle();
+
       if (bytes == null || !mounted) return;
 
       setState(() {
-        if (type == 'logo') logoBytes = bytes;
-        if (type == 'ketua') ketuaBytes = bytes;
-        if (type == 'grup') grupBytes = bytes;
+        switch (type) {
+          case 'logo':
+            logoBytes = bytes;
+            break;
+          case 'foto_utama':
+            fotoUtamaBytes = bytes;
+            break;
+          case 'ketua':
+            ketuaBytes = bytes;
+            break;
+          case 'grup':
+            grupBytes = bytes;
+            break;
+        }
       });
     } catch (e) {
       _message('Gagal memilih foto: $e', error: true);
@@ -367,20 +461,28 @@ class _AdminUploadGambarSanggarScreenState
   }
 
   void _removePendingBeranda(int index) {
+    if (index < 0 || index >= berandaBytes.length) return;
+
     setState(() => berandaBytes.removeAt(index));
   }
 
   void _removePendingTarian(String karyaId, int index) {
     setState(() {
       final list = pendingTarianPhotos[karyaId];
-      if (list == null) return;
+
+      if (list == null || index < 0 || index >= list.length) return;
+
       list.removeAt(index);
-      if (list.isEmpty) pendingTarianPhotos.remove(karyaId);
+
+      if (list.isEmpty) {
+        pendingTarianPhotos.remove(karyaId);
+      }
     });
   }
 
   void _message(String text, {bool error = false}) {
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(text),
@@ -416,10 +518,11 @@ class _AdminUploadGambarSanggarScreenState
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Semua pengaturan gambar sanggar ada di halaman ini. Foto halaman utama dan foto setiap tarian dipisahkan agar tidak tertukar.',
+                  'Kelola logo, foto utama, foto ketua, foto grup, galeri sanggar, dan foto setiap tarian dari satu halaman.',
                   style: TextStyle(color: Colors.grey.shade600, height: 1.45),
                 ),
                 const SizedBox(height: 24),
+
                 _singleSection(
                   title: 'Logo Sanggar',
                   subtitle: '1 foto. Disarankan gambar persegi.',
@@ -427,7 +530,20 @@ class _AdminUploadGambarSanggarScreenState
                   pending: logoBytes,
                   onPick: () => _replaceSingle('logo'),
                 ),
+
                 const SizedBox(height: 16),
+
+                _singleSection(
+                  title: 'Foto Utama Sanggar',
+                  subtitle:
+                      'Foto cover/utama sanggar. Tidak otomatis masuk ke galeri.',
+                  currentUrl: fotoUtamaUrl,
+                  pending: fotoUtamaBytes,
+                  onPick: () => _replaceSingle('foto_utama'),
+                ),
+
+                const SizedBox(height: 16),
+
                 _singleSection(
                   title: 'Foto Ketua Sanggar',
                   subtitle: '1 foto.',
@@ -435,19 +551,28 @@ class _AdminUploadGambarSanggarScreenState
                   pending: ketuaBytes,
                   onPick: () => _replaceSingle('ketua'),
                 ),
+
                 const SizedBox(height: 16),
+
                 _singleSection(
                   title: 'Foto Grup Tari',
-                  subtitle: '1 foto grup yang mewakili sanggar.',
+                  subtitle:
+                      '1 foto grup yang mewakili sanggar. Tidak mengganti foto utama.',
                   currentUrl: grupUrl,
                   pending: grupBytes,
                   onPick: () => _replaceSingle('grup'),
                 ),
+
                 const SizedBox(height: 16),
+
                 _berandaSection(),
+
                 const SizedBox(height: 16),
+
                 _tarianSection(),
+
                 const SizedBox(height: 28),
+
                 SizedBox(
                   height: 48,
                   child: ElevatedButton(
@@ -503,7 +628,7 @@ class _AdminUploadGambarSanggarScreenState
     return _section(
       title: 'Foto Halaman Utama',
       subtitle:
-          'Ini khusus galeri yang tampil di halaman utama/detail sanggar. Maksimal 10 foto.',
+          'Galeri foto sanggar yang tampil untuk pengguna. Maksimal 10 foto. Foto yang sama tidak ditampilkan dua kali.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -556,7 +681,7 @@ class _AdminUploadGambarSanggarScreenState
     return _section(
       title: 'Foto Tarian',
       subtitle:
-          'Setiap tarian punya galeri sendiri. Tarian unggulan tetap dipisahkan dari foto halaman utama. Maksimal 10 foto untuk setiap tarian.',
+          'Setiap tarian punya galeri sendiri. Foto tarian tidak dicampur dengan galeri sanggar. Maksimal 10 foto untuk setiap tarian.',
       child: tarian.isEmpty
           ? const Text('Belum ada data tarian.')
           : Column(
@@ -723,9 +848,11 @@ class _AdminUploadGambarSanggarScreenState
             ? Image.network(
                 url,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const Center(
-                  child: Text('Gagal', style: TextStyle(fontSize: 11)),
-                ),
+                errorBuilder: (context, error, stackTrace) {
+                  return const Center(
+                    child: Text('Gagal', style: TextStyle(fontSize: 11)),
+                  );
+                },
               )
             : const Center(
                 child: Text('Belum ada', style: TextStyle(fontSize: 11)),
