@@ -284,9 +284,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             _menuCard(
               icon: Icons.shopping_cart_outlined,
 
-              title: 'Keranjang Saya',
+              title: l10n.translate('cartTitle'),
 
-              subtitle: 'Paket tarian yang belum di-checkout',
+              subtitle: l10n.translate('cartEmptyHint'),
 
               onTap: () {
                 Navigator.push(

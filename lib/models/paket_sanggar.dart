@@ -14,6 +14,7 @@ class PaketSanggar {
   final int jumlahTarian;
   final double harga;
   final String? keterangan;
+  final String? keteranganEn;
   final bool isAktif;
 
   PaketSanggar({
@@ -22,6 +23,7 @@ class PaketSanggar {
     required this.jumlahTarian,
     required this.harga,
     this.keterangan,
+    this.keteranganEn,
     this.isAktif = true,
   });
 
@@ -32,6 +34,7 @@ class PaketSanggar {
       jumlahTarian: (map['jumlah_tarian'] as num).toInt(),
       harga: (map['harga'] as num).toDouble(),
       keterangan: map['keterangan']?.toString(),
+      keteranganEn: map['keterangan_en']?.toString(),
       isAktif: map['is_aktif'] == true,
     );
   }
@@ -42,6 +45,7 @@ class PaketSanggar {
       'jumlah_tarian': jumlahTarian,
       'harga': harga,
       'keterangan': keterangan,
+      'keterangan_en': keteranganEn,
       'is_aktif': isAktif,
     };
   }

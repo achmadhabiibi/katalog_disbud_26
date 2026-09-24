@@ -26,9 +26,7 @@ class PaketService {
   // AMBIL TARIAN UNGGULAN SATU SANGGAR (dari sanggar_karya)
   // ============================================================
 
-  Future<List<Map<String, dynamic>>> getTarianUnggulan(
-    String sanggarId,
-  ) async {
+  Future<List<Map<String, dynamic>>> getTarianUnggulan(String sanggarId) async {
     final data = await supabase
         .from('sanggar_karya')
         .select()
@@ -42,9 +40,7 @@ class PaketService {
   // ADMIN: SEMUA PAKET SATU SANGGAR (termasuk nonaktif)
   // ============================================================
 
-  Future<List<PaketSanggar>> getAllPaketBySanggarAdmin(
-    String sanggarId,
-  ) async {
+  Future<List<PaketSanggar>> getAllPaketBySanggarAdmin(String sanggarId) async {
     final data = await supabase
         .from('paket_sanggar')
         .select()
@@ -65,6 +61,7 @@ class PaketService {
     required int jumlahTarian,
     required double harga,
     String? keterangan,
+    String? keteranganEn,
     bool isAktif = true,
   }) async {
     await supabase.from('paket_sanggar').upsert({
@@ -72,6 +69,7 @@ class PaketService {
       'jumlah_tarian': jumlahTarian,
       'harga': harga,
       'keterangan': keterangan,
+      'keterangan_en': keteranganEn,
       'is_aktif': isAktif,
       'updated_at': DateTime.now().toIso8601String(),
     }, onConflict: 'sanggar_id,jumlah_tarian');

@@ -6,6 +6,8 @@ import '../models/paket_sanggar.dart';
 import '../services/paket_service.dart';
 import '../services/keranjang_service.dart';
 import '../widgets/cart_icon_button.dart';
+import '../l10n/localized_text.dart';
+import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
 
@@ -171,7 +173,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       if (!mounted) return;
 
       setState(() {
-        errorMessage = 'Gagal memuat paket: $e';
+        errorMessage =
+            '${t(context, 'Gagal memuat paket', 'Failed to load packages')}: $e';
         isLoading = false;
       });
     }
@@ -237,8 +240,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                'Paket ini hanya untuk $maxTarian tarian. '
-                'Hapus salah satu pilihan dulu untuk mengganti.',
+                '${t(context, 'Paket ini hanya untuk', 'This package allows only')} $maxTarian ${t(context, 'tarian. Hapus salah satu pilihan dulu untuk mengganti.', 'dances. Remove one selection before choosing another.')}',
               ),
             ),
           );
@@ -279,9 +281,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     if (!formKey.currentState!.validate()) return;
 
     if (selectedPaket == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Pilih paket dulu ya')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(context, 'Pilih paket dulu ya', 'Please choose a package first.'),
+          ),
+        ),
+      );
       return;
     }
 
@@ -289,7 +295,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Pilih ${selectedPaket!.jumlahTarian} tarian sesuai paket',
+            '${t(context, 'Pilih', 'Choose')} ${selectedPaket!.jumlahTarian} ${t(context, 'tarian sesuai paket', 'dances according to the package')}',
           ),
         ),
       );
@@ -298,21 +304,45 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
     if (tanggalAcara == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih tanggal acara dulu ya')),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Pilih tanggal acara dulu ya',
+              'Please choose the event date first.',
+            ),
+          ),
+        ),
       );
       return;
     }
 
     if (waktuAcara == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Pilih jam acara dulu ya')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Pilih jam acara dulu ya',
+              'Please choose the event time first.',
+            ),
+          ),
+        ),
+      );
       return;
     }
 
     if (lokasiAcaraController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih lokasi acara dulu ya')),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Pilih lokasi acara dulu ya',
+              'Please choose the event location first.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -320,8 +350,14 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     if (namaController.text.trim().isEmpty ||
         nomorController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Lengkapi nama dan nomor WhatsApp di Profile dulu ya'),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Lengkapi nama dan nomor WhatsApp di Profile dulu ya',
+              'Please complete your name and WhatsApp number in Profile first.',
+            ),
+          ),
         ),
       );
       return;
@@ -374,9 +410,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menambah keranjang: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal menambah keranjang', 'Failed to add to cart')}: $e',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => isSubmitting = false);
     }
@@ -394,7 +434,9 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         backgroundColor: _background,
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: Text('Pesan Paket - ${widget.namaSanggar}'),
+        title: Text(
+          '${t(context, 'Pesan Paket', 'Book Package')} - ${widget.namaSanggar}',
+        ),
         actions: const [CartIconButton(), SizedBox(width: 4)],
       ),
       body: isLoading
@@ -419,7 +461,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: _loadData,
-              child: const Text('Coba Lagi'),
+              child: Text(t(context, 'Coba Lagi', 'Try Again')),
             ),
           ],
         ),
@@ -428,7 +470,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   }
 
   Widget _buildKosong() {
-    return const Center(
+    return Center(
       child: Padding(
         padding: EdgeInsets.all(24),
         child: Column(
@@ -436,8 +478,11 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           children: [
             SizedBox(height: 12),
             Text(
-              'Sanggar ini belum menyediakan paket tarian.\n'
-              'Silakan hubungi admin atau cek kembali nanti.',
+              t(
+                context,
+                'Sanggar ini belum menyediakan paket tarian.\nSilakan hubungi admin atau cek kembali nanti.',
+                'This studio has no dance packages available yet.\nPlease contact the admin or check again later.',
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -452,13 +497,17 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
-            'Pilih Paket',
+          Text(
+            t(context, 'Pilih Paket', 'Choose a Package'),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Harga sudah ditentukan sanggar, tidak bisa dinego di aplikasi.',
+          Text(
+            t(
+              context,
+              'Harga sudah ditentukan sanggar, tidak bisa dinego di aplikasi.',
+              'Prices are set by the studio and cannot be negotiated in the app.',
+            ),
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 10),
@@ -468,47 +517,61 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           if (selectedPaket != null) ...[
             const SizedBox(height: 20),
             Text(
-              'Pilih ${selectedPaket!.jumlahTarian} Tarian Unggulan',
+              '${t(context, 'Pilih', 'Choose')} ${selectedPaket!.jumlahTarian} ${t(context, 'Tarian Unggulan', 'Featured Dances')}',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             Text(
-              'Terpilih ${selectedTarianIds.length}/${selectedPaket!.jumlahTarian}',
+              '${t(context, 'Terpilih', 'Selected')} ${selectedTarianIds.length}/${selectedPaket!.jumlahTarian}',
               style: const TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 10),
             if (tarianUnggulan.isEmpty)
-              const Text('Sanggar ini belum menambahkan tarian unggulan.')
+              Text(
+                t(
+                  context,
+                  'Sanggar ini belum menambahkan tarian unggulan.',
+                  'This studio has not added any featured dances yet.',
+                ),
+              )
             else
               ...tarianUnggulan.map(_buildTarianTile),
           ],
 
           const SizedBox(height: 20),
-          const Text(
-            'Detail Acara',
+          Text(
+            t(context, 'Detail Acara', 'Event Details'),
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
 
-          _profileField(label: 'Nama Pemesan', value: namaController.text),
+          _profileField(
+            label: t(context, 'Nama Pemesan', 'Customer Name'),
+            value: namaController.text,
+          ),
           const SizedBox(height: 12),
 
-          _profileField(label: 'Nomor WhatsApp', value: nomorController.text),
+          _profileField(
+            label: t(context, 'Nomor WhatsApp', 'WhatsApp Number'),
+            value: nomorController.text,
+          ),
           const SizedBox(height: 12),
 
           InkWell(
             onTap: _pilihTanggal,
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Tanggal Acara',
+              decoration: InputDecoration(
+                labelText: t(context, 'Tanggal Acara', 'Event Date'),
                 border: OutlineInputBorder(),
               ),
               child: Text(
                 tanggalAcara == null
-                    ? 'Pilih tanggal'
+                    ? t(context, 'Pilih tanggal', 'Choose date')
                     : DateFormat(
                         'EEEE, d MMMM y',
-                        'id_ID',
+                        Localizations.localeOf(context).languageCode == 'en'
+                            ? 'en_US'
+                            : 'id_ID',
                       ).format(tanggalAcara!),
               ),
             ),
@@ -518,12 +581,14 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           InkWell(
             onTap: _pilihWaktu,
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Jam Acara',
+              decoration: InputDecoration(
+                labelText: t(context, 'Jam Acara', 'Event Time'),
                 border: OutlineInputBorder(),
               ),
               child: Text(
-                waktuAcara == null ? 'Pilih jam' : waktuAcara!.format(context),
+                waktuAcara == null
+                    ? t(context, 'Pilih jam', 'Choose time')
+                    : waktuAcara!.format(context),
               ),
             ),
           ),
@@ -536,8 +601,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           TextFormField(
             controller: catatanController,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Catatan (opsional)',
+            decoration: InputDecoration(
+              labelText: t(context, 'Catatan (opsional)', 'Notes (optional)'),
               border: OutlineInputBorder(),
             ),
           ),
@@ -569,7 +634,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Pesan Sekarang'),
+                  : Text(t(context, 'Pesan Sekarang', 'Book Now')),
             ),
           ),
           const SizedBox(height: 24),
@@ -591,13 +656,15 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Lokasi Acara',
+          Text(
+            t(context, 'Lokasi Acara', 'Event Location'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
-            alamat.isEmpty ? 'Belum dipilih' : alamat,
+            alamat.isEmpty
+                ? t(context, 'Belum dipilih', 'Not selected')
+                : alamat,
             style: TextStyle(
               fontSize: 13,
               color: alamat.isEmpty ? Colors.grey : Colors.black87,
@@ -618,7 +685,17 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                 ),
               ),
               child: Text(
-                alamat.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi di Peta',
+                alamat.isEmpty
+                    ? t(
+                        context,
+                        'Pilih Lokasi di Peta',
+                        'Choose Location on Map',
+                      )
+                    : t(
+                        context,
+                        'Ubah Lokasi di Peta',
+                        'Change Location on Map',
+                      ),
               ),
             ),
           ),
@@ -636,7 +713,9 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         fillColor: Colors.white,
       ),
       child: Text(
-        value.trim().isEmpty ? 'Belum diisi di Profile' : value.trim(),
+        value.trim().isEmpty
+            ? t(context, 'Belum diisi di Profile', 'Not set in Profile')
+            : value.trim(),
         style: TextStyle(
           color: value.trim().isEmpty ? Colors.grey : Colors.black87,
           fontSize: 15,
@@ -677,7 +756,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      paket.labelPaket,
+                      '${t(context, 'Paket', 'Package')} ${paket.jumlahTarian} ${t(context, 'Tarian', 'Dances')}',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (paket.keterangan != null &&
@@ -685,7 +764,11 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          paket.keterangan!,
+                          (Localizations.localeOf(context).languageCode ==
+                                      'en' &&
+                                  (paket.keteranganEn ?? '').trim().isNotEmpty)
+                              ? paket.keteranganEn!
+                              : (paket.keterangan ?? ''),
                           style: const TextStyle(
                             fontSize: 12,
                             color: Colors.grey,
@@ -709,10 +792,15 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     );
   }
 
-  Widget _buildTarianTile(Map<String, dynamic> t) {
-    final id = t['id'].toString();
-    final nama = (t['nama_karya'] ?? t['nama_tari'] ?? t['nama'] ?? 'Tarian')
-        .toString();
+  Widget _buildTarianTile(Map<String, dynamic> dance) {
+    final id = dance['id'].toString();
+    final nama = localizedDataValue(
+      context,
+      dance,
+      idKeys: const ['nama_karya', 'nama_tari', 'nama'],
+      enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
+      fallback: t(context, 'Tarian', 'Dance'),
+    );
     final isChecked = selectedTarianIds.contains(id);
 
     return CheckboxListTile(
@@ -736,8 +824,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Ringkasan Harga',
+          Text(
+            t(context, 'Ringkasan Harga', 'Price Summary'),
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -756,8 +844,12 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Harga tetap, sudah termasuk pilihan tarian di atas.',
+          Text(
+            t(
+              context,
+              'Harga tetap, sudah termasuk pilihan tarian di atas.',
+              'Fixed price, including the dance selection above.',
+            ),
             style: TextStyle(fontSize: 11, color: Colors.grey),
           ),
         ],

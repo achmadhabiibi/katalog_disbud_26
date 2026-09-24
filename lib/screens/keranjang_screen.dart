@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
+import '../l10n/localized_text.dart';
 import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
 import 'checkout_screen.dart';
@@ -51,9 +52,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat keranjang: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal memuat keranjang:', 'Failed to load cart:')} $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -79,16 +84,21 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus dari keranjang?'),
-        content: Text('${item.namaSanggar} - ${item.jumlahTarian} Tarian'),
+        title: Text(t(context, 'Hapus dari keranjang?', 'Remove from cart?')),
+        content: Text(
+          '${item.namaSanggar} - ${item.jumlahTarian} ${t(context, 'Tarian', 'Dances')}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(t(context, 'Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+            child: Text(
+              t(context, 'Hapus', 'Remove'),
+              style: TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -101,9 +111,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal menghapus:', 'Failed to remove:')} $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -133,7 +147,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.of(context).maybePop(),
-          tooltip: 'Kembali',
+          tooltip: t(context, 'Kembali', 'Back'),
         ),
         title: Text(
           l10n.translate('cartTitle'),
@@ -194,7 +208,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                                 ),
                               ),
                               Text(
-                                '${groupItems.length} ${l10n.translate('items')}',
+                                '${groupItems.length} ${groupItems.length == 1 ? t(context, 'item', 'item') : l10n.translate('items')}',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: Colors.grey.shade600,
@@ -252,7 +266,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 Text(
-                  '${items.length} pesanan • ${formatRupiah(totalHarga)}',
+                  '${items.length} ${items.length == 1 ? t(context, 'pesanan', 'order') : t(context, 'pesanan', 'orders')} • ${formatRupiah(totalHarga)}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
@@ -288,10 +302,20 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   String _formatTanggalAman(DateTime tanggal) {
     try {
-      return DateFormat('EEEE, d MMMM y', 'id_ID').format(tanggal);
+      return DateFormat(
+        'EEEE, d MMMM y',
+        Localizations.localeOf(context).languageCode == 'en'
+            ? 'en_US'
+            : 'id_ID',
+      ).format(tanggal);
     } catch (_) {
       try {
-        return DateFormat('EEEE, d MMMM y').format(tanggal);
+        return DateFormat(
+          'EEEE, d MMMM y',
+          Localizations.localeOf(context).languageCode == 'en'
+              ? 'en_US'
+              : 'id_ID',
+        ).format(tanggal);
       } catch (_) {
         return '${tanggal.day}/${tanggal.month}/${tanggal.year}';
       }
@@ -319,7 +343,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           : isMusic
           ? (item.namaProduk?.trim().isNotEmpty == true
                 ? item.namaProduk!
-                : 'Pemesanan musik')
+                : t(context, 'Pemesanan musik', 'Music booking'))
           : '${l10n.translate('packageLabel')} ${item.jumlahTarian} ${l10n.translate('danceLabel')}';
 
       return Container(
@@ -341,7 +365,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isMusic ? 'Pemusik' : l10n.translate('danceLabel'),
+                        isMusic
+                            ? t(context, 'Pemusik', 'Musician')
+                            : l10n.translate('danceLabel'),
                         style: TextStyle(
                           fontSize: 11,
                           color: Colors.grey,
@@ -372,7 +398,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                         Text(
                           item.instrumenProduk?.trim().isNotEmpty == true
                               ? item.instrumenProduk!
-                              : 'Satu alat musik dari pemusik ini',
+                              : t(
+                                  context,
+                                  'Satu alat musik dari pemusik ini',
+                                  'One musical instrument from this musician',
+                                ),
                           style: TextStyle(
                             color: _orange,
                             fontWeight: FontWeight.w700,
@@ -424,10 +454,22 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   Expanded(
                     child: Text(
                       item.harga > 0
-                          ? isMusic
-                                ? 'Harga produk musik sudah tersedia'
-                                : 'Harga paket sudah tersedia'
-                          : 'Harga akan dikonfirmasi penyedia jasa',
+                          ? (isMusic
+                                ? t(
+                                    context,
+                                    'Harga produk musik sudah tersedia',
+                                    'Music service price is available',
+                                  )
+                                : t(
+                                    context,
+                                    'Harga paket sudah tersedia',
+                                    'Package price is available',
+                                  ))
+                          : t(
+                              context,
+                              'Harga akan dikonfirmasi penyedia jasa',
+                              'The price will be confirmed by the service provider',
+                            ),
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
@@ -449,7 +491,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 Text(
                   item.harga > 0
                       ? formatRupiah(item.harga)
-                      : 'Harga dikonfirmasi',
+                      : t(
+                          context,
+                          'Harga dikonfirmasi',
+                          'Price to be confirmed',
+                        ),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -484,7 +530,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Ada data yang tidak lengkap untuk item ini.',
+                    t(
+                      context,
+                      'Ada data yang tidak lengkap untuk item ini.',
+                      'Some data for this item is incomplete.',
+                    ),
                     style: TextStyle(fontSize: 12, color: Colors.red.shade700),
                   ),
                 ],

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../l10n/localized_text.dart';
+
 import '../auth/login_screen.dart';
 import '../services/auth_service.dart';
 import 'location_picker_screen.dart';
@@ -94,14 +96,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() {});
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Alamat default berhasil disimpan.')),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Alamat default berhasil disimpan.',
+              'Default address saved successfully.',
+            ),
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan alamat: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal menyimpan alamat:', 'Failed to save address:')} $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -125,24 +139,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _showSecurityInfo() {
     _showInfo(
-      'Keamanan Akun',
-      'Keamanan akun menggunakan sistem autentikasi aplikasi. '
-          'Jika ada masalah login atau kata sandi, gunakan proses pemulihan akun yang tersedia.',
+      t(context, 'Keamanan Akun', 'Account Security'),
+      '${t(context, 'Keamanan akun menggunakan sistem autentikasi aplikasi. ', 'Your account is protected by the app authentication system. ')}${t(context, 'Jika ada masalah login atau kata sandi, gunakan proses pemulihan akun yang tersedia.', 'If you have login or password issues, use the available account recovery process.')}',
     );
   }
 
   void _showPrivacyInfo() {
     _showInfo(
-      'Privasi',
-      'Data nama, nomor WhatsApp, dan alamat default digunakan '
-          'untuk mempermudah proses pemesanan dan booking.',
+      t(context, 'Privasi', 'Privacy'),
+      '${t(context, 'Data nama, nomor WhatsApp, dan alamat default digunakan ', 'Your name, WhatsApp number, and default address are used ')}${t(context, 'untuk mempermudah proses pemesanan dan booking.', 'to make ordering and booking easier.')}',
     );
   }
 
   void _showAbout() {
     _showInfo(
-      'Tentang Aplikasi',
-      'Disbud\nAplikasi layanan budaya dan pemesanan paket seni.',
+      t(context, 'Tentang Aplikasi', 'About the App'),
+      t(
+        context,
+        'Disbud\nAplikasi layanan budaya dan pemesanan paket seni.',
+        'Disbud\nAn app for cultural services and art package bookings.',
+      ),
     );
   }
 
@@ -156,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Tutup'),
+              child: Text(t(context, 'Tutup', 'Close')),
             ),
           ],
         );
@@ -169,16 +185,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Keluar akun'),
-          content: const Text('Yakin ingin keluar dari akun ini?'),
+          title: Text(t(context, 'Keluar akun', 'Log out')),
+          content: Text(
+            t(
+              context,
+              'Yakin ingin keluar dari akun ini?',
+              'Are you sure you want to log out of this account?',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Batal'),
+              child: Text(t(context, 'Batal', 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Keluar'),
+              child: Text(t(context, 'Keluar', 'Log out')),
             ),
           ],
         );
@@ -199,9 +221,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal keluar: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal keluar:', 'Failed to log out:')} $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -221,8 +247,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             color: _ink,
           ),
         ),
-        title: const Text(
-          'Pengaturan',
+        title: Text(
+          t(context, 'Pengaturan', 'Settings'),
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -235,55 +261,83 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           _group([
             _settingTile(
-              title: 'Ubah profil',
-              subtitle: 'Atur nama dan nomor WhatsApp',
+              title: t(context, 'Ubah profil', 'Edit profile'),
+              subtitle: t(
+                context,
+                'Atur nama dan nomor WhatsApp',
+                'Manage your name and WhatsApp number',
+              ),
               onTap: _openEditProfile,
             ),
             _settingTile(
-              title: 'Daftar alamat',
+              title: t(context, 'Daftar alamat', 'Saved addresses'),
               subtitle: alamatDefault.isEmpty
-                  ? 'Belum ada alamat default'
+                  ? t(
+                      context,
+                      'Belum ada alamat default',
+                      'No default address yet',
+                    )
                   : alamatDefault,
               onTap: _openAddress,
             ),
             _settingTile(
-              title: 'Keamanan akun',
-              subtitle: 'Informasi keamanan dan autentikasi',
+              title: t(context, 'Keamanan akun', 'Account security'),
+              subtitle: t(
+                context,
+                'Informasi keamanan dan autentikasi',
+                'Security and authentication information',
+              ),
               onTap: _showSecurityInfo,
             ),
             _settingTile(
-              title: 'Notifikasi',
-              subtitle: 'Atur notifikasi aplikasi',
+              title: t(context, 'Notifikasi', 'Notifications'),
+              subtitle: t(
+                context,
+                'Atur notifikasi aplikasi',
+                'Manage app notifications',
+              ),
               onTap: _openNotifications,
             ),
             _settingTile(
-              title: 'Privasi',
-              subtitle: 'Informasi penggunaan data profil',
+              title: t(context, 'Privasi', 'Privacy'),
+              subtitle: t(
+                context,
+                'Informasi penggunaan data profil',
+                'Information about profile data usage',
+              ),
               onTap: _showPrivacyInfo,
             ),
           ]),
           const SizedBox(height: 22),
-          const _SectionLabel('Pengaturan Aplikasi'),
+          _SectionLabel(t(context, 'Pengaturan Aplikasi', 'App Settings')),
           const SizedBox(height: 8),
           _group([
             _settingTile(
-              title: 'Bahasa',
-              subtitle: 'Pilih bahasa aplikasi',
+              title: t(context, 'Bahasa', 'Language'),
+              subtitle: t(
+                context,
+                'Pilih bahasa aplikasi',
+                'Choose the app language',
+              ),
               onTap: _openLanguage,
             ),
             _settingTile(
-              title: 'Tentang aplikasi',
-              subtitle: 'Informasi aplikasi',
+              title: t(context, 'Tentang aplikasi', 'About the app'),
+              subtitle: t(context, 'Informasi aplikasi', 'App information'),
               onTap: _showAbout,
             ),
           ]),
           const SizedBox(height: 22),
-          const _SectionLabel('Akun'),
+          _SectionLabel(t(context, 'Akun', 'Account')),
           const SizedBox(height: 8),
           _group([
             _settingTile(
-              title: 'Keluar akun',
-              subtitle: 'Keluar dari akun kamu',
+              title: t(context, 'Keluar akun', 'Log out'),
+              subtitle: t(
+                context,
+                'Keluar dari akun kamu',
+                'Log out of your account',
+              ),
               titleColor: Colors.red,
               onTap: _logout,
             ),
@@ -291,7 +345,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
           Center(
             child: Text(
-              'Versi 1.0.0',
+              t(context, 'Versi 1.0.0', 'Version 1.0.0'),
               style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
             ),
           ),
@@ -408,8 +462,12 @@ class _LanguageSettingsScreenState extends State<_LanguageSettingsScreen> {
         SnackBar(
           content: Text(
             locale.languageCode == 'id'
-                ? 'Bahasa Indonesia dipilih.'
-                : 'English selected.',
+                ? t(
+                    context,
+                    'Bahasa Indonesia dipilih.',
+                    'Indonesian selected.',
+                  )
+                : t(context, 'English selected.', 'English selected.'),
           ),
         ),
       );
@@ -431,8 +489,8 @@ class _LanguageSettingsScreenState extends State<_LanguageSettingsScreen> {
       appBar: AppBar(
         backgroundColor: _SettingsScreenState._background,
         elevation: 0,
-        title: const Text(
-          'Bahasa',
+        title: Text(
+          t(context, 'Bahasa', 'Language'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -441,12 +499,12 @@ class _LanguageSettingsScreenState extends State<_LanguageSettingsScreen> {
         children: [
           _languageTile(
             locale: const Locale('id'),
-            title: 'Bahasa Indonesia',
+            title: t(context, 'Bahasa Indonesia', 'Indonesian'),
             selected: selected == 'id',
           ),
           _languageTile(
             locale: const Locale('en'),
-            title: 'English',
+            title: t(context, 'English', 'English'),
             selected: selected == 'en',
           ),
         ],

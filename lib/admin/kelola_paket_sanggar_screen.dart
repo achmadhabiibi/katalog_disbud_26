@@ -46,6 +46,12 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
     3: TextEditingController(),
   };
 
+  final Map<int, TextEditingController> keteranganEnControllers = {
+    1: TextEditingController(),
+    2: TextEditingController(),
+    3: TextEditingController(),
+  };
+
   final Map<int, bool> aktifMap = {1: true, 2: true, 3: true};
   final Map<int, String?> idMap = {1: null, 2: null, 3: null};
 
@@ -61,6 +67,9 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
       c.dispose();
     }
     for (final c in keteranganControllers.values) {
+      c.dispose();
+    }
+    for (final c in keteranganEnControllers.values) {
       c.dispose();
     }
     super.dispose();
@@ -80,6 +89,8 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
             .toStringAsFixed(0);
         keteranganControllers[paket.jumlahTarian]!.text =
             paket.keterangan ?? '';
+        keteranganEnControllers[paket.jumlahTarian]!.text =
+            paket.keteranganEn ?? '';
         aktifMap[paket.jumlahTarian] = paket.isAktif;
       }
     } catch (e) {
@@ -121,6 +132,9 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
           keterangan: keteranganControllers[jumlah]!.text.trim().isEmpty
               ? null
               : keteranganControllers[jumlah]!.text.trim(),
+          keteranganEn: keteranganEnControllers[jumlah]!.text.trim().isEmpty
+              ? null
+              : keteranganEnControllers[jumlah]!.text.trim(),
           isAktif: aktifMap[jumlah] ?? true,
         );
       }
@@ -171,6 +185,7 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
       await _service.hapusPaket(id);
       hargaControllers[jumlah]!.clear();
       keteranganControllers[jumlah]!.clear();
+      keteranganEnControllers[jumlah]!.clear();
       idMap[jumlah] = null;
       await _load();
     } catch (e) {
@@ -284,13 +299,25 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
               border: OutlineInputBorder(),
             ),
           ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: keteranganEnControllers[jumlah],
+            decoration: const InputDecoration(
+              labelText: 'Keterangan English (optional)',
+              border: OutlineInputBorder(),
+            ),
+          ),
           if (idMap[jumlah] != null) ...[
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerRight,
               child: TextButton.icon(
                 onPressed: () => _hapusPaket(jumlah),
-                icon: const Icon(Icons.delete_outline, color: Colors.red, size: 18),
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.red,
+                  size: 18,
+                ),
                 label: const Text(
                   'Hapus Paket',
                   style: TextStyle(color: Colors.red),

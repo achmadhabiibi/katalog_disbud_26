@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/login_screen.dart';
 
 import '../l10n/app_localizations.dart';
+import '../l10n/localized_text.dart';
 import '../services/favorite_service.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/komunitas_card.dart';
@@ -324,7 +325,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     if (nomorController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nomor WhatsApp wajib diisi.')),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Nomor WhatsApp wajib diisi.',
+              'WhatsApp number is required.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -406,8 +415,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Nomor WhatsApp',
+          Text(
+            t(context, 'Nomor WhatsApp', 'WhatsApp number'),
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -415,7 +424,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             controller: nomorController,
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
-              hintText: 'Masukkan nomor WhatsApp',
+              hintText: t(
+                context,
+                'Masukkan nomor WhatsApp',
+                'Enter WhatsApp number',
+              ),
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(
@@ -425,7 +438,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text('Email', style: TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+            t(context, 'Email', 'Email'),
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(16),
@@ -436,14 +452,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             child: Text(email),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Lokasi Default',
+          Text(
+            t(context, 'Lokasi Default', 'Default Location'),
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Alamat ini disimpan sebagai alamat default di Profile. '
-            'Lokasi acara dipilih nanti saat checkout dan bisa berbeda.',
+          Text(
+            '${t(context, 'Alamat ini disimpan sebagai alamat default di Profile. ', 'This address is saved as your default profile address. ')}'
+            '${t(context, 'Lokasi acara dipilih nanti saat checkout dan bisa berbeda.', 'The event location is selected later at checkout and may be different.')}',
             style: TextStyle(fontSize: 12, height: 1.45, color: Colors.black54),
           ),
           const SizedBox(height: 8),
@@ -462,7 +478,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   Expanded(
                     child: Text(
                       lokasiController.text.trim().isEmpty
-                          ? 'Pilih lokasi di peta'
+                          ? t(
+                              context,
+                              'Pilih lokasi di peta',
+                              'Choose a location on the map',
+                            )
                           : lokasiController.text.trim(),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
@@ -562,16 +582,16 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: kBackground,
         elevation: 0,
-        title: const Text(
-          'Pengaturan',
+        title: Text(
+          t(context, 'Pengaturan', 'Settings'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 32),
         children: [
-          const Text(
-            'Akun',
+          Text(
+            t(context, 'Akun', 'Account'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
@@ -580,8 +600,12 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.person_outline_rounded,
-                title: 'Ubah Profil',
-                subtitle: 'Nama, WhatsApp, dan lokasi default',
+                title: t(context, 'Ubah Profil', 'Edit Profile'),
+                subtitle: t(
+                  context,
+                  'Nama, WhatsApp, dan lokasi default',
+                  'Name, WhatsApp, and default location',
+                ),
                 onTap: () async {
                   await Navigator.push(
                     context,
@@ -595,8 +619,12 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.lock_outline_rounded,
-                title: 'Keamanan Akun',
-                subtitle: 'Kata sandi dan keamanan akun',
+                title: t(context, 'Keamanan Akun', 'Account Security'),
+                subtitle: t(
+                  context,
+                  'Kata sandi dan keamanan akun',
+                  'Password and account security',
+                ),
                 onTap: () {
                   Navigator.push(
                     context,
@@ -610,8 +638,12 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.location_on_outlined,
-                title: 'Alamat & Lokasi',
-                subtitle: 'Kelola lokasi yang tersimpan',
+                title: t(context, 'Alamat & Lokasi', 'Address & Location'),
+                subtitle: t(
+                  context,
+                  'Kelola lokasi yang tersimpan',
+                  'Manage saved locations',
+                ),
                 onTap: () async {
                   await Navigator.push(
                     context,
@@ -625,8 +657,8 @@ class SettingsScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 20),
-          const Text(
-            'Preferensi',
+          Text(
+            t(context, 'Preferensi', 'Preferences'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
@@ -635,8 +667,12 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.notifications_none_rounded,
-                title: 'Notifikasi',
-                subtitle: 'Push, email, SMS, pesanan, dan promo',
+                title: t(context, 'Notifikasi', 'Notifications'),
+                subtitle: t(
+                  context,
+                  'Push, email, SMS, pesanan, dan promo',
+                  'Push, email, SMS, orders, and promotions',
+                ),
                 onTap: () {
                   Navigator.push(
                     context,
@@ -648,8 +684,12 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.language_outlined,
-                title: 'Bahasa',
-                subtitle: 'Pilih bahasa aplikasi',
+                title: t(context, 'Bahasa', 'Language'),
+                subtitle: t(
+                  context,
+                  'Pilih bahasa aplikasi',
+                  'Choose the app language',
+                ),
                 onTap: () {
                   Navigator.push(
                     context,
@@ -664,8 +704,12 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.tune_rounded,
-                title: 'Pengaturan Aplikasi',
-                subtitle: 'Tampilan, cache, dan pengaturan lainnya',
+                title: t(context, 'Pengaturan Aplikasi', 'App Settings'),
+                subtitle: t(
+                  context,
+                  'Tampilan, cache, dan pengaturan lainnya',
+                  'Appearance, cache, and other settings',
+                ),
                 onTap: () {
                   Navigator.push(
                     context,
@@ -679,8 +723,8 @@ class SettingsScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 20),
-          const Text(
-            'Bantuan & Informasi',
+          Text(
+            t(context, 'Bantuan & Informasi', 'Help & Information'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
@@ -689,25 +733,41 @@ class SettingsScreen extends StatelessWidget {
               _settingTile(
                 context,
                 icon: Icons.help_outline_rounded,
-                title: 'Pusat Bantuan',
-                subtitle: 'Pertanyaan dan bantuan penggunaan aplikasi',
+                title: t(context, 'Pusat Bantuan', 'Help Center'),
+                subtitle: t(
+                  context,
+                  'Pertanyaan dan bantuan penggunaan aplikasi',
+                  'Questions and help with using the app',
+                ),
                 onTap: () => _showInfo(
                   context,
-                  'Pusat Bantuan',
-                  'Untuk sementara, hubungi admin melalui kontak layanan yang tersedia di aplikasi.',
+                  t(context, 'Pusat Bantuan', 'Help Center'),
+                  t(
+                    context,
+                    'Untuk sementara, hubungi admin melalui kontak layanan yang tersedia di aplikasi.',
+                    'For now, contact the admin through the service contact available in the app.',
+                  ),
                 ),
               ),
               _divider(),
               _settingTile(
                 context,
                 icon: Icons.info_outline_rounded,
-                title: 'Tentang Aplikasi',
-                subtitle: 'Informasi versi dan aplikasi',
+                title: t(context, 'Tentang Aplikasi', 'About the App'),
+                subtitle: t(
+                  context,
+                  'Informasi versi dan aplikasi',
+                  'Version and app information',
+                ),
                 onTap: () => showAboutDialog(
                   context: context,
                   applicationName: 'Disbud',
                   applicationVersion: '1.0.0',
-                  applicationLegalese: 'Aplikasi layanan budaya dan kesenian.',
+                  applicationLegalese: t(
+                    context,
+                    'Aplikasi layanan budaya dan kesenian.',
+                    'An app for cultural and arts services.',
+                  ),
                 ),
               ),
             ],
@@ -725,8 +785,8 @@ class SettingsScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Keluar Akun',
+              child: Text(
+                t(context, 'Keluar Akun', 'Log Out'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -734,7 +794,11 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Center(
             child: Text(
-              'Pengaturan akun & aplikasi',
+              t(
+                context,
+                'Pengaturan akun & aplikasi',
+                'Account & app settings',
+              ),
               style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
             ),
           ),
@@ -791,7 +855,7 @@ class SettingsScreen extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
+            child: Text(t(context, 'Tutup', 'Close')),
           ),
         ],
       ),
@@ -813,8 +877,8 @@ class KeamananAkunScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: kBackground,
         elevation: 0,
-        title: const Text(
-          'Keamanan Akun',
+        title: Text(
+          t(context, 'Keamanan Akun', 'Account Security'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -827,13 +891,17 @@ class KeamananAkunScreen extends StatelessWidget {
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.verified_user_outlined, color: kOrange, size: 26),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'Jaga keamanan akun dengan kata sandi yang kuat dan jangan bagikan kode verifikasi kepada orang lain.',
+                    t(
+                      context,
+                      'Jaga keamanan akun dengan kata sandi yang kuat dan jangan bagikan kode verifikasi kepada orang lain.',
+                      'Keep your account secure with a strong password and never share verification codes with others.',
+                    ),
                     style: TextStyle(fontSize: 12, height: 1.45),
                   ),
                 ),
@@ -841,8 +909,8 @@ class KeamananAkunScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Keamanan',
+          Text(
+            t(context, 'Keamanan', 'Security'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
@@ -855,12 +923,16 @@ class KeamananAkunScreen extends StatelessWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.lock_outline, color: kOrange),
-                  title: const Text(
-                    'Ubah Kata Sandi',
+                  title: Text(
+                    t(context, 'Ubah Kata Sandi', 'Change Password'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: const Text(
-                    'Perbarui kata sandi akun secara berkala',
+                  subtitle: Text(
+                    t(
+                      context,
+                      'Perbarui kata sandi akun secara berkala',
+                      'Update your account password regularly',
+                    ),
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -876,8 +948,8 @@ class KeamananAkunScreen extends StatelessWidget {
                 Divider(height: 1, color: Colors.grey.shade200),
                 ListTile(
                   leading: const Icon(Icons.email_outlined, color: kOrange),
-                  title: const Text(
-                    'Email Akun',
+                  title: Text(
+                    t(context, 'Email Akun', 'Account Email'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
@@ -886,14 +958,18 @@ class KeamananAkunScreen extends StatelessWidget {
                   ),
                 ),
                 Divider(height: 1, color: Colors.grey.shade200),
-                const ListTile(
+                ListTile(
                   leading: Icon(Icons.phonelink_lock_outlined, color: kOrange),
                   title: Text(
-                    'Verifikasi Akun',
+                    t(context, 'Verifikasi Akun', 'Account Verification'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    'Gunakan email dan nomor yang aktif untuk pemulihan akun',
+                    t(
+                      context,
+                      'Gunakan email dan nomor yang aktif untuk pemulihan akun',
+                      'Use an active email and phone number for account recovery',
+                    ),
                     style: TextStyle(fontSize: 11),
                   ),
                 ),
@@ -936,12 +1012,24 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
     final confirm = confirmController.text.trim();
 
     if (password.length < 6) {
-      _message('Kata sandi minimal 6 karakter.');
+      _message(
+        t(
+          context,
+          'Kata sandi minimal 6 karakter.',
+          'Password must be at least 6 characters.',
+        ),
+      );
       return;
     }
 
     if (password != confirm) {
-      _message('Konfirmasi kata sandi tidak sama.');
+      _message(
+        t(
+          context,
+          'Konfirmasi kata sandi tidak sama.',
+          'Password confirmation does not match.',
+        ),
+      );
       return;
     }
 
@@ -954,14 +1042,22 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kata sandi berhasil diubah.'),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Kata sandi berhasil diubah.',
+              'Password changed successfully.',
+            ),
+          ),
           backgroundColor: Colors.green,
         ),
       );
       Navigator.pop(context);
     } catch (e) {
-      _message('Gagal mengubah kata sandi: $e');
+      _message(
+        '${t(context, 'Gagal mengubah kata sandi:', 'Failed to change password:')} $e',
+      );
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -979,34 +1075,38 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
       appBar: AppBar(
         backgroundColor: kBackground,
         elevation: 0,
-        title: const Text(
-          'Ubah Kata Sandi',
+        title: Text(
+          t(context, 'Ubah Kata Sandi', 'Change Password'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          const Text(
-            'Buat kata sandi baru',
+          Text(
+            t(context, 'Buat kata sandi baru', 'Create a new password'),
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
-            'Gunakan kombinasi karakter yang mudah kamu ingat tetapi sulit ditebak.',
+            t(
+              context,
+              'Gunakan kombinasi karakter yang mudah kamu ingat tetapi sulit ditebak.',
+              'Use a combination of characters that is easy to remember but hard to guess.',
+            ),
             style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
           ),
           const SizedBox(height: 22),
           _passwordField(
             controller: passwordController,
-            label: 'Kata sandi baru',
+            label: t(context, 'Kata sandi baru', 'New password'),
             obscure: obscurePassword,
             onToggle: () => setState(() => obscurePassword = !obscurePassword),
           ),
           const SizedBox(height: 14),
           _passwordField(
             controller: confirmController,
-            label: 'Konfirmasi kata sandi',
+            label: t(context, 'Konfirmasi kata sandi', 'Confirm password'),
             obscure: obscureConfirm,
             onToggle: () => setState(() => obscureConfirm = !obscureConfirm),
           ),
@@ -1030,8 +1130,8 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text(
-                      'Simpan Kata Sandi',
+                  : Text(
+                      t(context, 'Simpan Kata Sandi', 'Save Password'),
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
             ),
@@ -1090,8 +1190,14 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
     PaintingBinding.instance.imageCache.clearLiveImages();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Cache gambar aplikasi berhasil dibersihkan.'),
+      SnackBar(
+        content: Text(
+          t(
+            context,
+            'Cache gambar aplikasi berhasil dibersihkan.',
+            'App image cache cleared successfully.',
+          ),
+        ),
       ),
     );
   }
@@ -1103,16 +1209,16 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
       appBar: AppBar(
         backgroundColor: kBackground,
         elevation: 0,
-        title: const Text(
-          'Pengaturan Aplikasi',
+        title: Text(
+          t(context, 'Pengaturan Aplikasi', 'App Settings'),
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
         children: [
-          const Text(
-            'Tampilan',
+          Text(
+            t(context, 'Tampilan', 'Appearance'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
@@ -1128,8 +1234,8 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                     Icons.brightness_6_outlined,
                     color: kOrange,
                   ),
-                  title: const Text(
-                    'Mode Tampilan',
+                  title: Text(
+                    t(context, 'Mode Tampilan', 'Display Mode'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
@@ -1145,12 +1251,16 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                     Icons.animation_outlined,
                     color: kOrange,
                   ),
-                  title: const Text(
-                    'Animasi',
+                  title: Text(
+                    t(context, 'Animasi', 'Animations'),
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: const Text(
-                    'Gunakan animasi saat berpindah halaman',
+                  subtitle: Text(
+                    t(
+                      context,
+                      'Gunakan animasi saat berpindah halaman',
+                      'Use animations when changing pages',
+                    ),
                     style: TextStyle(fontSize: 11),
                   ),
                   value: animasi,
@@ -1161,8 +1271,8 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Penyimpanan',
+          Text(
+            t(context, 'Penyimpanan', 'Storage'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
@@ -1176,12 +1286,16 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                 Icons.cleaning_services_outlined,
                 color: kOrange,
               ),
-              title: const Text(
-                'Bersihkan Cache',
+              title: Text(
+                t(context, 'Bersihkan Cache', 'Clear Cache'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
-              subtitle: const Text(
-                'Hapus cache gambar yang tersimpan di memori aplikasi',
+              subtitle: Text(
+                t(
+                  context,
+                  'Hapus cache gambar yang tersimpan di memori aplikasi',
+                  'Clear image cache stored in app memory',
+                ),
                 style: TextStyle(fontSize: 11),
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -1215,10 +1329,10 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  'Mode Tampilan',
+                  t(context, 'Mode Tampilan', 'Display Mode'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
@@ -1239,16 +1353,31 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: kOrange),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      title: Text(
+        t(
+          context,
+          title,
+          title == 'Terang'
+              ? 'Light'
+              : title == 'Gelap'
+              ? 'Dark'
+              : 'Follow System',
+        ),
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
       trailing: selected
           ? const Icon(Icons.check_rounded, color: kOrange)
           : null,
       onTap: () {
         setState(() => modeTampilan = title);
         Navigator.pop(context);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Mode tampilan: $title')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${t(context, 'Mode tampilan:', 'Display mode:')} $title',
+            ),
+          ),
+        );
       },
     );
   }
@@ -1290,20 +1419,28 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
         children: [
           _settingsGroup(
-            title: 'Saluran Notifikasi',
+            title: t(context, 'Saluran Notifikasi', 'Notification Channels'),
             children: [
               _switchTile(
                 icon: Icons.notifications_none_rounded,
-                title: 'Push Notifikasi',
-                subtitle: 'Pesan dan pembaruan langsung di aplikasi',
+                title: t(context, 'Push Notifikasi', 'Push Notifications'),
+                subtitle: t(
+                  context,
+                  'Pesan dan pembaruan langsung di aplikasi',
+                  'Messages and updates directly in the app',
+                ),
                 value: pushNotification,
                 onChanged: (v) => setState(() => pushNotification = v),
               ),
               _divider(),
               _switchTile(
                 icon: Icons.email_outlined,
-                title: 'Email',
-                subtitle: 'Kirim informasi penting ke email',
+                title: t(context, 'Email', 'Email'),
+                subtitle: t(
+                  context,
+                  'Kirim informasi penting ke email',
+                  'Send important information by email',
+                ),
                 value: emailNotification,
                 onChanged: (v) => setState(() => emailNotification = v),
               ),
@@ -1311,7 +1448,11 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
               _switchTile(
                 icon: Icons.sms_outlined,
                 title: 'SMS',
-                subtitle: 'Terima informasi penting melalui SMS',
+                subtitle: t(
+                  context,
+                  'Terima informasi penting melalui SMS',
+                  'Receive important information by SMS',
+                ),
                 value: smsNotification,
                 onChanged: (v) => setState(() => smsNotification = v),
               ),
@@ -1319,20 +1460,28 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
           ),
           const SizedBox(height: 16),
           _settingsGroup(
-            title: 'Jenis Notifikasi',
+            title: t(context, 'Jenis Notifikasi', 'Notification Types'),
             children: [
               _switchTile(
                 icon: Icons.receipt_long_outlined,
-                title: 'Pesanan & Booking',
-                subtitle: 'Status pesanan, pembayaran, dan booking',
+                title: t(context, 'Pesanan & Booking', 'Orders & Bookings'),
+                subtitle: t(
+                  context,
+                  'Status pesanan, pembayaran, dan booking',
+                  'Order, payment, and booking status',
+                ),
                 value: transaksiNotification,
                 onChanged: (v) => setState(() => transaksiNotification = v),
               ),
               _divider(),
               _switchTile(
                 icon: Icons.local_offer_outlined,
-                title: 'Promo & Penawaran',
-                subtitle: 'Info promo dan penawaran terbaru',
+                title: t(context, 'Promo & Penawaran', 'Promotions & Offers'),
+                subtitle: t(
+                  context,
+                  'Info promo dan penawaran terbaru',
+                  'Latest promotions and offers',
+                ),
                 value: promoNotification,
                 onChanged: (v) => setState(() => promoNotification = v),
               ),

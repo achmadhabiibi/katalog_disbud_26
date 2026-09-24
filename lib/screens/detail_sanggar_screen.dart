@@ -6,6 +6,7 @@ import 'kalender_sanggar_screen.dart';
 import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
 import '../utils/localized_data.dart';
+import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
 
 class DetailSanggarScreen extends StatefulWidget {
@@ -273,6 +274,31 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       fallback: '',
     );
 
+    // Alamat/lokasi harus tetap tampil saat bahasa aplikasi diubah ke English.
+    // Jika alamat English belum diisi, gunakan alamat Indonesia sebagai fallback
+    // karena ini adalah data lokasi faktual dan tidak boleh menjadi kosong.
+    String alamatSanggar = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['alamat_sanggar', 'alamat'],
+      enKeys: const [
+        'alamat_sanggar_en',
+        'alamat_sanggar_english',
+        'address_en',
+      ],
+      fallback: '',
+    );
+
+    if (alamatSanggar.trim().isEmpty) {
+      alamatSanggar = localizedDataValue(
+        context,
+        sanggar!,
+        idKeys: const ['alamat_sanggar', 'alamat'],
+        enKeys: const ['alamat_sanggar', 'alamat'],
+        fallback: '-',
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFFAF7F2),
 
@@ -390,7 +416,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            'Jakarta, Indonesia',
+                            alamatSanggar,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: Colors.grey.shade700,
                               fontSize: 13,
@@ -497,21 +525,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               // ==================================================
               _sectionTitle(l10n.translate('studioAddressTitle')),
 
-              _infoCard(
-                Icons.location_on_outlined,
-
-                localizedDataValue(
-                  context,
-                  sanggar!,
-                  idKeys: const ['alamat_sanggar', 'alamat'],
-                  enKeys: const [
-                    'alamat_sanggar_en',
-                    'alamat_sanggar_english',
-                    'address_en',
-                  ],
-                  fallback: '-',
-                ),
-              ),
+              _infoCard(Icons.location_on_outlined, alamatSanggar),
 
               // ==================================================
               // LAYANAN
@@ -1372,7 +1386,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         vertical: 10,
                       ),
                       child: Text(
-                        'Lihat Semua (${karya.length} Tarian)',
+                        '${t(context, 'Lihat Semua', 'See All')} (${karya.length} ${t(context, 'Tarian', 'Dances')})',
                         style: const TextStyle(
                           color: Colors.deepOrange,
                           fontSize: 14,
@@ -1444,6 +1458,24 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // PRESTASI
   // ============================================================
 
+  String _localizeAchievementText(String value) {
+    final text = value.trim();
+    if (text.isEmpty || Localizations.localeOf(context).languageCode != 'en') {
+      return text;
+    }
+
+    const knownTranslations = <String, String>{
+      'Lebih dari 3.000 anggota/siswa Ayodya Pala':
+          'More than 3,000 Ayodya Pala members/students',
+      'Dipercaya tampil dalam berbagai acara nasional, pemerintahan, korporasi, dan internasional':
+          'Trusted to perform at various national, government, corporate, and international events',
+      'Pemegang Rekor MURI – 1.117 Penari dari Satu Sanggar':
+          'MURI Record Holder – 1,117 Dancers from a Single Studio',
+    };
+
+    return knownTranslations[text] ?? text;
+  }
+
   Widget _buildPrestasi() {
     if (prestasi.isEmpty) {
       return Padding(
@@ -1466,27 +1498,31 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: Column(
         children: [
           ...tampil.map((item) {
-            final nama = localizedDataValue(
-              context,
-              item,
-              idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
-              enKeys: const [
-                'judul_en',
-                'nama_prestasi_en',
-                'prestasi_en',
-                'nama_en',
-              ],
-              fallback: AppLocalizations.of(context).translate('achievement'),
+            final nama = _localizeAchievementText(
+              localizedDataValue(
+                context,
+                item,
+                idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
+                enKeys: const [
+                  'judul_en',
+                  'nama_prestasi_en',
+                  'prestasi_en',
+                  'nama_en',
+                ],
+                fallback: AppLocalizations.of(context).translate('achievement'),
+              ),
             );
 
             final tahun = item['tahun']?.toString() ?? '';
 
-            final deskripsi = localizedDataValue(
-              context,
-              item,
-              idKeys: const ['deskripsi'],
-              enKeys: const ['deskripsi_en', 'description_en'],
-              fallback: '',
+            final deskripsi = _localizeAchievementText(
+              localizedDataValue(
+                context,
+                item,
+                idKeys: const ['deskripsi'],
+                enKeys: const ['deskripsi_en', 'description_en'],
+                fallback: '',
+              ),
             );
 
             return Container(
@@ -1592,7 +1628,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         vertical: 10,
                       ),
                       child: Text(
-                        'Lihat Semua (${prestasi.length} Prestasi)',
+                        '${AppLocalizations.of(context).translate('seeAll')} (${prestasi.length} ${AppLocalizations.of(context).translate('achievement')})',
                         style: const TextStyle(
                           color: Colors.deepOrange,
                           fontSize: 14,
@@ -1848,13 +1884,21 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
           children: [
             if (namaPic.isNotEmpty)
-              _contactRow(Icons.person_outline, 'Penanggung Jawab', namaPic),
+              _contactRow(
+                Icons.person_outline,
+                t(context, 'Penanggung Jawab', 'Person in Charge'),
+                namaPic,
+              ),
 
             if (nomor.isNotEmpty)
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _contactRow(Icons.phone_outlined, 'Nomor WhatsApp', nomor),
+                  _contactRow(
+                    Icons.phone_outlined,
+                    t(context, 'Nomor WhatsApp', 'WhatsApp Number'),
+                    nomor,
+                  ),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -1867,14 +1911,26 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         );
                         if (!success && mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Tidak dapat membuka WhatsApp'),
+                            SnackBar(
+                              content: Text(
+                                t(
+                                  context,
+                                  'Tidak dapat membuka WhatsApp',
+                                  'Unable to open WhatsApp',
+                                ),
+                              ),
                             ),
                           );
                         }
                       },
                       icon: const Icon(Icons.chat_outlined),
-                      label: const Text('Hubungi Sanggar via WhatsApp'),
+                      label: Text(
+                        t(
+                          context,
+                          'Hubungi Sanggar via WhatsApp',
+                          'Contact Studio via WhatsApp',
+                        ),
+                      ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.green.shade700,
                         side: BorderSide(color: Colors.green.shade200),

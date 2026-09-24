@@ -9,6 +9,7 @@ import '../services/keranjang_service.dart';
 import '../services/booking_events.dart';
 import 'location_picker_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -92,9 +93,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat keranjang: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal memuat keranjang', 'Failed to load cart')}: $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -106,7 +111,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   String _formatTanggal(DateTime tanggal) {
     try {
-      return DateFormat('EEEE, d MMMM y', 'id_ID').format(tanggal);
+      return DateFormat(
+        'EEEE, d MMMM y',
+        Localizations.localeOf(context).toString(),
+      ).format(tanggal);
     } catch (_) {
       return '${tanggal.day}/${tanggal.month}/${tanggal.year}';
     }
@@ -139,7 +147,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // di aplikasi pada tahap ini.
       final lokasi = _lokasiAcaraController.text.trim();
       if (lokasi.isEmpty) {
-        throw Exception('Lokasi acara belum dipilih.');
+        throw Exception(
+          t(
+            context,
+            'Lokasi acara belum dipilih.',
+            'Event location has not been selected.',
+          ),
+        );
       }
 
       final result = await _service.checkout(
@@ -159,9 +173,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => isCreatingOrder = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal membuat pesanan: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal membuat pesanan', 'Failed to create order')}: $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -200,16 +218,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bukti transfer terkirim. Menunggu konfirmasi admin.'),
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Bukti transfer terkirim. Menunggu konfirmasi admin.',
+              'Transfer proof sent. Waiting for admin confirmation.',
+            ),
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => isUploading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengunggah bukti: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t(context, 'Gagal mengunggah bukti', 'Failed to upload proof')}: $e',
+          ),
+        ),
+      );
     }
   }
 
@@ -232,13 +260,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Checkout',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          t(context, 'Checkout', 'Checkout'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: _orange))
+          ? Center(child: CircularProgressIndicator(color: _orange))
           : pesananGroup != null
           ? _buildSuccess()
           : _buildReview(),
@@ -259,13 +287,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 color: Colors.orange.shade200,
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Keranjang masih kosong',
+              Text(
+                t(context, 'Keranjang masih kosong', 'Your cart is empty'),
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'Tambahkan pesanan terlebih dahulu sebelum checkout.',
+              Text(
+                t(
+                  context,
+                  'Tambahkan pesanan terlebih dahulu sebelum checkout.',
+                  'Add an order before checking out.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _inkSoft),
               ),
@@ -281,10 +313,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
             children: [
-              _sectionTitle('LOKASI ACARA'),
+              _sectionTitle(t(context, 'LOKASI ACARA', 'EVENT LOCATION')),
               _buildLocationCard(),
               const SizedBox(height: 16),
-              _sectionTitle('KONFIRMASI PESANAN'),
+              _sectionTitle(
+                t(context, 'KONFIRMASI PESANAN', 'ORDER CONFIRMATION'),
+              ),
               ...items.map(_buildItemCard),
               const SizedBox(height: 6),
               _buildPaymentInfo(),
@@ -354,8 +388,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 4),
                 Text(
                   isMusic
-                      ? 'Pemesanan musik'
-                      : 'Paket ${item.jumlahTarian} Tarian',
+                      ? t(context, 'Pemesanan musik', 'Music booking')
+                      : t(
+                          context,
+                          'Paket {n} Tarian',
+                          'Dance package ({n} dances)',
+                        ).replaceAll('{n}', item.jumlahTarian.toString()),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -422,8 +460,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     color: Colors.orange.shade50,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
-                    'Konfirmasi harga',
+                  child: Text(
+                    t(context, 'Konfirmasi harga', 'Price confirmation'),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -462,8 +500,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'METODE PEMBAYARAN',
+        Text(
+          t(context, 'METODE PEMBAYARAN', 'PAYMENT METHOD'),
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w800,
@@ -474,17 +512,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _paymentOption(
           value: 'Bayar di Tempat',
           icon: Icons.payments_outlined,
-          title: 'Bayar di Tempat',
-          subtitle:
-              'Pembayaran dilakukan langsung sesuai kesepakatan dengan sanggar.',
+          title: t(context, 'Bayar di Tempat', 'Pay on Site'),
+          subtitle: t(
+            context,
+            'Pembayaran dilakukan langsung sesuai kesepakatan dengan sanggar.',
+            'Payment will be made directly according to the agreement with the studio.',
+          ),
         ),
         const SizedBox(height: 8),
         _paymentOption(
           value: 'Tanya Pembayaran via WhatsApp',
           icon: Icons.chat_outlined,
-          title: 'Tanya Pembayaran via WhatsApp',
-          subtitle:
-              'Setelah pesanan dibuat, hubungi sanggar untuk rekening atau metode pembayaran lain.',
+          title: t(
+            context,
+            'Tanya Pembayaran via WhatsApp',
+            'Ask About Payment via WhatsApp',
+          ),
+          subtitle: t(
+            context,
+            'Setelah pesanan dibuat, hubungi sanggar untuk rekening atau metode pembayaran lain.',
+            'After the order is created, contact the studio for bank details or other payment methods.',
+          ),
         ),
       ],
     ),
@@ -570,9 +618,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Lokasi Acara',
+                  t(context, 'Lokasi Acara', 'Event Location'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
@@ -585,7 +633,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           const SizedBox(height: 10),
           Text(
             text.isEmpty
-                ? 'Belum ada lokasi. Pilih lokasi acara di peta.'
+                ? t(
+                    context,
+                    'Belum ada lokasi. Pilih lokasi acara di peta.',
+                    'No location yet. Choose the event location on the map.',
+                  )
                 : text,
             style: TextStyle(
               fontSize: 13,
@@ -600,13 +652,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               onPressed: _pickEventLocation,
               icon: const Icon(Icons.map_outlined),
               label: Text(
-                text.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi Acara',
+                text.isEmpty
+                    ? t(
+                        context,
+                        'Pilih Lokasi di Peta',
+                        'Choose Location on Map',
+                      )
+                    : t(context, 'Ubah Lokasi Acara', 'Change Event Location'),
               ),
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Lokasi default dari Profil akan otomatis dipakai. Untuk acara di gedung/tempat lain, ubah lokasi di sini.',
+          Text(
+            t(
+              context,
+              'Lokasi default dari Profil akan otomatis dipakai. Untuk acara di gedung/tempat lain, ubah lokasi di sini.',
+              'Your default Profile location will be used automatically. For events at another venue, change the location here.',
+            ),
             style: TextStyle(fontSize: 11.5, height: 1.4, color: _inkSoft),
           ),
         ],
@@ -630,10 +692,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           color: Colors.green.shade700,
         ),
         const SizedBox(width: 9),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Dengan menekan tombol konfirmasi, pesanan akan dibuat '
-            'dan masuk ke Riwayat Pesanan.',
+            t(
+              context,
+              'Dengan menekan tombol konfirmasi, pesanan akan dibuat dan masuk ke Riwayat Pesanan.',
+              'By tapping confirm, the order will be created and added to Order History.',
+            ),
             style: TextStyle(fontSize: 11.5, height: 1.45, color: _inkSoft),
           ),
         ),
@@ -644,7 +709,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildBottomBar() {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 15, 20, 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
           topLeft: Radius.circular(24),
@@ -658,8 +723,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Total Pesanan',
+                Text(
+                  t(context, 'Total Pesanan', 'Order Total'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -667,8 +732,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 ),
                 if (adaHargaMenunggu)
-                  const Text(
-                    'Menunggu konfirmasi',
+                  Text(
+                    t(context, 'Menunggu konfirmasi', 'Awaiting confirmation'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
@@ -709,7 +774,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     onTap: isCreatingOrder ? null : _konfirmasiBayarNanti,
                     child: Center(
                       child: isCreatingOrder
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
@@ -717,7 +782,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Row(
+                          : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
@@ -727,7 +792,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                                 SizedBox(width: 8),
                                 Text(
-                                  'Konfirmasi & Bayar Nanti',
+                                  t(
+                                    context,
+                                    'Konfirmasi & Bayar Nanti',
+                                    'Confirm & Pay Later',
+                                  ),
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
@@ -775,8 +844,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Icon(Icons.check_rounded, size: 44, color: _orangeDark),
               ),
               const SizedBox(height: 18),
-              const Text(
-                'Pesanan Berhasil!',
+              Text(
+                t(context, 'Pesanan Berhasil!', 'Order Successful!'),
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
@@ -784,8 +853,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Pesananmu sudah tercatat. Pembayaran dapat dilakukan nanti sesuai konfirmasi penyedia jasa.',
+              Text(
+                t(
+                  context,
+                  'Pesananmu sudah tercatat. Pembayaran dapat dilakukan nanti sesuai konfirmasi penyedia jasa.',
+                  'Your order has been recorded. Payment can be made later according to the service provider’s confirmation.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, height: 1.5, color: _inkSoft),
               ),
@@ -799,8 +872,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Text(
-                      'KODE PESANAN',
+                    Text(
+                      t(context, 'KODE PESANAN', 'ORDER CODE'),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
@@ -836,8 +909,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'LOKASI ACARA',
+                    Text(
+                      t(context, 'LOKASI ACARA', 'EVENT LOCATION'),
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
@@ -858,7 +931,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         Expanded(
                           child: Text(
                             _lokasiAcaraController.text.trim().isEmpty
-                                ? 'Lokasi acara belum tersedia.'
+                                ? t(
+                                    context,
+                                    'Lokasi acara belum tersedia.',
+                                    'Event location is not available.',
+                                  )
                                 : _lokasiAcaraController.text.trim(),
                             style: const TextStyle(
                               fontSize: 12.5,
@@ -895,9 +972,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         size: 22,
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Bukti transfer sudah diterima. Admin akan mengonfirmasi pesananmu.',
+                          t(
+                            context,
+                            'Bukti transfer sudah diterima. Admin akan mengonfirmasi pesananmu.',
+                            'Transfer proof has been received. An admin will confirm your order.',
+                          ),
                           style: TextStyle(
                             fontSize: 12.5,
                             height: 1.45,
@@ -909,11 +990,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 )
               else ...[
-                _sectionTitle('BUKTI TRANSFER'),
-                const Align(
+                _sectionTitle(t(context, 'BUKTI TRANSFER', 'TRANSFER PROOF')),
+                Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Kalau sudah melakukan pembayaran, kamu bisa mengunggah bukti transfer di sini.',
+                    t(
+                      context,
+                      'Kalau sudah melakukan pembayaran, kamu bisa mengunggah bukti transfer di sini.',
+                      'If you have already made the payment, you can upload the transfer proof here.',
+                    ),
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.45,
@@ -953,8 +1038,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              const Text(
-                                'Ketuk untuk pilih foto bukti transfer',
+                              Text(
+                                t(
+                                  context,
+                                  'Ketuk untuk pilih foto bukti transfer',
+                                  'Tap to choose a transfer proof photo',
+                                ),
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
@@ -978,7 +1067,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                 top: 10,
                                 child: Container(
                                   padding: const EdgeInsets.all(6),
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     color: Colors.black54,
                                     shape: BoxShape.circle,
                                   ),
@@ -1002,7 +1091,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         ? null
                         : _uploadBukti,
                     icon: isUploading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
@@ -1012,7 +1101,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           )
                         : const Icon(Icons.cloud_upload_outlined),
                     label: Text(
-                      isUploading ? 'Mengunggah...' : 'Kirim Bukti Transfer',
+                      isUploading
+                          ? t(context, 'Mengunggah...', 'Uploading...')
+                          : t(
+                              context,
+                              'Kirim Bukti Transfer',
+                              'Send Transfer Proof',
+                            ),
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     style: ElevatedButton.styleFrom(
@@ -1030,8 +1125,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ],
 
               const SizedBox(height: 18),
-              const Text(
-                'Pesanan sudah masuk ke Riwayat Pesanan. Kamu bisa kembali ke beranda atau mengunggah bukti pembayaran nanti.',
+              Text(
+                t(
+                  context,
+                  'Pesanan sudah masuk ke Riwayat Pesanan. Kamu bisa kembali ke beranda atau mengunggah bukti pembayaran nanti.',
+                  'The order has been added to Order History. You can return home or upload payment proof later.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, height: 1.45, color: _inkSoft),
               ),
@@ -1044,8 +1143,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     Navigator.popUntil(context, (route) => route.isFirst);
                   },
                   icon: const Icon(Icons.home_rounded),
-                  label: const Text(
-                    'Kembali ke Beranda',
+                  label: Text(
+                    t(context, 'Kembali ke Beranda', 'Back to Home'),
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                   style: ElevatedButton.styleFrom(
