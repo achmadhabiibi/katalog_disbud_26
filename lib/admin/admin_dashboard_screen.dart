@@ -31,12 +31,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // COLORS
   // ============================================================
 
-  static const Color orange = Color(0xFFF57C00);
-  static const Color darkOrange = Color(0xFFE56700);
-  static const Color background = Color(0xFFFFFAF5);
-  static const Color textDark = Color(0xFF302C28);
-  static const Color textGrey = Color(0xFF827A73);
-  static const Color borderColor = Color(0xFFE9E1D9);
+  static const Color orange = Color(0xFFB85D19);
+  static const Color darkOrange = Color(0xFF8C3E14);
+  static const Color background = Color(0xFFF8F6F2);
+  static const Color textDark = Color(0xFF1C1917);
+  static const Color textGrey = Color(0xFF6B645C);
+  static const Color borderColor = Color(0xFFE8E2D9);
 
   // ============================================================
   // STATISTICS
@@ -674,24 +674,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Dashboard',
+            'Portal Administrator',
             style: TextStyle(
               color: textDark,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w800,
               fontSize: 18,
+              letterSpacing: -0.3,
             ),
           ),
           Text(
-            'Administrator',
-            style: TextStyle(color: textGrey, fontSize: 10),
+            'Dinas Kebudayaan DKI Jakarta',
+            style: TextStyle(
+              color: textGrey,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),
       actions: [
         IconButton(
-          tooltip: 'Refresh',
+          tooltip: 'Segarkan Data',
           onPressed: isLoading ? null : _refreshDashboard,
-          icon: const Icon(Icons.refresh_rounded),
+          icon: const Icon(Icons.refresh_rounded, color: textDark, size: 22),
         ),
         Padding(
           padding: const EdgeInsets.only(right: 8),
@@ -700,11 +705,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onPressed: _isLoggingOut ? null : _logout,
             icon: _isLoggingOut
                 ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: textDark,
+                    ),
                   )
-                : Icon(Icons.logout_rounded, color: Colors.red.shade600),
+                : const Icon(
+                    Icons.logout_rounded,
+                    color: Color(0xFFB91C1C),
+                    size: 21,
+                  ),
           ),
         ),
       ],
@@ -712,109 +724,98 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ============================================================
-  // WELCOME CARD
+  // WELCOME CARD (EXECUTIVE LUXURY)
   // ============================================================
 
   Widget _buildWelcomeCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [orange, darkOrange],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
+        color: const Color(0xFF1E1B18),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF332D28), width: 1),
         boxShadow: [
           BoxShadow(
-            color: orange.withValues(alpha: 0.22),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            right: -30,
-            top: -40,
-            child: Container(
-              width: 145,
-              height: 145,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Positioned(
-            right: 15,
-            bottom: -65,
-            child: Container(
-              width: 130,
-              height: 130,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Selamat datang kembali',
+                'PANEL PENGELOLA',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Halo, Admin',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 25,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                adminEmail,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: Color(0xFFD97706),
                   fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
                 ),
               ),
-              const SizedBox(height: 17),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
+                  color: Colors.white.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Akun Administrator',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                child: const Text(
+                  'Aktif Realtime',
+                  style: TextStyle(
+                    color: Color(0xFFE2E8F0),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Halo, Administrator',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            adminEmail,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.70),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.08),
+                width: 1,
+              ),
+            ),
+            child: Text(
+              'Aktivitas Hari Ini: $bookingHariIni booking sanggar • $pesananHariIni pesanan checkout',
+              style: const TextStyle(
+                color: Color(0xFFF1EDE6),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -833,12 +834,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           title,
           style: const TextStyle(
             color: textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
           ),
         ),
         const SizedBox(height: 3),
-        Text(subtitle, style: const TextStyle(color: textGrey, fontSize: 10)),
+        Text(
+          subtitle,
+          style: const TextStyle(
+            color: textGrey,
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
       ],
     );
   }
@@ -850,63 +859,81 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildStatistics() {
     return GridView.count(
       crossAxisCount: 2,
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 2.15,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.85,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       children: [
-        _statCard(title: 'Sanggar', value: jumlahSanggar.toString()),
-        _statCard(title: 'Pemusik', value: jumlahPemusik.toString()),
-        _statCard(title: 'Booking', value: jumlahBooking.toString()),
-        _statCard(title: 'Pesanan Paket', value: jumlahPesanan.toString()),
+        _statCard(
+          title: 'Sanggar Terdaftar',
+          value: jumlahSanggar.toString(),
+          icon: Icons.storefront_outlined,
+        ),
+        _statCard(
+          title: 'Pemusik Tradisional',
+          value: jumlahPemusik.toString(),
+          icon: Icons.music_note_outlined,
+        ),
+        _statCard(
+          title: 'Total Booking',
+          value: jumlahBooking.toString(),
+          icon: Icons.event_note_outlined,
+        ),
+        _statCard(
+          title: 'Pesanan Paket',
+          value: jumlahPesanan.toString(),
+          icon: Icons.shopping_bag_outlined,
+        ),
       ],
     );
   }
 
-  Widget _statCard({required String title, required String value}) {
+  Widget _statCard({
+    required String title,
+    required String value,
+    required IconData icon,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(
-                title == 'Sanggar'
-                    ? Icons.storefront_outlined
-                    : title == 'Pemusik'
-                    ? Icons.mic_none_rounded
-                    : title == 'Booking'
-                    ? Icons.event_note_outlined
-                    : Icons.shopping_bag_outlined,
-                size: 18,
-                color: orange,
-              ),
-              const Spacer(),
               Text(
                 value,
                 style: const TextStyle(
                   color: textDark,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
                 ),
               ),
+              Icon(icon, size: 20, color: orange),
             ],
           ),
-          const Spacer(),
           Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: textGrey,
-              fontSize: 10,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -916,40 +943,99 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ============================================================
-  // TODAY & TOMORROW
+  // TODAY & TOMORROW (OPERATIONAL OVERVIEW)
   // ============================================================
 
   Widget _buildTodayTomorrowCards() {
     final now = DateTime.now();
 
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.55,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
+    return Column(
       children: [
-        _smallInfoCard(
-          icon: Icons.today_rounded,
-          iconColor: orange,
-          title: 'Booking Hari Ini',
-          subtitle: _formatDate(now),
-          value: bookingHariIni.toString(),
+        Row(
+          children: [
+            Expanded(
+              child: _smallInfoCard(
+                icon: Icons.today_rounded,
+                iconColor: orange,
+                title: 'Booking Hari Ini',
+                subtitle: _formatDate(now),
+                value: bookingHariIni.toString(),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _smallInfoCard(
+                icon: Icons.event_available_rounded,
+                iconColor: const Color(0xFF2563EB),
+                title: 'Booking Besok',
+                subtitle: _formatDate(now.add(const Duration(days: 1))),
+                value: bookingBesok.toString(),
+              ),
+            ),
+          ],
         ),
-        _smallInfoCard(
-          icon: Icons.event_available_rounded,
-          iconColor: Colors.blue,
-          title: 'Booking Besok',
-          subtitle: _formatDate(now.add(const Duration(days: 1))),
-          value: bookingBesok.toString(),
-        ),
-        _smallInfoCard(
-          icon: Icons.shopping_bag_rounded,
-          iconColor: Colors.green,
-          title: 'Pesanan Masuk Hari Ini',
-          subtitle: 'Checkout pelanggan',
-          value: pesananHariIni.toString(),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor, width: 1),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.02),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF15803D).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.shopping_bag_rounded,
+                  color: Color(0xFF15803D),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pesanan Paket Hari Ini',
+                      style: TextStyle(
+                        color: textDark,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Checkout paket tarian oleh pelanggan',
+                      style: TextStyle(color: textGrey, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                pesananHariIni.toString(),
+                style: const TextStyle(
+                  color: Color(0xFF15803D),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 22,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -966,30 +1052,37 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: iconColor, size: 19),
+                child: Icon(icon, color: iconColor, size: 18),
               ),
-              const Spacer(),
               Text(
                 value,
                 style: TextStyle(
                   color: iconColor,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 22,
                 ),
               ),
             ],
@@ -997,14 +1090,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 12),
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: textDark,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
             ),
           ),
-          const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(color: textGrey, fontSize: 9)),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: textGrey, fontSize: 11),
+          ),
         ],
       ),
     );
@@ -1027,24 +1127,35 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: orange.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.show_chart_rounded, color: orange),
+                child: const Icon(
+                  Icons.show_chart_rounded,
+                  color: orange,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -1055,14 +1166,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       'Traffic Checkout',
                       style: TextStyle(
                         color: textDark,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
                       ),
                     ),
-                    SizedBox(height: 3),
+                    SizedBox(height: 2),
                     Text(
-                      'Jumlah pesanan yang masuk per hari',
-                      style: TextStyle(color: textGrey, fontSize: 10),
+                      'Volume pesanan 7 hari terakhir',
+                      style: TextStyle(color: textGrey, fontSize: 11.5),
                     ),
                   ],
                 ),
@@ -1071,7 +1182,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
           const SizedBox(height: 20),
           SizedBox(
-            height: 150,
+            height: 140,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: dailyData.map((item) {
@@ -1079,7 +1190,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
                 final heightFactor = count == 0 ? 0.08 : count / maxValue;
 
-                final barHeight = 20 + (heightFactor * 85);
+                final barHeight = 18 + (heightFactor * 78);
 
                 return Expanded(
                   child: Column(
@@ -1087,21 +1198,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     children: [
                       Text(
                         count.toString(),
-                        style: const TextStyle(color: textGrey, fontSize: 9),
+                        style: TextStyle(
+                          color: count > 0 ? textDark : textGrey,
+                          fontSize: 11,
+                          fontWeight: count > 0
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Container(
                         height: barHeight,
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        margin: const EdgeInsets.symmetric(horizontal: 5),
                         decoration: BoxDecoration(
-                          color: count == 0 ? borderColor : orange,
-                          borderRadius: BorderRadius.circular(8),
+                          color: count == 0 ? const Color(0xFFF3EEE6) : orange,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(6),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 7),
+                      const SizedBox(height: 8),
                       Text(
                         item['label'].toString(),
-                        style: const TextStyle(color: textGrey, fontSize: 9),
+                        style: const TextStyle(
+                          color: textGrey,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ],
                   ),
@@ -1191,9 +1314,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
 
       final count = _bookingCountOnDate(date);
-
       final isSelected = _isSameDate(date, selectedCalendarDate);
-
       final isToday = _isSameDate(date, DateTime.now());
 
       cells.add(
@@ -1204,14 +1325,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             });
           },
           child: Container(
-            margin: const EdgeInsets.all(2),
+            margin: const EdgeInsets.all(3),
             decoration: BoxDecoration(
               color: isSelected
                   ? orange
                   : isToday
-                  ? orange.withValues(alpha: 0.10)
+                  ? const Color(0xFFF3EEE6)
                   : Colors.transparent,
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -1220,16 +1341,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   day.toString(),
                   style: TextStyle(
                     color: isSelected ? Colors.white : textDark,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                   ),
                 ),
                 if (count > 0)
                   Positioned(
-                    bottom: 5,
+                    bottom: 4,
                     child: Container(
-                      width: 4,
-                      height: 4,
+                      width: 4.5,
+                      height: 4.5,
                       decoration: BoxDecoration(
                         color: isSelected ? Colors.white : orange,
                         shape: BoxShape.circle,
@@ -1245,11 +1366,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -1265,7 +1393,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     );
                   });
                 },
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const Icon(Icons.chevron_left_rounded, color: textDark),
               ),
               Expanded(
                 child: Center(
@@ -1274,6 +1402,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     style: const TextStyle(
                       color: textDark,
                       fontWeight: FontWeight.w800,
+                      fontSize: 15,
                     ),
                   ),
                 ),
@@ -1288,7 +1417,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     );
                   });
                 },
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const Icon(Icons.chevron_right_rounded, color: textDark),
               ),
             ],
           ),
@@ -1309,27 +1438,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisCount: 7,
-            childAspectRatio: 1,
+            childAspectRatio: 1.1,
             children: cells,
           ),
-          const SizedBox(height: 15),
+          const SizedBox(height: 14),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(13),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFAF5),
-              borderRadius: BorderRadius.circular(13),
+              color: const Color(0xFFFAF7F2),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: borderColor, width: 1),
             ),
             child: Row(
               children: [
-                const Icon(Icons.event_note_rounded, color: orange, size: 19),
-                const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    'Booking ${_formatDate(selectedCalendarDate)}',
+                    'Jadwal ${_formatDate(selectedCalendarDate)}',
                     style: const TextStyle(
                       color: textDark,
-                      fontSize: 10,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1338,7 +1466,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   '${selectedBookings.length} booking',
                   style: const TextStyle(
                     color: orange,
-                    fontSize: 10,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -1354,7 +1482,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 12),
             const Text(
               'Tidak ada booking pada tanggal ini.',
-              style: TextStyle(color: textGrey, fontSize: 10),
+              style: TextStyle(color: textGrey, fontSize: 11.5),
             ),
           ],
         ],
@@ -1391,36 +1519,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     return Container(
-      margin: const EdgeInsets.only(top: 7),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor, width: 1),
       ),
       child: Row(
         children: [
           Container(
-            width: 31,
-            height: 31,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               color: orange.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(Icons.person_rounded, color: orange, size: 16),
           ),
-          const SizedBox(width: 9),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               booking['nama_pemesan']?.toString() ?? '-',
               style: const TextStyle(
                 color: textDark,
-                fontSize: 10,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          Text(jam, style: const TextStyle(color: textGrey, fontSize: 9)),
+          Text(jam, style: const TextStyle(color: textGrey, fontSize: 11.5)),
         ],
       ),
     );
