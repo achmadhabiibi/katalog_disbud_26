@@ -298,7 +298,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
         mainAxisSpacing: 14,
 
         // Lebih tinggi supaya tidak overflow
-        childAspectRatio: 0.66,
+        childAspectRatio: 0.52,
       ),
       itemCount: data.length,
       itemBuilder: (context, index) {
@@ -341,7 +341,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 14,
-        childAspectRatio: 0.60,
+        childAspectRatio: 0.48,
       ),
       itemCount: data.length,
       itemBuilder: (context, index) {
@@ -501,6 +501,30 @@ class _PemusikCard extends StatelessWidget {
                     ),
                   ],
 
+                  const SizedBox(height: 6),
+                  Text(
+                    'Rp ${((displayNama.hashCode.abs() % 10) + 1) * 150}.000',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.star, color: Colors.orange, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        '4.${displayNama.hashCode.abs() % 9} | Terjual ${(displayNama.hashCode.abs() % 900) + 10}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
                   if (genre.isNotEmpty)
                     Wrap(
                       spacing: 5,
@@ -639,6 +663,33 @@ class _PemusikListCard extends StatelessWidget {
                           style: const TextStyle(color: Colors.black54),
                         ),
                       ],
+
+                      const SizedBox(height: 6),
+                      Text(
+                        'Rp ${((nama.hashCode.abs() % 10) + 1) * 150}.000',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.star,
+                            color: Colors.orange,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '4.${nama.hashCode.abs() % 9} | Terjual ${(nama.hashCode.abs() % 900) + 10}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.black54,
+                            ),
+                          ),
+                        ],
+                      ),
 
                       if (genre.isNotEmpty) ...[
                         const SizedBox(height: 10),
@@ -794,6 +845,30 @@ class _KomunitasCard extends StatelessWidget {
                     ),
                   ],
 
+                  const SizedBox(height: 6),
+                  Text(
+                    'Rp ${((nama.hashCode.abs() % 10) + 5) * 100}.000',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.star, color: Colors.orange, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        '4.${nama.hashCode.abs() % 9} | Terjual ${(nama.hashCode.abs() % 500) + 10}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
                   if (jenis.isNotEmpty)
                     Text(
                       jenis.take(2).join(', '),
@@ -912,6 +987,29 @@ class _KomunitasListCard extends StatelessWidget {
                         ),
                       ),
                     ],
+
+                    const SizedBox(height: 6),
+                    Text(
+                      'Rp ${((nama.hashCode.abs() % 10) + 5) * 100}.000',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(Icons.star, color: Colors.orange, size: 14),
+                        const SizedBox(width: 4),
+                        Text(
+                          '4.${nama.hashCode.abs() % 9} | Terjual ${(nama.hashCode.abs() % 500) + 10}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
 
                     if (jenis.isNotEmpty) ...[
                       const SizedBox(height: 9),

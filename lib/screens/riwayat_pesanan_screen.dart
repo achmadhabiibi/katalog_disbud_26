@@ -36,6 +36,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
   bool loading = true;
   List<Map<String, dynamic>> pesananList = [];
   final Set<String> reviewedItemIds = {};
+  bool isReviewDialogOpen = false;
 
   @override
   void initState() {
@@ -55,6 +56,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
       });
       await _loadReviewedItemIds(data);
       if (mounted) setState(() {});
+      _promptForPendingReview();
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
@@ -89,12 +91,55 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
     }
   }
 
+  void _promptForPendingReview() {
+    if (!mounted || isReviewDialogOpen) return;
+
+    Map<String, dynamic>? pendingGroup;
+    Map<String, dynamic>? pendingItem;
+
+    for (final group in pesananList) {
+      final status = group['status']?.toString().toLowerCase();
+      if (status == 'dibayar' || status == 'selesai') {
+        final itemList = List<Map<String, dynamic>>.from(
+          group['pesanan_item'] ?? [],
+        );
+        for (final item in itemList) {
+          final id = item['id'];
+          if (id != null && !reviewedItemIds.contains(id.toString())) {
+            pendingGroup = group;
+            pendingItem = item;
+            break;
+          }
+        }
+      }
+      if (pendingItem != null) break;
+    }
+
+    if (pendingGroup == null || pendingItem == null) return;
+
+    isReviewDialogOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _showReviewDialog(pendingGroup!, pendingItem!);
+      isReviewDialogOpen = false;
+      if (mounted) _promptForPendingReview();
+    });
+  }
+
   Future<void> _showReviewDialog(
     Map<String, dynamic> group,
     Map<String, dynamic> item,
   ) async {
     final sanggar = item['sanggar'] as Map<String, dynamic>?;
-    final namaSanggar = sanggar?['nama_sanggar']?.toString() ?? 'Sanggar';
+    final pemusik = item['pemusik'] as Map<String, dynamic>?;
+    final komunitas = item['komunitas'] as Map<String, dynamic>?;
+
+    final namaProvider =
+        sanggar?['nama_sanggar']?.toString() ??
+        pemusik?['nama_musisi']?.toString() ??
+        komunitas?['nama_komunitas']?.toString() ??
+        'Provider';
+
     final controller = TextEditingController();
     var rating = 5;
     var saving = false;
@@ -136,7 +181,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Pesanan dari $namaSanggar',
+                            'Pesanan dari $namaProvider',
                             style: const TextStyle(color: Colors.black54),
                           ),
                           const SizedBox(height: 16),
@@ -314,6 +359,11 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
                                                   .id,
                                               'sanggar_id': item['sanggar_id']
                                                   ?.toString(),
+                                              'pemusik_id': item['pemusik_id']
+                                                  ?.toString(),
+                                              'komunitas_id':
+                                                  item['komunitas_id']
+                                                      ?.toString(),
                                               'rating': rating,
                                               'ulasan': text,
                                               'foto_url': fotoUrl,
@@ -499,7 +549,13 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
             const SizedBox(height: 6),
             Text(
               itemList
-                  .map((e) => e['sanggar']?['nama_sanggar'] ?? '-')
+                  .map(
+                    (e) =>
+                        e['sanggar']?['nama_sanggar'] ??
+                        e['pemusik']?['nama_musisi'] ??
+                        e['komunitas']?['nama_komunitas'] ??
+                        '-',
+                  )
                   .join(', '),
               style: const TextStyle(fontSize: 12, color: Colors.black87),
             ),
@@ -676,6 +732,16 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
             item['pesanan_item_tarian'] ?? [],
           );
           final sanggar = item['sanggar'] as Map<String, dynamic>?;
+          final pemusik = item['pemusik'] as Map<String, dynamic>?;
+          final komunitas = item['komunitas'] as Map<String, dynamic>?;
+
+          final provider = sanggar ?? pemusik ?? komunitas;
+          final namaProvider =
+              sanggar?['nama_sanggar']?.toString() ??
+              pemusik?['nama_musisi']?.toString() ??
+              komunitas?['nama_komunitas']?.toString() ??
+              '-';
+
           final tanggal = DateFormat(
             'EEEE, d MMMM y',
             'id_ID',
@@ -693,7 +759,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  sanggar?['nama_sanggar'] ?? '-',
+                  namaProvider,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
@@ -715,19 +781,22 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                       formatRupiah((item['harga'] as num?) ?? 0),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    if (sanggar?['nomor_pic'] != null ||
-                        sanggar?['whatsapp_url'] != null)
+                    if (provider != null &&
+                        (provider['nomor_pic'] != null ||
+                            provider['kontak_wa'] != null ||
+                            provider['nomor_kontak_pic'] != null))
                       TextButton.icon(
                         onPressed: () async {
                           await WhatsAppHelper.open(
                             nomor: WhatsAppHelper.firstAvailable([
-                              sanggar?['nomor_pic'],
-                              sanggar?['whatsapp_url'],
+                              provider['nomor_pic'],
+                              provider['kontak_wa'],
+                              provider['nomor_kontak_pic'],
                             ]),
                             pesan:
                                 'Halo, saya ingin menanyakan pesanan '
-                                '${group!['order_code']} untuk Paket '
-                                '${item['jumlah_tarian']} Tarian pada $tanggal.',
+                                '${group!['order_code']} untuk '
+                                '${item['jumlah_tarian']} item pada $tanggal.',
                           );
                         },
                         icon: Icon(
@@ -736,7 +805,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                           color: Colors.green.shade700,
                         ),
                         label: Text(
-                          'Chat Sanggar',
+                          'Chat Provider',
                           style: TextStyle(color: Colors.green.shade700),
                         ),
                       ),
