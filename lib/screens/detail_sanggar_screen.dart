@@ -651,15 +651,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               // ── 3. Official Store Merchant Card ──
               _buildMerchantCard(namaSanggar, alamatSanggar),
 
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 4. Pilihan Paket Tarian (Tokopedia Variant Pills) ──
-              if (paketSanggar.isNotEmpty) ...[
-                _buildPaketTarianVariants(namaSanggar),
-                _dividerSpacer(),
-              ],
-
               // ── 5. Katalog Tarian Unggulan (Tokopedia Catalog Cards) ──
               _buildKatalogTarian(namaSanggar),
 
@@ -2814,7 +2805,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       ),
                                     ),
                                     child: const Text(
-                                      'Pilih Paket',
+                                      '+ Keranjang',
                                       style: TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
@@ -2842,7 +2833,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       ),
                                     ),
                                     child: const Text(
-                                      'Pesan Tarian Ini',
+                                      'Beli Langsung',
                                       style: TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,

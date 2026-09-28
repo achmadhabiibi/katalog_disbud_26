@@ -6,6 +6,7 @@ import 'edit_pemusik_screen.dart';
 import 'booking_pemusik_screen.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
+import '../admin/admin_upload_gambar_pemusik_screen.dart';
 import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
@@ -43,6 +44,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   bool isAdmin = false;
 
   List<Map<String, dynamic>> produkList = [];
+  List<Map<String, dynamic>> fotoAlatMusikList = [];
+  List<Map<String, dynamic>> fotoPenampilanList = [];
   bool showAllKarya = false;
 
   final PageController _heroCarouselController = PageController();
@@ -57,6 +60,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     super.initState();
     item = widget.pemusik;
     _loadProduk();
+    _loadFotoPemusik();
     _checkAdmin();
   }
 
@@ -131,6 +135,44 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       setState(() {
         produkList = [];
         loadingProduk = false;
+      });
+    }
+  }
+
+  // ============================================================
+  // LOAD FOTO PEMUSIK (ALAT MUSIK & PENAMPILAN)
+  // ============================================================
+
+  Future<void> _loadFotoPemusik() async {
+    try {
+      final results = await Future.wait([
+        supabase
+            .from('pemusik_foto')
+            .select('id, foto_url, keterangan, urutan')
+            .eq('pemusik_id', item['id'])
+            .eq('jenis_foto', 'alat_musik')
+            .order('urutan', ascending: true),
+        supabase
+            .from('pemusik_foto')
+            .select('id, foto_url, keterangan, urutan')
+            .eq('pemusik_id', item['id'])
+            .eq('jenis_foto', 'penampilan')
+            .order('urutan', ascending: true),
+      ]);
+
+      if (!mounted) return;
+      setState(() {
+        fotoAlatMusikList = List<Map<String, dynamic>>.from(results[0] as List);
+        fotoPenampilanList = List<Map<String, dynamic>>.from(
+          results[1] as List,
+        );
+      });
+    } catch (e) {
+      debugPrint('LOAD FOTO PEMUSIK ERROR: $e');
+      if (!mounted) return;
+      setState(() {
+        fotoAlatMusikList = [];
+        fotoPenampilanList = [];
       });
     }
   }
@@ -229,6 +271,40 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     await _loadProduk();
   }
 
+  Future<void> _bukaKelolaFoto() async {
+    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
+        ? item['nama_musisi'].toString()
+        : 'Pemusik';
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminUploadGambarPemusikScreen(
+          pemusikId: item['id'].toString(),
+          namaPemusik: nama,
+        ),
+      ),
+    );
+
+    if (!mounted) return;
+
+    // Refresh data pemusik untuk memastikan foto_url terbaru termuat
+    try {
+      final updatedPemusik = await supabase
+          .from('pemusik')
+          .select()
+          .eq('id', item['id'])
+          .single();
+      if (mounted) {
+        setState(() {
+          item = Map<String, dynamic>.from(updatedPemusik);
+        });
+      }
+    } catch (_) {}
+
+    await _loadFotoPemusik();
+  }
+
   Future<void> _bukaBookingProduk(Map<String, dynamic> produk) async {
     final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
         ? produk['judul_karya'].toString()
@@ -278,7 +354,29 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     // 1. Foto Profil Utama
     addCollection('Utama', [item['foto_url']]);
 
-    // 2. Foto Karya / Portofolio
+    // 2. Foto Alat Musik (dikelompokkan per instrumen)
+    final Map<String, List<String>> alatMap = {};
+    for (final f in fotoAlatMusikList) {
+      final alat = f['keterangan']?.toString().split(' | ').first.trim() ?? '';
+      final url = f['foto_url']?.toString().trim() ?? '';
+      if (url.isNotEmpty) {
+        final key = alat.isNotEmpty ? alat : 'Alat Musik';
+        alatMap.putIfAbsent(key, () => []).add(url);
+      }
+    }
+    for (final entry in alatMap.entries) {
+      addCollection(entry.key, entry.value);
+    }
+
+    // 3. Foto Penampilan / Pertunjukan
+    final penampilanUrls = <String>[];
+    for (final f in fotoPenampilanList) {
+      final url = f['foto_url']?.toString().trim() ?? '';
+      if (url.isNotEmpty) penampilanUrls.add(url);
+    }
+    addCollection('Penampilan', penampilanUrls);
+
+    // 4. Foto Karya / Portofolio
     final karyaUrls = <String>[];
     for (final p in produkList) {
       final url = p['foto_url']?.toString().trim() ?? '';
@@ -570,6 +668,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         color: orange,
         onRefresh: () async {
           await _loadProduk();
+          await _loadFotoPemusik();
           await _checkAdmin();
         },
         child: SingleChildScrollView(
@@ -1191,38 +1290,60 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Widget _buildAdminBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
+      child: Column(
         children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: deleting ? null : _bukaKelolaProduk,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: orange,
-                side: const BorderSide(color: orange),
-                minimumSize: const Size.fromHeight(42),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: deleting ? null : _bukaKelolaFoto,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: orange,
+                    side: const BorderSide(color: orange),
+                    minimumSize: const Size.fromHeight(42),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text(
+                    'Kelola Foto',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
-              child: const Text(
-                'Kelola Etalase',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: deleting ? null : _bukaKelolaProduk,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: orange,
+                    side: const BorderSide(color: orange),
+                    minimumSize: const Size.fromHeight(42),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text(
+                    'Kelola Etalase',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: deleting ? null : _bukaEdit,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textDark,
+              side: const BorderSide(color: _borderColor),
+              minimumSize: const Size.fromHeight(42),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton(
-              onPressed: deleting ? null : _bukaEdit,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: textDark,
-                side: const BorderSide(color: _borderColor),
-                minimumSize: const Size.fromHeight(42),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Text(
+            child: const Center(
+              child: Text(
                 'Edit Profil',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),

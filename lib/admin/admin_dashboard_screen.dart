@@ -32,7 +32,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   static const Color orange = Color(0xFFB85D19);
-  static const Color darkOrange = Color(0xFF8C3E14);
   static const Color background = Color(0xFFF8F6F2);
   static const Color textDark = Color(0xFF1C1917);
   static const Color textGrey = Color(0xFF6B645C);
@@ -678,16 +677,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             style: TextStyle(
               color: textDark,
               fontWeight: FontWeight.w800,
-              fontSize: 18,
-              letterSpacing: -0.3,
+              fontSize: 20,
+              letterSpacing: -0.5,
             ),
           ),
           Text(
             'Dinas Kebudayaan DKI Jakarta',
             style: TextStyle(
-              color: textGrey,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
+              color: orange,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -730,16 +729,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildWelcomeCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E1B18),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF332D28), width: 1),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFC2611A), Color(0xFF9E4B11)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: const Color(0xFFB85D19).withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -750,39 +752,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'PANEL PENGELOLA',
+                'PANEL ADMINISTRATOR',
                 style: TextStyle(
-                  color: Color(0xFFD97706),
+                  color: Colors.white70,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
+                  letterSpacing: 1.5,
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(6),
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
-                  'Aktif Realtime',
+                  'Sistem Aktif',
                   style: TextStyle(
-                    color: Color(0xFFE2E8F0),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           const Text(
-            'Halo, Administrator',
+            'Selamat Datang',
             style: TextStyle(
               color: Colors.white,
-              fontSize: 22,
+              fontSize: 26,
               fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
+              letterSpacing: -0.5,
             ),
           ),
           const SizedBox(height: 4),
@@ -791,30 +796,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.70),
-              fontSize: 12.5,
-              fontWeight: FontWeight.w400,
+              color: Colors.white.withValues(alpha: 0.85),
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(10),
+              color: Colors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.08),
+                color: Colors.white.withValues(alpha: 0.2),
                 width: 1,
               ),
             ),
-            child: Text(
-              'Aktivitas Hari Ini: $bookingHariIni booking sanggar • $pesananHariIni pesanan checkout',
-              style: const TextStyle(
-                color: Color(0xFFF1EDE6),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.analytics_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Aktivitas Hari Ini: $bookingHariIni Booking • $pesananHariIni Pesanan',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -834,18 +851,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           title,
           style: const TextStyle(
             color: textDark,
-            fontSize: 16.5,
+            fontSize: 18,
             fontWeight: FontWeight.w800,
-            letterSpacing: -0.2,
+            letterSpacing: -0.4,
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 4),
         Text(
           subtitle,
           style: const TextStyle(
             color: textGrey,
-            fontSize: 12,
-            fontWeight: FontWeight.w400,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
           ),
         ),
       ],

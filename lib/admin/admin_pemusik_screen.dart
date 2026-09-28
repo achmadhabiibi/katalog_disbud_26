@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/detail_pemusik_screen.dart';
 import '../screens/tambah_pemusik_screen.dart';
+import 'admin_upload_gambar_pemusik_screen.dart';
 
 class AdminPemusikScreen extends StatefulWidget {
   const AdminPemusikScreen({super.key});
@@ -117,6 +118,26 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
     // Data mungkin berubah (diedit/dihapus) saat berada di halaman detail.
     loadPemusik();
+  }
+
+  Future<void> _openFoto(Map<String, dynamic> item) async {
+    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
+        ? item['nama_musisi'].toString()
+        : 'Pemusik';
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminUploadGambarPemusikScreen(
+          pemusikId: item['id'].toString(),
+          namaPemusik: nama,
+        ),
+      ),
+    );
+
+    if (mounted) {
+      await loadPemusik();
+    }
   }
 
   // ============================================================
@@ -316,104 +337,111 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         ],
       ),
 
-      child: Material(
-        color: Colors.transparent,
-
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-
-          onTap: () => _bukaDetail(item),
-
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-                _fotoWidget(foto),
-
-                const SizedBox(width: 14),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    children: [
-                      Text(
-                        nama,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-
-                        style: const TextStyle(
-                          color: textDark,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      if (panggung.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-
-                        Text(
-                          '“$panggung”',
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 9),
-
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              onTap: () => _bukaDetail(item),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fotoWidget(foto),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (jenis.isNotEmpty)
-                            _tag(jenis.toUpperCase(), orange),
-
-                          if (genre.isNotEmpty) _tag(genre, Colors.blue),
+                          Text(
+                            nama,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: textDark,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (panggung.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              '“$panggung”',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 9),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (jenis.isNotEmpty)
+                                _tag(jenis.toUpperCase(), orange),
+                              if (genre.isNotEmpty) _tag(genre, Colors.blue),
+                            ],
+                          ),
+                          if (alat.isNotEmpty) ...[
+                            const SizedBox(height: 9),
+                            Text(
+                              alat,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 11,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Text(
+                            'Ketuk untuk melihat detail',
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 10,
+                            ),
+                          ),
                         ],
                       ),
-
-                      if (alat.isNotEmpty) ...[
-                        const SizedBox(height: 9),
-
-                        Text(
-                          alat,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 10),
-
-                      Text(
-                        'Ketuk untuk melihat detail',
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+                  ],
                 ),
-
-                const SizedBox(width: 5),
-
-                const Icon(Icons.chevron_right_rounded, color: Colors.grey),
-              ],
+              ),
             ),
           ),
-        ),
+          const Divider(height: 1, color: Color(0xFFECE4DC)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: SizedBox(
+              width: double.infinity,
+              height: 40,
+              child: OutlinedButton(
+                onPressed: () => _openFoto(item),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: orange,
+                  side: const BorderSide(color: orange),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Kelola Foto Pemusik',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

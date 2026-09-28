@@ -1,0 +1,960 @@
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AdminUploadGambarPemusikScreen extends StatefulWidget {
+  final String pemusikId;
+  final String namaPemusik;
+
+  const AdminUploadGambarPemusikScreen({
+    super.key,
+    required this.pemusikId,
+    required this.namaPemusik,
+  });
+
+  @override
+  State<AdminUploadGambarPemusikScreen> createState() =>
+      _AdminUploadGambarPemusikScreenState();
+}
+
+class _AdminUploadGambarPemusikScreenState
+    extends State<AdminUploadGambarPemusikScreen> {
+  static const Color orange = Color(0xFFFF6F00);
+  static const Color orangeDark = Color(0xFFB85D19);
+  static const Color background = Color(0xFFF7F7F7);
+  static const String bucketName = 'galeri_sanggar';
+
+  final SupabaseClient supabase = Supabase.instance.client;
+  final ImagePicker picker = ImagePicker();
+
+  String? fotoUtamaUrl;
+  List<Map<String, dynamic>> fotoAlatMusikList = [];
+  List<Map<String, dynamic>> fotoPenampilanList = [];
+
+  bool isLoading = true;
+  bool isUploading = false;
+  String? uploadMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAllPhotos();
+  }
+
+  Future<void> _loadAllPhotos() async {
+    try {
+      final pemusikData = await supabase
+          .from('pemusik')
+          .select('foto_url')
+          .eq('id', widget.pemusikId)
+          .maybeSingle();
+
+      final results = await Future.wait([
+        supabase
+            .from('pemusik_foto')
+            .select('id, foto_url, keterangan, urutan')
+            .eq('pemusik_id', widget.pemusikId)
+            .eq('jenis_foto', 'alat_musik')
+            .order('urutan', ascending: true),
+        supabase
+            .from('pemusik_foto')
+            .select('id, foto_url, keterangan, urutan')
+            .eq('pemusik_id', widget.pemusikId)
+            .eq('jenis_foto', 'penampilan')
+            .order('urutan', ascending: true),
+      ]);
+
+      if (!mounted) return;
+      setState(() {
+        fotoUtamaUrl = pemusikData?['foto_url']?.toString();
+        fotoAlatMusikList = List<Map<String, dynamic>>.from(results[0] as List);
+        fotoPenampilanList = List<Map<String, dynamic>>.from(
+          results[1] as List,
+        );
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => isLoading = false);
+      _showMessage('Gagal memuat foto: $e', error: true);
+    }
+  }
+
+  Future<String> _uploadBinary(Uint8List bytes, String folder) async {
+    final fileName =
+        'pemusik/${widget.pemusikId}/$folder/${DateTime.now().millisecondsSinceEpoch}_${bytes.lengthInBytes}.jpg';
+
+    await supabase.storage
+        .from(bucketName)
+        .uploadBinary(
+          fileName,
+          bytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: true,
+          ),
+        );
+
+    return supabase.storage.from(bucketName).getPublicUrl(fileName);
+  }
+
+  // ============================================================
+  // FOTO UTAMA PROFIL
+  // ============================================================
+
+  Future<void> _pilihFotoUtama() async {
+    try {
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (file == null) return;
+
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        isUploading = true;
+        uploadMessage = 'Mengupload foto utama...';
+      });
+
+      final url = await _uploadBinary(bytes, 'utama');
+      await supabase
+          .from('pemusik')
+          .update({'foto_url': url})
+          .eq('id', widget.pemusikId);
+
+      if (!mounted) return;
+      setState(() {
+        fotoUtamaUrl = url;
+      });
+      _showMessage('Foto utama berhasil diperbarui.');
+    } catch (e) {
+      if (mounted) _showMessage('Gagal upload foto utama: $e', error: true);
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploading = false;
+          uploadMessage = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _hapusFotoUtama() async {
+    final confirmed = await _confirmDialog(
+      'Hapus Foto Utama',
+      'Apakah Anda yakin ingin menghapus foto utama ini?',
+    );
+    if (!confirmed) return;
+
+    try {
+      await supabase
+          .from('pemusik')
+          .update({'foto_url': null})
+          .eq('id', widget.pemusikId);
+
+      if (!mounted) return;
+      setState(() {
+        fotoUtamaUrl = null;
+      });
+      _showMessage('Foto utama berhasil dihapus.');
+    } catch (e) {
+      if (mounted) _showMessage('Gagal menghapus foto utama: $e', error: true);
+    }
+  }
+
+  // ============================================================
+  // FOTO ALAT MUSIK
+  // ============================================================
+
+  Future<void> _tambahFotoAlatMusik() async {
+    try {
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (file == null) return;
+
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+
+      final alatData = await _dialogInputAlatMusik();
+      if (alatData == null) return;
+
+      setState(() {
+        isUploading = true;
+        uploadMessage = 'Mengupload foto alat musik...';
+      });
+
+      final url = await _uploadBinary(bytes, 'alat_musik');
+      final newUrutan = fotoAlatMusikList.length + 1;
+
+      final inserted = await supabase
+          .from('pemusik_foto')
+          .insert({
+            'pemusik_id': widget.pemusikId,
+            'jenis_foto': 'alat_musik',
+            'keterangan': alatData['keterangan']?.isNotEmpty == true
+                ? '${alatData['nama']} | ${alatData['keterangan']}'
+                : alatData['nama'],
+            'foto_url': url,
+            'urutan': newUrutan,
+          })
+          .select()
+          .single();
+
+      if (!mounted) return;
+      setState(() {
+        fotoAlatMusikList.add(Map<String, dynamic>.from(inserted));
+      });
+      _showMessage('Foto alat musik berhasil ditambahkan.');
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Gagal upload foto alat musik: $e', error: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploading = false;
+          uploadMessage = null;
+        });
+      }
+    }
+  }
+
+  Future<Map<String, String>?> _dialogInputAlatMusik() async {
+    final namaController = TextEditingController();
+    final ketController = TextEditingController();
+
+    final instrumenPilihan = [
+      'Gitar',
+      'Tehyan',
+      'Kongahyan',
+      'Sukong',
+      'Gambang',
+      'Kromong',
+      'Gendang',
+      'Terompet',
+      'Kecrek',
+      'Gong',
+      'Keyboard',
+      'Vokal',
+    ];
+
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (dialogCtx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: const Text(
+                'Detail Alat Musik',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Nama Instrumen / Alat Musik:',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: namaController,
+                      decoration: InputDecoration(
+                        hintText: 'Contoh: Tehyan, Gambang, Gitar',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Pilih Cepat:',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: instrumenPilihan.map((item) {
+                        return ActionChip(
+                          label: Text(
+                            item,
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          onPressed: () {
+                            setDialogState(() {
+                              namaController.text = item;
+                            });
+                          },
+                          backgroundColor: Colors.orange.shade50,
+                          side: BorderSide(color: Colors.orange.shade200),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Keterangan (Opsional):',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    TextField(
+                      controller: ketController,
+                      maxLines: 2,
+                      decoration: InputDecoration(
+                        hintText: 'Contoh: Tehyan kayu jati buatan tahun 2018',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, null),
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    final nama = namaController.text.trim();
+                    if (nama.isEmpty) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(
+                          content: Text('Nama alat musik wajib diisi.'),
+                        ),
+                      );
+                      return;
+                    }
+                    Navigator.pop(ctx, {
+                      'nama': nama,
+                      'keterangan': ketController.text.trim(),
+                    });
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: orange,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _hapusFotoAlatMusik(Map<String, dynamic> item) async {
+    final confirmed = await _confirmDialog(
+      'Hapus Foto Alat Musik',
+      'Hapus foto ${item['keterangan']?.toString().split(' | ').first ?? 'alat musik'} ini?',
+    );
+    if (!confirmed) return;
+
+    try {
+      await supabase.from('pemusik_foto').delete().eq('id', item['id']);
+
+      if (!mounted) return;
+      setState(() {
+        fotoAlatMusikList.removeWhere((e) => e['id'] == item['id']);
+      });
+      _showMessage('Foto alat musik berhasil dihapus.');
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Gagal menghapus foto alat musik: $e', error: true);
+      }
+    }
+  }
+
+  // ============================================================
+  // FOTO PENAMPILAN
+  // ============================================================
+
+  Future<void> _tambahFotoPenampilan() async {
+    try {
+      final files = await picker.pickMultiImage(
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (files.isEmpty) return;
+
+      setState(() {
+        isUploading = true;
+        uploadMessage = 'Mengupload ${files.length} foto penampilan...';
+      });
+
+      final newRows = <Map<String, dynamic>>[];
+      for (var i = 0; i < files.length; i++) {
+        final bytes = await files[i].readAsBytes();
+        final url = await _uploadBinary(bytes, 'penampilan');
+        final urutan = fotoPenampilanList.length + i + 1;
+
+        final inserted = await supabase
+            .from('pemusik_foto')
+            .insert({
+              'pemusik_id': widget.pemusikId,
+              'jenis_foto': 'penampilan',
+              'foto_url': url,
+              'keterangan': 'Foto Penampilan / Panggung',
+              'urutan': urutan,
+            })
+            .select()
+            .single();
+
+        newRows.add(Map<String, dynamic>.from(inserted));
+      }
+
+      if (!mounted) return;
+      setState(() {
+        fotoPenampilanList.addAll(newRows);
+      });
+      _showMessage('${files.length} foto penampilan berhasil ditambahkan.');
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Gagal upload foto penampilan: $e', error: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploading = false;
+          uploadMessage = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _hapusFotoPenampilan(Map<String, dynamic> item) async {
+    final confirmed = await _confirmDialog(
+      'Hapus Foto Penampilan',
+      'Hapus foto penampilan ini?',
+    );
+    if (!confirmed) return;
+
+    try {
+      await supabase.from('pemusik_foto').delete().eq('id', item['id']);
+
+      if (!mounted) return;
+      setState(() {
+        fotoPenampilanList.removeWhere((e) => e['id'] == item['id']);
+      });
+      _showMessage('Foto penampilan berhasil dihapus.');
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Gagal menghapus foto penampilan: $e', error: true);
+      }
+    }
+  }
+
+  // ============================================================
+  // DIALOGS & NOTIFICATION
+  // ============================================================
+
+  Future<bool> _confirmDialog(String title, String content) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+        content: Text(content),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  void _showMessage(String text, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
+      ),
+    );
+  }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        title: const Text(
+          'Kelola Foto Pemusik',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
+      ),
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator(color: orange))
+          : Stack(
+              children: [
+                ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 40),
+                  children: [
+                    Text(
+                      widget.namaPemusik,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1C1917),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Kelola foto profil utama, foto alat musik/instrumen, dan galeri penampilan panggung.',
+                      style: TextStyle(
+                        color: Colors.grey.shade600,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 1. FOTO UTAMA
+                    _buildSectionCard(
+                      title: 'Foto Profil Utama',
+                      subtitle:
+                          'Foto utama yang tampil di kartu dan header pemusik.',
+                      child: _buildFotoUtamaContent(),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // 2. FOTO ALAT MUSIK
+                    _buildSectionCard(
+                      title: 'Foto Alat Musik / Instrumen',
+                      subtitle:
+                          'Foto instrumen yang dimainkan (misal: Tehyan, Gambang, Gitar).',
+                      action: OutlinedButton.icon(
+                        onPressed: isUploading ? null : _tambahFotoAlatMusik,
+                        icon: const Icon(Icons.add_photo_alternate, size: 16),
+                        label: const Text('Tambah Foto Alat'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: orangeDark,
+                          side: const BorderSide(color: orangeDark),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      child: _buildFotoAlatMusikContent(),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // 3. FOTO PENAMPILAN
+                    _buildSectionCard(
+                      title: 'Foto Penampilan / Aksi Panggung',
+                      subtitle:
+                          'Galeri pertunjukan langsung atau panggung untuk memperkuat portofolio.',
+                      action: OutlinedButton.icon(
+                        onPressed: isUploading ? null : _tambahFotoPenampilan,
+                        icon: const Icon(Icons.add_photo_alternate, size: 16),
+                        label: const Text('Tambah Foto Penampilan'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: orangeDark,
+                          side: const BorderSide(color: orangeDark),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                      ),
+                      child: _buildFotoPenampilanContent(),
+                    ),
+                  ],
+                ),
+
+                if (isUploading)
+                  Container(
+                    color: Colors.black45,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 18,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                color: orange,
+                                strokeWidth: 3,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Flexible(
+                              child: Text(
+                                uploadMessage ?? 'Mengupload...',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required String title,
+    required String subtitle,
+    Widget? action,
+    required Widget child,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE8E2D9)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1C1917),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+          ),
+          if (action != null) ...[const SizedBox(height: 12), action],
+          const SizedBox(height: 16),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFotoUtamaContent() {
+    if (fotoUtamaUrl != null && fotoUtamaUrl!.isNotEmpty) {
+      return Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              fotoUtamaUrl!,
+              width: 110,
+              height: 110,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Container(
+                width: 110,
+                height: 110,
+                color: Colors.grey.shade200,
+                child: const Icon(Icons.broken_image, color: Colors.grey),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: isUploading ? null : _pilihFotoUtama,
+                  icon: const Icon(Icons.edit, size: 16),
+                  label: const Text('Ganti Foto Utama'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: orangeDark,
+                    side: const BorderSide(color: orangeDark),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: isUploading ? null : _hapusFotoUtama,
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: const Text('Hapus'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red.shade700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return OutlinedButton.icon(
+      onPressed: isUploading ? null : _pilihFotoUtama,
+      icon: const Icon(Icons.add_a_photo_outlined),
+      label: const Text('Pilih Foto Profil Utama'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: orangeDark,
+        side: const BorderSide(color: orangeDark),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  Widget _buildFotoAlatMusikContent() {
+    if (fotoAlatMusikList.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: const Text(
+          'Belum ada foto alat musik yang ditambahkan.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.grey, fontSize: 13),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 0.85,
+      ),
+      itemCount: fotoAlatMusikList.length,
+      itemBuilder: (context, index) {
+        final item = fotoAlatMusikList[index];
+        final url = item['foto_url']?.toString() ?? '';
+        final namaAlat =
+            item['keterangan']?.toString().split(' | ').first ?? 'Alat Musik';
+        final keterangan =
+            item['keterangan']?.toString().contains(' | ') == true
+            ? item['keterangan']!.toString().split(' | ').skip(1).join(' | ')
+            : '';
+
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(
+                        color: Colors.grey.shade200,
+                        child: const Icon(
+                          Icons.broken_image,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
+                        color: Colors.black54,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => _hapusFotoAlatMusik(item),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.delete,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaAlat,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (keterangan.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        keterangan,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildFotoPenampilanContent() {
+    if (fotoPenampilanList.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: const Text(
+          'Belum ada foto penampilan panggung yang ditambahkan.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Colors.grey, fontSize: 13),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        childAspectRatio: 1,
+      ),
+      itemCount: fotoPenampilanList.length,
+      itemBuilder: (context, index) {
+        final item = fotoPenampilanList[index];
+        final url = item['foto_url']?.toString() ?? '';
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(
+                  color: Colors.grey.shade200,
+                  child: const Icon(Icons.broken_image, color: Colors.grey),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Material(
+                color: Colors.black54,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _hapusFotoPenampilan(item),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.delete, size: 14, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

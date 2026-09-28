@@ -77,7 +77,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   final Set<String> selectedTarianIds = {};
 
   DateTime? tanggalAcara;
-  TimeOfDay? waktuAcara;
+  List<TimeOfDay?> waktuTarian = [];
 
   @override
   void initState() {
@@ -192,6 +192,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     setState(() {
       selectedPaket = paket;
       selectedTarianIds.clear();
+      waktuTarian = List.filled(paket.jumlahTarian, null);
     });
   }
 
@@ -226,6 +227,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       selectedTarianIds
         ..clear()
         ..add(tarianId);
+      waktuTarian = List.filled(paketSatu!.jumlahTarian, null);
     });
   }
 
@@ -266,14 +268,20 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     }
   }
 
-  Future<void> _pilihWaktu() async {
+  Future<void> _pilihWaktu(int index) async {
     final result = await showTimePicker(
       context: context,
-      initialTime: waktuAcara ?? const TimeOfDay(hour: 19, minute: 0),
+      initialTime: waktuTarian.isNotEmpty && waktuTarian[index] != null
+          ? waktuTarian[index]!
+          : const TimeOfDay(hour: 19, minute: 0),
     );
 
     if (result != null) {
-      setState(() => waktuAcara = result);
+      setState(() {
+        if (waktuTarian.length > index) {
+          waktuTarian[index] = result;
+        }
+      });
     }
   }
 
@@ -317,14 +325,14 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       return;
     }
 
-    if (waktuAcara == null) {
+    if (waktuTarian.any((w) => w == null)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             t(
               context,
-              'Pilih jam acara dulu ya',
-              'Please choose the event time first.',
+              'Pilih jam acara untuk semua tarian dulu ya',
+              'Please choose the event time for all dances first.',
             ),
           ),
         ),
@@ -378,10 +386,27 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           )
           .toList();
 
-      final waktuString = waktuAcara != null
-          ? '${waktuAcara!.hour.toString().padLeft(2, '0')}:'
-                '${waktuAcara!.minute.toString().padLeft(2, '0')}:00'
+      final waktuString = waktuTarian.isNotEmpty && waktuTarian[0] != null
+          ? '${waktuTarian[0]!.hour.toString().padLeft(2, '0')}:'
+                '${waktuTarian[0]!.minute.toString().padLeft(2, '0')}:00'
           : null;
+
+      String finalCatatan = catatanController.text.trim();
+      if (waktuTarian.length > 1) {
+        List<String> timeNotes = [];
+        for (int i = 0; i < waktuTarian.length; i++) {
+          final time = waktuTarian[i];
+          if (time != null) {
+            timeNotes.add(
+              'Jam Tarian ${i + 1}: ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
+            );
+          }
+        }
+        final extraTime = timeNotes.join('\n');
+        finalCatatan = finalCatatan.isEmpty
+            ? extraTime
+            : '$extraTime\n\n$finalCatatan';
+      }
 
       await _keranjangService.tambahKeKeranjang(
         sanggarId: widget.sanggarId,
@@ -393,9 +418,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         tanggalAcara: tanggalAcara!,
         waktuAcara: waktuString,
         lokasiAcara: lokasiAcaraController.text.trim(),
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: finalCatatan.isEmpty ? null : finalCatatan,
         tarianDipilih: tarianDipilih
             .map((t) => {'id': t['id']!, 'nama': t['nama']!})
             .toList(),
@@ -403,10 +426,25 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const CheckoutScreen()),
-      );
+      if (widget.langsungPesan) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              t(
+                context,
+                'Berhasil ditambahkan ke keranjang',
+                'Successfully added to cart',
+              ),
+            ),
+          ),
+        );
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -578,21 +616,42 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
           const SizedBox(height: 12),
 
-          InkWell(
-            onTap: _pilihWaktu,
-            child: InputDecorator(
-              decoration: InputDecoration(
-                labelText: t(context, 'Jam Acara', 'Event Time'),
-                border: OutlineInputBorder(),
+          if (selectedPaket == null)
+            InkWell(
+              onTap: () => _pilihWaktu(0),
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: t(context, 'Jam Acara', 'Event Time'),
+                  border: OutlineInputBorder(),
+                ),
+                child: Text(
+                  waktuTarian.isEmpty || waktuTarian[0] == null
+                      ? t(context, 'Pilih jam', 'Choose time')
+                      : waktuTarian[0]!.format(context),
+                ),
               ),
-              child: Text(
-                waktuAcara == null
-                    ? t(context, 'Pilih jam', 'Choose time')
-                    : waktuAcara!.format(context),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
+            )
+          else
+            ...List.generate(selectedPaket!.jumlahTarian, (index) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: InkWell(
+                  onTap: () => _pilihWaktu(index),
+                  child: InputDecorator(
+                    decoration: InputDecoration(
+                      labelText:
+                          '${t(context, 'Jam Tarian', 'Dance Time')} ${index + 1}',
+                      border: OutlineInputBorder(),
+                    ),
+                    child: Text(
+                      waktuTarian.length > index && waktuTarian[index] != null
+                          ? waktuTarian[index]!.format(context)
+                          : t(context, 'Pilih jam', 'Choose time'),
+                    ),
+                  ),
+                ),
+              );
+            }),
 
           _buildLocationCard(),
 
@@ -634,7 +693,11 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : Text(t(context, 'Pesan Sekarang', 'Book Now')),
+                  : Text(
+                      widget.langsungPesan
+                          ? t(context, 'Beli Langsung', 'Buy Now')
+                          : t(context, '+ Keranjang', '+ Cart'),
+                    ),
             ),
           ),
           const SizedBox(height: 24),

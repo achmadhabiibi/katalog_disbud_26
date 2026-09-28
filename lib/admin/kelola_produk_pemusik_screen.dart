@@ -549,11 +549,12 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
 
   List<String> _arrayToList(dynamic value) {
     if (value == null) return [];
-    if (value is List)
+    if (value is List) {
       return value
           .map((e) => e.toString())
           .where((e) => e.trim().isNotEmpty)
           .toList();
+    }
     return value
         .toString()
         .split(',')
@@ -565,8 +566,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   List<String> _unique(List<String> values) {
     final result = <String>[];
     for (final value in values) {
-      if (!result.any((e) => e.toLowerCase() == value.toLowerCase()))
+      if (!result.any((e) => e.toLowerCase() == value.toLowerCase())) {
         result.add(value);
+      }
     }
     return result;
   }

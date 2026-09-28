@@ -314,6 +314,11 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
                                         return;
                                       }
 
+                                      // Capture before async gap
+                                      final messenger = ScaffoldMessenger.of(
+                                        context,
+                                      );
+
                                       setSheetState(() => saving = true);
                                       try {
                                         String? fotoUrl;
@@ -378,9 +383,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
                                         }
                                         if (mounted) {
                                           setState(() {});
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
+                                          messenger.showSnackBar(
                                             const SnackBar(
                                               content: Text(
                                                 'Ulasan berhasil dikirim.',
@@ -391,9 +394,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
                                       } catch (e) {
                                         if (context.mounted) {
                                           setSheetState(() => saving = false);
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
+                                          messenger.showSnackBar(
                                             SnackBar(
                                               content: Text(
                                                 'Gagal mengirim ulasan: $e',

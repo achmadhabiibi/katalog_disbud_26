@@ -413,22 +413,19 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                     if (mounted) {
                       await loadSanggar();
                     }
-                  }
-
-                  if (value == 'prestasi') {
+                  } else if (value == 'prestasi') {
+                    if (!context.mounted) return;
                     await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) => KelolaPrestasiScreen(
                           sanggarId: item['id'].toString(),
-
                           namaSanggar: item['nama_sanggar']?.toString() ?? '-',
                         ),
                       ),
                     );
-                  }
-
-                  if (value == 'hapus') {
+                  } else if (value == 'hapus') {
+                    if (!context.mounted) return;
                     await confirmDelete(item);
                   }
                 },
