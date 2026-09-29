@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
+import '../chat/chat_room_screen.dart';
+import '../services/chat_service.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
@@ -41,6 +44,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   Map<String, List<String>> fotoTarian = {};
   List<Map<String, dynamic>> reviews = [];
   List<Map<String, dynamic>> paketSanggar = [];
+  List<Map<String, dynamic>> paketKursus = [];
+
+  // Dipakai bila sanggar belum mengisi tabel paket_kursus.
+  static const List<Map<String, dynamic>> _defaultPaketKursus = [
+    {'durasi_bulan': 1, 'jumlah_pertemuan': 8, 'harga': 300000},
+    {'durasi_bulan': 2, 'jumlah_pertemuan': 16, 'harga': 550000},
+    {'durasi_bulan': 3, 'jumlah_pertemuan': 24, 'harga': 750000},
+  ];
+
+  final GlobalKey _kursusSectionKey = GlobalKey();
 
   double ratingAverage = 0;
   int ratingCount = 0;
@@ -207,6 +220,20 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         debugPrint('Data paket tidak tersedia: $e');
       }
 
+      // 8. PAKET KURSUS / LATIHAN TARI
+      List<Map<String, dynamic>> kursusData = [];
+      try {
+        final result = await supabase
+            .from('paket_kursus')
+            .select()
+            .eq('sanggar_id', widget.sanggarId)
+            .eq('is_aktif', true)
+            .order('durasi_bulan');
+        kursusData = List<Map<String, dynamic>>.from(result);
+      } catch (e) {
+        debugPrint('Data paket kursus tidak tersedia: $e');
+      }
+
       if (!mounted) return;
 
       setState(() {
@@ -217,6 +244,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         fotoTarian = fotoTarianData;
         reviews = reviewData;
         paketSanggar = paketData;
+        paketKursus = kursusData.isNotEmpty ? kursusData : _defaultPaketKursus;
         ratingAverage = averageRating;
         ratingCount = totalRatings;
         hargaSatuTarian = hargaSatu ?? minP;
@@ -336,10 +364,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     return 'Harga Menyesuaikan Paket';
   }
 
-  void _bukaPaketTari(
+  Future<void> _bukaPaketTari(
     Map<String, dynamic>? item, {
     bool langsungPesan = false,
-  }) {
+  }) async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk memesan paket tarian.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final namaSanggar = localizedDataValue(
       context,
       sanggar!,
@@ -361,7 +396,72 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     );
   }
 
-  void _hubungiWhatsApp() async {
+  bool _membukaChat = false;
+
+  /// Buka ruang chat dengan pengelola sanggar ini (login diperlukan).
+  Future<void> _bukaChat() async {
+    if (_membukaChat || sanggar == null) return;
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk chat dengan sanggar.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+
+    final namaSanggar = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['nama_sanggar'],
+      enKeys: const ['nama_sanggar_en', 'english_name'],
+      fallback: 'Sanggar',
+    );
+
+    setState(() => _membukaChat = true);
+    try {
+      final mulai = await ChatService.mulaiChatSanggar(
+        sanggar!['id'].toString(),
+      );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatRoomScreen(
+            percakapanId: mulai.percakapanId,
+            peran: PeranChat.pelanggan,
+            judul: namaSanggar,
+            fotoUrl: sanggar!['foto_url']?.toString(),
+            adaPengelola: mulai.adaPengelola,
+          ),
+        ),
+      );
+    } on PostgrestException catch (e) {
+      debugPrint('[Chat] mulai_chat_sanggar gagal: ${e.message}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Chat belum dapat dibuka: ${e.message}')),
+        );
+      }
+    } catch (e) {
+      debugPrint('[Chat] mulai_chat_sanggar gagal: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Chat belum dapat dibuka. Coba lagi.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _membukaChat = false);
+    }
+  }
+
+  void _hubungiWhatsApp({String? topik}) async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk menghubungi sanggar.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final namaSanggar = localizedDataValue(
       context,
       sanggar!,
@@ -407,7 +507,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final success = await WhatsAppHelper.open(
       nomor: nomor,
       pesan:
-          '$greeting, saya melihat sanggar $namaSanggar di Katalog Kebudayaan DisBud. Saya tertarik untuk berkonsultasi mengenai pertunjukan tari & layanan sanggar.',
+          '$greeting, saya melihat sanggar $namaSanggar di Katalog Kebudayaan DisBud. ${topik ?? 'Saya tertarik untuk berkonsultasi mengenai pertunjukan tari & layanan sanggar.'}',
     );
 
     if (!success && mounted) {
@@ -651,14 +751,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               // ── 3. Official Store Merchant Card ──
               _buildMerchantCard(namaSanggar, alamatSanggar),
 
+              // Spacer
+              _dividerSpacer(),
+
               // ── 5. Katalog Tarian Unggulan (Tokopedia Catalog Cards) ──
               _buildKatalogTarian(namaSanggar),
 
               // Spacer
               _dividerSpacer(),
 
-              // ── 6. Sewa Gedung & Studio Latihan ──
-              _buildSewaGedungCard(namaSanggar, alamatSanggar),
+              // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
+              _buildKursusTariSection(),
 
               // Spacer
               _dividerSpacer(),
@@ -1205,9 +1308,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             ),
             const SizedBox(width: 8),
 
-            // Chat WhatsApp Button (Tokopedia Store Chat)
+            // Chat langsung dengan pengelola sanggar (in-app)
             OutlinedButton.icon(
-              onPressed: _hubungiWhatsApp,
+              onPressed: _bukaChat,
               icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
               label: const Text('Chat'),
               style: OutlinedButton.styleFrom(
@@ -1229,152 +1332,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // 4. PILIHAN PAKET TARIAN (Tokopedia Variant Pills)
-  // ============================================================
-
-  Widget _buildPaketTarianVariants(String namaSanggar) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pilihan Paket Tarian',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _textDark,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Pilih paket hemat tarian sesuai kebutuhan acara',
-                    style: TextStyle(fontSize: 12, color: _textMuted),
-                  ),
-                ],
-              ),
-              InkWell(
-                onTap: () => _bukaPaketTari(null),
-                child: const Text(
-                  'Lihat Semua',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: _primaryDark,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Horizontal Variant Cards (Tokopedia Product Variant Selector)
-          SizedBox(
-            height: 118,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: paketSanggar.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final p = paketSanggar[index];
-                final namaPaket = p['nama_paket']?.toString() ?? 'Paket Tarian';
-                final jumlahTarian = p['jumlah_tarian'] ?? 1;
-                final harga = (p['harga'] as num?)?.toDouble() ?? 0;
-
-                return InkWell(
-                  onTap: () => _lihatDetailPaket(p, namaSanggar),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 160,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: index == 0 ? _primary : _borderColor,
-                        width: index == 0 ? 1.5 : 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: index == 0
-                                    ? _primary.withValues(alpha: 0.12)
-                                    : const Color(0xFFF3F4F6),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                '$jumlahTarian Tarian',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: index == 0 ? _primaryDark : _textMuted,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            if (index == 0)
-                              const Icon(
-                                Icons.check_circle,
-                                size: 14,
-                                color: _primary,
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          namaPaket,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: _textDark,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          formatRupiah(harga),
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: _primaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1687,113 +1644,267 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }
 
   // ============================================================
-  // 6. SEWA GEDUNG & STUDIO (Booking Section)
+  // 6. KURSUS & LATIHAN TARI (Grid Etalase Paket Kursus)
   // ============================================================
 
-  Widget _buildSewaGedungCard(String namaSanggar, String alamat) {
-    return Padding(
+  Widget _buildKursusTariSection() {
+    return Container(
+      key: _kursusSectionKey,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Kursus & Latihan Tari',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Paket belajar tari rutin bersama pelatih profesional',
+                      style: TextStyle(fontSize: 12, color: _textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  'Kelas Rutin',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Tokopedia 2-Column Product Grid (sama dengan Karya & Tarian Unggulan)
+          Builder(
+            builder: (context) {
+              final screenWidth = MediaQuery.sizeOf(context).width;
+              final childAspectRatio = screenWidth >= 600
+                  ? 0.70
+                  : (screenWidth <= 360 ? 0.52 : 0.56);
+
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: paketKursus.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: screenWidth >= 600 ? 3 : 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: childAspectRatio,
+                ),
+                itemBuilder: (context, index) =>
+                    _buildKursusCard(paketKursus[index]),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKursusCard(Map<String, dynamic> p) {
+    final durasi = p['durasi_bulan'] ?? 1;
+    final pertemuan = p['jumlah_pertemuan'] ?? (durasi * 8);
+    final harga = (p['harga'] as num?)?.toDouble() ?? 0;
+    final namaPaket = p['nama_paket']?.toString() ?? 'Paket $durasi Bulan';
+    final deskripsi =
+        (p['deskripsi'] ?? p['keterangan'])?.toString().trim() ?? '';
+    final fotoUrl = p['foto_url']?.toString();
+
+    return InkWell(
+      onTap: () => _lihatDetailKursus(p),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: _borderColor, width: 0.8),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
         ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: _primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.apartment_rounded,
-                    color: _primary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Sewa Studio & Gedung Sanggar',
-                        style: TextStyle(
-                          fontSize: 14.5,
+            // Course Image / Placeholder with duration badge
+            AspectRatio(
+              aspectRatio: 1.25,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  fotoUrl != null && fotoUrl.trim().isNotEmpty
+                      ? Image.network(
+                          fotoUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _kursusPlaceholder(),
+                        )
+                      : _kursusPlaceholder(),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '$durasi Bulan',
+                        style: const TextStyle(
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w700,
-                          color: _textDark,
+                          color: _primaryDark,
                         ),
                       ),
-                      Text(
-                        'Tersedia untuk latihan, pertunjukan & syuting',
-                        style: TextStyle(fontSize: 12, color: _textMuted),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 14),
 
-            // Facility Highlights
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                _featureChip(Icons.ac_unit, 'AC Nyaman'),
-                _featureChip(
-                  Icons.view_carousel_outlined,
-                  'Cermin Latihan Dinding',
-                ),
-                _featureChip(Icons.volume_up_outlined, 'Sound System'),
-                _featureChip(Icons.local_parking_outlined, 'Parkir Kendaraan'),
-                _featureChip(Icons.dry_cleaning_outlined, 'Ruang Ganti'),
-              ],
-            ),
-            const SizedBox(height: 14),
-
-            // Action Button: Cek Kalender & Sewa
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => KalenderSanggarScreen(
-                        sanggarId: sanggar!['id'].toString(),
-                        namaSanggar: namaSanggar,
+            // Course Details
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaPaket,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _textDark,
+                        height: 1.25,
                       ),
                     ),
-                  );
-                },
-                icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                label: const Text('Cek Jadwal & Sewa Tempat'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                    const SizedBox(height: 3),
+                    Text(
+                      deskripsi.isNotEmpty
+                          ? deskripsi
+                          : '$pertemuan Pertemuan • Bimbingan Intensif',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: _textMuted,
+                        height: 1.2,
+                      ),
+                    ),
+                    const Spacer(),
+
+                    // Price
+                    Text(
+                      formatRupiah(harga),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: _primaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+
+                    // Action Buttons ("Detail" & "Daftar")
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 30,
+                            child: OutlinedButton(
+                              onPressed: () => _lihatDetailKursus(p),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: _primary,
+                                side: const BorderSide(color: _primary),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Detail',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: SizedBox(
+                            height: 30,
+                            child: ElevatedButton(
+                              onPressed: () =>
+                                  _daftarKursus(namaPaket, pertemuan),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Daftar',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1803,29 +1914,28 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     );
   }
 
-  Widget _featureChip(IconData icon, String text) {
+  Widget _kursusPlaceholder() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            _primary.withValues(alpha: 0.18),
+            _primary.withValues(alpha: 0.06),
+          ],
+        ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: _primaryDark),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: const TextStyle(
-              fontSize: 11,
-              color: _textDark,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
+      child: const Center(
+        child: Icon(Icons.school_outlined, color: _primary, size: 36),
       ),
+    );
+  }
+
+  void _daftarKursus(String namaPaket, Object pertemuan) {
+    _hubungiWhatsApp(
+      topik:
+          'Saya tertarik mendaftar Kursus Tari $namaPaket ($pertemuan Pertemuan). Mohon informasi jadwal dan pendaftarannya.',
     );
   }
 
@@ -2379,15 +2489,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
-              // 1. WhatsApp Chat Quick Button
+              // 1. Chat dengan sanggar (in-app)
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _borderColor),
                 ),
                 child: IconButton(
-                  tooltip: 'Chat WhatsApp',
-                  onPressed: _hubungiWhatsApp,
+                  tooltip: 'Chat dengan sanggar',
+                  onPressed: _bukaChat,
                   icon: const Icon(
                     Icons.chat_bubble_outline_rounded,
                     color: _primary,
@@ -2858,14 +2968,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }
 
   // ============================================================
-  // DETAIL ETALASE PAKET (Bottom Sheet)
+  // DETAIL PAKET KURSUS (Bottom Sheet)
   // ============================================================
 
-  void _lihatDetailPaket(Map<String, dynamic> paket, String namaSanggar) {
-    final namaPaket = paket['nama_paket']?.toString() ?? 'Paket Tarian';
-    final jumlahTarian = paket['jumlah_tarian'] ?? 1;
+  void _lihatDetailKursus(Map<String, dynamic> paket) {
+    final durasi = paket['durasi_bulan'] ?? 1;
+    final pertemuan = paket['jumlah_pertemuan'] ?? (durasi * 8);
     final harga = (paket['harga'] as num?)?.toDouble() ?? 0;
-    final keterangan = paket['keterangan']?.toString().trim() ?? '';
+    final namaPaket = paket['nama_paket']?.toString() ?? 'Paket $durasi Bulan';
+    final keterangan =
+        (paket['deskripsi'] ?? paket['keterangan'])?.toString().trim() ?? '';
 
     showModalBottomSheet<void>(
       context: context,
@@ -2906,7 +3018,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '$jumlahTarian Tarian',
+                        '$durasi Bulan',
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -2915,16 +3027,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        namaSanggar,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: _textMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    Text(
+                      '$pertemuan Pertemuan',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: _textMuted,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -2966,18 +3074,18 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   child: Column(
                     children: [
                       _detailPaketRow(
-                        Icons.check_circle_outline,
-                        'Pilih $jumlahTarian tarian dari katalog unggulan sanggar',
+                        Icons.event_repeat_outlined,
+                        '$pertemuan kali pertemuan selama $durasi bulan',
                       ),
                       const SizedBox(height: 6),
                       _detailPaketRow(
                         Icons.person_outline,
-                        'Penari profesional & busana adat lengkap',
+                        'Bimbingan intensif bersama pelatih tari profesional',
                       ),
                       const SizedBox(height: 6),
                       _detailPaketRow(
-                        Icons.lock_outline,
-                        'Harga tetap & mengikat (tanpa biaya tersembunyi)',
+                        Icons.calendar_month_outlined,
+                        'Jadwal latihan dikonfirmasi langsung dengan sanggar',
                       ),
                     ],
                   ),
@@ -2989,7 +3097,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   child: ElevatedButton(
                     onPressed: () {
                       Navigator.pop(context);
-                      _bukaPaketTari(null, langsungPesan: false);
+                      _daftarKursus(namaPaket, pertemuan);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _primary,
@@ -3000,7 +3108,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       ),
                     ),
                     child: const Text(
-                      'Pilih Tarian untuk Paket Ini',
+                      'Daftar Kursus Ini',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -3041,13 +3149,5 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
   Widget _dividerSpacer() {
     return Container(height: 8, color: _bgGrey);
-  }
-
-  Widget _readMoreText(String text, {int maxLines = 4}) {
-    return ExpandableReadMoreText(
-      text: text,
-      trimLines: maxLines,
-      linkColor: _primaryDark,
-    );
   }
 }

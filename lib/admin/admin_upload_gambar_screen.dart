@@ -100,11 +100,11 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
 
       _showMessage('Gagal upload foto: $e', error: true);
     } finally {
-      if (!mounted) return;
-
-      setState(() {
-        loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          loading = false;
+        });
+      }
     }
   }
 

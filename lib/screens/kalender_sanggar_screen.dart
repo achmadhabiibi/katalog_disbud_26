@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -180,6 +181,14 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
       return;
     }
+
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk membooking jadwal sanggar.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
 
     final result = await Navigator.push(
       context,

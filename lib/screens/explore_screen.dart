@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 
 import 'sanggar_screen.dart';
 import 'pemusik_screen.dart';
@@ -116,7 +117,14 @@ class ExploreScreen extends StatelessWidget {
                 description: 'Lihat kegiatan dan event seni budaya Jakarta.',
                 iconBackground: const Color(0xFFFFF0D7),
                 iconColor: const Color(0xFFFF9800),
-                onTap: () {
+                onTap: () async {
+                  if (!await pastikanLogin(
+                    context,
+                    alasan: 'Masuk untuk melihat booking kamu.',
+                  )) {
+                    return;
+                  }
+                  if (!context.mounted) return;
                   Navigator.push(
                     context,
                     MaterialPageRoute(

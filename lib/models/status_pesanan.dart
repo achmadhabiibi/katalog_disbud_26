@@ -1,0 +1,168 @@
+import 'package:flutter/painting.dart';
+
+// ============================================================
+// MODEL: STATUS PESANAN (3 TAHAP)
+// ============================================================
+//
+// Riwayat pesanan pelanggan hanya mengenal tiga tahap:
+//   1. Menunggu Konfirmasi Sanggar
+//   2. Disetujui Sanggar
+//   3. Selesai
+//
+// Nilai mentah di database (pesanan_group.status &
+// pesanan_item.status) dipetakan ke tiga tahap itu di sini,
+// supaya semua layar memakai pemetaan yang sama:
+//   menunggu_pembayaran, menunggu_konfirmasi, pending, ditolak
+//                                       -> menungguKonfirmasi
+//   dibayar, diterima, dikonfirmasi, confirmed
+//                                       -> disetujui
+//   selesai, completed (atau semua item selesai)
+//                                       -> selesai
+// ============================================================
+
+enum StatusPesanan {
+  menungguKonfirmasi(
+    label: 'Menunggu Konfirmasi Sanggar',
+    shortLabel: 'Menunggu',
+    description: 'Pesananmu sedang ditinjau oleh sanggar.',
+    color: Color(0xFFE87519),
+    tint: Color(0xFFFFF3E8),
+  ),
+  disetujui(
+    label: 'Disetujui Sanggar',
+    shortLabel: 'Disetujui',
+    description: 'Sanggar telah menyetujui pesananmu. Sampai jumpa di acara!',
+    color: Color(0xFFC4570F),
+    tint: Color(0xFFFDEADB),
+  ),
+  selesai(
+    label: 'Selesai',
+    shortLabel: 'Selesai',
+    description: 'Acara telah selesai. Bagikan pengalamanmu!',
+    color: Color(0xFF8F3F07),
+    tint: Color(0xFFF6E4D4),
+  );
+
+  const StatusPesanan({
+    required this.label,
+    required this.shortLabel,
+    required this.description,
+    required this.color,
+    required this.tint,
+  });
+
+  final String label;
+  final String shortLabel;
+  final String description;
+  final Color color;
+  final Color tint;
+
+  static const _selesai = {'selesai', 'completed'};
+  static const _disetujui = {
+    'dibayar',
+    'diterima',
+    'dikonfirmasi',
+    'confirmed',
+  };
+
+  static StatusPesanan fromGroup(Map<String, dynamic> group) {
+    final status = group['status']?.toString().toLowerCase() ?? '';
+    if (_selesai.contains(status)) return StatusPesanan.selesai;
+
+    final itemStatuses = List<dynamic>.from(
+      group['pesanan_item'] ?? [],
+    ).map((item) => item['status']?.toString().toLowerCase() ?? '').toList();
+    if (itemStatuses.isNotEmpty && itemStatuses.every(_selesai.contains)) {
+      return StatusPesanan.selesai;
+    }
+
+    if (_disetujui.contains(status)) return StatusPesanan.disetujui;
+    return StatusPesanan.menungguKonfirmasi;
+  }
+
+  /// Pesanan masih di tahap 1 dan pelanggan perlu (ulang) mengunggah
+  /// bukti transfer: belum pernah upload, atau bukti ditolak admin.
+  static bool perluBuktiTransfer(Map<String, dynamic> group) {
+    final status = group['status']?.toString().toLowerCase() ?? '';
+    return status == 'menunggu_pembayaran' || status == 'ditolak';
+  }
+
+  static bool buktiDitolak(Map<String, dynamic> group) =>
+      group['status']?.toString().toLowerCase() == 'ditolak';
+
+  // ============================================================
+  // PENYELESAIAN PESANAN (otomatis & manual)
+  // ============================================================
+  //
+  // Jadwal acara diambil dari pesanan_item.tanggal_acara
+  // ('YYYY-MM-DD') dan pesanan_item.waktu_acara ('HH:mm:ss') yang
+  // diisi pelanggan saat checkout. Pesanan yang sudah Disetujui:
+  //   - otomatis Selesai setelah acara terakhirnya usai
+  //     (jam mulai + perkiraanDurasiAcara; tanpa jam -> akhir hari),
+  //   - boleh diselesaikan manual oleh pelanggan mulai hari acara
+  //     terakhirnya.
+  // ============================================================
+
+  static const perkiraanDurasiAcara = Duration(hours: 3);
+
+  static DateTime? _hariAcara(Map<String, dynamic> item) {
+    final tanggal = DateTime.tryParse(item['tanggal_acara']?.toString() ?? '');
+    if (tanggal == null) return null;
+    return DateTime(tanggal.year, tanggal.month, tanggal.day);
+  }
+
+  static DateTime? _akhirAcara(Map<String, dynamic> item) {
+    final hari = _hariAcara(item);
+    if (hari == null) return null;
+
+    final jam = RegExp(
+      r'^(\d{1,2}):(\d{2})',
+    ).firstMatch(item['waktu_acara']?.toString().trim() ?? '');
+    if (jam == null) return hari.add(const Duration(days: 1));
+
+    return hari
+        .add(Duration(hours: int.parse(jam[1]!), minutes: int.parse(jam[2]!)))
+        .add(perkiraanDurasiAcara);
+  }
+
+  static DateTime? _terakhir(
+    Map<String, dynamic> group,
+    DateTime? Function(Map<String, dynamic>) ambil,
+  ) {
+    final items = List<Map<String, dynamic>>.from(group['pesanan_item'] ?? []);
+    if (items.isEmpty) return null;
+
+    DateTime? terakhir;
+    for (final item in items) {
+      final waktu = ambil(item);
+      // Tanpa tanggal acara, jadwal tidak bisa dipastikan.
+      if (waktu == null) return null;
+      if (terakhir == null || waktu.isAfter(terakhir)) terakhir = waktu;
+    }
+    return terakhir;
+  }
+
+  /// Kapan pesanan Disetujui otomatis menjadi Selesai.
+  static DateTime? jadwalSelesaiOtomatis(Map<String, dynamic> group) =>
+      _terakhir(group, _akhirAcara);
+
+  static bool perluSelesaiOtomatis(
+    Map<String, dynamic> group,
+    DateTime sekarang,
+  ) {
+    if (fromGroup(group) != StatusPesanan.disetujui) return false;
+    final jadwal = jadwalSelesaiOtomatis(group);
+    return jadwal != null && !sekarang.isBefore(jadwal);
+  }
+
+  static bool bisaDiselesaikanManual(
+    Map<String, dynamic> group,
+    DateTime sekarang,
+  ) {
+    if (fromGroup(group) != StatusPesanan.disetujui) return false;
+    final hariTerakhir = _terakhir(group, _hariAcara);
+    if (hariTerakhir == null) return false;
+    final hariIni = DateTime(sekarang.year, sekarang.month, sekarang.day);
+    return !hariIni.isBefore(hariTerakhir);
+  }
+}

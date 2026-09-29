@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../services/auth_service.dart';
+import '../auth/auth_guard.dart';
+import '../theme/app_theme.dart';
 import '../services/booking_events.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
@@ -21,8 +24,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final AuthService _authService = AuthService();
-
   // ============================================================
   // STATISTIK (Orders & Bookings)
   // ============================================================
@@ -30,6 +31,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int jumlahBooking = 0;
   int jumlahOrder = 0;
   bool isLoadingStatistics = true;
+  StreamSubscription<AuthState>? _authSub;
 
   User? get user => Supabase.instance.client.auth.currentUser;
 
@@ -69,11 +71,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // dibuat dari layar mana pun (mis. jadwal sanggar), tanpa
     // bergantung pada jalur navigasi balik ke Profile.
     BookingEvents.bookingChanged.addListener(_loadStatistics);
+
+    // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
+    // tamu login/daftar dari mana pun, atau saat keluar.
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+      if (!mounted) return;
+      setState(() {});
+      _loadStatistics();
+    });
   }
 
   @override
   void dispose() {
     BookingEvents.bookingChanged.removeListener(_loadStatistics);
+    _authSub?.cancel();
     super.dispose();
   }
 
@@ -82,6 +93,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ============================================================
 
   Future<void> _loadStatistics() async {
+    if (!sudahLogin) {
+      if (mounted) {
+        setState(() {
+          jumlahBooking = 0;
+          jumlahOrder = 0;
+          isLoadingStatistics = false;
+        });
+      }
+      return;
+    }
+
     try {
       final counts = await Future.wait([
         SupabaseService.countBookingUser(),
@@ -112,7 +134,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     const orange = Color(0xFFFF7A00);
 
     final l10n = AppLocalizations.of(context);
-    final currentUser = user;
 
     return Scaffold(
       backgroundColor: background,
@@ -159,120 +180,131 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
 
           children: [
-            // =====================================================
-            // PROFILE HEADER
-            // =====================================================
-            Container(
-              padding: const EdgeInsets.all(18),
+            if (!sudahLogin) ...[
+              _kartuTamu(),
+              const SizedBox(height: 25),
+            ] else ...[
+              // =====================================================
+              // PROFILE HEADER
+              // =====================================================
+              Container(
+                padding: const EdgeInsets.all(18),
 
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
 
-              child: Row(
-                children: [
-                  _avatar(),
+                child: Row(
+                  children: [
+                    _avatar(),
 
-                  const SizedBox(width: 15),
+                    const SizedBox(width: 15),
 
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
 
-                      children: [
-                        Text(
-                          userName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-
-                        const SizedBox(height: 5),
-
-                        Text(
-                          userEmail,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 13,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-
-                          decoration: BoxDecoration(
-                            color: orange.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-
-                          child: Text(
-                            l10n.translate('customer'),
+                        children: [
+                          Text(
+                            userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: orange,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
-                        ),
-                      ],
+
+                          const SizedBox(height: 5),
+
+                          Text(
+                            userEmail,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.grey.shade600,
+                              fontSize: 13,
+                            ),
+                          ),
+
+                          const SizedBox(height: 10),
+
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+
+                            decoration: BoxDecoration(
+                              color: orange.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+
+                            child: Text(
+                              l10n.translate('customer'),
+                              style: const TextStyle(
+                                color: orange,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // =====================================================
-            // RINGKASAN
-            // =====================================================
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.grey.shade200),
+                  ],
+                ),
               ),
 
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _summaryItem(
-                      icon: Icons.receipt_long_outlined,
-                      title: l10n.translate('orders'),
-                      value: isLoadingStatistics ? '-' : jumlahOrder.toString(),
+              const SizedBox(height: 18),
+
+              // =====================================================
+              // RINGKASAN
+              // =====================================================
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 18),
+
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _summaryItem(
+                        icon: Icons.receipt_long_outlined,
+                        title: l10n.translate('orders'),
+                        value: isLoadingStatistics
+                            ? '-'
+                            : jumlahOrder.toString(),
+                      ),
                     ),
-                  ),
 
-                  Container(height: 45, width: 1, color: Colors.grey.shade200),
-
-                  Expanded(
-                    child: _summaryItem(
-                      icon: Icons.calendar_month_outlined,
-                      title: l10n.translate('bookings'),
-                      value: isLoadingStatistics
-                          ? '-'
-                          : jumlahBooking.toString(),
+                    Container(
+                      height: 45,
+                      width: 1,
+                      color: Colors.grey.shade200,
                     ),
-                  ),
-                ],
-              ),
-            ),
 
-            const SizedBox(height: 25),
+                    Expanded(
+                      child: _summaryItem(
+                        icon: Icons.calendar_month_outlined,
+                        title: l10n.translate('bookings'),
+                        value: isLoadingStatistics
+                            ? '-'
+                            : jumlahBooking.toString(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 25),
+            ],
 
             // =====================================================
             // AKTIVITAS SAYA
@@ -288,7 +320,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               subtitle: l10n.translate('cartEmptyHint'),
 
-              onTap: () {
+              onTap: () async {
+                if (!await pastikanLogin(
+                  context,
+                  alasan: 'Masuk untuk melihat keranjangmu.',
+                )) {
+                  return;
+                }
+                if (!context.mounted) return;
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const KeranjangScreen()),
@@ -304,6 +343,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               subtitle: l10n.translate('myBookingsSubtitle'),
 
               onTap: () async {
+                if (!await pastikanLogin(
+                  context,
+                  alasan: 'Masuk untuk melihat booking kamu.',
+                )) {
+                  return;
+                }
+                if (!context.mounted) return;
                 await Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -326,7 +372,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               subtitle: l10n.translate('orderHistorySubtitle'),
 
-              onTap: () {
+              onTap: () async {
+                if (!await pastikanLogin(
+                  context,
+                  alasan: 'Masuk untuk memantau pesananmu.',
+                )) {
+                  return;
+                }
+                if (!context.mounted) return;
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -352,6 +405,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // KARTU TAMU
+  // ============================================================
+
+  Widget _kartuTamu() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.greyLight),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A1B1A17),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Selamat datang',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: AppColors.dark,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Masuk untuk memesan pertunjukan, menyimpan keranjang, '
+            'memantau pesanan, dan memberi ulasan.',
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.grey,
+              height: 1.55,
+            ),
+          ),
+          const SizedBox(height: 22),
+          ElevatedButton(
+            onPressed: () => bukaLogin(context),
+            child: const Text('Masuk'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: () => bukaLogin(context, daftar: true),
+            child: const Text('Daftar Akun Baru'),
+          ),
+        ],
       ),
     );
   }
@@ -541,17 +650,31 @@ class _LanguageScreenState extends State<LanguageScreen> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
-          _languageTile(
-            context,
-            locale: const Locale('id'),
-            title: l10n.translate('languageIndonesian'),
-            selected: selected == 'id',
-          ),
-          _languageTile(
-            context,
-            locale: const Locale('en'),
-            title: l10n.translate('languageEnglish'),
-            selected: selected == 'en',
+          RadioGroup<String>(
+            groupValue: selected,
+            onChanged: saving
+                ? (_) {}
+                : (val) {
+                    if (val != null) {
+                      _selectLanguage(Locale(val));
+                    }
+                  },
+            child: Column(
+              children: [
+                _languageTile(
+                  context,
+                  locale: const Locale('id'),
+                  title: l10n.translate('languageIndonesian'),
+                  selected: selected == 'id',
+                ),
+                _languageTile(
+                  context,
+                  locale: const Locale('en'),
+                  title: l10n.translate('languageEnglish'),
+                  selected: selected == 'en',
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -576,9 +699,7 @@ class _LanguageScreenState extends State<LanguageScreen> {
       ),
       child: RadioListTile<String>(
         value: locale.languageCode,
-        groupValue: selected ? locale.languageCode : null,
         activeColor: const Color(0xFFFF7A00),
-        onChanged: saving ? null : (_) => _selectLanguage(locale),
         title: Row(
           children: [
             LanguageFlag(languageCode: locale.languageCode),

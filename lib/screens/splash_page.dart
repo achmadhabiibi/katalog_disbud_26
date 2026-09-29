@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,8 +7,8 @@ import '../theme/app_theme.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 
-import '../auth/login_screen.dart';
 import '../admin/admin_dashboard_screen.dart';
+import '../pengelola/dashboard_sanggar_screen.dart';
 import '../main.dart'; // Untuk MainScreen
 
 /// ============================================================================
@@ -152,14 +150,18 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     Widget targetScreen;
 
     if (session == null) {
-      targetScreen = const LoginScreen();
+      // Tamu langsung menjelajah katalog; login diminta saat aksi
+      // yang butuh akun (lihat auth/auth_guard.dart).
+      targetScreen = const MainScreen();
     } else {
       try {
-        final isAdmin = await _authService.isAdmin();
+        final rute = await _authService.ruteAwal();
         if (!mounted) return;
-        targetScreen = isAdmin
-            ? const AdminDashboardScreen()
-            : const MainScreen();
+        targetScreen = switch (rute) {
+          '/admin' => const AdminDashboardScreen(),
+          '/sanggar' => const DashboardSanggarScreen(),
+          _ => const MainScreen(),
+        };
       } catch (_) {
         if (!mounted) return;
         targetScreen = const MainScreen();

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -286,6 +287,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   }
 
   Future<void> _tambahKeKeranjang() async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk menyimpan pesanan ke keranjang.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     if (!formKey.currentState!.validate()) return;
 
     if (selectedPaket == null) {

@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
 
-import '../auth/login_screen.dart';
+import '../auth/auth_guard.dart';
 import '../services/auth_service.dart';
 import 'location_picker_screen.dart';
 import 'profile_menu_screen.dart';
@@ -214,10 +214,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       if (!mounted) return;
 
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (route) => false,
-      );
+      // Setelah keluar, pengguna tetap bisa menjelajah sebagai tamu.
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     } catch (e) {
       if (!mounted) return;
 
@@ -259,56 +257,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
-          _group([
-            _settingTile(
-              title: t(context, 'Ubah profil', 'Edit profile'),
-              subtitle: t(
-                context,
-                'Atur nama dan nomor WhatsApp',
-                'Manage your name and WhatsApp number',
+          if (sudahLogin) ...[
+            _group([
+              _settingTile(
+                title: t(context, 'Ubah profil', 'Edit profile'),
+                subtitle: t(
+                  context,
+                  'Atur nama dan nomor WhatsApp',
+                  'Manage your name and WhatsApp number',
+                ),
+                onTap: _openEditProfile,
               ),
-              onTap: _openEditProfile,
-            ),
-            _settingTile(
-              title: t(context, 'Daftar alamat', 'Saved addresses'),
-              subtitle: alamatDefault.isEmpty
-                  ? t(
-                      context,
-                      'Belum ada alamat default',
-                      'No default address yet',
-                    )
-                  : alamatDefault,
-              onTap: _openAddress,
-            ),
-            _settingTile(
-              title: t(context, 'Keamanan akun', 'Account security'),
-              subtitle: t(
-                context,
-                'Informasi keamanan dan autentikasi',
-                'Security and authentication information',
+              _settingTile(
+                title: t(context, 'Daftar alamat', 'Saved addresses'),
+                subtitle: alamatDefault.isEmpty
+                    ? t(
+                        context,
+                        'Belum ada alamat default',
+                        'No default address yet',
+                      )
+                    : alamatDefault,
+                onTap: _openAddress,
               ),
-              onTap: _showSecurityInfo,
-            ),
-            _settingTile(
-              title: t(context, 'Notifikasi', 'Notifications'),
-              subtitle: t(
-                context,
-                'Atur notifikasi aplikasi',
-                'Manage app notifications',
+              _settingTile(
+                title: t(context, 'Keamanan akun', 'Account security'),
+                subtitle: t(
+                  context,
+                  'Informasi keamanan dan autentikasi',
+                  'Security and authentication information',
+                ),
+                onTap: _showSecurityInfo,
               ),
-              onTap: _openNotifications,
-            ),
-            _settingTile(
-              title: t(context, 'Privasi', 'Privacy'),
-              subtitle: t(
-                context,
-                'Informasi penggunaan data profil',
-                'Information about profile data usage',
+              _settingTile(
+                title: t(context, 'Notifikasi', 'Notifications'),
+                subtitle: t(
+                  context,
+                  'Atur notifikasi aplikasi',
+                  'Manage app notifications',
+                ),
+                onTap: _openNotifications,
               ),
-              onTap: _showPrivacyInfo,
-            ),
-          ]),
-          const SizedBox(height: 22),
+              _settingTile(
+                title: t(context, 'Privasi', 'Privacy'),
+                subtitle: t(
+                  context,
+                  'Informasi penggunaan data profil',
+                  'Information about profile data usage',
+                ),
+                onTap: _showPrivacyInfo,
+              ),
+            ]),
+            const SizedBox(height: 22),
+          ],
           _SectionLabel(t(context, 'Pengaturan Aplikasi', 'App Settings')),
           const SizedBox(height: 8),
           _group([
@@ -328,20 +328,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ]),
           const SizedBox(height: 22),
-          _SectionLabel(t(context, 'Akun', 'Account')),
-          const SizedBox(height: 8),
-          _group([
-            _settingTile(
-              title: t(context, 'Keluar akun', 'Log out'),
-              subtitle: t(
-                context,
-                'Keluar dari akun kamu',
-                'Log out of your account',
+          if (sudahLogin) ...[
+            _SectionLabel(t(context, 'Akun', 'Account')),
+            const SizedBox(height: 8),
+            _group([
+              _settingTile(
+                title: t(context, 'Keluar akun', 'Log out'),
+                subtitle: t(
+                  context,
+                  'Keluar dari akun kamu',
+                  'Log out of your account',
+                ),
+                titleColor: Colors.red,
+                onTap: _logout,
               ),
-              titleColor: Colors.red,
-              onTap: _logout,
-            ),
-          ]),
+            ]),
+          ],
           const SizedBox(height: 24),
           Center(
             child: Text(
@@ -497,15 +499,29 @@ class _LanguageSettingsScreenState extends State<_LanguageSettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
-          _languageTile(
-            locale: const Locale('id'),
-            title: t(context, 'Bahasa Indonesia', 'Indonesian'),
-            selected: selected == 'id',
-          ),
-          _languageTile(
-            locale: const Locale('en'),
-            title: t(context, 'English', 'English'),
-            selected: selected == 'en',
+          RadioGroup<String>(
+            groupValue: selected,
+            onChanged: saving
+                ? (_) {}
+                : (val) {
+                    if (val != null) {
+                      _selectLanguage(Locale(val));
+                    }
+                  },
+            child: Column(
+              children: [
+                _languageTile(
+                  locale: const Locale('id'),
+                  title: t(context, 'Bahasa Indonesia', 'Indonesian'),
+                  selected: selected == 'id',
+                ),
+                _languageTile(
+                  locale: const Locale('en'),
+                  title: t(context, 'English', 'English'),
+                  selected: selected == 'en',
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -529,9 +545,7 @@ class _LanguageSettingsScreenState extends State<_LanguageSettingsScreen> {
       ),
       child: RadioListTile<String>(
         value: locale.languageCode,
-        groupValue: selected ? locale.languageCode : null,
         activeColor: const Color(0xFFFF7A00),
-        onChanged: saving ? null : (_) => _selectLanguage(locale),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     );

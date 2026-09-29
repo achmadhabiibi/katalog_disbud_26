@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../services/auth_service.dart';
 
@@ -45,18 +47,46 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     try {
       await authService.login(email: email, password: password);
 
-      final isAdmin = await authService.isAdmin();
-
-      if (!isAdmin) {
-        await authService.logout();
-        showMessage('Akun ini tidak memiliki akses administrator.');
+      // Portal ini untuk admin Dinas dan pengelola sanggar mitra;
+      // akun pelanggan biasa ditolak.
+      if (await authService.isAdmin()) {
+        debugPrint('[PortalPengelola] Admin -> /admin');
+        if (!mounted) return;
+        Navigator.of(context).pushNamedAndRemoveUntil('/admin', (r) => false);
         return;
       }
 
-      if (!mounted) return;
+      final cek = await authService.cekPengelolaSanggar();
 
-      Navigator.pushReplacementNamed(context, '/admin');
-    } catch (e) {
+      if (cek.sanggar == null) {
+        debugPrint('[PortalPengelola] Ditolak: ${cek.alasan}');
+        await authService.logout();
+        showMessage(
+          kDebugMode
+              ? 'Akun ini tidak memiliki akses pengelola. ${cek.alasan}'
+              : 'Akun ini tidak memiliki akses pengelola.',
+        );
+        return;
+      }
+
+      debugPrint(
+        '[PortalPengelola] Pengelola ${cek.sanggar!['nama_sanggar']} '
+        '-> /sanggar',
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil('/sanggar', (r) => false);
+    } on AuthException catch (e) {
+      debugPrint('[PortalPengelola] AuthException: ${e.message}');
+      final pesan = e.message.toLowerCase();
+      showMessage(
+        pesan.contains('invalid login')
+            ? 'Email atau kata sandi tidak sesuai.'
+            : pesan.contains('email not confirmed')
+            ? 'Email akun belum dikonfirmasi di Supabase.'
+            : 'Gagal masuk: ${e.message}',
+      );
+    } catch (e, st) {
+      debugPrint('[PortalPengelola] Error: $e\n$st');
       showMessage('Gagal masuk: ${e.toString()}');
     } finally {
       if (mounted) {
@@ -157,7 +187,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Portal Administrator',
+                          'Portal Pengelola',
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
@@ -167,7 +197,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Akses khusus staf pengelola untuk kurasi data sanggar, jadwal ketersediaan, dan transaksi.',
+                          'Akses khusus admin Dinas dan pengelola sanggar mitra untuk mengelola katalog, jadwal, dan pesanan.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
@@ -200,7 +230,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'Email Administrator',
+                          'Email Pengelola',
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -217,9 +247,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                             color: _textMain,
                             fontWeight: FontWeight.w500,
                           ),
-                          decoration: _inputDecoration(
-                            hint: 'admin@disbud.jakarta.go.id',
-                          ),
+                          decoration: _inputDecoration(hint: 'nama@email.com'),
                         ),
 
                         const SizedBox(height: 18),
@@ -245,7 +273,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           ),
                           decoration:
                               _inputDecoration(
-                                hint: 'Masukkan kata sandi admin',
+                                hint: 'Masukkan kata sandi',
                               ).copyWith(
                                 suffixIcon: IconButton(
                                   tooltip: obscurePassword

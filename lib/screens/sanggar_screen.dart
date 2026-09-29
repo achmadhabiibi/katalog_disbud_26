@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
 import '../services/supabase_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/sanggar_card.dart';
 import 'detail_sanggar_screen.dart';
-import '../l10n/app_localizations.dart';
 
 class SanggarScreen extends StatefulWidget {
   const SanggarScreen({super.key});
@@ -13,12 +17,16 @@ class SanggarScreen extends StatefulWidget {
 
 class _SanggarScreenState extends State<SanggarScreen> {
   final TextEditingController searchController = TextEditingController();
+  Timer? _debounce;
 
   List<Map<String, dynamic>> sanggarList = [];
 
   bool loading = true;
   bool isGridView = true;
   String? selectedGrade;
+
+  bool get _adaFilter =>
+      selectedGrade != null || searchController.text.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -28,36 +36,49 @@ class _SanggarScreenState extends State<SanggarScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     searchController.dispose();
     super.dispose();
   }
 
-  Future<void> loadSanggar({String? search}) async {
-    setState(() {
-      loading = true;
-    });
+  Future<void> loadSanggar() async {
+    setState(() => loading = sanggarList.isEmpty || loading);
 
     try {
       final data = await SupabaseService.getSanggar(
-        search: search,
+        search: searchController.text.trim(),
         grade: selectedGrade,
       );
 
       if (!mounted) return;
-
       setState(() {
         sanggarList = data;
         loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        loading = false;
-      });
-
       debugPrint('Error get sanggar: $e');
+      if (!mounted) return;
+      setState(() => loading = false);
     }
+  }
+
+  /// Tunggu pengguna selesai mengetik sebelum mencari.
+  void _cariDenganJeda(String _) {
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () {
+      setState(() => loading = true);
+      loadSanggar();
+    });
+  }
+
+  void _resetFilter() {
+    searchController.clear();
+    setState(() {
+      selectedGrade = null;
+      loading = true;
+    });
+    loadSanggar();
   }
 
   void bukaDetail(Map<String, dynamic> sanggar) {
@@ -72,17 +93,18 @@ class _SanggarScreenState extends State<SanggarScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFAF4),
       body: SafeArea(
         child: Column(
           children: [
             _header(context),
-
             _search(),
-
             _gradeFilter(),
-
-            Expanded(child: _content()),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: _content(),
+              ),
+            ),
           ],
         ),
       ),
@@ -97,57 +119,45 @@ class _SanggarScreenState extends State<SanggarScreen> {
     final canPop = Navigator.canPop(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+      padding: EdgeInsets.fromLTRB(canPop ? 8 : 20, 16, 16, 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (canPop) ...[
+          if (canPop)
             IconButton(
+              tooltip: 'Kembali',
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.arrow_back),
+              icon: const Icon(Icons.arrow_back_rounded),
             ),
-          ],
-
           Expanded(
-            child: Text(
-              AppLocalizations.of(context).translate('sanggarTitle'),
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
-            ),
-          ),
-
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                IconButton(
-                  tooltip: 'Grid',
-                  onPressed: () {
-                    setState(() {
-                      isGridView = true;
-                    });
-                  },
-                  icon: Icon(
-                    Icons.grid_view_rounded,
-                    color: isGridView ? Colors.orange : Colors.grey,
+                const Text(
+                  'ETALASE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.6,
+                    color: AppColors.orangeDeep,
                   ),
                 ),
-                IconButton(
-                  tooltip: 'List',
-                  onPressed: () {
-                    setState(() {
-                      isGridView = false;
-                    });
-                  },
-                  icon: Icon(
-                    Icons.view_list_rounded,
-                    color: !isGridView ? Colors.orange : Colors.grey,
+                const SizedBox(height: 4),
+                Text(
+                  AppLocalizations.of(context).translate('sanggarTitle'),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                    color: AppColors.ink,
                   ),
                 ),
               ],
             ),
+          ),
+          _TampilanToggle(
+            grid: isGridView,
+            onChanged: (grid) => setState(() => isGridView = grid),
           ),
         ],
       ),
@@ -155,67 +165,55 @@ class _SanggarScreenState extends State<SanggarScreen> {
   }
 
   // ============================================================
-  // SEARCH
+  // SEARCH & FILTER
   // ============================================================
 
   Widget _search() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
       child: TextField(
         controller: searchController,
-        onChanged: (value) {
-          loadSanggar(search: value.trim());
-        },
+        onChanged: _cariDenganJeda,
+        textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          hintText: 'Cari sanggar budaya...',
-          prefixIcon: const Icon(Icons.search),
-          filled: true,
+          hintText: 'Cari nama sanggar',
           fillColor: Colors.white,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: Colors.grey.shade200),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Colors.orange, width: 1.5),
-          ),
+          suffixIcon: searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Hapus pencarian',
+                  onPressed: () {
+                    searchController.clear();
+                    _cariDenganJeda('');
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                ),
         ),
       ),
     );
   }
 
   Widget _gradeFilter() {
-    final grades = <String?>[null, 'A', 'B'];
+    const grades = <String?>[null, 'A', 'B'];
 
     return SizedBox(
-      height: 48,
+      height: 46,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
         scrollDirection: Axis.horizontal,
         itemCount: grades.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
-
         itemBuilder: (context, index) {
           final grade = grades[index];
-          final selected = selectedGrade == grade;
-
           return ChoiceChip(
-            label: Text(grade == null ? 'Semua grade' : 'Grade $grade'),
-
-            selected: selected,
-
-            selectedColor: Colors.orange.shade100,
-
+            label: Text(grade == null ? 'Semua' : 'Grade $grade'),
+            selected: selectedGrade == grade,
             onSelected: (_) {
               setState(() {
                 selectedGrade = grade;
+                loading = true;
               });
-
-              loadSanggar(search: searchController.text.trim());
+              loadSanggar();
             },
           );
         },
@@ -229,76 +227,271 @@ class _SanggarScreenState extends State<SanggarScreen> {
 
   Widget _content() {
     if (loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: Colors.orange),
-      );
+      return _Kerangka(key: const ValueKey('memuat'), grid: isGridView);
     }
 
     if (sanggarList.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Sanggar tidak ditemukan',
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
+      return _Kosong(
+        key: const ValueKey('kosong'),
+        adaFilter: _adaFilter,
+        onReset: _resetFilter,
+        onMuatUlang: () {
+          setState(() => loading = true);
+          loadSanggar();
+        },
       );
     }
 
-    return isGridView ? _grid() : _list();
+    return RefreshIndicator(
+      key: ValueKey('isi-$isGridView'),
+      onRefresh: loadSanggar,
+      child: isGridView ? _grid() : _list(),
+    );
   }
 
-  // ============================================================
-  // GRID
-  // ============================================================
-
   Widget _grid() {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.62,
-      ),
-      itemCount: sanggarList.length,
-      itemBuilder: (context, index) {
-        final sanggar = sanggarList[index];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const padding = 20.0;
+        const jarak = 14.0;
+        final kolom = constraints.maxWidth >= 700 ? 3 : 2;
+        final lebar =
+            (constraints.maxWidth - padding * 2 - jarak * (kolom - 1)) / kolom;
 
-        return SanggarCard(
-          sanggar: sanggar,
-          isGrid: true,
-          onTap: () {
-            bukaDetail(sanggar);
+        return GridView.builder(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(padding, 12, padding, 32),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: kolom,
+            crossAxisSpacing: jarak,
+            mainAxisSpacing: jarak + 4,
+            mainAxisExtent: SanggarCard.gridExtent(context, lebar),
+          ),
+          itemCount: sanggarList.length,
+          itemBuilder: (context, index) {
+            final sanggar = sanggarList[index];
+            return SanggarCard(
+              sanggar: sanggar,
+              onTap: () => bukaDetail(sanggar),
+            );
           },
         );
       },
     );
   }
 
-  // ============================================================
-  // LIST
-  // ============================================================
-
   Widget _list() {
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
       itemCount: sanggarList.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final sanggar = sanggarList[index];
-
         return SanggarCard(
           sanggar: sanggar,
           isGrid: false,
-          onTap: () {
-            bukaDetail(sanggar);
-          },
+          onTap: () => bukaDetail(sanggar),
         );
       },
+    );
+  }
+}
+
+// ============================================================
+// KOMPONEN
+// ============================================================
+
+/// Pengalih tampilan grid / daftar.
+class _TampilanToggle extends StatelessWidget {
+  const _TampilanToggle({required this.grid, required this.onChanged});
+
+  final bool grid;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tombol(bool nilai, IconData icon, String tooltip) {
+      final aktif = grid == nilai;
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: () => onChanged(nilai),
+        style: IconButton.styleFrom(
+          backgroundColor: aktif ? AppColors.orangeTint : Colors.transparent,
+          foregroundColor: aktif ? AppColors.orangeDeep : AppColors.muted,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+        ),
+        icon: Icon(icon, size: 20),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tombol(true, Icons.grid_view_rounded, 'Tampilan grid'),
+          tombol(false, Icons.view_agenda_outlined, 'Tampilan daftar'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kerangka kartu yang berdenyut halus selama data dimuat.
+class _Kerangka extends StatefulWidget {
+  const _Kerangka({super.key, required this.grid});
+
+  final bool grid;
+
+  @override
+  State<_Kerangka> createState() => _KerangkaState();
+}
+
+class _KerangkaState extends State<_Kerangka>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _denyut = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _denyut.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget blok({double? width, required double height, double radius = 8}) {
+      return Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: AppColors.creamDeep,
+          borderRadius: BorderRadius.circular(radius),
+        ),
+      );
+    }
+
+    Widget kartu() {
+      return Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.line),
+        ),
+        padding: const EdgeInsets.all(12),
+        child: widget.grid
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: blok(height: double.infinity, radius: 14)),
+                  const SizedBox(height: 12),
+                  blok(width: 110, height: 13),
+                  const SizedBox(height: 8),
+                  blok(width: 80, height: 10),
+                ],
+              )
+            : Row(
+                children: [
+                  blok(width: 96, height: 96, radius: 14),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        blok(width: 140, height: 14),
+                        const SizedBox(height: 10),
+                        blok(width: 90, height: 10),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+      );
+    }
+
+    return FadeTransition(
+      opacity: Tween(begin: 0.55, end: 1.0).animate(_denyut),
+      child: widget.grid
+          ? GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 18,
+                childAspectRatio: 0.66,
+              ),
+              itemCount: 4,
+              itemBuilder: (_, _) => kartu(),
+            )
+          : ListView.separated(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+              itemCount: 4,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, _) => SizedBox(height: 120, child: kartu()),
+            ),
+    );
+  }
+}
+
+class _Kosong extends StatelessWidget {
+  const _Kosong({
+    super.key,
+    required this.adaFilter,
+    required this.onReset,
+    required this.onMuatUlang,
+  });
+
+  final bool adaFilter;
+  final VoidCallback onReset;
+  final VoidCallback onMuatUlang;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(40, 72, 40, 32),
+      children: [
+        const Text(
+          'Sanggar tidak ditemukan',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          adaFilter
+              ? 'Coba kata kunci lain atau tampilkan semua grade.'
+              : 'Katalog sanggar belum dapat dimuat.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.inkSoft,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Center(
+          child: OutlinedButton(
+            onPressed: adaFilter ? onReset : onMuatUlang,
+            child: Text(adaFilter ? 'Hapus Filter' : 'Muat Ulang'),
+          ),
+        ),
+      ],
     );
   }
 }

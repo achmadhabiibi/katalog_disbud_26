@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -502,12 +503,15 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       return;
     }
 
-    final user = supabase.auth.currentUser;
-
-    if (user == null) {
-      _showError('Silakan login terlebih dahulu.');
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk mengirim booking.',
+    )) {
       return;
     }
+    if (!mounted) return;
+
+    final user = supabase.auth.currentUser!;
 
     final jadwalId = widget.jadwal['id'];
 
@@ -679,11 +683,11 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
       _showError(e.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (!mounted) return;
-
-      setState(() {
-        isSubmitting = false;
-      });
+      if (mounted) {
+        setState(() {
+          isSubmitting = false;
+        });
+      }
     }
   }
 

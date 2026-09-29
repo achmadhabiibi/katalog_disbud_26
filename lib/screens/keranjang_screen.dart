@@ -40,6 +40,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   }
 
   Future<void> _load() async {
+    // Bisa terpanggil setelah checkout menghapus layar ini dari stack
+    // (redirect ke Riwayat Pesanan).
+    if (!mounted) return;
     setState(() => isLoading = true);
 
     try {

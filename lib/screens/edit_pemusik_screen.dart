@@ -20,6 +20,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
   late final TextEditingController namaController;
   late final TextEditingController panggungController;
+  late final TextEditingController namaEnController;
+  late final TextEditingController panggungEnController;
+  late final TextEditingController genreEnController;
+  late final TextEditingController alatEnController;
+  late final TextEditingController layananEnController;
+  late final TextEditingController alamatEnController;
+  late final TextEditingController bioEnController;
+  late final TextEditingController prestasiEnController;
   late final TextEditingController jenisController;
   late final TextEditingController genreController;
   late final TextEditingController alatController;
@@ -53,6 +61,30 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
     panggungController = TextEditingController(
       text: _stringValue(data['nama_panggung']),
+    );
+    namaEnController = TextEditingController(
+      text: _stringValue(data['nama_musisi_en']),
+    );
+    panggungEnController = TextEditingController(
+      text: _stringValue(data['nama_panggung_en']),
+    );
+    genreEnController = TextEditingController(
+      text: _joinList(data['genre_musik_en']),
+    );
+    alatEnController = TextEditingController(
+      text: _joinList(data['alat_musik_en']),
+    );
+    layananEnController = TextEditingController(
+      text: _joinList(data['layanan_en']),
+    );
+    alamatEnController = TextEditingController(
+      text: _stringValue(data['alamat_lengkap_en']),
+    );
+    bioEnController = TextEditingController(
+      text: _stringValue(data['deskripsi_biografi_en']),
+    );
+    prestasiEnController = TextEditingController(
+      text: _stringValue(data['prestasi_penghargaan_en']),
     );
 
     jenisController = TextEditingController(
@@ -165,16 +197,24 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
           .from('pemusik')
           .update({
             'nama_musisi': nama,
+            'nama_musisi_en': namaEnController.text.trim(),
             'nama_panggung': panggungController.text.trim(),
+            'nama_panggung_en': panggungEnController.text.trim(),
             'jenis_pemusik': jenisController.text.trim(),
             'genre_musik': _splitCsv(genreController.text),
+            'genre_musik_en': _splitCsv(genreEnController.text),
             'alat_musik': _splitCsv(alatController.text),
+            'alat_musik_en': _splitCsv(alatEnController.text),
             'layanan': _splitCsv(layananController.text),
+            'layanan_en': _splitCsv(layananEnController.text),
             'alamat_lengkap': alamatController.text.trim(),
+            'alamat_lengkap_en': alamatEnController.text.trim(),
             'kontak_wa': kontakController.text.trim(),
             'email': emailController.text.trim(),
             'deskripsi_biografi': bioController.text.trim(),
+            'deskripsi_biografi_en': bioEnController.text.trim(),
             'prestasi_penghargaan': prestasiController.text.trim(),
+            'prestasi_penghargaan_en': prestasiEnController.text.trim(),
             'link_instagram': instagramController.text.trim(),
             'link_youtube': youtubeController.text.trim(),
             'link_tiktok': tiktokController.text.trim(),
@@ -238,6 +278,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   void dispose() {
     namaController.dispose();
     panggungController.dispose();
+    namaEnController.dispose();
+    panggungEnController.dispose();
+    genreEnController.dispose();
+    alatEnController.dispose();
+    layananEnController.dispose();
+    alamatEnController.dispose();
+    bioEnController.dispose();
+    prestasiEnController.dispose();
     jenisController.dispose();
     genreController.dispose();
     alatController.dispose();
@@ -369,6 +417,21 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               hint: 'Opsional',
             ),
 
+            const SizedBox(height: 10),
+            _field(
+              controller: namaEnController,
+              label: 'Nama Musisi — English',
+              icon: Icons.translate,
+            ),
+
+            const SizedBox(height: 10),
+            _field(
+              controller: panggungEnController,
+              label: 'Nama Panggung — English',
+              icon: Icons.translate,
+              hint: 'Optional',
+            ),
+
             const SizedBox(height: 16),
 
             _field(
@@ -394,6 +457,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               hint: 'Pisahkan dengan koma',
             ),
 
+            const SizedBox(height: 10),
+            _field(
+              controller: genreEnController,
+              label: 'Music Genre — English',
+              icon: Icons.translate,
+              hint: 'Separate with commas',
+            ),
+
             const SizedBox(height: 16),
 
             _field(
@@ -403,6 +474,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               hint: 'Pisahkan dengan koma',
             ),
 
+            const SizedBox(height: 10),
+            _field(
+              controller: alatEnController,
+              label: 'Musical Instruments — English',
+              icon: Icons.translate,
+              hint: 'Separate with commas',
+            ),
+
             const SizedBox(height: 16),
 
             _field(
@@ -410,6 +489,15 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               label: 'Layanan',
               icon: Icons.work_outline,
               hint: 'Pisahkan dengan koma',
+              maxLines: 3,
+            ),
+
+            const SizedBox(height: 10),
+            _field(
+              controller: layananEnController,
+              label: 'Services — English',
+              icon: Icons.translate,
+              hint: 'Separate with commas',
               maxLines: 3,
             ),
 
@@ -426,6 +514,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               controller: alamatController,
               label: 'Alamat Lengkap',
               icon: Icons.location_on_outlined,
+              maxLines: 2,
+            ),
+
+            const SizedBox(height: 10),
+            _field(
+              controller: alamatEnController,
+              label: 'Full Address — English',
+              icon: Icons.translate,
               maxLines: 2,
             ),
 
@@ -463,12 +559,28 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               maxLines: 6,
             ),
 
+            const SizedBox(height: 10),
+            _field(
+              controller: bioEnController,
+              label: 'Description / Biography — English',
+              icon: Icons.translate,
+              maxLines: 6,
+            ),
+
             const SizedBox(height: 16),
 
             _field(
               controller: prestasiController,
               label: 'Prestasi / Penghargaan',
               icon: Icons.emoji_events_outlined,
+              maxLines: 4,
+            ),
+
+            const SizedBox(height: 10),
+            _field(
+              controller: prestasiEnController,
+              label: 'Achievements / Awards — English',
+              icon: Icons.translate,
               maxLines: 4,
             ),
 

@@ -16,7 +16,23 @@ import 'admin_login_screen.dart';
 // ============================================================
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({
+    super.key,
+    this.kembaliSetelahLogin = false,
+    this.alasan,
+    this.mulaiDariDaftar = false,
+  });
+
+  /// true saat dibuka dari pastikanLogin(): setelah login berhasil layar
+  /// ini ditutup dengan hasil `true` sehingga pengguna kembali ke
+  /// halaman sebelumnya dan aksinya (pesan, booking, dll) berlanjut.
+  final bool kembaliSetelahLogin;
+
+  /// Penjelasan singkat kenapa login diperlukan (mode kembali).
+  final String? alasan;
+
+  /// Langsung buka layar daftar (dipilih dari ajakan masuk).
+  final bool mulaiDariDaftar;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -61,6 +77,28 @@ class _LoginScreenState extends State<LoginScreen> {
         _lanjutkanSetelahLogin();
       }
     });
+
+    if (widget.mulaiDariDaftar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _bukaDaftar();
+      });
+    }
+  }
+
+  void _bukaDaftar() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+    );
+  }
+
+  /// Tutup layar login (dan layar daftar di atasnya, bila ada) lalu
+  /// kembali ke halaman asal dengan hasil [berhasil].
+  void _kembali(bool berhasil) {
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    navigator.popUntil((r) => r == route || r.isFirst);
+    if (navigator.canPop()) navigator.pop(berhasil);
   }
 
   // =========================================================
@@ -73,21 +111,26 @@ class _LoginScreenState extends State<LoginScreen> {
     _sudahNavigasiDariAuthState = true;
 
     try {
-      final isAdmin = await _authService.isAdmin();
+      final rute = await _authService.ruteAwal();
 
       if (!mounted) return;
 
-      if (isAdmin) {
-        Navigator.of(
-          context,
-        ).pushNamedAndRemoveUntil('/admin', (route) => false);
-      } else {
-        Navigator.of(
-          context,
-        ).pushNamedAndRemoveUntil('/home', (route) => false);
+      // Pelanggan yang login di tengah jalan dikembalikan ke halaman
+      // asal; admin/pengelola tetap diarahkan ke dashboard-nya.
+      if (widget.kembaliSetelahLogin && rute == '/home') {
+        debugPrint('[Login] Kembali ke halaman sebelumnya');
+        _kembali(true);
+        return;
       }
-    } catch (_) {
+
+      Navigator.of(context).pushNamedAndRemoveUntil(rute, (route) => false);
+    } catch (e, st) {
+      debugPrint('[Login] Gagal menentukan rute setelah login: $e\n$st');
       if (!mounted) return;
+      if (widget.kembaliSetelahLogin) {
+        _kembali(true);
+        return;
+      }
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     }
   }
@@ -140,6 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       _showError(message);
     } catch (e) {
+      debugPrint('[Login] Error saat login: $e');
       if (!mounted) return;
       _showError(
         'Terjadi kesalahan saat login. Silakan coba beberapa saat lagi.',
@@ -221,6 +265,23 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _bgCanvas,
+      // Mode kembali: bisa ditutup untuk lanjut menjelajah sebagai tamu.
+      appBar: widget.kembaliSetelahLogin
+          ? AppBar(
+              backgroundColor: _bgCanvas,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              automaticallyImplyLeading: false,
+              actions: [
+                IconButton(
+                  tooltip: 'Tutup',
+                  onPressed: () => _kembali(false),
+                  icon: const Icon(Icons.close_rounded, color: _textMain),
+                ),
+                const SizedBox(width: 4),
+              ],
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -287,10 +348,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'Masuk untuk mengakses layanan pemesanan sanggar seni dan karya tari pilihan.',
+                          Text(
+                            widget.alasan ??
+                                'Masuk untuk mengakses layanan pemesanan sanggar seni dan karya tari pilihan.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13,
                               height: 1.45,
                               color: _textMuted,
@@ -581,14 +643,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(width: 6),
                           InkWell(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const RegisterScreen(),
-                                ),
-                              );
-                            },
+                            onTap: _bukaDaftar,
                             borderRadius: BorderRadius.circular(4),
                             child: const Padding(
                               padding: EdgeInsets.symmetric(
@@ -611,7 +666,31 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     const SizedBox(height: 16),
 
-                    // ── 4. Akses Portal Admin Khusus Staf ──
+                    // ── 4. Jelajahi tanpa akun (hanya layar login utama) ──
+                    if (!widget.kembaliSetelahLogin)
+                      Center(
+                        child: TextButton(
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).pushNamedAndRemoveUntil('/home', (r) => false),
+                          style: TextButton.styleFrom(
+                            foregroundColor: _textMain,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          child: const Text(
+                            'Jelajahi tanpa masuk',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+
+                    // ── 5. Akses Portal Admin Khusus Staf ──
                     Center(
                       child: TextButton(
                         onPressed: () {

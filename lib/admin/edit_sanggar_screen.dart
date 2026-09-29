@@ -5,7 +5,14 @@ import 'admin_upload_gambar_sanggar_screen.dart';
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
 
-  const EditSanggarScreen({super.key, required this.sanggar});
+  /// false untuk pengelola sanggar: grade adalah kurasi admin.
+  final bool bolehUbahGrade;
+
+  const EditSanggarScreen({
+    super.key,
+    required this.sanggar,
+    this.bolehUbahGrade = true,
+  });
 
   @override
   State<EditSanggarScreen> createState() => _EditSanggarScreenState();
@@ -109,7 +116,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
           .from('sanggar')
           .update({
             'nama_sanggar': namaController.text.trim(),
-            'grade': grade,
+            if (widget.bolehUbahGrade) 'grade': grade,
             'tagline': taglineController.text.trim(),
             'nama_sanggar_en': namaEnController.text.trim(),
             'tagline_en': taglineEnController.text.trim(),
@@ -201,30 +208,32 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
             const SizedBox(height: 16),
 
-            DropdownButtonFormField<String>(
-              initialValue: grade,
+            if (widget.bolehUbahGrade) ...[
+              DropdownButtonFormField<String>(
+                initialValue: grade,
 
-              decoration: const InputDecoration(
-                labelText: 'Grade',
-                border: OutlineInputBorder(),
+                decoration: const InputDecoration(
+                  labelText: 'Grade',
+                  border: OutlineInputBorder(),
+                ),
+
+                // HANYA A DAN B
+                items: const [
+                  DropdownMenuItem(value: 'A', child: Text('Grade A')),
+                  DropdownMenuItem(value: 'B', child: Text('Grade B')),
+                ],
+
+                onChanged: loading
+                    ? null
+                    : (value) {
+                        setState(() {
+                          grade = value ?? 'A';
+                        });
+                      },
               ),
 
-              // HANYA A DAN B
-              items: const [
-                DropdownMenuItem(value: 'A', child: Text('Grade A')),
-                DropdownMenuItem(value: 'B', child: Text('Grade B')),
-              ],
-
-              onChanged: loading
-                  ? null
-                  : (value) {
-                      setState(() {
-                        grade = value ?? 'A';
-                      });
-                    },
-            ),
-
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
 
             TextField(
               controller: taglineController,

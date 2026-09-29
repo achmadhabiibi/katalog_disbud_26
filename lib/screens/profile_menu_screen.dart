@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../auth/login_screen.dart';
-
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import '../services/favorite_service.dart';
@@ -563,10 +561,7 @@ class SettingsScreen extends StatelessWidget {
       await Supabase.instance.client.auth.signOut();
       if (!context.mounted) return;
 
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

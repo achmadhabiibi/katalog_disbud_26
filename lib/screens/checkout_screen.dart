@@ -1,13 +1,11 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
 import '../services/booking_events.dart';
 import 'location_picker_screen.dart';
+import 'riwayat_pesanan_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/localized_text.dart';
 
@@ -30,10 +28,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool isLoading = true;
   bool isCreatingOrder = false;
-  bool isUploading = false;
   List<KeranjangItem> items = [];
-  Uint8List? buktiBytes;
-  Map<String, dynamic>? pesananGroup;
 
   final _lokasiAcaraController = TextEditingController();
   String _metodePembayaran = 'Bayar di Tempat';
@@ -157,19 +152,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
 
       final result = await _service.checkout(
-        alamatPemesan: lokasi,
         lokasiAcara: lokasi,
         metodePembayaran: _metodePembayaran,
       );
 
+      BookingEvents.notifyBookingChanged();
+
       if (!mounted) return;
 
-      setState(() {
-        pesananGroup = result;
-        isCreatingOrder = false;
-      });
-
-      BookingEvents.notifyBookingChanged();
+      // Seperti Tokopedia: setelah pesanan dibuat, pelanggan langsung
+      // dibawa ke Riwayat Pesanan (di atas beranda) dengan pesanan
+      // barunya di urutan teratas.
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) =>
+              RiwayatPesananScreen(pesananBaruId: result['id']?.toString()),
+        ),
+        (route) => route.isFirst,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() => isCreatingOrder = false);
@@ -177,64 +177,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         SnackBar(
           content: Text(
             '${t(context, 'Gagal membuat pesanan', 'Failed to create order')}: $e',
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _pilihBuktiTransfer() async {
-    final picker = ImagePicker();
-    final file = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
-
-    if (file == null) return;
-
-    final bytes = await file.readAsBytes();
-    if (!mounted) return;
-
-    setState(() => buktiBytes = bytes);
-  }
-
-  Future<void> _uploadBukti() async {
-    if (buktiBytes == null || pesananGroup == null || isUploading) return;
-
-    setState(() => isUploading = true);
-
-    try {
-      await _service.uploadBuktiTransfer(
-        pesananGroupId: pesananGroup!['id'],
-        fileBytes: buktiBytes!,
-        fileExt: 'jpg',
-      );
-
-      if (!mounted) return;
-
-      setState(() {
-        isUploading = false;
-        pesananGroup = {...pesananGroup!, 'status': 'menunggu_konfirmasi'};
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t(
-              context,
-              'Bukti transfer terkirim. Menunggu konfirmasi admin.',
-              'Transfer proof sent. Waiting for admin confirmation.',
-            ),
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => isUploading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${t(context, 'Gagal mengunggah bukti', 'Failed to upload proof')}: $e',
           ),
         ),
       );
@@ -267,8 +209,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ),
       body: isLoading
           ? Center(child: CircularProgressIndicator(color: _orange))
-          : pesananGroup != null
-          ? _buildSuccess()
           : _buildReview(),
     );
   }
@@ -696,8 +636,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           child: Text(
             t(
               context,
-              'Dengan menekan tombol konfirmasi, pesanan akan dibuat dan masuk ke Riwayat Pesanan.',
-              'By tapping confirm, the order will be created and added to Order History.',
+              'Dengan menekan Order Now, pesanan akan dibuat dan masuk ke Riwayat Pesanan.',
+              'By tapping Order Now, the order will be created and added to Order History.',
             ),
             style: TextStyle(fontSize: 11.5, height: 1.45, color: _inkSoft),
           ),
@@ -785,18 +725,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.schedule_rounded,
-                                  color: Colors.white,
-                                  size: 19,
-                                ),
-                                SizedBox(width: 8),
                                 Text(
-                                  t(
-                                    context,
-                                    'Konfirmasi & Bayar Nanti',
-                                    'Confirm & Pay Later',
-                                  ),
+                                  'Order Now',
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.w800,
@@ -811,354 +741,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuccess() {
-    final orderCode =
-        pesananGroup?['order_code']?.toString().trim().isNotEmpty == true
-        ? pesananGroup!['order_code'].toString()
-        : pesananGroup?['id']?.toString() ?? '-';
-
-    final sudahUpload =
-        pesananGroup?['status']?.toString() == 'menunggu_konfirmasi';
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(22),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(22, 30, 22, 24),
-          decoration: _cardDecoration(),
-          child: Column(
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.check_rounded, size: 44, color: _orangeDark),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                t(context, 'Pesanan Berhasil!', 'Order Successful!'),
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t(
-                  context,
-                  'Pesananmu sudah tercatat. Pembayaran dapat dilakukan nanti sesuai konfirmasi penyedia jasa.',
-                  'Your order has been recorded. Payment can be made later according to the service provider’s confirmation.',
-                ),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, height: 1.5, color: _inkSoft),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: _background,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      t(context, 'KODE PESANAN', 'ORDER CODE'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: _inkSoft,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      orderCode,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: _orangeDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // ==================================================
-              // LOKASI ACARA TETAP DITAMPILKAN SETELAH CHECKOUT
-              // ==================================================
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _cardBorder),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t(context, 'LOKASI ACARA', 'EVENT LOCATION'),
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: _inkSoft,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 18,
-                          color: _orangeDark,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _lokasiAcaraController.text.trim().isEmpty
-                                ? t(
-                                    context,
-                                    'Lokasi acara belum tersedia.',
-                                    'Event location is not available.',
-                                  )
-                                : _lokasiAcaraController.text.trim(),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              height: 1.45,
-                              color: _ink,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // ==================================================
-              // BUKTI TRANSFER TETAP ADA
-              // ==================================================
-              if (sudahUpload)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.green.shade50,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.green.shade200),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: Colors.green.shade700,
-                        size: 22,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          t(
-                            context,
-                            'Bukti transfer sudah diterima. Admin akan mengonfirmasi pesananmu.',
-                            'Transfer proof has been received. An admin will confirm your order.',
-                          ),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.45,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              else ...[
-                _sectionTitle(t(context, 'BUKTI TRANSFER', 'TRANSFER PROOF')),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    t(
-                      context,
-                      'Kalau sudah melakukan pembayaran, kamu bisa mengunggah bukti transfer di sini.',
-                      'If you have already made the payment, you can upload the transfer proof here.',
-                    ),
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      height: 1.45,
-                      color: _inkSoft,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: _pilihBuktiTransfer,
-                  child: Container(
-                    height: 180,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: buktiBytes == null ? _cardBorder : _orange,
-                        width: buktiBytes == null ? 1 : 1.6,
-                      ),
-                    ),
-                    child: buktiBytes == null
-                        ? Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: _background,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.upload_file_rounded,
-                                  color: _orange,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                t(
-                                  context,
-                                  'Ketuk untuk pilih foto bukti transfer',
-                                  'Tap to choose a transfer proof photo',
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: _inkSoft,
-                                ),
-                              ),
-                            ],
-                          )
-                        : Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(17),
-                                child: Image.memory(
-                                  buktiBytes!,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              Positioned(
-                                right: 10,
-                                top: 10,
-                                child: Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black54,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(
-                                    Icons.check_rounded,
-                                    color: Colors.white,
-                                    size: 16,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton.icon(
-                    onPressed: buktiBytes == null || isUploading
-                        ? null
-                        : _uploadBukti,
-                    icon: isUploading
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.cloud_upload_outlined),
-                    label: Text(
-                      isUploading
-                          ? t(context, 'Mengunggah...', 'Uploading...')
-                          : t(
-                              context,
-                              'Kirim Bukti Transfer',
-                              'Send Transfer Proof',
-                            ),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _orange,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey.shade300,
-                      disabledForegroundColor: Colors.grey.shade600,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 18),
-              Text(
-                t(
-                  context,
-                  'Pesanan sudah masuk ke Riwayat Pesanan. Kamu bisa kembali ke beranda atau mengunggah bukti pembayaran nanti.',
-                  'The order has been added to Order History. You can return home or upload payment proof later.',
-                ),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, height: 1.45, color: _inkSoft),
-              ),
-              const SizedBox(height: 22),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    Navigator.popUntil(context, (route) => route.isFirst);
-                  },
-                  icon: const Icon(Icons.home_rounded),
-                  label: Text(
-                    t(context, 'Kembali ke Beranda', 'Back to Home'),
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _orange,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

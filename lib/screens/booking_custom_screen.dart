@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -236,11 +237,15 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
 
     if (!formKey.currentState!.validate()) return;
 
-    final user = supabase.auth.currentUser;
-    if (user == null) {
-      _showError('Silakan login terlebih dahulu.');
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk mengirim booking.',
+    )) {
       return;
     }
+    if (!mounted) return;
+
+    final user = supabase.auth.currentUser!;
 
     if (widget.sanggarId.trim().isEmpty) {
       _showError('ID sanggar tidak ditemukan.');

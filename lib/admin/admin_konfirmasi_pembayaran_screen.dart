@@ -29,7 +29,12 @@ class _AdminKonfirmasiPembayaranScreenState
   final _service = KeranjangService();
   late TabController _tabController;
 
-  final List<String> statuses = ['menunggu_konfirmasi', 'dibayar', 'ditolak'];
+  final List<String> statuses = [
+    'menunggu_konfirmasi',
+    'dibayar',
+    'selesai',
+    'ditolak',
+  ];
 
   bool loading = true;
   List<Map<String, dynamic>> items = [];
@@ -166,6 +171,45 @@ class _AdminKonfirmasiPembayaranScreenState
     }
   }
 
+  Future<void> _tandaiSelesai(Map<String, dynamic> group) async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tandai pesanan selesai?'),
+        content: Text(
+          'Pesanan ${group['order_code']} akan ditandai selesai dan '
+          'pelanggan dapat memberikan ulasan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: orange),
+            child: const Text(
+              'Tandai Selesai',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi != true) return;
+
+    try {
+      await _service.selesaikanPesanan(group['id'].toString());
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal menandai selesai: $e')));
+    }
+  }
+
   void _lihatBukti(String? url) {
     if (url == null || url.isEmpty) return;
 
@@ -194,7 +238,8 @@ class _AdminKonfirmasiPembayaranScreenState
           indicatorColor: orange,
           tabs: const [
             Tab(text: 'Menunggu'),
-            Tab(text: 'Dibayar'),
+            Tab(text: 'Disetujui'),
+            Tab(text: 'Selesai'),
             Tab(text: 'Ditolak'),
           ],
         ),
@@ -294,6 +339,19 @@ class _AdminKonfirmasiPembayaranScreenState
                   ),
                 ),
               ],
+            ),
+          if (status == 'dibayar')
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () => _tandaiSelesai(group),
+                icon: const Icon(Icons.task_alt_rounded, size: 18),
+                label: const Text('Tandai Selesai'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: orange,
+                  foregroundColor: Colors.white,
+                ),
+              ),
             ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/supabase_service.dart';
@@ -320,7 +321,15 @@ class _HomeHeader extends StatelessWidget {
           // Pesan diletakkan di header seperti pola marketplace:
           // ikon sederhana tanpa kotak/background dekoratif.
           IconButton(
-            onPressed: () {
+            onPressed: () async {
+              if (!await pastikanLogin(
+                context,
+                alasan:
+                    'Masuk dulu untuk mengirim pesan ke sanggar atau pemusik.',
+              )) {
+                return;
+              }
+              if (!context.mounted) return;
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const PesanScreen()),

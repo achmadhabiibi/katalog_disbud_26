@@ -420,12 +420,12 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                       MaterialPageRoute(
                         builder: (_) => KelolaPrestasiScreen(
                           sanggarId: item['id'].toString(),
+
                           namaSanggar: item['nama_sanggar']?.toString() ?? '-',
                         ),
                       ),
                     );
                   } else if (value == 'hapus') {
-                    if (!context.mounted) return;
                     await confirmDelete(item);
                   }
                 },

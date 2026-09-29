@@ -13,6 +13,14 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
   final namaController = TextEditingController();
   final panggungController = TextEditingController();
+  final namaEnController = TextEditingController();
+  final panggungEnController = TextEditingController();
+  final genreEnController = TextEditingController();
+  final alatEnController = TextEditingController();
+  final layananEnController = TextEditingController();
+  final alamatEnController = TextEditingController();
+  final bioEnController = TextEditingController();
+  final prestasiEnController = TextEditingController();
   final jenisController = TextEditingController();
   final genreController = TextEditingController();
   final alatController = TextEditingController();
@@ -49,16 +57,24 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
     try {
       await Supabase.instance.client.from('pemusik').insert({
         'nama_musisi': namaController.text.trim(),
+        'nama_musisi_en': namaEnController.text.trim(),
         'nama_panggung': panggungController.text.trim(),
+        'nama_panggung_en': panggungEnController.text.trim(),
         'jenis_pemusik': jenisController.text.trim(),
         'genre_musik': _splitCsv(genreController.text),
+        'genre_musik_en': _splitCsv(genreEnController.text),
         'alat_musik': _splitCsv(alatController.text),
+        'alat_musik_en': _splitCsv(alatEnController.text),
         'layanan': _splitCsv(layananController.text),
+        'layanan_en': _splitCsv(layananEnController.text),
         'alamat_lengkap': alamatController.text.trim(),
+        'alamat_lengkap_en': alamatEnController.text.trim(),
         'kontak_wa': kontakController.text.trim(),
         'email': emailController.text.trim(),
         'deskripsi_biografi': bioController.text.trim(),
+        'deskripsi_biografi_en': bioEnController.text.trim(),
         'prestasi_penghargaan': prestasiController.text.trim(),
+        'prestasi_penghargaan_en': prestasiEnController.text.trim(),
         'link_instagram': instagramController.text.trim(),
         'link_youtube': youtubeController.text.trim(),
         'link_tiktok': tiktokController.text.trim(),
@@ -102,6 +118,14 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
   void dispose() {
     namaController.dispose();
     panggungController.dispose();
+    namaEnController.dispose();
+    panggungEnController.dispose();
+    genreEnController.dispose();
+    alatEnController.dispose();
+    layananEnController.dispose();
+    alamatEnController.dispose();
+    bioEnController.dispose();
+    prestasiEnController.dispose();
     jenisController.dispose();
     genreController.dispose();
     alatController.dispose();
@@ -154,6 +178,23 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
               controller: panggungController,
               decoration: const InputDecoration(
                 labelText: 'Nama Panggung (opsional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            TextField(
+              controller: namaEnController,
+              decoration: const InputDecoration(
+                labelText: 'Nama Musisi — English',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: panggungEnController,
+              decoration: const InputDecoration(
+                labelText: 'Nama Panggung — English',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -246,6 +287,16 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
               maxLines: 6,
               decoration: const InputDecoration(
                 labelText: 'Deskripsi / Biografi',
+                border: OutlineInputBorder(),
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: bioEnController,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Description / Biography — English',
                 border: OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),

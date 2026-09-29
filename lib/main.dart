@@ -9,6 +9,9 @@ import 'theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
 
 import 'admin/admin_dashboard_screen.dart';
+import 'pengelola/dashboard_sanggar_screen.dart';
+import 'chat/chat_inbox_screen.dart';
+import 'services/chat_service.dart';
 import 'auth/reset_password_screen.dart';
 
 import 'screens/splash_page.dart';
@@ -148,6 +151,8 @@ class EtalaseAppState extends State<EtalaseApp> {
         '/home': (_) => const MainScreen(),
 
         '/admin': (_) => const AdminDashboardScreen(),
+
+        '/sanggar': (_) => const DashboardSanggarScreen(),
       },
     );
   }
@@ -176,6 +181,26 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int currentIndex = 0;
+  StreamSubscription<AuthState>? _authSub;
+
+  static const _tabSanggar = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    // Badge chat belum dibaca mengikuti sesi: mulai saat login,
+    // berhenti saat keluar.
+    ChatService.pantauBelumDibaca();
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (_) => ChatService.pantauBelumDibaca(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
 
   // =========================================================
   // CHANGE LANGUAGE
@@ -200,6 +225,10 @@ class _MainScreenState extends State<MainScreen> {
 
       const PemusikScreen(),
 
+      ChatInboxScreen(
+        onJelajahi: () => setState(() => currentIndex = _tabSanggar),
+      ),
+
       ProfileScreen(onLanguageChanged: _changeLanguage),
     ];
 
@@ -209,32 +238,23 @@ class _MainScreenState extends State<MainScreen> {
       // =======================================================
       // BOTTOM NAVIGATION
       // =======================================================
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
+      bottomNavigationBar: DecoratedBox(
+        // Garis rambut + bayangan tipis: bar terasa ringan, tidak
+        // seperti balok yang menutupi konten.
+        decoration: const BoxDecoration(
           color: Colors.white,
-
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-
+          border: Border(top: BorderSide(color: AppColors.line)),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-
-              blurRadius: 16,
-
-              offset: const Offset(0, -4),
+              color: Color(0x0816130F),
+              blurRadius: 24,
+              offset: Offset(0, -6),
             ),
           ],
         ),
 
-        child: ClipRRect(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(24),
-            topRight: Radius.circular(24),
-          ),
-
+        child: SafeArea(
+          top: false,
           child: NavigationBar(
             selectedIndex: currentIndex,
 
@@ -270,6 +290,12 @@ class _MainScreenState extends State<MainScreen> {
               ),
 
               NavigationDestination(
+                icon: _ikonChat(Icons.chat_bubble_outline_rounded),
+                selectedIcon: _ikonChat(Icons.chat_bubble_rounded),
+                label: 'Chat',
+              ),
+
+              NavigationDestination(
                 icon: const Icon(Icons.person_outlined),
 
                 selectedIcon: const Icon(Icons.person_rounded),
@@ -280,6 +306,21 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Ikon tab Chat dengan badge jumlah pesan belum dibaca.
+  Widget _ikonChat(IconData icon) {
+    return ValueListenableBuilder<int>(
+      valueListenable: ChatService.belumDibaca,
+      builder: (context, jumlah, child) => Badge(
+        isLabelVisible: jumlah > 0,
+        backgroundColor: AppColors.orangeDeep,
+        textColor: Colors.white,
+        label: Text(jumlah > 99 ? '99+' : '$jumlah'),
+        child: child,
+      ),
+      child: Icon(icon),
     );
   }
 }

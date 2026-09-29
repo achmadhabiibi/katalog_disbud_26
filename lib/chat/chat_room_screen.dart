@@ -1,0 +1,1770 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/chat_service.dart';
+import '../theme/app_theme.dart';
+import 'chat_ui.dart';
+
+// ============================================================
+// RUANG CHAT
+// ============================================================
+//
+// Dipakai kedua pihak: pelanggan (peran pelanggan) dan pengelola
+// sanggar (peran sanggar).
+//
+//   - Pesan sendiri di kanan (jingga), lawan bicara di kiri (putih).
+//   - Kirim optimistis: pesan langsung tampil lalu dikonfirmasi server;
+//     gagal -> ketuk untuk kirim ulang.
+//   - Foto: tombol + membuka laci lampiran (galeri / kamera); foto
+//     ditampung di composer dulu, lalu dikirim bersama keterangan.
+//   - Real-time: pesan baru, status dibaca, dan "sedang mengetik".
+// ============================================================
+
+class ChatRoomScreen extends StatefulWidget {
+  const ChatRoomScreen({
+    super.key,
+    required this.percakapanId,
+    required this.peran,
+    required this.judul,
+    this.fotoUrl,
+    this.adaPengelola = true,
+    this.draf,
+  });
+
+  final String percakapanId;
+  final PeranChat peran;
+
+  /// Nama lawan bicara: nama sanggar (pelanggan) atau nama pelanggan.
+  final String judul;
+  final String? fotoUrl;
+
+  /// Untuk pelanggan: false bila sanggar belum punya akun pengelola.
+  final bool adaPengelola;
+
+  /// Teks awal di kolom pesan (mis. menyebut kode pesanan), belum dikirim.
+  final String? draf;
+
+  @override
+  State<ChatRoomScreen> createState() => _ChatRoomScreenState();
+}
+
+enum _Status { terkirim, mengirim, gagal }
+
+/// Foto yang dikirim dari perangkat ini, agar tidak diunduh ulang.
+final Map<String, Uint8List> _fotoLokal = {};
+
+class _Pesan {
+  _Pesan({
+    required this.id,
+    required this.isi,
+    required this.peran,
+    required this.waktu,
+    this.dibaca = false,
+    this.status = _Status.terkirim,
+    this.gambarPath,
+    this.gambarLebar,
+    this.gambarTinggi,
+    this.bytesLokal,
+  });
+
+  factory _Pesan.dariRow(Map<String, dynamic> row) {
+    final path = row['gambar_path']?.toString();
+    return _Pesan(
+      id: row['id'].toString(),
+      isi: row['isi']?.toString() ?? '',
+      peran: row['peran']?.toString() ?? '',
+      waktu: waktuChat(row['created_at']) ?? DateTime.now(),
+      dibaca: row['dibaca_at'] != null,
+      gambarPath: path,
+      gambarLebar: (row['gambar_lebar'] as num?)?.toInt(),
+      gambarTinggi: (row['gambar_tinggi'] as num?)?.toInt(),
+      bytesLokal: path == null ? null : _fotoLokal[path],
+    );
+  }
+
+  final String id;
+  final String isi;
+  final String peran;
+  final DateTime waktu;
+  bool dibaca;
+  _Status status;
+
+  /// Diisi setelah foto terunggah (kirim ulang tidak mengunggah lagi).
+  String? gambarPath;
+  final int? gambarLebar;
+  final int? gambarTinggi;
+  final Uint8List? bytesLokal;
+
+  bool get adaFoto => gambarPath != null || bytesLokal != null;
+}
+
+class _Lampiran {
+  const _Lampiran(this.bytes, this.lebar, this.tinggi);
+
+  final Uint8List bytes;
+  final int lebar;
+  final int tinggi;
+}
+
+class _ChatRoomScreenState extends State<ChatRoomScreen> {
+  static const _maksFoto = 5;
+  static const _pembuka = [
+    'Apakah tanggal acara saya masih tersedia?',
+    'Berapa biaya untuk paket 3 tarian?',
+    'Apakah bisa tampil di luar Jakarta?',
+  ];
+
+  final _controller = TextEditingController();
+  final _focus = FocusNode();
+  final _scroll = ScrollController();
+
+  /// Terbaru di indeks 0 (ListView dibalik).
+  final List<_Pesan> _pesan = [];
+  final List<_Lampiran> _lampiran = [];
+
+  bool _memuat = true;
+  bool _memuatLama = false;
+  bool _habis = false;
+  String? _error;
+
+  RealtimeChannel? _channel;
+  Timer? _tandaiTimer;
+  int _lokalBerikut = 0;
+
+  bool _lawanMengetik = false;
+  Timer? _mengetikTimer;
+  DateTime _terakhirKirimMengetik = DateTime(2000);
+
+  bool _tampilkanTurun = false;
+  int _baruTakTerlihat = 0;
+
+  String get _peranSaya => widget.peran.nilai;
+  bool get _bisaKirim =>
+      _controller.text.trim().isNotEmpty || _lampiran.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.draf != null) _controller.text = widget.draf!;
+    _controller.addListener(_onKetik);
+    _scroll.addListener(_onGulir);
+    _muat();
+    _channel = ChatService.dengarPesan(
+      widget.percakapanId,
+      onBaru: _onPesanBaru,
+      onBerubah: _onPesanBerubah,
+      onMengetik: _onLawanMengetik,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tandaiTimer?.cancel();
+    _mengetikTimer?.cancel();
+    ChatService.berhenti(_channel);
+    _controller.dispose();
+    _focus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  // ------------------------------------------------------------
+  // Data
+  // ------------------------------------------------------------
+
+  Future<void> _muat() async {
+    setState(() {
+      _memuat = true;
+      _error = null;
+    });
+    try {
+      final rows = await ChatService.muatPesan(widget.percakapanId);
+      if (!mounted) return;
+      setState(() {
+        _pesan
+          ..clear()
+          ..addAll(rows.map(_Pesan.dariRow));
+        _habis = rows.length < ChatService.ukuranHalaman;
+        _memuat = false;
+      });
+      ChatService.tandaiDibaca(widget.percakapanId);
+    } catch (e) {
+      debugPrint('[Chat] Gagal memuat pesan: $e');
+      if (!mounted) return;
+      setState(() {
+        _memuat = false;
+        _error = 'Percakapan belum dapat dimuat.';
+      });
+    }
+  }
+
+  void _onGulir() {
+    if (!_scroll.hasClients) return;
+    final posisi = _scroll.position;
+
+    final turun = posisi.pixels > 320;
+    if (turun != _tampilkanTurun || (!turun && _baruTakTerlihat > 0)) {
+      setState(() {
+        _tampilkanTurun = turun;
+        if (!turun) _baruTakTerlihat = 0;
+      });
+    }
+
+    if (!_memuatLama &&
+        !_habis &&
+        _pesan.isNotEmpty &&
+        posisi.pixels >= posisi.maxScrollExtent - 240) {
+      _muatLama();
+    }
+  }
+
+  Future<void> _muatLama() async {
+    final terlama = _pesan.lastWhere(
+      (p) => p.status == _Status.terkirim,
+      orElse: () => _pesan.last,
+    );
+    setState(() => _memuatLama = true);
+    try {
+      final rows = await ChatService.muatPesan(
+        widget.percakapanId,
+        sebelum: terlama.waktu,
+      );
+      if (!mounted) return;
+      setState(() {
+        for (final row in rows) {
+          final pesan = _Pesan.dariRow(row);
+          if (!_pesan.any((p) => p.id == pesan.id)) _pesan.add(pesan);
+        }
+        _habis = rows.length < ChatService.ukuranHalaman;
+        _memuatLama = false;
+      });
+    } catch (e) {
+      debugPrint('[Chat] Gagal memuat pesan lama: $e');
+      if (mounted) setState(() => _memuatLama = false);
+    }
+  }
+
+  void _urutkan() => _pesan.sort((a, b) => b.waktu.compareTo(a.waktu));
+
+  void _onPesanBaru(Map<String, dynamic> row) {
+    if (!mounted) return;
+    final pesan = _Pesan.dariRow(row);
+    if (_pesan.any((p) => p.id == pesan.id)) return;
+
+    final dariLawan = pesan.peran != _peranSaya;
+    setState(() {
+      // Pesan sendiri dari perangkat ini sudah tampil sebagai pesan
+      // lokal; ganti yang masih "mengirim" dengan versi server.
+      if (!dariLawan) {
+        final lokal = _pesan.indexWhere(
+          (p) =>
+              p.status == _Status.mengirim &&
+              p.isi == pesan.isi &&
+              p.gambarPath == pesan.gambarPath,
+        );
+        if (lokal != -1) _pesan.removeAt(lokal);
+      } else {
+        _lawanMengetik = false;
+        if (_tampilkanTurun) _baruTakTerlihat++;
+      }
+      _pesan.add(pesan);
+      _urutkan();
+    });
+
+    if (dariLawan) {
+      _tandaiTimer?.cancel();
+      _tandaiTimer = Timer(
+        const Duration(milliseconds: 600),
+        () => ChatService.tandaiDibaca(widget.percakapanId),
+      );
+    }
+  }
+
+  void _onPesanBerubah(Map<String, dynamic> row) {
+    if (!mounted) return;
+    final id = row['id']?.toString();
+    final i = _pesan.indexWhere((p) => p.id == id);
+    if (i == -1) return;
+    setState(() => _pesan[i].dibaca = row['dibaca_at'] != null);
+  }
+
+  void _onLawanMengetik(String peran) {
+    if (!mounted || peran == _peranSaya) return;
+    setState(() => _lawanMengetik = true);
+    _mengetikTimer?.cancel();
+    _mengetikTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted) setState(() => _lawanMengetik = false);
+    });
+  }
+
+  void _onKetik() {
+    setState(() {});
+    if (_controller.text.trim().isEmpty) return;
+    final sekarang = DateTime.now();
+    if (sekarang.difference(_terakhirKirimMengetik).inMilliseconds < 2500) {
+      return;
+    }
+    _terakhirKirimMengetik = sekarang;
+    ChatService.kirimMengetik(_channel, widget.peran);
+  }
+
+  // ------------------------------------------------------------
+  // Kirim
+  // ------------------------------------------------------------
+
+  Future<void> _kirim() async {
+    final teks = _controller.text.trim();
+    final lampiran = List.of(_lampiran);
+    if (teks.isEmpty && lampiran.isEmpty) return;
+
+    final dasar = DateTime.now();
+    final antrean = <_Pesan>[
+      if (lampiran.isEmpty)
+        _pesanLokal(teks, dasar)
+      else
+        for (var i = 0; i < lampiran.length; i++)
+          _pesanLokal(
+            // Keterangan menempel pada foto terakhir.
+            i == lampiran.length - 1 ? teks : '',
+            dasar.add(Duration(microseconds: i)),
+            foto: lampiran[i],
+          ),
+    ];
+
+    setState(() {
+      _controller.clear();
+      _lampiran.clear();
+      _pesan.insertAll(0, antrean.reversed);
+    });
+    _keTerbaru();
+
+    for (final pesan in antrean) {
+      await _proses(pesan);
+    }
+  }
+
+  _Pesan _pesanLokal(String isi, DateTime waktu, {_Lampiran? foto}) {
+    return _Pesan(
+      id: 'lokal-${_lokalBerikut++}',
+      isi: isi,
+      peran: _peranSaya,
+      waktu: waktu,
+      status: _Status.mengirim,
+      bytesLokal: foto?.bytes,
+      gambarLebar: foto?.lebar,
+      gambarTinggi: foto?.tinggi,
+    );
+  }
+
+  Future<void> _proses(_Pesan lokal) async {
+    try {
+      var path = lokal.gambarPath;
+      if (lokal.bytesLokal != null && path == null) {
+        path = await ChatService.unggahFoto(
+          widget.percakapanId,
+          lokal.bytesLokal!,
+        );
+        _fotoLokal[path] = lokal.bytesLokal!;
+        lokal.gambarPath = path;
+      }
+
+      final row = await ChatService.kirimPesan(
+        percakapanId: widget.percakapanId,
+        peran: widget.peran,
+        isi: lokal.isi,
+        gambarPath: path,
+        gambarLebar: lokal.gambarLebar,
+        gambarTinggi: lokal.gambarTinggi,
+      );
+      if (!mounted) return;
+      final server = _Pesan.dariRow(row);
+      setState(() {
+        _pesan.remove(lokal);
+        if (!_pesan.any((p) => p.id == server.id)) _pesan.add(server);
+        _urutkan();
+      });
+    } catch (e) {
+      debugPrint('[Chat] Gagal mengirim: $e');
+      if (mounted) setState(() => lokal.status = _Status.gagal);
+    }
+  }
+
+  Future<void> _kirimUlang(_Pesan pesan) async {
+    setState(() => pesan.status = _Status.mengirim);
+    await _proses(pesan);
+  }
+
+  void _keTerbaru() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  // ------------------------------------------------------------
+  // Lampiran
+  // ------------------------------------------------------------
+
+  Future<void> _bukaLampiran() async {
+    _focus.unfocus();
+    final sisa = _maksFoto - _lampiran.length;
+    if (sisa <= 0) {
+      _info('Maksimal $_maksFoto foto sekali kirim.');
+      return;
+    }
+
+    final sumber = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _LaciLampiran(sisa: sisa),
+    );
+    if (sumber == null || !mounted) return;
+
+    try {
+      final picker = ImagePicker();
+      final List<XFile> berkas;
+      if (sumber == ImageSource.camera) {
+        final foto = await picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 80,
+          maxWidth: 1600,
+          maxHeight: 1600,
+        );
+        berkas = [?foto];
+      } else {
+        berkas = await picker.pickMultiImage(
+          imageQuality: 80,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          limit: sisa,
+        );
+      }
+
+      final baru = <_Lampiran>[];
+      for (final f in berkas.take(sisa)) {
+        final bytes = await f.readAsBytes();
+        if (bytes.isEmpty) continue;
+        final gambar = await decodeImageFromList(bytes);
+        baru.add(_Lampiran(bytes, gambar.width, gambar.height));
+        gambar.dispose();
+      }
+      if (!mounted || baru.isEmpty) return;
+      setState(() => _lampiran.addAll(baru));
+      _focus.requestFocus();
+    } catch (e) {
+      debugPrint('[Chat] Gagal membuka foto: $e');
+      _info('Foto tidak dapat dibuka.');
+    }
+  }
+
+  void _info(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  // ------------------------------------------------------------
+  // Aksi pesan
+  // ------------------------------------------------------------
+
+  Future<void> _aksiPesan(_Pesan pesan) async {
+    final aksi = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _LaciAksi(
+        pilihan: [
+          if (pesan.adaFoto) ('foto', Icons.open_in_full_rounded, 'Lihat foto'),
+          if (pesan.isi.trim().isNotEmpty)
+            (
+              'salin',
+              Icons.copy_rounded,
+              pesan.adaFoto ? 'Salin keterangan' : 'Salin teks',
+            ),
+          if (pesan.status == _Status.gagal) ...[
+            ('ulang', Icons.refresh_rounded, 'Kirim ulang'),
+            ('hapus', Icons.delete_outline_rounded, 'Hapus pesan'),
+          ],
+        ],
+      ),
+    );
+    if (!mounted || aksi == null) return;
+
+    switch (aksi) {
+      case 'foto':
+        _lihatFoto(pesan);
+      case 'salin':
+        await Clipboard.setData(ClipboardData(text: pesan.isi));
+        _info('Teks disalin');
+      case 'ulang':
+        _kirimUlang(pesan);
+      case 'hapus':
+        setState(() => _pesan.remove(pesan));
+    }
+  }
+
+  void _lihatFoto(_Pesan pesan) {
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (_, _, _) => _PenampilFoto(
+          pesan: pesan,
+          judul: pesan.peran == _peranSaya ? 'Kamu' : widget.judul,
+        ),
+        transitionsBuilder: (_, animasi, _, child) =>
+            FadeTransition(opacity: animasi, child: child),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // UI
+  // ------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final subjudul = widget.peran == PeranChat.sanggar
+        ? 'Pelanggan'
+        : widget.adaPengelola
+        ? 'Pengelola sanggar'
+        : 'Belum aktif di chat';
+
+    return Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(
+        titleSpacing: 0,
+        backgroundColor: Colors.white,
+        title: Row(
+          children: [
+            ChatAvatar(nama: widget.judul, fotoUrl: widget.fotoUrl, ukuran: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.judul,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: Text(
+                      _lawanMengetik ? 'sedang mengetik…' : subjudul,
+                      key: ValueKey(_lawanMengetik),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: _lawanMengetik
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: _lawanMengetik
+                            ? AppColors.orangeDeep
+                            : AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
+      body: Column(
+        children: [
+          if (widget.peran == PeranChat.pelanggan && !widget.adaPengelola)
+            Container(
+              width: double.infinity,
+              color: AppColors.orangeTint,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: Text(
+                '${widget.judul} belum aktif di chat. Pesanmu tetap tersimpan '
+                'dan akan dibaca saat pengelola masuk.',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.orangeDeep,
+                  height: 1.45,
+                ),
+              ),
+            ),
+          Expanded(
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFBF8F4), Color(0xFFF5EEE5)],
+                ),
+              ),
+              child: CustomPaint(
+                painter: const _PolaHalus(),
+                child: Stack(
+                  children: [
+                    Positioned.fill(child: _buildIsi()),
+                    Positioned(
+                      right: 16,
+                      bottom: 14,
+                      child: _TombolTerbaru(
+                        tampil: _tampilkanTurun,
+                        baru: _baruTakTerlihat,
+                        onTap: _keTerbaru,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _buildComposer(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIsi() {
+    if (_memuat) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2.4));
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _error!,
+              style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton(onPressed: _muat, child: const Text('Coba Lagi')),
+          ],
+        ),
+      );
+    }
+
+    if (_pesan.isEmpty && !_lawanMengetik) return _buildKosong();
+
+    final geser = _lawanMengetik ? 1 : 0;
+
+    return GestureDetector(
+      onTap: () => _focus.unfocus(),
+      child: ListView.builder(
+        controller: _scroll,
+        reverse: true,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        itemCount: _pesan.length + geser + (_memuatLama ? 1 : 0),
+        itemBuilder: (context, i) {
+          if (geser == 1 && i == 0) {
+            return _SedangMengetik(nama: widget.judul, fotoUrl: widget.fotoUrl);
+          }
+          final j = i - geser;
+          if (j == _pesan.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          return _buildItem(j);
+        },
+      ),
+    );
+  }
+
+  Widget _buildItem(int i) {
+    final p = _pesan[i];
+    final lebihLama = i + 1 < _pesan.length ? _pesan[i + 1] : null;
+    final lebihBaru = i > 0 ? _pesan[i - 1] : null;
+
+    final hariBaru = lebihLama == null || !hariSama(lebihLama.waktu, p.waktu);
+    final awalGrup =
+        hariBaru ||
+        lebihLama.peran != p.peran ||
+        p.waktu.difference(lebihLama.waktu).inMinutes >= 5;
+    final akhirGrup =
+        lebihBaru == null ||
+        lebihBaru.peran != p.peran ||
+        !hariSama(lebihBaru.waktu, p.waktu) ||
+        lebihBaru.waktu.difference(p.waktu).inMinutes >= 5;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (hariBaru) _PemisahHari(label: labelHariChat(p.waktu)),
+        Padding(
+          padding: EdgeInsets.only(top: awalGrup && !hariBaru ? 14 : 3),
+          child: _Gelembung(
+            pesan: p,
+            milikSaya: p.peran == _peranSaya,
+            akhirGrup: akhirGrup,
+            namaLawan: widget.judul,
+            fotoLawan: widget.fotoUrl,
+            onKirimUlang: () => _kirimUlang(p),
+            onTahan: () => _aksiPesan(p),
+            onBukaFoto: () => _lihatFoto(p),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildKosong() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+      children: [
+        Center(
+          child: ChatAvatar(
+            nama: widget.judul,
+            fotoUrl: widget.fotoUrl,
+            ukuran: 76,
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          widget.judul,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ink,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Tanyakan jadwal, paket, atau kebutuhan acaramu. '
+          'Kamu juga bisa mengirim foto lokasi atau referensi.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13.5,
+            color: AppColors.inkSoft,
+            height: 1.5,
+          ),
+        ),
+        if (widget.peran == PeranChat.pelanggan) ...[
+          const SizedBox(height: 28),
+          for (final teks in _pembuka)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  onTap: () {
+                    _controller.text = teks;
+                    _controller.selection = TextSelection.collapsed(
+                      offset: teks.length,
+                    );
+                    _focus.requestFocus();
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 13,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.line),
+                    ),
+                    child: Text(
+                      teks,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildComposer() {
+    final bisaKirim = _bisaKirim;
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: _lampiran.isEmpty
+                  ? const SizedBox(width: double.infinity)
+                  : SizedBox(
+                      height: 88,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                        itemCount: _lampiran.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (context, i) => _ThumbLampiran(
+                          bytes: _lampiran[i].bytes,
+                          onHapus: () => setState(() => _lampiran.removeAt(i)),
+                        ),
+                      ),
+                    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _TombolBulat(
+                    tooltip: 'Lampirkan foto',
+                    icon: Icons.add_rounded,
+                    latar: AppColors.orangeTint,
+                    warnaIkon: AppColors.orangeDeep,
+                    onTap: _bukaLampiran,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.canvas,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: AppColors.line),
+                      ),
+                      child: TextField(
+                        controller: _controller,
+                        focusNode: _focus,
+                        minLines: 1,
+                        maxLines: 5,
+                        maxLength: 2000,
+                        textCapitalization: TextCapitalization.sentences,
+                        keyboardType: TextInputType.multiline,
+                        style: const TextStyle(fontSize: 15, height: 1.4),
+                        decoration: InputDecoration(
+                          hintText: _lampiran.isEmpty
+                              ? 'Tulis pesan'
+                              : 'Tambahkan keterangan',
+                          filled: false,
+                          counterText: '',
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 13,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _TombolBulat(
+                    tooltip: 'Kirim',
+                    icon: Icons.arrow_upward_rounded,
+                    latar: bisaKirim ? AppColors.orange : AppColors.line,
+                    warnaIkon: bisaKirim ? Colors.white : AppColors.muted,
+                    onTap: bisaKirim ? _kirim : null,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// GELEMBUNG PESAN
+// ============================================================
+
+class _Gelembung extends StatelessWidget {
+  const _Gelembung({
+    required this.pesan,
+    required this.milikSaya,
+    required this.akhirGrup,
+    required this.namaLawan,
+    required this.fotoLawan,
+    required this.onKirimUlang,
+    required this.onTahan,
+    required this.onBukaFoto,
+  });
+
+  final _Pesan pesan;
+  final bool milikSaya;
+  final bool akhirGrup;
+  final String namaLawan;
+  final String? fotoLawan;
+  final VoidCallback onKirimUlang;
+  final VoidCallback onTahan;
+  final VoidCallback onBukaFoto;
+
+  static const _gradasiSaya = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFC0500C), Color(0xFFAE4507)],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    const besar = Radius.circular(20);
+    const ekor = Radius.circular(6);
+    final radius = BorderRadius.only(
+      topLeft: besar,
+      topRight: besar,
+      bottomLeft: !milikSaya && akhirGrup ? ekor : besar,
+      bottomRight: milikSaya && akhirGrup ? ekor : besar,
+    );
+    final gagal = pesan.status == _Status.gagal;
+    final lebarMaks = MediaQuery.sizeOf(context).width * 0.72;
+
+    final dekorasi = BoxDecoration(
+      gradient: milikSaya ? _gradasiSaya : null,
+      color: milikSaya ? null : Colors.white,
+      borderRadius: radius,
+      border: milikSaya ? null : Border.all(color: AppColors.line),
+      boxShadow: [
+        BoxShadow(
+          color: milikSaya ? const Color(0x22AE4507) : const Color(0x0816130F),
+          blurRadius: milikSaya ? 12 : 8,
+          offset: const Offset(0, 3),
+        ),
+      ],
+    );
+
+    final isi = pesan.adaFoto
+        ? _isiFoto(context, radius, lebarMaks)
+        : ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: lebarMaks),
+            child: IntrinsicWidth(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 12, 7),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      pesan.isi,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.42,
+                        color: milikSaya ? Colors.white : AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        _Meta(
+                          pesan: pesan,
+                          terang: milikSaya,
+                          milikSaya: milikSaya,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+    final gelembung = AnimatedOpacity(
+      duration: const Duration(milliseconds: 200),
+      opacity: pesan.status == _Status.mengirim && !pesan.adaFoto ? 0.75 : 1,
+      child: GestureDetector(
+        onTap: gagal ? onKirimUlang : (pesan.adaFoto ? onBukaFoto : null),
+        onLongPress: onTahan,
+        child: DecoratedBox(decoration: dekorasi, child: isi),
+      ),
+    );
+
+    return Row(
+      mainAxisAlignment: milikSaya
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (!milikSaya) ...[
+          SizedBox(
+            width: 30,
+            child: akhirGrup
+                ? ChatAvatar(nama: namaLawan, fotoUrl: fotoLawan, ukuran: 30)
+                : null,
+          ),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Column(
+            crossAxisAlignment: milikSaya
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              gelembung,
+              if (gagal)
+                Padding(
+                  padding: const EdgeInsets.only(top: 5, right: 4),
+                  child: GestureDetector(
+                    onTap: onKirimUlang,
+                    child: const Text(
+                      'Gagal terkirim · Ketuk untuk kirim ulang',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.danger,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (milikSaya) const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  Widget _isiFoto(BuildContext context, BorderRadius radius, double lebarMaks) {
+    final lebar = lebarMaks.clamp(0.0, 260.0);
+    final rasio = (pesan.gambarLebar != null && pesan.gambarTinggi != null)
+        ? (pesan.gambarLebar! / pesan.gambarTinggi!).clamp(0.66, 1.6)
+        : 1.0;
+    final tinggi = lebar / rasio;
+    final keterangan = pesan.isi.trim();
+    final dalam = BorderRadius.circular(16);
+
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: SizedBox(
+        width: lebar,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: dalam,
+              child: SizedBox(
+                height: tinggi,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Hero(
+                      tag: 'chat-foto-${pesan.id}',
+                      child: _GambarPesan(pesan: pesan),
+                    ),
+                    if (pesan.status == _Status.mengirim)
+                      const ColoredBox(
+                        color: Color(0x5516130F),
+                        child: Center(
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (keterangan.isEmpty)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0x8816130F),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: _Meta(
+                            pesan: pesan,
+                            terang: true,
+                            milikSaya: milikSaya,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (keterangan.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 8, 3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      keterangan,
+                      style: TextStyle(
+                        fontSize: 15,
+                        height: 1.42,
+                        color: milikSaya ? Colors.white : AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        _Meta(
+                          pesan: pesan,
+                          terang: milikSaya,
+                          milikSaya: milikSaya,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Jam kirim + tanda terkirim/dibaca (untuk pesan sendiri).
+class _Meta extends StatelessWidget {
+  const _Meta({
+    required this.pesan,
+    required this.terang,
+    required this.milikSaya,
+  });
+
+  final _Pesan pesan;
+
+  /// Teks terang: di atas gelembung jingga atau di atas foto.
+  final bool terang;
+
+  /// Tanda terkirim/dibaca hanya untuk pesan sendiri.
+  final bool milikSaya;
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = terang ? const Color(0xCCFFFFFF) : AppColors.muted;
+
+    final (IconData ikon, Color warnaIkon) = switch (pesan.status) {
+      _Status.mengirim => (Icons.schedule_rounded, warna),
+      _Status.gagal => (Icons.error_outline_rounded, Colors.white),
+      _Status.terkirim when pesan.dibaca => (
+        Icons.done_all_rounded,
+        const Color(0xFFFFD9A8),
+      ),
+      _Status.terkirim => (Icons.done_rounded, warna),
+    };
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          DateFormat('HH:mm').format(pesan.waktu),
+          style: TextStyle(fontSize: 10.5, color: warna, letterSpacing: 0.2),
+        ),
+        if (milikSaya) ...[
+          const SizedBox(width: 4),
+          Icon(ikon, size: 14, color: warnaIkon),
+        ],
+      ],
+    );
+  }
+}
+
+/// Foto dari memori (baru dikirim) atau dari storage lewat signed URL.
+class _GambarPesan extends StatefulWidget {
+  const _GambarPesan({required this.pesan});
+
+  final _Pesan pesan;
+
+  @override
+  State<_GambarPesan> createState() => _GambarPesanState();
+}
+
+class _GambarPesanState extends State<_GambarPesan> {
+  Future<String>? _url;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkan();
+  }
+
+  void _siapkan() {
+    final pesan = widget.pesan;
+    if (pesan.bytesLokal == null && pesan.gambarPath != null) {
+      _url = ChatService.urlFoto(pesan.gambarPath!);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const latar = ColoredBox(color: AppColors.creamDeep);
+    final bytes = widget.pesan.bytesLokal;
+    if (bytes != null) {
+      return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+    }
+    if (_url == null) return latar;
+
+    return FutureBuilder<String>(
+      future: _url,
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return GestureDetector(
+            onTap: () => setState(_siapkan),
+            child: const ColoredBox(
+              color: AppColors.creamDeep,
+              child: Center(
+                child: Text(
+                  'Ketuk untuk memuat foto',
+                  style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                ),
+              ),
+            ),
+          );
+        }
+        if (!snap.hasData) return latar;
+        return Image.network(
+          snap.data!,
+          fit: BoxFit.cover,
+          frameBuilder: (context, child, frame, sinkron) {
+            if (sinkron) return child;
+            return AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 300),
+              child: child,
+            );
+          },
+          errorBuilder: (_, _, _) => latar,
+        );
+      },
+    );
+  }
+}
+
+// ============================================================
+// KOMPONEN
+// ============================================================
+
+/// Pola titik yang sangat halus sebagai latar ruang chat.
+class _PolaHalus extends CustomPainter {
+  const _PolaHalus();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cat = Paint()..color = const Color(0x0DB94B0A);
+    const jarak = 22.0;
+    for (var y = jarak / 2; y < size.height; y += jarak) {
+      final geser = ((y / jarak).floor().isOdd) ? jarak / 2 : 0.0;
+      for (var x = jarak / 2 + geser; x < size.width; x += jarak) {
+        canvas.drawCircle(Offset(x, y), 1, cat);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PemisahHari extends StatelessWidget {
+  const _PemisahHari({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.9),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: AppColors.line),
+          ),
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.inkSoft,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SedangMengetik extends StatefulWidget {
+  const _SedangMengetik({required this.nama, this.fotoUrl});
+
+  final String nama;
+  final String? fotoUrl;
+
+  @override
+  State<_SedangMengetik> createState() => _SedangMengetikState();
+}
+
+class _SedangMengetikState extends State<_SedangMengetik>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          ChatAvatar(nama: widget.nama, fotoUrl: widget.fotoUrl, ukuran: 30),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomRight: Radius.circular(20),
+                bottomLeft: Radius.circular(6),
+              ),
+              border: Border.all(color: AppColors.line),
+            ),
+            child: AnimatedBuilder(
+              animation: _anim,
+              builder: (context, _) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(3, (i) {
+                  final fase = (_anim.value * 3 - i).clamp(0.0, 1.0);
+                  final naik = fase < 0.5 ? fase * 2 : (1 - fase) * 2;
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color.lerp(
+                        AppColors.greyLight,
+                        AppColors.orange,
+                        naik,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TombolTerbaru extends StatelessWidget {
+  const _TombolTerbaru({
+    required this.tampil,
+    required this.baru,
+    required this.onTap,
+  });
+
+  final bool tampil;
+  final int baru;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !tampil,
+      child: AnimatedScale(
+        scale: tampil ? 1 : 0.6,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutBack,
+        child: AnimatedOpacity(
+          opacity: tampil ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: Badge(
+            isLabelVisible: baru > 0,
+            backgroundColor: AppColors.orangeDeep,
+            label: Text('$baru'),
+            child: Material(
+              color: Colors.white,
+              shape: const CircleBorder(
+                side: BorderSide(color: AppColors.line),
+              ),
+              elevation: 3,
+              shadowColor: const Color(0x3316130F),
+              child: IconButton(
+                tooltip: 'Ke pesan terbaru',
+                onPressed: onTap,
+                icon: const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: AppColors.ink,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TombolBulat extends StatelessWidget {
+  const _TombolBulat({
+    required this.tooltip,
+    required this.icon,
+    required this.latar,
+    required this.warnaIkon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final Color latar;
+  final Color warnaIkon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(color: latar, shape: BoxShape.circle),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: Icon(icon, color: warnaIkon, size: 24),
+      ),
+    );
+  }
+}
+
+class _ThumbLampiran extends StatelessWidget {
+  const _ThumbLampiran({required this.bytes, required this.onHapus});
+
+  final Uint8List bytes;
+  final VoidCallback onHapus;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 72,
+      height: 72,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.memory(bytes, fit: BoxFit.cover),
+            ),
+          ),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: Material(
+              color: AppColors.ink,
+              shape: const CircleBorder(
+                side: BorderSide(color: Colors.white, width: 2),
+              ),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: onHapus,
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 13,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Laci lampiran: pilih sumber foto.
+class _LaciLampiran extends StatelessWidget {
+  const _LaciLampiran({required this.sisa});
+
+  final int sisa;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Laci(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Kirim foto',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Bisa memilih hingga $sisa foto sekaligus.',
+            style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              _OpsiLampiran(
+                icon: Icons.photo_library_outlined,
+                label: 'Galeri',
+                onTap: () => Navigator.pop(context, ImageSource.gallery),
+              ),
+              const SizedBox(width: 28),
+              _OpsiLampiran(
+                icon: Icons.photo_camera_outlined,
+                label: 'Kamera',
+                onTap: () => Navigator.pop(context, ImageSource.camera),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OpsiLampiran extends StatelessWidget {
+  const _OpsiLampiran({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.md),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Column(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.orangeTint,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(icon, color: AppColors.orangeDeep, size: 28),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Laci aksi saat pesan ditekan lama.
+class _LaciAksi extends StatelessWidget {
+  const _LaciAksi({required this.pilihan});
+
+  final List<(String, IconData, String)> pilihan;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Laci(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (kunci, ikon, label) in pilihan)
+            ListTile(
+              leading: Icon(
+                ikon,
+                color: kunci == 'hapus' ? AppColors.danger : AppColors.ink,
+              ),
+              title: Text(
+                label,
+                style: TextStyle(
+                  color: kunci == 'hapus' ? AppColors.danger : AppColors.ink,
+                ),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+              ),
+              onTap: () => Navigator.pop(context, kunci),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Laci extends StatelessWidget {
+  const _Laci({
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(24, 4, 24, 20),
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.greyLight,
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Padding(padding: padding, child: child),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Penampil foto layar penuh (bisa di-zoom).
+class _PenampilFoto extends StatelessWidget {
+  const _PenampilFoto({required this.pesan, required this.judul});
+
+  final _Pesan pesan;
+  final String judul;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        leading: IconButton(
+          tooltip: 'Tutup',
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.close_rounded),
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              judul,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              DateFormat('d MMMM y, HH:mm', 'id_ID').format(pesan.waktu),
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: InteractiveViewer(
+              maxScale: 5,
+              child: Center(
+                child: Hero(
+                  tag: 'chat-foto-${pesan.id}',
+                  child: _GambarPesan(pesan: pesan),
+                ),
+              ),
+            ),
+          ),
+          if (pesan.isi.trim().isNotEmpty)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                child: Text(
+                  pesan.isi.trim(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    height: 1.45,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

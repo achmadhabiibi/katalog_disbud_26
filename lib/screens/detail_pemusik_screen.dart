@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -306,6 +307,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   Future<void> _bukaBookingProduk(Map<String, dynamic> produk) async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk memesan layanan musik.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
         ? produk['judul_karya'].toString()
         : 'Produk Musik';
@@ -690,12 +698,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
               // ── Admin Action Buttons (If Admin) ──
               if (isAdmin) ...[_buildAdminBar(), _dividerSpacer()],
-
-              // ── 4. Pilihan Paket Musik (Tokopedia Variant Pills) ──
-              if (produkList.isNotEmpty) ...[
-                _dividerSpacer(),
-                _buildPaketMusikVariants(nama),
-              ],
 
               // ── 5. Katalog Karya & Layanan Musik (Tokopedia 2-Column Grid) ──
               _dividerSpacer(),
@@ -1355,168 +1357,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   // ============================================================
-  // 4. PILIHAN PAKET MUSIK (Tokopedia Variant Pills)
-  // ============================================================
-
-  Widget _buildPaketMusikVariants(String namaPemusik) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pilihan Paket Musik',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: textDark,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Pilih paket pertunjukan musik sesuai kebutuhan acara',
-                    style: TextStyle(fontSize: 12, color: _textMuted),
-                  ),
-                ],
-              ),
-              if (produkList.length > 2)
-                InkWell(
-                  onTap: () {
-                    if (produkList.isNotEmpty) {
-                      _bukaBookingProduk(produkList.first);
-                    }
-                  },
-                  child: const Text(
-                    'Lihat Semua',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _primaryDark,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Horizontal Variant Cards
-          SizedBox(
-            height: 118,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: produkList.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final p = produkList[index];
-                final judul = p['judul_karya']?.toString() ?? 'Paket Musik';
-                final instrumen = _arrayToString(p['instrumen']);
-                final harga = _toDouble(p['harga']);
-
-                return InkWell(
-                  onTap: () => _lihatDetailProduk(p),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 160,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: index == 0 ? orange : _borderColor,
-                        width: index == 0 ? 1.5 : 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.03),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: index == 0
-                                      ? orange.withValues(alpha: 0.12)
-                                      : const Color(0xFFF3F4F6),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  instrumen.isNotEmpty
-                                      ? instrumen
-                                      : 'Paket Musik',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: index == 0
-                                        ? _primaryDark
-                                        : _textMuted,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (index == 0) ...[
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.check_circle,
-                                size: 14,
-                                color: orange,
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          judul,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: textDark,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          harga > 0 ? _formatRupiah(harga) : 'Sesuai Acara',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: _primaryDark,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
   // 5. KATALOG KARYA & LAYANAN MUSIK (Tokopedia Product Cards)
   // ============================================================
 
@@ -1842,14 +1682,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _readMoreText(String text, {int maxLines = 4}) {
-    return ExpandableReadMoreText(
-      text: text,
-      trimLines: maxLines,
-      linkColor: _primaryDark,
     );
   }
 
@@ -2451,6 +2283,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   void _hubungiWhatsApp(String kontak) async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk menghubungi pemusik.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final nama = item['nama_musisi']?.toString() ?? 'Pemusik';
 
     if (kontak.isEmpty) {
@@ -2533,10 +2372,17 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 child: SizedBox(
                   height: 44,
                   child: ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
                       if (firstBookable != null) {
                         _bukaBookingProduk(firstBookable);
                       } else {
+                        if (!await pastikanLogin(
+                          context,
+                          alasan: 'Masuk dulu untuk memesan layanan musik.',
+                        )) {
+                          return;
+                        }
+                        if (!mounted) return;
                         // Fallback booking without preselected product
                         Navigator.push(
                           context,

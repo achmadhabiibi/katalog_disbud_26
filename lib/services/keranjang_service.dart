@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/keranjang_item.dart';
@@ -176,7 +175,6 @@ class KeranjangService {
   // ============================================================
 
   Future<Map<String, dynamic>> checkout({
-    String? alamatPemesan,
     String? metodePembayaran,
     String? lokasiAcara,
   }) async {
@@ -250,7 +248,6 @@ class KeranjangService {
                 : item.lokasiAcara,
             'catatan': _gabungkanCatatan(
               item.catatan,
-              alamatPemesan: alamatPemesan,
               metodePembayaran: metodePembayaran,
             ),
           })
@@ -297,18 +294,18 @@ class KeranjangService {
     };
   }
 
+  // Catatan pelanggan + metode pembayaran (belum ada kolom khusus).
+  // Alamat TIDAK lagi disisipkan: lokasi acara sudah punya kolom
+  // sendiri dan dulu malah tampil sebagai "Catatan" (lihat
+  // models/catatan_pesanan.dart untuk data lama).
   String? _gabungkanCatatan(
     String? catatanAsli, {
-    String? alamatPemesan,
     String? metodePembayaran,
   }) {
     final parts = <String>[];
 
     if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {
       parts.add(catatanAsli.trim());
-    }
-    if (alamatPemesan != null && alamatPemesan.trim().isNotEmpty) {
-      parts.add('Alamat profil: ${alamatPemesan.trim()}');
     }
     if (metodePembayaran != null && metodePembayaran.trim().isNotEmpty) {
       parts.add('Metode pembayaran: ${metodePembayaran.trim()}');
@@ -358,7 +355,7 @@ class KeranjangService {
         .from('pesanan_group')
         .select(
           '*, pesanan_item(*, '
-          'sanggar(nama_sanggar, nama_pic, nomor_pic), '
+          'sanggar(nama_sanggar, nama_pic, nomor_pic, foto_url), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
           'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
@@ -378,7 +375,7 @@ class KeranjangService {
         .from('pesanan_group')
         .select(
           '*, pesanan_item(*, '
-          'sanggar(nama_sanggar, nama_pic, nomor_pic), '
+          'sanggar(nama_sanggar, nama_pic, nomor_pic, foto_url), '
           'pemusik(nama_musisi, nama_panggung, kontak_wa), '
           'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
           'pesanan_item_tarian(nama_tarian))',
@@ -446,5 +443,104 @@ class KeranjangService {
         .from('pesanan_item')
         .update({'status': 'ditolak'})
         .eq('pesanan_group_id', groupId);
+  }
+
+  // ============================================================
+  // SELESAIKAN PESANAN
+  // ============================================================
+
+  // Tahap terakhir alur 3 tahap (Menunggu -> Disetujui -> Selesai).
+  // Dipanggil oleh admin ("Tandai Selesai"), oleh pelanggan
+  // ("Pesanan Selesai"), dan otomatis oleh Riwayat Pesanan setelah
+  // jadwal acara lewat. Setelah ini pelanggan bisa memberi ulasan.
+  Future<void> selesaikanPesanan(String groupId) async {
+    final updated = await supabase
+        .from('pesanan_group')
+        .update({'status': 'selesai'})
+        .eq('id', groupId)
+        .select('id');
+
+    // RLS yang menolak update tidak melempar error, hanya 0 baris.
+    if (updated.isEmpty) {
+      throw Exception('Pesanan tidak dapat diperbarui.');
+    }
+
+    // Status item hanya pelengkap (StatusPesanan membaca status group),
+    // jadi kegagalan di sini tidak membatalkan penyelesaian pesanan.
+    try {
+      await supabase
+          .from('pesanan_item')
+          .update({'status': 'selesai'})
+          .eq('pesanan_group_id', groupId);
+    } catch (e) {
+      debugPrint('Status item pesanan $groupId tidak diperbarui: $e');
+    }
+  }
+
+  // ============================================================
+  // ULASAN PESANAN
+  // ============================================================
+
+  /// Ulasan milik pelanggan, dikelompokkan per pesanan_item_id.
+  Future<Map<String, Map<String, dynamic>>> getUlasanPesanan(
+    List<String> itemIds,
+  ) async {
+    if (itemIds.isEmpty) return {};
+
+    final data = await supabase
+        .from('ulasan_pesanan')
+        .select('id, pesanan_item_id, rating, ulasan, foto_url, created_at')
+        .inFilter('pesanan_item_id', itemIds);
+
+    return {
+      for (final row in data)
+        row['pesanan_item_id'].toString(): Map<String, dynamic>.from(row),
+    };
+  }
+
+  Future<Map<String, dynamic>> kirimUlasanPesanan({
+    required Map<String, dynamic> group,
+    required Map<String, dynamic> item,
+    required int rating,
+    required String ulasan,
+    Uint8List? fotoBytes,
+  }) async {
+    String? fotoUrl;
+    if (fotoBytes != null) {
+      final path =
+          '$_uid/review/pesanan_${item['id']}_'
+          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      await supabase.storage
+          .from('bukti_transfer')
+          .uploadBinary(
+            path,
+            fotoBytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: false,
+            ),
+          );
+
+      fotoUrl = supabase.storage.from('bukti_transfer').getPublicUrl(path);
+    }
+
+    final saved = await supabase
+        .from('ulasan_pesanan')
+        .insert({
+          'pesanan_item_id': item['id'].toString(),
+          'pesanan_group_id': group['id'].toString(),
+          'user_id': _uid,
+          'sanggar_id': _nullableUuid(item['sanggar_id']),
+          'pemusik_id': _nullableUuid(item['pemusik_id']),
+          'komunitas_id': _nullableUuid(item['komunitas_id']),
+          'rating': rating,
+          'ulasan': ulasan,
+          'foto_url': fotoUrl,
+        })
+        .select('id, pesanan_item_id, rating, ulasan, foto_url, created_at')
+        .single();
+
+    return Map<String, dynamic>.from(saved);
   }
 }

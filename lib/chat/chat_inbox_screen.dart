@@ -1,0 +1,491 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../auth/auth_guard.dart';
+import '../services/chat_service.dart';
+import '../theme/app_theme.dart';
+import 'chat_room_screen.dart';
+import 'chat_ui.dart';
+
+// ============================================================
+// KOTAK MASUK CHAT
+// ============================================================
+//
+// Pelanggan: tab "Chat" di navigasi bawah (daftar sanggar yang
+// pernah dihubungi). Pengelola: dibuka dari dashboard pengelola
+// dengan [sanggarId] (daftar pelanggan yang menghubungi sanggarnya).
+// Daftar diperbarui otomatis lewat Supabase Realtime.
+// ============================================================
+
+class ChatInboxScreen extends StatefulWidget {
+  const ChatInboxScreen({super.key, this.sanggarId, this.onJelajahi});
+
+  /// Diisi untuk mode pengelola sanggar.
+  final String? sanggarId;
+
+  /// Tab pelanggan: aksi "Jelajahi Sanggar" pada keadaan kosong.
+  final VoidCallback? onJelajahi;
+
+  @override
+  State<ChatInboxScreen> createState() => _ChatInboxScreenState();
+}
+
+class _ChatInboxScreenState extends State<ChatInboxScreen> {
+  bool _memuat = true;
+  String? _error;
+  List<Map<String, dynamic>> _percakapan = [];
+
+  RealtimeChannel? _channel;
+  Timer? _debounce;
+  StreamSubscription<AuthState>? _authSub;
+  String? _userAktif;
+
+  bool get _modePengelola => widget.sanggarId != null;
+  PeranChat get _peran =>
+      _modePengelola ? PeranChat.sanggar : PeranChat.pelanggan;
+
+  @override
+  void initState() {
+    super.initState();
+    _siapkan();
+
+    // Tab pelanggan tetap hidup di IndexedStack: ikuti login/logout.
+    if (!_modePengelola) {
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+        if (mounted) _siapkan();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _authSub?.cancel();
+    ChatService.berhenti(_channel);
+    super.dispose();
+  }
+
+  Future<void> _siapkan() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (!_modePengelola && uid == _userAktif && _channel != null) return;
+    _userAktif = uid;
+
+    await ChatService.berhenti(_channel);
+    _channel = null;
+
+    if (!_modePengelola && uid == null) {
+      if (mounted) setState(() => _percakapan = []);
+      return;
+    }
+
+    _channel = ChatService.dengarPercakapan(
+      pemakai: 'inbox',
+      kolom: _modePengelola ? 'sanggar_id' : 'user_id',
+      nilai: _modePengelola ? widget.sanggarId! : uid!,
+      onBerubah: () {
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 300), _muat);
+      },
+    );
+    await _muat();
+  }
+
+  Future<void> _muat() async {
+    if (!mounted) return;
+    setState(() {
+      _memuat = _percakapan.isEmpty;
+      _error = null;
+    });
+    try {
+      final data = _modePengelola
+          ? await ChatService.percakapanSanggar(widget.sanggarId!)
+          : await ChatService.percakapanPelanggan();
+      if (!mounted) return;
+      setState(() {
+        _percakapan = data;
+        _memuat = false;
+      });
+    } catch (e) {
+      debugPrint('[Chat] Gagal memuat kotak masuk: $e');
+      if (!mounted) return;
+      setState(() {
+        _memuat = false;
+        _error = 'Percakapan belum dapat dimuat.';
+      });
+    }
+  }
+
+  Future<void> _buka(Map<String, dynamic> c) async {
+    final sanggar = c['sanggar'] as Map<String, dynamic>?;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChatRoomScreen(
+          percakapanId: c['id'].toString(),
+          peran: _peran,
+          judul: _nama(c),
+          fotoUrl: _modePengelola ? null : sanggar?['foto_url']?.toString(),
+        ),
+      ),
+    );
+    if (mounted) _muat();
+  }
+
+  String _nama(Map<String, dynamic> c) => _modePengelola
+      ? (c['nama_pelanggan']?.toString().trim().isNotEmpty == true
+            ? c['nama_pelanggan'].toString()
+            : 'Pelanggan')
+      : (c['sanggar']?['nama_sanggar']?.toString() ?? 'Sanggar');
+
+  int _belumDibaca(Map<String, dynamic> c) =>
+      ((_modePengelola
+                      ? c['belum_dibaca_sanggar']
+                      : c['belum_dibaca_pelanggan'])
+                  as num? ??
+              0)
+          .toInt();
+
+  @override
+  Widget build(BuildContext context) {
+    final tamu = !_modePengelola && !sudahLogin;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_modePengelola ? 'Chat Pelanggan' : 'Chat'),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
+      body: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 250),
+        child: tamu
+            ? const _Tamu(key: ValueKey('tamu'))
+            : _memuat
+            ? const _Kerangka(key: ValueKey('memuat'))
+            : _error != null
+            ? _Pesan(
+                key: const ValueKey('error'),
+                judul: _error!,
+                isi: 'Periksa koneksi lalu coba lagi.',
+                aksi: 'Coba Lagi',
+                onAksi: _muat,
+              )
+            : _percakapan.isEmpty
+            ? _Pesan(
+                key: const ValueKey('kosong'),
+                judul: 'Belum ada percakapan',
+                isi: _modePengelola
+                    ? 'Pesan dari pelanggan akan muncul di sini.'
+                    : 'Mulai chat dari halaman sanggar mana pun untuk '
+                          'menanyakan jadwal dan paket.',
+                aksi: widget.onJelajahi == null ? null : 'Jelajahi Sanggar',
+                onAksi: widget.onJelajahi,
+              )
+            : RefreshIndicator(
+                key: const ValueKey('daftar'),
+                onRefresh: _muat,
+                child: ListView.separated(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  itemCount: _percakapan.length,
+                  separatorBuilder: (_, _) =>
+                      const Divider(indent: 88, endIndent: 20),
+                  itemBuilder: (context, i) => _Baris(
+                    percakapan: _percakapan[i],
+                    nama: _nama(_percakapan[i]),
+                    fotoUrl: _modePengelola
+                        ? null
+                        : _percakapan[i]['sanggar']?['foto_url']?.toString(),
+                    belumDibaca: _belumDibaca(_percakapan[i]),
+                    peranSaya: _peran.nilai,
+                    onTap: () => _buka(_percakapan[i]),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// KOMPONEN
+// ============================================================
+
+class _Baris extends StatelessWidget {
+  const _Baris({
+    required this.percakapan,
+    required this.nama,
+    required this.fotoUrl,
+    required this.belumDibaca,
+    required this.peranSaya,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> percakapan;
+  final String nama;
+  final String? fotoUrl;
+  final int belumDibaca;
+  final String peranSaya;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final waktu = waktuChat(percakapan['updated_at']);
+    final dariSaya = percakapan['pengirim_terakhir'] == peranSaya;
+    final pratinjau =
+        '${dariSaya ? 'Kamu: ' : ''}'
+        '${percakapan['pesan_terakhir']?.toString().replaceAll('\n', ' ') ?? ''}';
+    final baru = belumDibaca > 0;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        child: Row(
+          children: [
+            ChatAvatar(nama: nama, fotoUrl: fotoUrl, ukuran: 54),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          nama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: baru
+                                ? FontWeight.w800
+                                : FontWeight.w700,
+                            color: AppColors.ink,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      if (waktu != null)
+                        Text(
+                          waktuDaftarChat(waktu),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: baru
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: baru
+                                ? AppColors.orangeDeep
+                                : AppColors.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          pratinjau,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: baru
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: baru ? AppColors.ink : AppColors.inkSoft,
+                          ),
+                        ),
+                      ),
+                      if (baru) ...[
+                        const SizedBox(width: 10),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          height: 22,
+                          padding: const EdgeInsets.symmetric(horizontal: 7),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.orangeDeep,
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Text(
+                            belumDibaca > 99 ? '99+' : '$belumDibaca',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tamu extends StatelessWidget {
+  const _Tamu({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(32, 72, 32, 32),
+      children: [
+        const Text(
+          'Chat dengan sanggar',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ink,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Masuk untuk menanyakan jadwal, paket, dan kebutuhan acaramu '
+          'langsung kepada pengelola sanggar.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 14, color: AppColors.inkSoft, height: 1.5),
+        ),
+        const SizedBox(height: 28),
+        ElevatedButton(
+          onPressed: () => bukaLogin(context),
+          child: const Text('Masuk'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          onPressed: () => bukaLogin(context, daftar: true),
+          child: const Text('Daftar Akun Baru'),
+        ),
+      ],
+    );
+  }
+}
+
+class _Pesan extends StatelessWidget {
+  const _Pesan({
+    super.key,
+    required this.judul,
+    required this.isi,
+    this.aksi,
+    this.onAksi,
+  });
+
+  final String judul;
+  final String isi;
+  final String? aksi;
+  final VoidCallback? onAksi;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(40, 80, 40, 32),
+      children: [
+        Text(
+          judul,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          isi,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.inkSoft,
+            height: 1.5,
+          ),
+        ),
+        if (aksi != null && onAksi != null) ...[
+          const SizedBox(height: 24),
+          Center(
+            child: OutlinedButton(onPressed: onAksi, child: Text(aksi!)),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Kerangka extends StatefulWidget {
+  const _Kerangka({super.key});
+
+  @override
+  State<_Kerangka> createState() => _KerangkaState();
+}
+
+class _KerangkaState extends State<_Kerangka>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _denyut = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _denyut.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget blok(double w, double h) => Container(
+      width: w,
+      height: h,
+      decoration: BoxDecoration(
+        color: AppColors.creamDeep,
+        borderRadius: BorderRadius.circular(6),
+      ),
+    );
+
+    return FadeTransition(
+      opacity: Tween(begin: 0.55, end: 1.0).animate(_denyut),
+      child: ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        itemCount: 6,
+        itemBuilder: (_, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: const BoxDecoration(
+                  color: AppColors.creamDeep,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  blok(140, 13),
+                  const SizedBox(height: 9),
+                  blok(200, 11),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

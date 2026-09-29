@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -209,6 +210,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
 
   Future<void> _submit() async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk dulu untuk memesan layanan musik.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     if (!formKey.currentState!.validate()) {
       return;
     }

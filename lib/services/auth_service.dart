@@ -36,10 +36,27 @@ class AuthService {
       throw const AuthException('Password wajib diisi.');
     }
 
-    return await supabase.auth.signInWithPassword(
-      email: cleanEmail,
-      password: password,
-    );
+    debugPrint('[Login] signInWithPassword email=$cleanEmail');
+    try {
+      final response = await supabase.auth.signInWithPassword(
+        email: cleanEmail,
+        password: password,
+      );
+      debugPrint(
+        '[Login] Berhasil: user=${response.user?.id} '
+        'session=${response.session != null}',
+      );
+      return response;
+    } on AuthException catch (e) {
+      debugPrint(
+        '[Login] AuthException status=${e.statusCode} code=${e.code} '
+        'message=${e.message}',
+      );
+      rethrow;
+    } catch (e) {
+      debugPrint('[Login] Error tak terduga: $e');
+      rethrow;
+    }
   }
 
   // =========================================================
@@ -165,10 +182,169 @@ class AuthService {
   }
 
   // =========================================================
+  // CEK APAKAH USER PENGELOLA SANGGAR
+  // =========================================================
+  //
+  // Akun pengelola = baris user_roles dengan role 'sanggar' dan
+  // sanggar_id (lihat migrasi 20260929000000_pengelola_sanggar.sql).
+  //
+  // Langkah (semuanya dicetak dengan prefix [PengelolaSanggar]):
+  //   1. ambil user yang sedang login
+  //   2. baca user_roles milik user itu (role, sanggar_id)
+  //      -> bila tabel tidak bisa dibaca (RLS), coba RPC
+  //         sanggar_kelolaan_saya sebagai cadangan
+  //   3. ambil baris sanggar sesuai sanggar_id
+  // Bila gagal, `alasan` menjelaskan langkah mana yang gagal.
+
+  static void _log(String pesan) => debugPrint('[PengelolaSanggar] $pesan');
+
+  static String _detailError(Object e) {
+    if (e is PostgrestException) {
+      return 'PostgrestException code=${e.code} message=${e.message} '
+          'details=${e.details} hint=${e.hint}';
+    }
+    return e.toString();
+  }
+
+  Future<CekPengelola> cekPengelolaSanggar() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      _log('1. Tidak ada user yang login.');
+      return const CekPengelola.gagal('Belum login.');
+    }
+    _log('1. User login: id=${user.id} email=${user.email}');
+
+    // ---- 2. user_roles ----
+    List<Map<String, dynamic>> roles;
+    try {
+      final rows = await supabase
+          .from('user_roles')
+          .select('role, sanggar_id')
+          .eq('user_id', user.id);
+      roles = List<Map<String, dynamic>>.from(rows);
+      _log('2. user_roles untuk user ini: $roles');
+    } catch (e) {
+      _log('2. Gagal membaca user_roles: ${_detailError(e)}');
+      return _cekLewatRpc(
+        'Tabel user_roles tidak dapat dibaca (${_detailError(e)}).',
+      );
+    }
+
+    final peranSanggar = roles
+        .where((r) => r['role']?.toString() == 'sanggar')
+        .toList();
+
+    if (peranSanggar.isEmpty) {
+      if (roles.isEmpty) {
+        // Bisa berarti memang tidak punya peran, atau RLS
+        // menyembunyikan barisnya. RPC security definer memastikan.
+        _log(
+          '2. Tidak ada baris user_roles yang terlihat. '
+          'Memastikan lewat RPC (bisa jadi terhalang RLS).',
+        );
+        return _cekLewatRpc(
+          'Akun tidak memiliki baris user_roles dengan role "sanggar".',
+        );
+      }
+      _log(
+        '2. Akun punya peran ${roles.map((r) => r['role']).toList()}, '
+        'bukan "sanggar".',
+      );
+      return const CekPengelola.gagal(
+        'Akun tidak memiliki peran pengelola sanggar.',
+      );
+    }
+
+    final sanggarId = peranSanggar
+        .map((r) => r['sanggar_id']?.toString())
+        .firstWhere((id) => id != null && id.isNotEmpty, orElse: () => null);
+
+    if (sanggarId == null) {
+      _log(
+        '2. Role "sanggar" ada tetapi sanggar_id kosong. Jalankan migrasi '
+        '20260929000100_perbaiki_akun_ayodya_pala.sql.',
+      );
+      return const CekPengelola.gagal(
+        'Peran pengelola belum ditautkan ke sanggar (sanggar_id kosong).',
+      );
+    }
+
+    // ---- 3. sanggar ----
+    try {
+      final sanggar = await supabase
+          .from('sanggar')
+          .select('id, nama_sanggar')
+          .eq('id', sanggarId)
+          .maybeSingle();
+
+      if (sanggar == null) {
+        _log('3. Sanggar id=$sanggarId tidak ditemukan / tidak terbaca.');
+        return CekPengelola.gagal(
+          'Sanggar dengan id $sanggarId tidak ditemukan.',
+        );
+      }
+
+      _log('3. Sanggar kelolaan: $sanggar');
+      return CekPengelola.berhasil(Map<String, dynamic>.from(sanggar));
+    } catch (e) {
+      _log('3. Gagal membaca sanggar $sanggarId: ${_detailError(e)}');
+      return CekPengelola.gagal(
+        'Data sanggar tidak dapat dibaca (${_detailError(e)}).',
+      );
+    }
+  }
+
+  Future<CekPengelola> _cekLewatRpc(String alasanAwal) async {
+    try {
+      final rows = await supabase.rpc('sanggar_kelolaan_saya');
+      final list = List<Map<String, dynamic>>.from(rows as List);
+      _log('2b. RPC sanggar_kelolaan_saya: $list');
+      if (list.isNotEmpty) return CekPengelola.berhasil(list.first);
+      return CekPengelola.gagal(alasanAwal);
+    } catch (e) {
+      _log(
+        '2b. RPC sanggar_kelolaan_saya gagal: ${_detailError(e)} '
+        '(migrasi pengelola_sanggar sudah dijalankan?)',
+      );
+      return CekPengelola.gagal(alasanAwal);
+    }
+  }
+
+  /// {id, nama_sanggar} sanggar yang dikelola, atau null.
+  Future<Map<String, dynamic>?> sanggarKelolaan() async =>
+      (await cekPengelolaSanggar()).sanggar;
+
+  /// Rute awal sesuai peran akun: '/admin', '/sanggar', atau '/home'.
+  Future<String> ruteAwal() async {
+    if (await isAdmin()) {
+      _log('Rute: /admin');
+      return '/admin';
+    }
+    final cek = await cekPengelolaSanggar();
+    final rute = cek.sanggar != null ? '/sanggar' : '/home';
+    _log('Rute: $rute${cek.alasan != null ? ' (${cek.alasan})' : ''}');
+    return rute;
+  }
+
+  // =========================================================
   // LOGOUT
   // =========================================================
 
   Future<void> logout() async {
     await supabase.auth.signOut();
   }
+}
+
+/// Hasil pengecekan akun pengelola sanggar.
+class CekPengelola {
+  const CekPengelola.berhasil(Map<String, dynamic> this.sanggar)
+    : alasan = null;
+
+  const CekPengelola.gagal(String this.alasan) : sanggar = null;
+
+  /// {id, nama_sanggar} bila akun adalah pengelola sanggar.
+  final Map<String, dynamic>? sanggar;
+
+  /// Penjelasan kenapa akun tidak dikenali sebagai pengelola.
+  final String? alasan;
 }

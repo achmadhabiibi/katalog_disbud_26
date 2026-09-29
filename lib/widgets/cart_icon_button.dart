@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../auth/auth_guard.dart';
 
 import '../screens/keranjang_screen.dart';
 import '../services/keranjang_service.dart';
@@ -45,6 +46,13 @@ class _CartIconButtonState extends State<CartIconButton> {
   }
 
   Future<void> _bukaKeranjang() async {
+    if (!await pastikanLogin(
+      context,
+      alasan: 'Masuk untuk melihat keranjangmu.',
+    )) {
+      return;
+    }
+    if (!mounted) return;
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const KeranjangScreen()),
