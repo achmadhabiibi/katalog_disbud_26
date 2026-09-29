@@ -845,7 +845,10 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
               children: [
                 Row(
                   children: [
-                    _StatusBadge(stage: stage),
+                    _StatusBadge(
+                      stage: stage,
+                      ditolak: StatusPesanan.ditolakSanggar(group),
+                    ),
                     const Spacer(),
                     Text(
                       _formatTanggal(group['created_at'], 'd MMM y'),
@@ -891,6 +894,10 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen> {
                 if (perluBukti) ...[
                   const SizedBox(height: 14),
                   _buktiBanner(group),
+                ],
+                if (StatusPesanan.ditolakSanggar(group)) ...[
+                  const SizedBox(height: 14),
+                  _banerDitolakSanggar(group),
                 ],
                 for (final item in items) ...[
                   const Divider(height: 32, color: _Ui.line),
@@ -1245,6 +1252,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
     final jadwalSelesai = stage == StatusPesanan.disetujui
         ? StatusPesanan.jadwalSelesaiOtomatis(g)
         : null;
+    final ditolakSanggar = StatusPesanan.ditolakSanggar(g);
     final metode = items
         .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
         .map((c) => c.metodePembayaran)
@@ -1261,17 +1269,19 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                stage.label,
+                ditolakSanggar ? 'Ditolak Sanggar' : stage.label,
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: stage.color,
+                  color: ditolakSanggar ? _Ui.danger : stage.color,
                   letterSpacing: -0.2,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                stage.description,
+                ditolakSanggar
+                    ? 'Pesanan tidak dapat diterima sanggar. Lihat alasannya di bawah.'
+                    : stage.description,
                 style: const TextStyle(
                   fontSize: 13,
                   color: _Ui.inkSoft,
@@ -1317,6 +1327,10 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
           ),
         ),
         if (perluBukti) ...[const SizedBox(height: 12), _buktiBanner(g)],
+        if (StatusPesanan.ditolakSanggar(g)) ...[
+          const SizedBox(height: 12),
+          _banerDitolakSanggar(g),
+        ],
 
         // ── Detail per penyedia ──
         for (final item in items) ...[
@@ -1507,6 +1521,11 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
               ],
             ),
           ),
+
+          if (_keputusanItem(item) case final keputusan?) ...[
+            const SizedBox(height: 12),
+            keputusan,
+          ],
 
           // Info acara
           const SizedBox(height: 18),
@@ -2029,9 +2048,12 @@ class _UlasanSheetState extends State<_UlasanSheet> {
 // ============================================================
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.stage});
+  const _StatusBadge({required this.stage, this.ditolak = false});
 
   final StatusPesanan stage;
+
+  /// Semua item ditolak sanggar: tampil sebagai "Ditolak Sanggar".
+  final bool ditolak;
 
   @override
   Widget build(BuildContext context) {
@@ -2039,19 +2061,71 @@ class _StatusBadge extends StatelessWidget {
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: stage.tint,
+        color: ditolak ? _Ui.dangerSoft : stage.tint,
         borderRadius: BorderRadius.circular(30),
       ),
       child: Text(
-        stage.label,
+        ditolak ? 'Ditolak Sanggar' : stage.label,
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w700,
-          color: stage.color,
+          color: ditolak ? _Ui.danger : stage.color,
         ),
       ),
     );
   }
+}
+
+/// Catatan keputusan sanggar pada satu item (null bila belum diputuskan
+/// sanggar). Berguna saat satu pesanan berisi beberapa sanggar.
+Widget? _keputusanItem(Map<String, dynamic> item) {
+  final waktu = DateTime.tryParse(
+    item['diputuskan_at']?.toString() ?? '',
+  )?.toLocal();
+  if (waktu == null) return null;
+
+  final ditolak = StatusPesanan.itemDitolakSanggar(item);
+  final alasan = item['catatan_sanggar']?.toString().trim() ?? '';
+  final jam = DateFormat('d MMM y, HH:mm', 'id_ID').format(waktu);
+
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+    decoration: BoxDecoration(
+      color: ditolak ? _Ui.dangerSoft : _Ui.orangeSoft,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      ditolak
+          ? 'Ditolak sanggar · $jam${alasan.isEmpty ? '' : '\nAlasan: $alasan'}'
+          : 'Disetujui sanggar · $jam',
+      style: TextStyle(
+        fontSize: 12.5,
+        height: 1.45,
+        fontWeight: FontWeight.w600,
+        color: ditolak ? _Ui.danger : _Ui.orangeDeep,
+      ),
+    ),
+  );
+}
+
+/// Pemberitahuan pesanan yang ditolak sanggar, beserta alasannya.
+Widget _banerDitolakSanggar(Map<String, dynamic> group) {
+  final alasan = StatusPesanan.alasanDitolakSanggar(group);
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(
+      color: _Ui.dangerSoft,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(
+      alasan == null
+          ? 'Sanggar tidak dapat menerima pesanan ini.'
+          : 'Sanggar tidak dapat menerima pesanan ini: $alasan',
+      style: const TextStyle(fontSize: 12.5, height: 1.45, color: _Ui.danger),
+    ),
+  );
 }
 
 /// Kapan pesanan Disetujui otomatis selesai (jadwal acara + durasi).

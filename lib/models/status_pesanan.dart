@@ -77,12 +77,43 @@ enum StatusPesanan {
     }
 
     if (_disetujui.contains(status)) return StatusPesanan.disetujui;
+
+    // Semua item sudah disetujui sanggar (keputusan per item, lihat
+    // migrasi 20260929000600) meski status group belum berubah.
+    if (itemStatuses.isNotEmpty &&
+        itemStatuses.every(
+          (s) => _disetujui.contains(s) || _selesai.contains(s),
+        )) {
+      return StatusPesanan.disetujui;
+    }
     return StatusPesanan.menungguKonfirmasi;
+  }
+
+  /// Semua item ditolak oleh pengelola sanggar (bukan penolakan bukti
+  /// transfer oleh admin, yang juga mengubah status group ke ditolak).
+  static bool ditolakSanggar(Map<String, dynamic> group) {
+    if (buktiDitolak(group)) return false;
+    final items = List<dynamic>.from(group['pesanan_item'] ?? []);
+    return items.isNotEmpty && items.every(itemDitolakSanggar);
+  }
+
+  static bool itemDitolakSanggar(dynamic item) =>
+      item['status']?.toString().toLowerCase() == 'ditolak' &&
+      item['diputuskan_at'] != null;
+
+  /// Alasan penolakan pertama dari sanggar, bila ada.
+  static String? alasanDitolakSanggar(Map<String, dynamic> group) {
+    for (final item in List<dynamic>.from(group['pesanan_item'] ?? [])) {
+      final alasan = item['catatan_sanggar']?.toString().trim() ?? '';
+      if (itemDitolakSanggar(item) && alasan.isNotEmpty) return alasan;
+    }
+    return null;
   }
 
   /// Pesanan masih di tahap 1 dan pelanggan perlu (ulang) mengunggah
   /// bukti transfer: belum pernah upload, atau bukti ditolak admin.
   static bool perluBuktiTransfer(Map<String, dynamic> group) {
+    if (ditolakSanggar(group)) return false;
     final status = group['status']?.toString().toLowerCase() ?? '';
     return status == 'menunggu_pembayaran' || status == 'ditolak';
   }

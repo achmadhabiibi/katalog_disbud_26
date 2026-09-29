@@ -24,6 +24,59 @@ void main() {
     });
   });
 
+  group('keputusan sanggar', () {
+    test('semua item disetujui sanggar -> Disetujui', () {
+      final pesanan = _pesanan(
+        status: 'menunggu_konfirmasi',
+        items: [
+          {'status': 'diterima', 'diputuskan_at': '2026-09-29T10:00:00Z'},
+        ],
+      );
+      expect(StatusPesanan.fromGroup(pesanan), StatusPesanan.disetujui);
+    });
+
+    test('sebagian masih menunggu -> tetap Menunggu', () {
+      final pesanan = _pesanan(
+        status: 'menunggu_konfirmasi',
+        items: [
+          {'status': 'diterima'},
+          {'status': 'pending'},
+        ],
+      );
+      expect(
+        StatusPesanan.fromGroup(pesanan),
+        StatusPesanan.menungguKonfirmasi,
+      );
+    });
+
+    test('semua item ditolak sanggar terdeteksi, tanpa ajakan unggah', () {
+      final pesanan = _pesanan(
+        status: 'menunggu_pembayaran',
+        items: [
+          {
+            'status': 'ditolak',
+            'diputuskan_at': '2026-09-29T10:00:00Z',
+            'catatan_sanggar': 'Jadwal sudah penuh',
+          },
+        ],
+      );
+      expect(StatusPesanan.ditolakSanggar(pesanan), isTrue);
+      expect(StatusPesanan.alasanDitolakSanggar(pesanan), 'Jadwal sudah penuh');
+      expect(StatusPesanan.perluBuktiTransfer(pesanan), isFalse);
+    });
+
+    test('penolakan bukti oleh admin bukan penolakan sanggar', () {
+      final pesanan = _pesanan(
+        status: 'ditolak',
+        items: [
+          {'status': 'ditolak'},
+        ],
+      );
+      expect(StatusPesanan.ditolakSanggar(pesanan), isFalse);
+      expect(StatusPesanan.perluBuktiTransfer(pesanan), isTrue);
+    });
+  });
+
   group('penyelesaian otomatis', () {
     final pesanan = _pesanan(
       items: [

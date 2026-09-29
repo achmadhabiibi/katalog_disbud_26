@@ -26,8 +26,9 @@ class PesananSanggarService {
     final data = await _db
         .from('pesanan_item')
         .select(
-          '*, pesanan_group(id, order_code, status, created_at, '
-          'bukti_transfer_url), pesanan_item_tarian(nama_tarian)',
+          // pesanan_group(*): kolom baru (bukti_diunggah_at, confirmed_at)
+          // ikut bila ada, tanpa membuat query gagal bila belum dimigrasi.
+          '*, pesanan_group(*), pesanan_item_tarian(nama_tarian)',
         )
         .eq('sanggar_id', sanggarId);
     return List<Map<String, dynamic>>.from(data);
@@ -74,6 +75,20 @@ class PesananSanggarService {
         });
   }
 
+  /// Setujui atau tolak item pesanan (RPC putuskan_pesanan_sanggar,
+  /// migrasi 20260929000600). Status pesanan pelanggan ikut diperbarui.
+  static Future<void> putuskan({
+    required String itemId,
+    required bool setuju,
+    String? alasan,
+  }) async {
+    debugPrint('[PesananSanggar] putuskan $itemId setuju=$setuju');
+    await _db.rpc(
+      'putuskan_pesanan_sanggar',
+      params: {'p_item': itemId, 'p_setuju': setuju, 'p_alasan': alasan},
+    );
+  }
+
   static Future<void> berhenti(RealtimeChannel? channel) async {
     if (channel != null) await _db.removeChannel(channel);
   }
@@ -82,6 +97,19 @@ class PesananSanggarService {
 // ============================================================
 // BANTUAN TAMPILAN
 // ============================================================
+
+/// Keputusan atas satu item pesanan, dari sisi pengelola sanggar.
+enum KeputusanSanggar {
+  menunggu('Menunggu Konfirmasi', 'Menunggu'),
+  disetujui('Disetujui', 'Disetujui'),
+  ditolak('Ditolak', 'Ditolak'),
+  selesai('Selesai', 'Selesai');
+
+  const KeputusanSanggar(this.label, this.labelPendek);
+
+  final String label;
+  final String labelPendek;
+}
 
 extension PesananSanggarX on Map<String, dynamic> {
   Map<String, dynamic> get _group =>
@@ -95,6 +123,50 @@ extension PesananSanggarX on Map<String, dynamic> {
     'status': _group['status'],
     'pesanan_item': [this],
   });
+
+  /// Status dari sisi pengelola (per item, termasuk ditolak).
+  KeputusanSanggar get keputusan {
+    final item = this['status']?.toString().toLowerCase() ?? '';
+    final group = statusMentah.toLowerCase();
+    if (const {'selesai', 'completed'}.contains(item) ||
+        const {'selesai', 'completed'}.contains(group)) {
+      return KeputusanSanggar.selesai;
+    }
+    if (item == 'ditolak') return KeputusanSanggar.ditolak;
+    if (const {'diterima', 'dikonfirmasi', 'confirmed'}.contains(item) ||
+        group == 'dibayar') {
+      return KeputusanSanggar.disetujui;
+    }
+    return KeputusanSanggar.menunggu;
+  }
+
+  String? get buktiUrl {
+    final url = _group['bukti_transfer_url']?.toString().trim() ?? '';
+    return url.isEmpty ? null : url;
+  }
+
+  String? get alasanTolak {
+    final alasan = this['catatan_sanggar']?.toString().trim() ?? '';
+    return alasan.isEmpty ? null : alasan;
+  }
+
+  DateTime? _waktu(dynamic nilai) =>
+      DateTime.tryParse(nilai?.toString() ?? '')?.toLocal();
+
+  DateTime? get buktiDiunggahPada => _waktu(_group['bukti_diunggah_at']);
+  DateTime? get dikonfirmasiPada => _waktu(_group['confirmed_at']);
+  DateTime? get diputuskanPada => _waktu(this['diputuskan_at']);
+
+  /// Keadaan pembayaran yang mudah dibaca pengelola.
+  String get statusPembayaran => switch (statusMentah) {
+    'menunggu_pembayaran' => 'Belum dibayar',
+    'menunggu_konfirmasi' when buktiUrl != null => 'Bukti transfer diunggah',
+    'menunggu_konfirmasi' => 'Bayar di tempat',
+    'dibayar' => 'Terkonfirmasi',
+    'ditolak' => 'Bukti ditolak admin',
+    'selesai' || 'completed' => 'Lunas · pesanan selesai',
+    _ => statusMentah.isEmpty ? '—' : statusMentah,
+  };
 
   DateTime? get dipesanPada =>
       DateTime.tryParse(_group['created_at']?.toString() ?? '')?.toLocal();
