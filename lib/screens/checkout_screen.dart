@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../chat/chat_room_screen.dart';
 import '../chat/chat_ui.dart' show ChatAvatar;
 import '../l10n/localized_text.dart';
 import '../models/catatan_pesanan.dart';
 import '../models/keranjang_item.dart';
 import '../services/booking_events.dart';
+import '../services/chat_service.dart';
 import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
 import 'location_picker_screen.dart';
@@ -23,7 +25,7 @@ import 'riwayat_pesanan_screen.dart';
 //   3. Metode bayar   (kartu pilihan bergaya radio)
 //   4. Rincian harga  (tepat di atas bilah bawah)
 //
-// Bilah bawah menempel: total tagihan + tombol "Order Now".
+// Bilah bawah menempel: total tagihan + tombol "Pesan Sekarang".
 // ============================================================
 
 class CheckoutScreen extends StatefulWidget {
@@ -237,8 +239,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         titleSpacing: 0,
-        title: const Text(
-          'Checkout',
+        title: Text(
+          t(context, 'Pembayaran', 'Checkout'),
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
@@ -685,23 +687,161 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
         const SizedBox(height: 10),
         _OpsiBayar(
-          terpilih: _metodePembayaran == 'Tanya Pembayaran via WhatsApp',
+          terpilih: _metodePembayaran == _tanyaPembayaran,
           ikon: Icons.forum_outlined,
-          judul: t(
-            context,
-            'Tanya Pembayaran via WhatsApp',
-            'Ask About Payment via WhatsApp',
-          ),
+          judul: t(context, 'Tanya Pembayaran', 'Ask About Payment'),
           keterangan: t(
             context,
-            'Setelah pesanan dibuat, hubungi sanggar untuk rekening atau metode pembayaran lain.',
-            'After the order is created, contact the studio for bank details or other payment methods.',
+            'Chat langsung dengan sanggar di aplikasi untuk menanyakan rekening atau metode pembayaran lain.',
+            'Chat with the studio in the app to ask for bank details or other payment methods.',
           ),
-          onTap: () => setState(
-            () => _metodePembayaran = 'Tanya Pembayaran via WhatsApp',
-          ),
+          onTap: _pilihTanyaPembayaran,
         ),
       ],
+    );
+  }
+
+  static const _tanyaPembayaran = 'Tanya Pembayaran';
+  static const _drafTanyaPembayaran =
+      'Halo Kak, saya berminat pesan paket dari sanggar ini. '
+      'Boleh info nomor rekening untuk pembayarannya?';
+
+  bool _membukaChat = false;
+
+  /// Memilih "Tanya Pembayaran" sekaligus membuka chat sanggar di
+  /// aplikasi dengan pesan yang sudah terisi (belum terkirim).
+  Future<void> _pilihTanyaPembayaran() async {
+    setState(() => _metodePembayaran = _tanyaPembayaran);
+    if (_membukaChat) return;
+
+    // Satu sanggar per percakapan; pemusik/komunitas belum punya chat.
+    final sanggar = <String, KeranjangItem>{
+      for (final item in items)
+        if (item.sanggarId != null) item.sanggarId!: item,
+    }.values.toList();
+
+    if (sanggar.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Chat di aplikasi baru tersedia untuk sanggar.',
+              'In-app chat is only available for studios.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final tujuan = sanggar.length == 1
+        ? sanggar.first
+        : await _pilihSanggarChat(sanggar);
+    if (tujuan == null || !mounted) return;
+
+    _membukaChat = true;
+    try {
+      final mulai = await ChatService.mulaiChatSanggar(tujuan.sanggarId!);
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatRoomScreen(
+            percakapanId: mulai.percakapanId,
+            peran: PeranChat.pelanggan,
+            judul: tujuan.namaSanggar,
+            fotoUrl: tujuan.fotoSanggarUrl,
+            adaPengelola: mulai.adaPengelola,
+            draf: _drafTanyaPembayaran,
+          ),
+        ),
+      );
+    } on PostgrestException catch (e) {
+      debugPrint('[Chat] Tanya pembayaran gagal: ${e.message}');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${tr('Chat belum dapat dibuka', 'Chat could not be opened')}: ${e.message}',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[Chat] Tanya pembayaran gagal: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Chat belum dapat dibuka. Coba lagi.',
+                'Chat could not be opened. Please try again.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      _membukaChat = false;
+    }
+  }
+
+  /// Keranjang berisi beberapa sanggar: pilih yang ingin ditanya.
+  Future<KeranjangItem?> _pilihSanggarChat(List<KeranjangItem> sanggar) {
+    return showModalBottomSheet<KeranjangItem>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 20, 8, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                child: Text(
+                  t(
+                    context,
+                    'Tanya pembayaran ke sanggar mana?',
+                    'Which studio do you want to ask?',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+              for (final s in sanggar)
+                ListTile(
+                  leading: ChatAvatar(
+                    nama: s.namaSanggar,
+                    fotoUrl: s.fotoSanggarUrl,
+                    ukuran: 38,
+                  ),
+                  title: Text(
+                    s.namaSanggar,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  trailing: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.muted,
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, s),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -776,7 +916,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Text(
             t(
               context,
-              'Dengan menekan Order Now, pesanan akan dibuat dan masuk ke Riwayat Pesanan.',
+              'Dengan menekan Pesan Sekarang, pesanan akan dibuat dan masuk ke Riwayat Pesanan.',
               'By tapping Order Now, the order will be created and added to Order History.',
             ),
             style: const TextStyle(
@@ -1265,8 +1405,8 @@ class _TombolOrder extends StatelessWidget {
                         color: AppColors.orangeDeep,
                       ),
                     )
-                  : const Text(
-                      'Order Now',
+                  : Text(
+                      tr('Pesan Sekarang', 'Order Now'),
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,

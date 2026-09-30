@@ -505,7 +505,7 @@ class KeranjangService {
 
     final data = await supabase
         .from('ulasan_pesanan')
-        .select('id, pesanan_item_id, rating, ulasan, foto_url, created_at')
+        .select()
         .inFilter('pesanan_item_id', itemIds);
 
     return {
@@ -519,44 +519,64 @@ class KeranjangService {
     required Map<String, dynamic> item,
     required int rating,
     required String ulasan,
-    Uint8List? fotoBytes,
+    List<Uint8List> foto = const [],
   }) async {
-    String? fotoUrl;
-    if (fotoBytes != null) {
-      final path =
-          '$_uid/review/pesanan_${item['id']}_'
-          '${DateTime.now().millisecondsSinceEpoch}.jpg';
+    // Unggah foto penampilan (maksimal [maksFotoUlasan]) lalu simpan
+    // URL publiknya bersama ulasan.
+    final fotoUrls = <String>[];
+    final stempel = DateTime.now().millisecondsSinceEpoch;
+    for (final (i, bytes) in foto.take(maksFotoUlasan).indexed) {
+      final path = '$_uid/review/pesanan_${item['id']}_${stempel}_$i.jpg';
 
       await supabase.storage
           .from('bukti_transfer')
           .uploadBinary(
             path,
-            fotoBytes,
+            bytes,
             fileOptions: const FileOptions(
               contentType: 'image/jpeg',
               upsert: false,
             ),
           );
 
-      fotoUrl = supabase.storage.from('bukti_transfer').getPublicUrl(path);
+      fotoUrls.add(supabase.storage.from('bukti_transfer').getPublicUrl(path));
     }
 
-    final saved = await supabase
-        .from('ulasan_pesanan')
-        .insert({
-          'pesanan_item_id': item['id'].toString(),
-          'pesanan_group_id': group['id'].toString(),
-          'user_id': _uid,
-          'sanggar_id': _nullableUuid(item['sanggar_id']),
-          'pemusik_id': _nullableUuid(item['pemusik_id']),
-          'komunitas_id': _nullableUuid(item['komunitas_id']),
-          'rating': rating,
-          'ulasan': ulasan,
-          'foto_url': fotoUrl,
-        })
-        .select('id, pesanan_item_id, rating, ulasan, foto_url, created_at')
-        .single();
+    final data = {
+      'pesanan_item_id': item['id'].toString(),
+      'pesanan_group_id': group['id'].toString(),
+      'user_id': _uid,
+      'sanggar_id': _nullableUuid(item['sanggar_id']),
+      'pemusik_id': _nullableUuid(item['pemusik_id']),
+      'komunitas_id': _nullableUuid(item['komunitas_id']),
+      'rating': rating,
+      'ulasan': ulasan,
+      // Foto pertama tetap di kolom lama agar halaman publik sanggar
+      // (yang membaca foto_url) tidak berubah.
+      'foto_url': fotoUrls.firstOrNull,
+    };
+
+    Map<String, dynamic> saved;
+    try {
+      saved = await supabase
+          .from('ulasan_pesanan')
+          .insert({...data, 'foto_urls': fotoUrls})
+          .select()
+          .single();
+    } on PostgrestException catch (e) {
+      // Kolom foto_urls belum ada (migrasi 20260930000500 belum
+      // dijalankan): simpan dengan satu foto saja.
+      if (e.code != 'PGRST204') rethrow;
+      debugPrint('[Ulasan] foto_urls belum ada, simpan foto pertama saja');
+      saved = await supabase
+          .from('ulasan_pesanan')
+          .insert(data)
+          .select()
+          .single();
+    }
 
     return Map<String, dynamic>.from(saved);
   }
+
+  static const maksFotoUlasan = 3;
 }

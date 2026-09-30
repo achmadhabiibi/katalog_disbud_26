@@ -317,7 +317,11 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   Future<void> _tambahKeKeranjang() async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk menyimpan pesanan ke keranjang.',
+      alasan: t(
+        context,
+        'Masuk dulu untuk menyimpan pesanan ke keranjang.',
+        'Sign in first to save your order to the cart.',
+      ),
     )) {
       return;
     }

@@ -13,6 +13,14 @@ String t(BuildContext context, String id, String en) {
   return languageCode == 'en' ? en : id;
 }
 
+/// Kode bahasa aplikasi saat ini ('id' / 'en'). Diisi oleh akar
+/// aplikasi (main.dart) setiap kali bahasa diganti.
+String kodeBahasaAktif = 'id';
+
+/// Seperti [t], untuk kode tanpa BuildContext (fungsi bantu, model,
+/// teks di luar widget). Mengikuti [kodeBahasaAktif].
+String tr(String id, String en) => kodeBahasaAktif == 'en' ? en : id;
+
 /// Helper yang langsung memakai key AppLocalizations.
 String tx(BuildContext context, String key, {Map<String, String>? args}) {
   return AppLocalizations.of(context).translate(key, args: args);

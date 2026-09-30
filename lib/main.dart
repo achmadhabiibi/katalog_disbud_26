@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
+import 'l10n/localized_text.dart';
 
 import 'admin/admin_dashboard_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
@@ -126,6 +127,9 @@ class EtalaseAppState extends State<EtalaseApp> {
 
   @override
   Widget build(BuildContext context) {
+    // Teks di luar widget (lihat tr() di l10n/localized_text.dart).
+    kodeBahasaAktif = _locale.languageCode;
+
     return MaterialApp(
       navigatorKey: navigatorKey,
 
