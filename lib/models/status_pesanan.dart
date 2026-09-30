@@ -130,8 +130,8 @@ enum StatusPesanan {
   // diisi pelanggan saat checkout. Pesanan yang sudah Disetujui:
   //   - otomatis Selesai setelah acara terakhirnya usai
   //     (jam mulai + perkiraanDurasiAcara; tanpa jam -> akhir hari),
-  //   - boleh diselesaikan manual oleh pelanggan mulai hari acara
-  //     terakhirnya.
+  //   - boleh diselesaikan manual oleh pelanggan ("Selesai") begitu
+  //     acara terakhirnya dimulai (tanpa jam: awal hari acara).
   // ============================================================
 
   static const perkiraanDurasiAcara = Duration(hours: 3);
@@ -142,18 +142,28 @@ enum StatusPesanan {
     return DateTime(tanggal.year, tanggal.month, tanggal.day);
   }
 
+  static Duration? _jamAcara(Map<String, dynamic> item) {
+    final jam = RegExp(
+      r'^(\d{1,2}):(\d{2})',
+    ).firstMatch(item['waktu_acara']?.toString().trim() ?? '');
+    if (jam == null) return null;
+    return Duration(hours: int.parse(jam[1]!), minutes: int.parse(jam[2]!));
+  }
+
   static DateTime? _akhirAcara(Map<String, dynamic> item) {
     final hari = _hariAcara(item);
     if (hari == null) return null;
 
-    final jam = RegExp(
-      r'^(\d{1,2}):(\d{2})',
-    ).firstMatch(item['waktu_acara']?.toString().trim() ?? '');
+    final jam = _jamAcara(item);
     if (jam == null) return hari.add(const Duration(days: 1));
+    return hari.add(jam).add(perkiraanDurasiAcara);
+  }
 
-    return hari
-        .add(Duration(hours: int.parse(jam[1]!), minutes: int.parse(jam[2]!)))
-        .add(perkiraanDurasiAcara);
+  /// Jam mulai acara; tanpa jam, awal hari acara.
+  static DateTime? _mulaiAcara(Map<String, dynamic> item) {
+    final hari = _hariAcara(item);
+    if (hari == null) return null;
+    return hari.add(_jamAcara(item) ?? Duration.zero);
   }
 
   static DateTime? _terakhir(
@@ -186,14 +196,15 @@ enum StatusPesanan {
     return jadwal != null && !sekarang.isBefore(jadwal);
   }
 
+  /// Pelanggan boleh menekan "Selesai" setelah acara terakhirnya
+  /// dimulai (sama dengan pemeriksaan RPC selesaikan_pesanan).
   static bool bisaDiselesaikanManual(
     Map<String, dynamic> group,
     DateTime sekarang,
   ) {
     if (fromGroup(group) != StatusPesanan.disetujui) return false;
-    final hariTerakhir = _terakhir(group, _hariAcara);
-    if (hariTerakhir == null) return false;
-    final hariIni = DateTime(sekarang.year, sekarang.month, sekarang.day);
-    return !hariIni.isBefore(hariTerakhir);
+    final mulaiTerakhir = _terakhir(group, _mulaiAcara);
+    if (mulaiTerakhir == null) return false;
+    return !sekarang.isBefore(mulaiTerakhir);
   }
 }

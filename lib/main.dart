@@ -12,6 +12,7 @@ import 'admin/admin_dashboard_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
 import 'chat/chat_inbox_screen.dart';
 import 'services/chat_service.dart';
+import 'widgets/ikon_navigasi.dart';
 import 'auth/reset_password_screen.dart';
 
 import 'screens/splash_page.dart';
@@ -255,8 +256,12 @@ class _MainScreenState extends State<MainScreen> {
 
         child: SafeArea(
           top: false,
+          // Ikon garis buatan sendiri (widgets/ikon_navigasi.dart); tanda
+          // aktifnya pendar emas pada ikon, jadi indikator pil dimatikan.
           child: NavigationBar(
             selectedIndex: currentIndex,
+            indicatorColor: Colors.transparent,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
 
             onDestinationSelected: (index) {
               setState(() {
@@ -265,43 +270,19 @@ class _MainScreenState extends State<MainScreen> {
             },
 
             destinations: [
-              NavigationDestination(
-                icon: const Icon(Icons.home_outlined),
-
-                selectedIcon: const Icon(Icons.home_rounded),
-
-                label: l10n.translate('homeLabel'),
-              ),
-
-              NavigationDestination(
-                icon: const Icon(Icons.theater_comedy_outlined),
-
-                selectedIcon: const Icon(Icons.theater_comedy_rounded),
-
-                label: l10n.translate('sanggarLabel'),
-              ),
-
-              NavigationDestination(
-                icon: const Icon(Icons.music_note_outlined),
-
-                selectedIcon: const Icon(Icons.music_note_rounded),
-
-                label: l10n.translate('pemusikLabel'),
-              ),
-
-              NavigationDestination(
-                icon: _ikonChat(Icons.chat_bubble_outline_rounded),
-                selectedIcon: _ikonChat(Icons.chat_bubble_rounded),
-                label: 'Chat',
-              ),
-
-              NavigationDestination(
-                icon: const Icon(Icons.person_outlined),
-
-                selectedIcon: const Icon(Icons.person_rounded),
-
-                label: l10n.translate('profileLabel'),
-              ),
+              for (final (i, (jenis, label)) in [
+                (JenisIkon.beranda, l10n.translate('homeLabel')),
+                (JenisIkon.sanggar, l10n.translate('sanggarLabel')),
+                (JenisIkon.pemusik, l10n.translate('pemusikLabel')),
+                (JenisIkon.chat, 'Chat'),
+                (JenisIkon.profil, l10n.translate('profileLabel')),
+              ].indexed)
+                NavigationDestination(
+                  icon: jenis == JenisIkon.chat
+                      ? _ikonChat(aktif: currentIndex == i)
+                      : IkonNavigasi(jenis, aktif: currentIndex == i),
+                  label: label,
+                ),
             ],
           ),
         ),
@@ -310,7 +291,7 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   /// Ikon tab Chat dengan badge jumlah pesan belum dibaca.
-  Widget _ikonChat(IconData icon) {
+  Widget _ikonChat({required bool aktif}) {
     return ValueListenableBuilder<int>(
       valueListenable: ChatService.belumDibaca,
       builder: (context, jumlah, child) => Badge(
@@ -320,7 +301,7 @@ class _MainScreenState extends State<MainScreen> {
         label: Text(jumlah > 99 ? '99+' : '$jumlah'),
         child: child,
       ),
-      child: Icon(icon),
+      child: IkonNavigasi(JenisIkon.chat, aktif: aktif),
     );
   }
 }

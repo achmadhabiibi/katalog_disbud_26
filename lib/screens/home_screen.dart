@@ -5,6 +5,7 @@ import '../chat/chat_inbox_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
 
@@ -546,6 +547,8 @@ class _PromoBannerState extends State<_PromoBanner> {
         title: l10n.translate('bannerStudioTitle'),
         subtitle: l10n.translate('bannerStudioSubtitle'),
         imagePath: 'assets/images/iklan1.jpg',
+        // Wajah penari utama berada di sepertiga atas foto.
+        fokus: const Alignment(-0.2, -0.45),
       ),
       _BannerData(
         title: l10n.translate('bannerMusicianTitle'),
@@ -562,7 +565,7 @@ class _PromoBannerState extends State<_PromoBanner> {
     return Column(
       children: [
         SizedBox(
-          height: 158,
+          height: 172,
           child: PageView.builder(
             controller: controller,
             itemCount: banners.length,
@@ -577,6 +580,7 @@ class _PromoBannerState extends State<_PromoBanner> {
                 child: _BannerCard(
                   data: banners[index],
                   label: l10n.translate('bannerLabel'),
+                  aktif: index == currentPage,
                 ),
               );
             },
@@ -612,104 +616,213 @@ class _BannerData {
   final String subtitle;
   final String imagePath;
 
+  /// Titik fokus potongan foto (mis. wajah penari utama).
+  final Alignment fokus;
+
   const _BannerData({
     required this.title,
     required this.subtitle,
     required this.imagePath,
+    this.fokus = Alignment.center,
   });
 }
 
-class _BannerCard extends StatelessWidget {
+/// Banner sinematik: foto bergeser-perbesar sangat pelan saat tampil,
+/// gradasi hangat dari bawah, teks di kiri bawah dengan garis amber.
+class _BannerCard extends StatefulWidget {
   final _BannerData data;
   final String label;
+  final bool aktif;
 
-  const _BannerCard({required this.data, required this.label});
+  const _BannerCard({
+    required this.data,
+    required this.label,
+    required this.aktif,
+  });
+
+  @override
+  State<_BannerCard> createState() => _BannerCardState();
+}
+
+class _BannerCardState extends State<_BannerCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _gerak = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 14),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _atur();
+  }
+
+  @override
+  void didUpdateWidget(_BannerCard old) {
+    super.didUpdateWidget(old);
+    if (old.aktif != widget.aktif) _atur();
+  }
+
+  void _atur() {
+    final hemat = WidgetsBinding
+        .instance
+        .platformDispatcher
+        .accessibilityFeatures
+        .disableAnimations;
+    if (widget.aktif && !hemat) {
+      _gerak.repeat(reverse: true);
+    } else {
+      _gerak.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _gerak.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset(data.imagePath, fit: BoxFit.cover),
+    final data = widget.data;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x2616130F),
+            blurRadius: 22,
+            offset: Offset(0, 10),
           ),
-          Positioned.fill(
-            child: DecoratedBox(
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Foto dengan gerak Ken Burns yang nyaris tak terasa.
+            AnimatedBuilder(
+              animation: _gerak,
+              builder: (context, child) {
+                final t = Curves.easeInOut.transform(_gerak.value);
+                return Transform.scale(
+                  scale: 1.02 + 0.06 * t,
+                  alignment: data.fokus,
+                  child: child,
+                );
+              },
+              child: Image.asset(
+                data.imagePath,
+                fit: BoxFit.cover,
+                alignment: data.fokus,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+
+            // Gradasi sinematik: gelap hangat dari bawah-kiri.
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  colors: [
+                    Color(0xE016130F),
+                    Color(0x5516130F),
+                    Color(0x00000000),
+                  ],
+                  stops: [0, 0.5, 0.9],
+                ),
+              ),
+            ),
+            const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
-                  colors: [
-                    Colors.black.withValues(alpha: 0.48),
-                    Colors.black.withValues(alpha: 0.14),
-                  ],
+                  colors: [Color(0x662A1405), Color(0x00000000)],
+                  stops: [0, 0.65],
                 ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+
+            // Teks
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 16,
+                        height: 1.2,
+                        color: AppColors.yellow,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        widget.label,
+                        style: const TextStyle(
+                          color: AppColors.yellow,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 2.4,
+                        ),
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.18),
+                  const SizedBox(height: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    child: Text(
+                      data.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                        shadows: [
+                          Shadow(color: Color(0x6616130F), blurRadius: 12),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
+                  const SizedBox(height: 5),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    child: Text(
+                      data.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.86),
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(
-                    data.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 21,
-                      height: 1.12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 210),
-                  child: Text(
-                    data.subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontSize: 11.5,
-                      height: 1.35,
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+
+            // Garis rambut dalam: tepi terasa "dibingkai".
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.10),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

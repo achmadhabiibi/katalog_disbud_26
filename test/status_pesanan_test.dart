@@ -151,17 +151,52 @@ void main() {
       ],
     );
 
-    test('tersedia mulai hari acara', () {
+    test('tersedia setelah jam acara dimulai', () {
       expect(
         StatusPesanan.bisaDiselesaikanManual(
           pesanan,
+          DateTime(2026, 9, 29, 18, 59),
+        ),
+        isFalse,
+      );
+      expect(
+        StatusPesanan.bisaDiselesaikanManual(
+          pesanan,
+          DateTime(2026, 9, 29, 19),
+        ),
+        isTrue,
+      );
+    });
+
+    test('tanpa jam acara, tersedia mulai hari acara', () {
+      final tanpaJam = _pesanan(
+        items: [
+          {'tanggal_acara': '2026-09-29', 'waktu_acara': null},
+        ],
+      );
+      expect(
+        StatusPesanan.bisaDiselesaikanManual(
+          tanpaJam,
           DateTime(2026, 9, 28, 23, 59),
         ),
         isFalse,
       );
       expect(
-        StatusPesanan.bisaDiselesaikanManual(pesanan, DateTime(2026, 9, 29, 8)),
+        StatusPesanan.bisaDiselesaikanManual(tanpaJam, DateTime(2026, 9, 29)),
         isTrue,
+      );
+    });
+
+    test('tidak tersedia sebelum disetujui sanggar', () {
+      final menunggu = _pesanan(
+        status: 'menunggu_konfirmasi',
+        items: [
+          {'tanggal_acara': '2026-09-01', 'waktu_acara': '10:00:00'},
+        ],
+      );
+      expect(
+        StatusPesanan.bisaDiselesaikanManual(menunggu, DateTime(2026, 9, 29)),
+        isFalse,
       );
     });
 

@@ -450,9 +450,25 @@ class KeranjangService {
 
   // Tahap terakhir alur 3 tahap (Menunggu -> Disetujui -> Selesai).
   // Dipanggil oleh admin ("Tandai Selesai"), oleh pelanggan
-  // ("Pesanan Selesai"), dan otomatis oleh Riwayat Pesanan setelah
-  // jadwal acara lewat. Setelah ini pelanggan bisa memberi ulasan.
+  // ("Selesai"), dan otomatis oleh Riwayat Pesanan setelah jadwal
+  // acara lewat. Setelah ini pelanggan bisa memberi ulasan.
+  //
+  // Lewat RPC selesaikan_pesanan (migrasi 20260930000100): server
+  // memeriksa pemilik/admin, tahap, dan jadwal, lalu hanya
+  // menyelesaikan item yang tidak ditolak sanggar.
   Future<void> selesaikanPesanan(String groupId) async {
+    try {
+      await supabase.rpc('selesaikan_pesanan', params: {'p_group': groupId});
+    } on PostgrestException catch (e) {
+      // RPC belum dipasang: cara lama (update langsung), tanpa
+      // menyentuh item yang ditolak sanggar.
+      if (e.code != 'PGRST202') rethrow;
+      debugPrint('[Pesanan] selesaikan_pesanan belum ada, pakai update');
+      await _selesaikanLangsung(groupId);
+    }
+  }
+
+  Future<void> _selesaikanLangsung(String groupId) async {
     final updated = await supabase
         .from('pesanan_group')
         .update({'status': 'selesai'})
@@ -470,7 +486,8 @@ class KeranjangService {
       await supabase
           .from('pesanan_item')
           .update({'status': 'selesai'})
-          .eq('pesanan_group_id', groupId);
+          .eq('pesanan_group_id', groupId)
+          .neq('status', 'ditolak');
     } catch (e) {
       debugPrint('Status item pesanan $groupId tidak diperbarui: $e');
     }

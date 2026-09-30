@@ -75,6 +75,62 @@ void main() {
     expect(data.map((i) => i['id']), ['paling-baru', 'tengah', 'lama']);
   });
 
+  group('keputusan (status item + status pesanan)', () {
+    Map<String, dynamic> pesanan(String? item, String group) => {
+      'id': 'x',
+      'status': item,
+      'pesanan_group': <String, dynamic>{'status': group},
+    };
+
+    test('apa pun selain status keputusan berarti masih menunggu', () {
+      for (final s in [
+        null,
+        '',
+        'pending',
+        'menunggu',
+        'menunggu_konfirmasi',
+      ]) {
+        expect(
+          pesanan(s, 'menunggu_konfirmasi').keputusan,
+          KeputusanSanggar.menunggu,
+          reason: 'status item: $s',
+        );
+      }
+    });
+
+    test('status yang ditulis RPC langsung terbaca', () {
+      // Disetujui meski pesanan belum 'dibayar' (item lain masih menunggu).
+      expect(
+        pesanan('diterima', 'menunggu_konfirmasi').keputusan,
+        KeputusanSanggar.disetujui,
+      );
+      expect(
+        pesanan('ditolak', 'menunggu_konfirmasi').keputusan,
+        KeputusanSanggar.ditolak,
+      );
+    });
+
+    test('penghitung tab berubah begitu satu pesanan disetujui', () {
+      final daftar = [
+        pesanan('diterima', 'dibayar'),
+        pesanan(null, 'menunggu_konfirmasi'),
+      ];
+      int jumlah(KeputusanSanggar k) =>
+          daftar.where((i) => i.keputusan == k).length;
+      expect(jumlah(KeputusanSanggar.disetujui), 1);
+      expect(jumlah(KeputusanSanggar.menunggu), 1);
+
+      daftar[1]['status'] = 'diterima';
+      expect(jumlah(KeputusanSanggar.disetujui), 2);
+      expect(jumlah(KeputusanSanggar.menunggu), 0);
+    });
+
+    test('item ditolak tetap Ditolak walau pesanannya selesai', () {
+      expect(pesanan('ditolak', 'selesai').keputusan, KeputusanSanggar.ditolak);
+      expect(pesanan('selesai', 'selesai').keputusan, KeputusanSanggar.selesai);
+    });
+  });
+
   group('labelDipesan', () {
     final sekarang = DateTime(2026, 9, 30, 15, 0);
 

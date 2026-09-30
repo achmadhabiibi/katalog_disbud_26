@@ -367,11 +367,15 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     if (mounted) _load();
   }
 
-  void _bukaPesanan([SaringanPesanan saringan = SaringanPesanan.semua]) {
+  void _bukaPesanan({
+    TampilanPesanan tampilan = TampilanPesanan.terbaru,
+    SaringanPesanan saringan = SaringanPesanan.semua,
+  }) {
     _buka(
       PesananSanggarMasukScreen(
         sanggarId: _sanggarId,
         namaSanggar: _nama,
+        tampilanAwal: tampilan,
         saringanAwal: saringan,
         idBaru: _idBaru,
       ),
@@ -524,7 +528,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         if (perluDiputuskan > 0) ...[
           _AjakanTinjau(
             jumlah: perluDiputuskan,
-            onTap: () => _bukaPesanan(SaringanPesanan.menunggu),
+            onTap: () => _bukaPesanan(saringan: SaringanPesanan.menunggu),
           ),
           const SizedBox(height: 12),
         ],
@@ -533,7 +537,8 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         _Ringkasan(
           jumlah: jumlah,
           chatBelumDibaca: chatBelumDibaca,
-          onStatus: (k) => _bukaPesanan(SaringanPesanan.dariKeputusan(k)),
+          onStatus: (k) =>
+              _bukaPesanan(saringan: SaringanPesanan.dariKeputusan(k)),
           onChat: () => _buka(ChatInboxScreen(sanggarId: _sanggarId)),
         ),
 
@@ -541,7 +546,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         _JudulBagian(
           'Jadwal Berikutnya',
           aksi: jadwal.isEmpty ? null : 'Lihat semua',
-          onAksi: () => _bukaPesanan(SaringanPesanan.mendatang),
+          onAksi: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
         ),
         daftarRingkas(
           jadwal,
@@ -549,7 +554,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
           (item, baru) => _BarisJadwal(
             item: item,
             baru: baru,
-            onTap: () => _bukaPesanan(SaringanPesanan.mendatang),
+            onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
           ),
         ),
 
@@ -671,15 +676,30 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
 // PESANAN & JADWAL
 // ============================================================
 //
-// Daftar lengkap pesanan untuk sanggar ini, tersinkron real-time.
-// Diurutkan seperti agenda: acara terdekat di atas, acara yang sudah
-// lewat di bawah. Pengelola bisa melihat bukti transfer dan
-// menyetujui / menolak pesanan (RPC putuskan_pesanan_sanggar).
+// Daftar lengkap pesanan untuk sanggar ini, tersinkron real-time,
+// dalam dua tampilan yang sengaja dipisah:
+//
+//   Pesanan Terbaru  urut waktu pesan (created_at) terbaru di atas,
+//                    dikelompokkan per hari pesan; saring per status
+//   Jadwal Tampil    agenda per tanggal acara (tanggal & jam), tanpa
+//                    pesanan yang ditolak; yang sudah lewat di bawah
+//
+// Pengelola bisa melihat bukti transfer dan menyetujui / menolak
+// pesanan (RPC putuskan_pesanan_sanggar).
 // ============================================================
 
+enum TampilanPesanan {
+  terbaru('Pesanan Terbaru'),
+  jadwal('Jadwal Tampil');
+
+  const TampilanPesanan(this.label);
+
+  final String label;
+}
+
+/// Saringan status di tampilan Pesanan Terbaru.
 enum SaringanPesanan {
   semua('Semua'),
-  mendatang('Mendatang'),
   menunggu('Menunggu'),
   disetujui('Disetujui'),
   ditolak('Ditolak'),
@@ -698,7 +718,6 @@ enum SaringanPesanan {
 
   bool cocok(Map<String, dynamic> item) => switch (this) {
     SaringanPesanan.semua => true,
-    SaringanPesanan.mendatang => _mendatang(item),
     SaringanPesanan.menunggu => item.keputusan == KeputusanSanggar.menunggu,
     SaringanPesanan.disetujui => item.keputusan == KeputusanSanggar.disetujui,
     SaringanPesanan.ditolak => item.keputusan == KeputusanSanggar.ditolak,
@@ -711,12 +730,14 @@ class PesananSanggarMasukScreen extends StatefulWidget {
     super.key,
     required this.sanggarId,
     required this.namaSanggar,
+    this.tampilanAwal = TampilanPesanan.terbaru,
     this.saringanAwal = SaringanPesanan.semua,
     this.idBaru = const {},
   });
 
   final String sanggarId;
   final String namaSanggar;
+  final TampilanPesanan tampilanAwal;
   final SaringanPesanan saringanAwal;
 
   /// Item yang ditandai "BARU" (dibagi dengan dashboard).
@@ -731,6 +752,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
   bool loading = true;
   String? errorMessage;
   List<Map<String, dynamic>> pesanan = [];
+  late TampilanPesanan tampilan = widget.tampilanAwal;
   late SaringanPesanan saringan = widget.saringanAwal;
   late final Set<String> _idBaru = {...widget.idBaru};
 
@@ -772,7 +794,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       final ubah = _perubahan(pesanan, data);
       setState(() {
         if (!awal) _idBaru.addAll(ubah.baru.map((i) => i.idItem));
-        pesanan = data..sort(urutanJadwal);
+        pesanan = data;
         loading = false;
       });
     } catch (e) {
@@ -784,11 +806,11 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
     }
   }
 
-  void _info(String teks) {
+  void _info(String teks, {SnackBarAction? aksi}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+      ..showSnackBar(SnackBar(content: Text(teks), action: aksi));
   }
 
   Future<void> _hubungi(Map<String, dynamic> item) async {
@@ -890,18 +912,69 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
         setuju: setuju,
         alasan: alasan,
       );
+      if (!mounted) return;
+
+      // Langsung terlihat: kartu pindah dari "Menunggu" dan penghitung
+      // berubah tanpa menunggu muat ulang.
+      setState(() {
+        item['status'] = setuju ? 'diterima' : 'ditolak';
+        item['diputuskan_at'] = DateTime.now().toUtc().toIso8601String();
+        if (alasan != null) item['catatan_sanggar'] = alasan;
+      });
+
+      // Segarkan dari server, lalu pastikan keputusan benar-benar
+      // tercatat di sana sebelum menyatakannya berhasil.
       await _load();
+      if (!mounted) return;
+      final diServer = pesanan.where((i) => i.idItem == id).firstOrNull;
+      if (errorMessage == null &&
+          diServer != null &&
+          diServer.keputusan == KeputusanSanggar.menunggu) {
+        debugPrint(
+          '[PesananSanggar] keputusan $id tidak tercatat: '
+          'item=${diServer['status']} group=${diServer.statusMentah}',
+        );
+        _info(
+          'Keputusan belum tercatat di server '
+          '(status: ${diServer['status'] ?? 'kosong'}). Coba lagi.',
+        );
+        return;
+      }
+
+      final tujuan = setuju
+          ? SaringanPesanan.disetujui
+          : SaringanPesanan.ditolak;
       _info(
-        setuju
-            ? 'Pesanan disetujui. Pelanggan sudah melihat perubahannya.'
-            : 'Pesanan ditolak. Pelanggan menerima alasanmu.',
+        setuju ? 'Pesanan berhasil disetujui' : 'Pesanan berhasil ditolak',
+        aksi: SnackBarAction(
+          label: 'Lihat',
+          onPressed: () {
+            if (!mounted) return;
+            setState(() {
+              tampilan = TampilanPesanan.terbaru;
+              saringan = tujuan;
+            });
+          },
+        ),
       );
     } on PostgrestException catch (e) {
-      debugPrint('[PesananSanggar] putuskan gagal: ${e.message}');
-      _info(e.message);
+      debugPrint(
+        '[PesananSanggar] putuskan gagal: ${e.message} (code ${e.code})',
+      );
+      _info(
+        e.code == 'PGRST202'
+            ? 'Fitur persetujuan belum aktif di server. Hubungi admin.'
+            : e.message,
+      );
+      // Mis. "sudah diputuskan" dari perangkat lain: samakan tampilan.
+      await _load();
+    } on TimeoutException {
+      debugPrint('[PesananSanggar] putuskan $id: server tidak merespons');
+      _info('Server tidak merespons. Periksa koneksi, lalu coba lagi.');
+      await _load();
     } catch (e) {
       debugPrint('[PesananSanggar] putuskan gagal: $e');
-      _info('Keputusan belum tersimpan. Coba lagi.');
+      _info('Keputusan belum tersimpan: $e');
     } finally {
       if (mounted) setState(() => _memproses.remove(id));
     }
@@ -947,9 +1020,75 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
     );
   }
 
-  /// Daftar seperti agenda: kepala tanggal, lalu pesanan hari itu
-  /// dalam satu permukaan. Acara yang sudah lewat diberi pemisah.
-  List<Widget> _daftarAgenda(List<Map<String, dynamic>> tampil) {
+  Widget _baris(Map<String, dynamic> item, {required bool tampilkanTanggal}) {
+    return _BarisPesanan(
+      item: item,
+      baru: _idBaru.contains(item.idItem),
+      memproses: _memproses.contains(item.idItem),
+      tampilkanTanggal: tampilkanTanggal,
+      onDetail: () => _bukaDetail(item),
+      onLihatBukti: () => _lihatBukti(item),
+      onSetujui: () => _setujui(item),
+      onTolak: () => _tolak(item),
+    );
+  }
+
+  /// Satu permukaan berisi beberapa pesanan, dipisah garis rambut.
+  Widget _grup(
+    List<Map<String, dynamic>> grup, {
+    required bool tampilkanTanggal,
+  }) {
+    return _Kartu(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final (j, item) in grup.indexed) ...[
+            if (j > 0)
+              const Divider(
+                height: 1,
+                indent: 18,
+                endIndent: 18,
+                color: _Ui.line,
+              ),
+            _baris(item, tampilkanTanggal: tampilkanTanggal),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Pesanan Terbaru: dikelompokkan per hari pesan, terbaru di atas.
+  /// Tiap baris menampilkan tanggal acaranya sendiri.
+  List<Widget> _daftarTerbaru(List<Map<String, dynamic>> tampil) {
+    final hasil = <Widget>[];
+    var i = 0;
+    while (i < tampil.length) {
+      final d = tampil[i].dipesanPada;
+      final hari = d == null ? null : DateTime(d.year, d.month, d.day);
+      final grup = <Map<String, dynamic>>[];
+      while (i < tampil.length) {
+        final di = tampil[i].dipesanPada;
+        final hi = di == null ? null : DateTime(di.year, di.month, di.day);
+        if (hi != hari) break;
+        grup.add(tampil[i]);
+        i++;
+      }
+      hasil
+        ..add(
+          _KepalaKelompok(
+            judul: hari == null
+                ? 'Waktu pesan tidak tercatat'
+                : 'Dipesan ${_labelHariPesan(hari).toLowerCase()}',
+            keterangan: '${grup.length} pesanan',
+          ),
+        )
+        ..add(_grup(grup, tampilkanTanggal: true));
+    }
+    return hasil;
+  }
+
+  /// Jadwal Tampil: agenda per tanggal acara; yang lewat diberi pemisah.
+  List<Widget> _daftarJadwal(List<Map<String, dynamic>> tampil) {
     final hasil = <Widget>[];
     var sudahAdaPemisah = false;
     var i = 0;
@@ -972,40 +1111,37 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
 
       hasil
         ..add(_KepalaTanggal(hari: hari, lewat: lewat))
-        ..add(
-          _Kartu(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final (j, item) in grup.indexed) ...[
-                  if (j > 0)
-                    const Divider(
-                      height: 1,
-                      indent: 18,
-                      endIndent: 18,
-                      color: _Ui.line,
-                    ),
-                  _BarisPesanan(
-                    item: item,
-                    baru: _idBaru.contains(item.idItem),
-                    memproses: _memproses.contains(item.idItem),
-                    onDetail: () => _bukaDetail(item),
-                    onLihatBukti: () => _lihatBukti(item),
-                    onSetujui: () => _setujui(item),
-                    onTolak: () => _tolak(item),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
+        ..add(_grup(grup, tampilkanTanggal: false));
     }
     return hasil;
   }
 
+  /// Pesanan yang akan / sudah tampil: bertanggal dan tidak ditolak.
+  bool _masukJadwal(Map<String, dynamic> item) =>
+      item.hariAcara != null && item.keputusan != KeputusanSanggar.ditolak;
+
   @override
   Widget build(BuildContext context) {
-    final tampil = pesanan.where(saringan.cocok).toList();
+    final List<Map<String, dynamic>> tampil;
+    final List<Widget> isi;
+    final String pesanKosong;
+
+    if (tampilan == TampilanPesanan.terbaru) {
+      tampil = pesanan.where(saringan.cocok).toList()..sort(urutanTerbaru);
+      isi = _daftarTerbaru(tampil);
+      pesanKosong = saringan == SaringanPesanan.semua
+          ? 'Belum ada pesanan untuk ${widget.namaSanggar}. '
+                'Pesanan baru akan muncul di sini secara otomatis.'
+          : 'Belum ada pesanan berstatus "${saringan.label}".';
+    } else {
+      tampil = pesanan.where(_masukJadwal).toList()..sort(urutanJadwal);
+      isi = _daftarJadwal(tampil);
+      pesanKosong =
+          'Belum ada jadwal tampil. Pesanan yang disetujui atau masih '
+          'menunggu akan tersusun di sini menurut tanggal acaranya.';
+    }
+
+    final jumlahMendatang = pesanan.where(_mendatang).length;
 
     return Scaffold(
       backgroundColor: _Ui.canvas,
@@ -1015,12 +1151,15 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
         scrolledUnderElevation: 0,
         title: const Text('Pesanan & Jadwal'),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(46),
-          child: _TabSaringan(
-            pilihan: SaringanPesanan.values,
-            jumlah: (s) => pesanan.where(s.cocok).length,
-            terpilih: saringan,
-            onPilih: (s) => setState(() => saringan = s),
+          preferredSize: const Size.fromHeight(50),
+          child: _TabTeks<TampilanPesanan>(
+            pilihan: TampilanPesanan.values,
+            label: (t) => t.label,
+            jumlah: (t) =>
+                t == TampilanPesanan.terbaru ? pesanan.length : jumlahMendatang,
+            terpilih: tampilan,
+            rata: true,
+            onPilih: (t) => setState(() => tampilan = t),
           ),
         ),
       ),
@@ -1039,28 +1178,60 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 220),
                 child: ListView(
-                  key: ValueKey(saringan),
+                  key: ValueKey((tampilan, saringan)),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-                  children: tampil.isEmpty
-                      ? [
-                          _Kosong(
-                            judul: 'Tidak ada pesanan',
-                            pesan: saringan == SaringanPesanan.semua
-                                ? 'Belum ada pesanan untuk ${widget.namaSanggar}. '
-                                      'Pesanan baru akan muncul di sini secara otomatis.'
-                                : 'Belum ada pesanan pada kategori '
-                                      '"${saringan.label}".',
-                            aksi: 'Muat Ulang',
-                            onAksi: _load,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                  children: [
+                    if (tampilan == TampilanPesanan.terbaru)
+                      _PilihanStatus(
+                        pilihan: SaringanPesanan.values,
+                        jumlah: (s) => pesanan.where(s.cocok).length,
+                        terpilih: saringan,
+                        onPilih: (s) => setState(() => saringan = s),
+                      )
+                    else
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+                        child: Text(
+                          'Disusun menurut tanggal & jam tampil. Pesanan yang '
+                          'ditolak tidak ditampilkan.',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: _Ui.muted,
+                            height: 1.45,
                           ),
-                        ]
-                      : _daftarAgenda(tampil),
+                        ),
+                      ),
+                    if (tampil.isEmpty)
+                      _Kosong(
+                        judul: tampilan == TampilanPesanan.terbaru
+                            ? 'Tidak ada pesanan'
+                            : 'Tidak ada jadwal',
+                        pesan: pesanKosong,
+                        aksi: 'Muat Ulang',
+                        onAksi: _load,
+                      )
+                    else
+                      ...isi,
+                  ],
                 ),
               ),
             ),
     );
   }
+}
+
+/// "Hari ini", "Kemarin", lalu "Senin, 28 September" (+tahun bila beda).
+String _labelHariPesan(DateTime hari) {
+  final kini = DateTime.now();
+  final hariIni = DateTime(kini.year, kini.month, kini.day);
+  final selisih = hariIni.difference(hari).inDays;
+  if (selisih == 0) return 'Hari ini';
+  if (selisih == 1) return 'Kemarin';
+  return DateFormat(
+    hari.year == kini.year ? 'EEEE, d MMMM' : 'EEEE, d MMMM y',
+    'id_ID',
+  ).format(hari);
 }
 
 // ============================================================
@@ -1313,6 +1484,7 @@ class _BarisPesanan extends StatelessWidget {
     required this.onLihatBukti,
     required this.onSetujui,
     required this.onTolak,
+    this.tampilkanTanggal = false,
   });
 
   final Map<String, dynamic> item;
@@ -1323,11 +1495,22 @@ class _BarisPesanan extends StatelessWidget {
   final VoidCallback onSetujui;
   final VoidCallback onTolak;
 
+  /// Tampilkan tanggal acara di baris jam (daftar yang tidak
+  /// dikelompokkan per tanggal acara, mis. Pesanan Terbaru).
+  final bool tampilkanTanggal;
+
   @override
   Widget build(BuildContext context) {
     final keputusan = item.keputusan;
     final tujuan = item.catatanTerurai.tujuanAcara;
     final adaBukti = item.buktiUrl != null;
+    final hari = item.hariAcara;
+    final waktuAcara = !tampilkanTanggal
+        ? item.jamTampil
+        : hari == null
+        ? 'Tanggal acara belum diatur'
+        : 'Acara ${DateFormat('EEE, d MMM', 'id_ID').format(hari)} · '
+              '${item.jamTampil}';
 
     return InkWell(
       onTap: onDetail,
@@ -1336,7 +1519,25 @@ class _BarisPesanan extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Pemesan + status
+            // Status (paling atas, paling jelas) + harga
+            Row(
+              children: [
+                _Status(keputusan: keputusan),
+                const Spacer(),
+                Text(
+                  _rupiah((item['harga'] as num?) ?? 0),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _Ui.ink,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Pemesan
             Row(
               children: [
                 if (baru) ...[const _TitikBaru(), const SizedBox(width: 8)],
@@ -1346,18 +1547,16 @@ class _BarisPesanan extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
                       color: _Ui.ink,
-                      letterSpacing: -0.2,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
-                _Status(keputusan: keputusan),
               ],
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
 
             // Paket & tarian
             Text(
@@ -1370,47 +1569,30 @@ class _BarisPesanan extends StatelessWidget {
                 height: 1.4,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
-            // Jam (+ tujuan) & harga
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text.rich(
+            // Jam (+ tujuan)
+            Text.rich(
+              TextSpan(
+                text: waktuAcara,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: _Ui.ink,
+                ),
+                children: [
+                  if (tujuan != null)
                     TextSpan(
-                      text: item.jamTampil,
+                      text: '  ·  $tujuan',
                       style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: _Ui.ink,
+                        fontWeight: FontWeight.w500,
+                        color: _Ui.inkSoft,
                       ),
-                      children: [
-                        if (tujuan != null)
-                          TextSpan(
-                            text: '  ·  $tujuan',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w500,
-                              color: _Ui.inkSoft,
-                            ),
-                          ),
-                      ],
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13.5),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(
-                  _rupiah((item['harga'] as num?) ?? 0),
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: _Ui.ink,
-                  ),
-                ),
-              ],
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5),
             ),
             const SizedBox(height: 6),
 
@@ -1479,26 +1661,36 @@ class _TombolKeputusan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const gayaLabel = TextStyle(fontSize: 15, fontWeight: FontWeight.w800);
+
+    // Setujui lebih lebar dan berisi jingga; Tolak bergaris merah.
     return Row(
       children: [
         Expanded(
+          flex: 2,
           child: OutlinedButton(
             onPressed: memproses ? null : onTolak,
             style: OutlinedButton.styleFrom(
               foregroundColor: _Ui.danger,
-              minimumSize: const Size(0, 46),
-              side: const BorderSide(color: _Ui.line, width: 1.2),
+              minimumSize: const Size(0, 50),
+              side: BorderSide(
+                color: _Ui.danger.withValues(alpha: 0.45),
+                width: 1.3,
+              ),
+              textStyle: gayaLabel,
             ),
             child: const Text('Tolak'),
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
+          flex: 3,
           child: ElevatedButton(
             onPressed: memproses ? null : onSetujui,
             style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 46),
+              minimumSize: const Size(0, 50),
               disabledBackgroundColor: _Ui.orange,
+              textStyle: gayaLabel,
             ),
             child: memproses
                 ? const SizedBox(
@@ -1509,7 +1701,7 @@ class _TombolKeputusan extends StatelessWidget {
                       color: Colors.white,
                     ),
                   )
-                : const Text('Setujui'),
+                : const Text('Setujui Pesanan'),
           ),
         ),
       ],
@@ -1517,7 +1709,8 @@ class _TombolKeputusan extends StatelessWidget {
   }
 }
 
-/// Status keputusan sebagai teks bertitik, tanpa kotak.
+/// Status keputusan: pil berona dengan titik dan label tebal.
+/// [ringkas] (baris dashboard) memakai label pendek dan pil lebih kecil.
 class _Status extends StatelessWidget {
   const _Status({required this.keputusan, this.ringkas = false});
 
@@ -1526,26 +1719,38 @@ class _Status extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warna = _warnaKeputusan(keputusan).$1;
+    final (warna, latar) = _warnaKeputusan(keputusan);
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          ringkas ? keputusan.labelPendek : keputusan.label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: warna,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: EdgeInsets.symmetric(
+        horizontal: ringkas ? 9 : 11,
+        vertical: ringkas ? 4 : 6,
+      ),
+      decoration: BoxDecoration(
+        color: latar,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
           ),
-        ),
-      ],
+          const SizedBox(width: 6),
+          Text(
+            ringkas ? keputusan.labelPendek : keputusan.label,
+            style: TextStyle(
+              fontSize: ringkas ? 12 : 13,
+              fontWeight: FontWeight.w800,
+              color: warna,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2622,9 +2827,111 @@ class _MenuRow extends StatelessWidget {
   }
 }
 
-/// Saringan daftar sebagai tab teks bergaris bawah (bukan pil).
-class _TabSaringan extends StatelessWidget {
-  const _TabSaringan({
+/// Tab teks bergaris bawah (bukan pil). [rata] membagi lebar sama rata.
+class _TabTeks<T> extends StatelessWidget {
+  const _TabTeks({
+    required this.pilihan,
+    required this.label,
+    required this.jumlah,
+    required this.terpilih,
+    required this.onPilih,
+    this.rata = false,
+  });
+
+  final List<T> pilihan;
+  final String Function(T) label;
+  final int Function(T) jumlah;
+  final T terpilih;
+  final ValueChanged<T> onPilih;
+  final bool rata;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tab(T s) => InkWell(
+      onTap: () => onPilih(s),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: s == terpilih ? _Ui.orange : Colors.transparent,
+              width: 2.5,
+            ),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label(s),
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: s == terpilih ? FontWeight.w800 : FontWeight.w600,
+                color: s == terpilih ? _Ui.ink : _Ui.inkSoft,
+                letterSpacing: -0.1,
+              ),
+            ),
+            const SizedBox(width: 7),
+            _LencanaJumlah(jumlah(s), aktif: s == terpilih),
+          ],
+        ),
+      ),
+    );
+
+    return Container(
+      height: 50,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _Ui.line)),
+      ),
+      child: rata
+          ? Row(children: [for (final s in pilihan) Expanded(child: tab(s))])
+          : ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [for (final s in pilihan) tab(s)],
+            ),
+    );
+  }
+}
+
+/// Angka penghitung di tab/saringan: jingga bila [aktif].
+class _LencanaJumlah extends StatelessWidget {
+  const _LencanaJumlah(this.jumlah, {required this.aktif});
+
+  final int jumlah;
+  final bool aktif;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      constraints: const BoxConstraints(minWidth: 22),
+      height: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: aktif ? _Ui.orange : _Ui.line,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        jumlah > 99 ? '99+' : '$jumlah',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          height: 1,
+          color: aktif ? Colors.white : _Ui.inkSoft,
+        ),
+      ),
+    );
+  }
+}
+
+/// Saringan status: pil bergaris; yang terpilih berona jingga. Angka
+/// "Menunggu" tetap jingga selama masih ada yang perlu diputuskan.
+class _PilihanStatus extends StatelessWidget {
+  const _PilihanStatus({
     required this.pilihan,
     required this.jumlah,
     required this.terpilih,
@@ -2638,52 +2945,91 @@ class _TabSaringan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 46,
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: _Ui.line)),
-      ),
+    return SizedBox(
+      height: 40,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        clipBehavior: Clip.none,
         children: [
           for (final s in pilihan)
-            InkWell(
-              onTap: () => onPilih(s),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: s == terpilih ? _Ui.orange : Colors.transparent,
-                      width: 2,
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                onTap: () => onPilih(s),
+                borderRadius: BorderRadius.circular(30),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 10, 0),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: s == terpilih ? _Ui.orangeTint : Colors.white,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: s == terpilih ? _Ui.orange : _Ui.line,
+                      width: s == terpilih ? 1.4 : 1,
                     ),
                   ),
-                ),
-                child: Text.rich(
-                  TextSpan(
-                    text: s.label,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      TextSpan(
-                        text: ' ${jumlah(s)}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w500,
-                          color: _Ui.muted,
+                      Text(
+                        s.label,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: s == terpilih
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: s == terpilih ? _Ui.orangeDeep : _Ui.ink,
                         ),
+                      ),
+                      const SizedBox(width: 7),
+                      _LencanaJumlah(
+                        jumlah(s),
+                        aktif:
+                            s == terpilih ||
+                            (s == SaringanPesanan.menunggu && jumlah(s) > 0),
                       ),
                     ],
                   ),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: s == terpilih
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: s == terpilih ? _Ui.ink : _Ui.inkSoft,
-                  ),
                 ),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kepala kelompok hari pesan di Pesanan Terbaru.
+class _KepalaKelompok extends StatelessWidget {
+  const _KepalaKelompok({required this.judul, this.keterangan});
+
+  final String judul;
+  final String? keterangan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Expanded(
+            child: Text(
+              judul,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: _Ui.ink,
+                letterSpacing: -0.1,
+              ),
+            ),
+          ),
+          if (keterangan != null)
+            Text(
+              keterangan!,
+              style: const TextStyle(fontSize: 12.5, color: _Ui.muted),
             ),
         ],
       ),

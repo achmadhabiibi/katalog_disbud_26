@@ -77,17 +77,25 @@ class PesananSanggarService {
   }
 
   /// Setujui atau tolak item pesanan (RPC putuskan_pesanan_sanggar,
-  /// migrasi 20260929000600). Status pesanan pelanggan ikut diperbarui.
-  static Future<void> putuskan({
+  /// migrasi 20260930000100). Status pesanan pelanggan ikut diperbarui.
+  ///
+  /// Mengembalikan status item yang dicatat server: 'diterima' atau
+  /// 'ditolak' (nilai yang sama dengan yang dibaca [PesananSanggarX.keputusan]).
+  static Future<String> putuskan({
     required String itemId,
     required bool setuju,
     String? alasan,
   }) async {
     debugPrint('[PesananSanggar] putuskan $itemId setuju=$setuju');
-    await _db.rpc(
-      'putuskan_pesanan_sanggar',
-      params: {'p_item': itemId, 'p_setuju': setuju, 'p_alasan': alasan},
-    );
+    // Batas waktu: tombol tidak boleh menggantung bila jaringan macet.
+    final hasil = await _db
+        .rpc(
+          'putuskan_pesanan_sanggar',
+          params: {'p_item': itemId, 'p_setuju': setuju, 'p_alasan': alasan},
+        )
+        .timeout(const Duration(seconds: 20));
+    debugPrint('[PesananSanggar] putuskan $itemId -> $hasil');
+    return hasil?.toString() ?? '';
   }
 
   static Future<void> berhenti(RealtimeChannel? channel) async {
@@ -101,7 +109,9 @@ class PesananSanggarService {
 
 /// Keputusan atas satu item pesanan, dari sisi pengelola sanggar.
 enum KeputusanSanggar {
-  menunggu('Menunggu Konfirmasi', 'Menunggu'),
+  // "Menunggu Keputusan": yang ditunggu adalah keputusan pengelola,
+  // bukan konfirmasi pihak lain.
+  menunggu('Menunggu Keputusan', 'Menunggu'),
   disetujui('Disetujui', 'Disetujui'),
   ditolak('Ditolak', 'Ditolak'),
   selesai('Selesai', 'Selesai');
@@ -126,14 +136,17 @@ extension PesananSanggarX on Map<String, dynamic> {
   });
 
   /// Status dari sisi pengelola (per item, termasuk ditolak).
+  ///
+  /// Item yang ditolak tetap "Ditolak" meski pesanannya kemudian
+  /// diselesaikan pelanggan (satu pesanan bisa berisi beberapa item).
   KeputusanSanggar get keputusan {
     final item = this['status']?.toString().toLowerCase() ?? '';
     final group = statusMentah.toLowerCase();
+    if (item == 'ditolak') return KeputusanSanggar.ditolak;
     if (const {'selesai', 'completed'}.contains(item) ||
         const {'selesai', 'completed'}.contains(group)) {
       return KeputusanSanggar.selesai;
     }
-    if (item == 'ditolak') return KeputusanSanggar.ditolak;
     if (const {'diterima', 'dikonfirmasi', 'confirmed'}.contains(item) ||
         group == 'dibayar') {
       return KeputusanSanggar.disetujui;
