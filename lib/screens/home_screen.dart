@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
+import '../chat/chat_inbox_screen.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
@@ -9,7 +11,6 @@ import '../widgets/language_flag.dart';
 import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'pemusik_screen.dart';
-import 'pesan_screen.dart';
 import 'profile_screen.dart' show LanguageScreen;
 import 'sanggar_screen.dart';
 
@@ -318,31 +319,47 @@ class _HomeHeader extends StatelessWidget {
 
           const SizedBox(width: 10),
 
-          // Pesan diletakkan di header seperti pola marketplace:
-          // ikon sederhana tanpa kotak/background dekoratif.
+          // Kotak masuk chat di header seperti pola marketplace:
+          // ikon sederhana tanpa kotak/background dekoratif, dengan
+          // badge pesan belum dibaca.
           IconButton(
             onPressed: () async {
               if (!await pastikanLogin(
                 context,
-                alasan:
-                    'Masuk dulu untuk mengirim pesan ke sanggar atau pemusik.',
+                alasan: 'Masuk dulu untuk melihat chat dengan sanggar.',
               )) {
                 return;
               }
               if (!context.mounted) return;
               Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const PesanScreen()),
+                MaterialPageRoute(
+                  builder: (_) => ChatInboxScreen(
+                    onJelajahi: () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(builder: (_) => const SanggarScreen()),
+                    ),
+                  ),
+                ),
               );
             },
-            tooltip: 'Pesan',
+            tooltip: 'Chat',
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             splashRadius: 20,
-            icon: const Icon(
-              Icons.chat_bubble_outline_rounded,
-              color: _T.ink,
-              size: 23,
+            icon: ValueListenableBuilder<int>(
+              valueListenable: ChatService.belumDibaca,
+              builder: (context, jumlah, child) => Badge(
+                isLabelVisible: jumlah > 0,
+                backgroundColor: _T.orangeDeep,
+                textColor: Colors.white,
+                label: Text(jumlah > 99 ? '99+' : '$jumlah'),
+                child: child,
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline_rounded,
+                color: _T.ink,
+                size: 23,
+              ),
             ),
           ),
           const SizedBox(width: 6),

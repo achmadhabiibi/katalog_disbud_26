@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/paket_sanggar.dart';
 import '../services/paket_service.dart';
 import '../services/keranjang_service.dart';
+import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../l10n/localized_text.dart';
 import '../utils/localized_data.dart';
@@ -80,6 +81,31 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   DateTime? tanggalAcara;
   List<TimeOfDay?> waktuTarian = [];
 
+  // Tujuan acara: label Indonesia disimpan ke catatan item sebagai
+  // "Tujuan acara: ..." (diurai models/catatan_pesanan.dart), jadi
+  // ikut terbawa ke pesanan saat checkout.
+  static const _pilihanTujuan = [
+    ('Pernikahan', 'Wedding'),
+    ('Festival Budaya', 'Cultural Festival'),
+    ('Acara Perusahaan', 'Corporate Event'),
+    ('Grand Opening', 'Grand Opening'),
+    ('Penyambutan Tamu', 'Guest Welcoming'),
+    ('Lainnya', 'Other'),
+  ];
+  static const _tujuanLainnya = 'Lainnya';
+
+  String? _tujuanDipilih;
+  final _tujuanLainController = TextEditingController();
+  final _tujuanLainFocus = FocusNode();
+  final _kunciTujuan = GlobalKey();
+
+  /// Tujuan yang disimpan, atau null bila belum lengkap.
+  String? get _tujuanAcara {
+    if (_tujuanDipilih != _tujuanLainnya) return _tujuanDipilih;
+    final isian = _tujuanLainController.text.trim();
+    return isian.isEmpty ? null : isian;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -108,6 +134,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     nomorController.dispose();
     catatanController.dispose();
     lokasiAcaraController.dispose();
+    _tujuanLainController.dispose();
+    _tujuanLainFocus.dispose();
     super.dispose();
   }
 
@@ -348,6 +376,38 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       return;
     }
 
+    if (_tujuanAcara == null) {
+      final lainnya = _tujuanDipilih == _tujuanLainnya;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            lainnya
+                ? t(
+                    context,
+                    'Tuliskan tujuan acaramu dulu ya',
+                    'Please describe the purpose of your event.',
+                  )
+                : t(
+                    context,
+                    'Pilih tujuan acara dulu ya',
+                    'Please choose the purpose of the event first.',
+                  ),
+          ),
+        ),
+      );
+      final konteks = _kunciTujuan.currentContext;
+      if (konteks != null && konteks.mounted) {
+        await Scrollable.ensureVisible(
+          konteks,
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+          alignment: 0.1,
+        );
+      }
+      if (lainnya) _tujuanLainFocus.requestFocus();
+      return;
+    }
+
     if (lokasiAcaraController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -399,22 +459,26 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                 '${waktuTarian[0]!.minute.toString().padLeft(2, '0')}:00'
           : null;
 
-      String finalCatatan = catatanController.text.trim();
+      // Baris sistem (jam tiap tarian, tujuan acara) di atas, catatan
+      // pelanggan di bawah; CatatanPesanan memisahkannya kembali.
+      final barisSistem = <String>[];
       if (waktuTarian.length > 1) {
-        List<String> timeNotes = [];
         for (int i = 0; i < waktuTarian.length; i++) {
           final time = waktuTarian[i];
           if (time != null) {
-            timeNotes.add(
+            barisSistem.add(
               'Jam Tarian ${i + 1}: ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
             );
           }
         }
-        final extraTime = timeNotes.join('\n');
-        finalCatatan = finalCatatan.isEmpty
-            ? extraTime
-            : '$extraTime\n\n$finalCatatan';
       }
+      barisSistem.add('Tujuan acara: ${_tujuanAcara!}');
+
+      final catatanPelanggan = catatanController.text.trim();
+      final finalCatatan = [
+        barisSistem.join('\n'),
+        if (catatanPelanggan.isNotEmpty) catatanPelanggan,
+      ].join('\n\n');
 
       await _keranjangService.tambahKeKeranjang(
         sanggarId: widget.sanggarId,
@@ -426,7 +490,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         tanggalAcara: tanggalAcara!,
         waktuAcara: waktuString,
         lokasiAcara: lokasiAcaraController.text.trim(),
-        catatan: finalCatatan.isEmpty ? null : finalCatatan,
+        catatan: finalCatatan,
         tarianDipilih: tarianDipilih
             .map((t) => {'id': t['id']!, 'nama': t['nama']!})
             .toList(),
@@ -661,6 +725,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
               );
             }),
 
+          const SizedBox(height: 12),
+          _buildTujuanAcara(),
+          const SizedBox(height: 24),
+
           _buildLocationCard(),
 
           const SizedBox(height: 12),
@@ -711,6 +779,99 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           const SizedBox(height: 24),
         ],
       ),
+    );
+  }
+
+  Widget _buildTujuanAcara() {
+    final lainnya = _tujuanDipilih == _tujuanLainnya;
+
+    return Column(
+      key: _kunciTujuan,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          t(context, 'Tujuan Acara', 'Event Purpose'),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          t(
+            context,
+            'Membantu sanggar menyiapkan pertunjukan yang sesuai.',
+            'Helps the studio prepare the right performance.',
+          ),
+          style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (id, en) in _pilihanTujuan)
+              _PilTujuan(
+                label: t(context, id, en),
+                terpilih: _tujuanDipilih == id,
+                onTap: () {
+                  setState(() => _tujuanDipilih = id);
+                  if (id == _tujuanLainnya) {
+                    _tujuanLainFocus.requestFocus();
+                  } else {
+                    _tujuanLainFocus.unfocus();
+                  }
+                },
+              ),
+          ],
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: lainnya
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: TextField(
+                    controller: _tujuanLainController,
+                    focusNode: _tujuanLainFocus,
+                    maxLength: 60,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: t(
+                        context,
+                        'Contoh: Syukuran, wisuda, pentas sekolah',
+                        'e.g. Thanksgiving, graduation, school show',
+                      ),
+                      counterText: '',
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 15,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.greyLight,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.orange,
+                          width: 1.4,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
     );
   }
 
@@ -924,6 +1085,53 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             style: TextStyle(fontSize: 11, color: Colors.grey),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pilihan tujuan acara: pil teks tanpa ikon; terpilih = aksen jingga.
+class _PilTujuan extends StatelessWidget {
+  const _PilTujuan({
+    required this.label,
+    required this.terpilih,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool terpilih;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: terpilih,
+      inMutuallyExclusiveGroup: true,
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+          decoration: BoxDecoration(
+            color: terpilih ? AppColors.orangeTint : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: terpilih ? AppColors.orange : AppColors.greyLight,
+              width: terpilih ? 1.4 : 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
+              color: terpilih ? AppColors.orangeDeep : AppColors.inkSoft,
+            ),
+          ),
+        ),
       ),
     );
   }

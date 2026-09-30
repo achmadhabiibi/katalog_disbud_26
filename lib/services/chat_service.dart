@@ -47,13 +47,23 @@ class ChatService {
       params: {'p_sanggar': sanggarId},
     );
     final row = Map<String, dynamic>.from((rows as List).first as Map);
+    // Percakapan baru langsung tampil di kotak masuk tanpa menunggu
+    // Realtime (yang bisa tertunda saat koneksi baru tersambung).
+    kotakMasukBerubah.value++;
     return MulaiChat(
       percakapanId: row['percakapan_id'].toString(),
       adaPengelola: row['ada_pengelola'] == true,
     );
   }
 
+  /// Naik setiap kali pelanggan membuka/menautkan percakapan; kotak
+  /// masuk pelanggan memuat ulang saat nilainya berubah.
+  static final kotakMasukBerubah = ValueNotifier<int>(0);
+
   /// Kotak masuk pelanggan: percakapan dengan data sanggarnya.
+  ///
+  /// Termasuk percakapan yang baru dibuka lewat tombol chat sanggar
+  /// dan belum berisi pesan, supaya langsung tampil di kotak masuk.
   static Future<List<Map<String, dynamic>>> percakapanPelanggan() async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return [];
@@ -62,7 +72,6 @@ class ChatService {
         .from('chat_percakapan')
         .select('*, sanggar(id, nama_sanggar, foto_url)')
         .eq('user_id', uid)
-        .not('pesan_terakhir', 'is', null)
         .order('updated_at', ascending: false);
     return List<Map<String, dynamic>>.from(data);
   }

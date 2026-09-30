@@ -91,6 +91,18 @@ String waktuDaftarChat(DateTime waktu) {
   return DateFormat('d MMM y', 'id_ID').format(waktu);
 }
 
+/// Pratinjau satu baris di kotak masuk. Null bila percakapan baru
+/// dibuka dan belum berisi pesan.
+String? pratinjauChat(Map<String, dynamic> percakapan, String peranSaya) {
+  final pesan = percakapan['pesan_terakhir']
+      ?.toString()
+      .replaceAll(RegExp(r'\s*\n\s*'), ' ')
+      .trim();
+  if (pesan == null || pesan.isEmpty) return null;
+  final dariSaya = percakapan['pengirim_terakhir'] == peranSaya;
+  return '${dariSaya ? 'Kamu: ' : ''}$pesan';
+}
+
 /// Pemisah hari di ruang chat.
 String labelHariChat(DateTime waktu) {
   final sekarang = DateTime.now();

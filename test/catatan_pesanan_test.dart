@@ -30,6 +30,22 @@ void main() {
     expect(c.jamTarian, ['Tarian 1 · 19:00', 'Tarian 2 · 20:30']);
   });
 
+  test('tujuan acara dipisah dari catatan pelanggan', () {
+    final c = CatatanPesanan.urai(
+      'Mohon kostum warna emas.\n'
+      'Metode pembayaran: Bayar di Tempat\n'
+      'Tujuan acara: Pernikahan',
+    );
+    expect(c.catatan, 'Mohon kostum warna emas.');
+    expect(c.metodePembayaran, 'Bayar di Tempat');
+    expect(c.tujuanAcara, 'Pernikahan');
+  });
+
+  test('pesanan lama tanpa tujuan acara', () {
+    final c = CatatanPesanan.urai('Metode pembayaran: Transfer Bank');
+    expect(c.tujuanAcara, isNull);
+  });
+
   test('catatan multi-baris tetap utuh', () {
     final c = CatatanPesanan.urai('Baris satu\nBaris dua');
     expect(c.catatan, 'Baris satu\nBaris dua');

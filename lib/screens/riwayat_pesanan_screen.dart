@@ -1539,6 +1539,8 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
             ),
           ),
           const SizedBox(height: 8),
+          if (catatan.tujuanAcara case final tujuan?)
+            _BarisInfo(label: 'Tujuan', nilai: tujuan),
           _BarisInfo(
             label: 'Tanggal',
             nilai: _formatTanggal(item['tanggal_acara'], 'EEEE, d MMMM y'),

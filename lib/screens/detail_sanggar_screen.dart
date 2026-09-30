@@ -5,6 +5,7 @@ import '../services/chat_service.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
+import '../models/kursus_sanggar.dart';
 import 'kalender_sanggar_screen.dart';
 import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
@@ -1731,6 +1732,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final namaPaket = p['nama_paket']?.toString() ?? 'Paket $durasi Bulan';
     final deskripsi =
         (p['deskripsi'] ?? p['keterangan'])?.toString().trim() ?? '';
+    final jadwal = KursusSanggar.fromMap(p).jadwal;
     final fotoUrl = p['foto_url']?.toString();
 
     return InkWell(
@@ -1812,9 +1814,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      deskripsi.isNotEmpty
-                          ? deskripsi
-                          : '$pertemuan Pertemuan • Bimbingan Intensif',
+                      jadwal ??
+                          (deskripsi.isNotEmpty
+                              ? deskripsi
+                              : '$pertemuan Pertemuan • Bimbingan Intensif'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2978,6 +2981,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final namaPaket = paket['nama_paket']?.toString() ?? 'Paket $durasi Bulan';
     final keterangan =
         (paket['deskripsi'] ?? paket['keterangan'])?.toString().trim() ?? '';
+    final kelas = KursusSanggar.fromMap(paket);
+    final jadwal = kelas.jadwal;
+    final pelatih = kelas.pelatih;
 
     showModalBottomSheet<void>(
       context: context,
@@ -3080,12 +3086,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       const SizedBox(height: 6),
                       _detailPaketRow(
                         Icons.person_outline,
-                        'Bimbingan intensif bersama pelatih tari profesional',
+                        pelatih != null
+                            ? 'Pelatih: $pelatih'
+                            : 'Bimbingan intensif bersama pelatih tari profesional',
                       ),
                       const SizedBox(height: 6),
                       _detailPaketRow(
                         Icons.calendar_month_outlined,
-                        'Jadwal latihan dikonfirmasi langsung dengan sanggar',
+                        jadwal != null
+                            ? 'Latihan $jadwal'
+                            : 'Jadwal latihan dikonfirmasi langsung dengan sanggar',
                       ),
                     ],
                   ),

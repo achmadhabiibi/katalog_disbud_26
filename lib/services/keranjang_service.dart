@@ -294,14 +294,13 @@ class KeranjangService {
     };
   }
 
-  // Catatan pelanggan + metode pembayaran (belum ada kolom khusus).
+  // Catatan item + metode pembayaran (belum ada kolom khusus; diurai
+  // kembali oleh models/catatan_pesanan.dart). Catatan item sudah
+  // membawa baris "Tujuan acara: ..." dari halaman Pesan Paket.
   // Alamat TIDAK lagi disisipkan: lokasi acara sudah punya kolom
   // sendiri dan dulu malah tampil sebagai "Catatan" (lihat
   // models/catatan_pesanan.dart untuk data lama).
-  String? _gabungkanCatatan(
-    String? catatanAsli, {
-    String? metodePembayaran,
-  }) {
+  String? _gabungkanCatatan(String? catatanAsli, {String? metodePembayaran}) {
     final parts = <String>[];
 
     if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {

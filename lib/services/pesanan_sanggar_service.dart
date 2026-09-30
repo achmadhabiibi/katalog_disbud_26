@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/catatan_pesanan.dart';
@@ -168,8 +169,31 @@ extension PesananSanggarX on Map<String, dynamic> {
     _ => statusMentah.isEmpty ? '—' : statusMentah,
   };
 
-  DateTime? get dipesanPada =>
-      DateTime.tryParse(_group['created_at']?.toString() ?? '')?.toLocal();
+  /// Waktu pelanggan memesan: created_at item, atau pesanan_group-nya.
+  DateTime? get dipesanPada => DateTime.tryParse(
+    (this['created_at'] ?? _group['created_at'])?.toString() ?? '',
+  )?.toLocal();
+
+  /// Tanggal + jam tampil paling awal, untuk mengurutkan jadwal. Tanpa
+  /// jam, acara ditaruh di akhir harinya.
+  DateTime? get mulaiAcara {
+    final hari = hariAcara;
+    if (hari == null) return null;
+
+    int? menit(String teks) {
+      final cocok = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(teks.trim());
+      if (cocok == null) return null;
+      return int.parse(cocok[1]!) * 60 + int.parse(cocok[2]!);
+    }
+
+    final semua = [
+      ...catatanTerurai.jamTarian.map((j) => j.split('·').last),
+      this['waktu_acara']?.toString() ?? '',
+    ].map(menit).whereType<int>();
+    final awal = semua.isEmpty ? null : semua.reduce((a, b) => a < b ? a : b);
+
+    return hari.add(Duration(minutes: awal ?? 24 * 60 - 1));
+  }
 
   /// Hari acara (tanpa jam).
   DateTime? get hariAcara {
@@ -216,16 +240,36 @@ String labelRelatifHari(DateTime hari) {
   };
 }
 
-/// Urutan untuk pengelola: acara mendatang terdekat lebih dulu, lalu
+/// "Baru saja", "12 mnt lalu", "3 jam lalu", "Kemarin", "4 hari lalu",
+/// lalu tanggal ("12 Okt"). Untuk waktu pesanan dibuat.
+String labelDipesan(DateTime waktu, {DateTime? sekarang}) {
+  final kini = sekarang ?? DateTime.now();
+  final selisih = kini.difference(waktu);
+  if (selisih.inMinutes < 1) return 'Baru saja';
+  if (selisih.inHours < 1) return '${selisih.inMinutes} mnt lalu';
+
+  final hariIni = DateTime(kini.year, kini.month, kini.day);
+  final hari = DateTime(waktu.year, waktu.month, waktu.day);
+  final hariLalu = hariIni.difference(hari).inDays;
+  if (hariLalu == 0) return '${selisih.inHours} jam lalu';
+  if (hariLalu == 1) return 'Kemarin';
+  if (hariLalu < 7) return '$hariLalu hari lalu';
+  return DateFormat(
+    waktu.year == kini.year ? 'd MMM' : 'd MMM y',
+    'id_ID',
+  ).format(waktu);
+}
+
+/// Urutan jadwal: acara mendatang dari tanggal & jam terdekat, lalu
 /// acara yang sudah lewat dari yang terbaru.
 int urutanJadwal(Map<String, dynamic> a, Map<String, dynamic> b) {
-  final ha = a.hariAcara;
-  final hb = b.hariAcara;
+  final ma = a.mulaiAcara;
+  final mb = b.mulaiAcara;
 
   // Tanpa tanggal acara: taruh paling bawah.
-  if (ha == null || hb == null) {
-    if (ha == hb) return 0;
-    return ha == null ? 1 : -1;
+  if (ma == null || mb == null) {
+    if (ma == mb) return 0;
+    return ma == null ? 1 : -1;
   }
 
   final lewatA = a.sudahLewat;
@@ -233,5 +277,16 @@ int urutanJadwal(Map<String, dynamic> a, Map<String, dynamic> b) {
   if (lewatA != lewatB) return lewatA ? 1 : -1;
 
   // Mendatang: terdekat dulu. Sudah lewat: terbaru dulu.
-  return lewatA ? hb.compareTo(ha) : ha.compareTo(hb);
+  return lewatA ? mb.compareTo(ma) : ma.compareTo(mb);
+}
+
+/// Urutan pesanan terbaru: waktu pesan (created_at) terbaru dulu.
+int urutanTerbaru(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final da = a.dipesanPada;
+  final db = b.dipesanPada;
+  if (da == null || db == null) {
+    if (da == db) return 0;
+    return da == null ? 1 : -1;
+  }
+  return db.compareTo(da);
 }

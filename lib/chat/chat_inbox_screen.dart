@@ -13,9 +13,11 @@ import 'chat_ui.dart';
 // KOTAK MASUK CHAT
 // ============================================================
 //
-// Pelanggan: tab "Chat" di navigasi bawah (daftar sanggar yang
-// pernah dihubungi). Pengelola: dibuka dari dashboard pengelola
-// dengan [sanggarId] (daftar pelanggan yang menghubungi sanggarnya).
+// Pelanggan: tab "Chat" di navigasi bawah dan ikon chat di header
+// beranda (daftar sanggar yang pernah dihubungi, termasuk yang baru
+// dibuka lewat tombol chat sanggar dan belum berisi pesan).
+// Pengelola: dibuka dari dashboard pengelola dengan [sanggarId]
+// (daftar pelanggan yang sudah mengirim pesan ke sanggarnya).
 // Daftar diperbarui otomatis lewat Supabase Realtime.
 // ============================================================
 
@@ -56,6 +58,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
         if (mounted) _siapkan();
       });
+      ChatService.kotakMasukBerubah.addListener(_muatNanti);
     }
   }
 
@@ -63,8 +66,14 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   void dispose() {
     _debounce?.cancel();
     _authSub?.cancel();
+    ChatService.kotakMasukBerubah.removeListener(_muatNanti);
     ChatService.berhenti(_channel);
     super.dispose();
+  }
+
+  void _muatNanti() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _muat);
   }
 
   Future<void> _siapkan() async {
@@ -80,14 +89,13 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       return;
     }
 
+    // Topik unik per layar: tab Chat dan kotak masuk yang dibuka dari
+    // header beranda bisa hidup bersamaan.
     _channel = ChatService.dengarPercakapan(
-      pemakai: 'inbox',
+      pemakai: 'inbox-${identityHashCode(this)}',
       kolom: _modePengelola ? 'sanggar_id' : 'user_id',
       nilai: _modePengelola ? widget.sanggarId! : uid!,
-      onBerubah: () {
-        _debounce?.cancel();
-        _debounce = Timer(const Duration(milliseconds: 300), _muat);
-      },
+      onBerubah: _muatNanti,
     );
     await _muat();
   }
@@ -234,10 +242,7 @@ class _Baris extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final waktu = waktuChat(percakapan['updated_at']);
-    final dariSaya = percakapan['pengirim_terakhir'] == peranSaya;
-    final pratinjau =
-        '${dariSaya ? 'Kamu: ' : ''}'
-        '${percakapan['pesan_terakhir']?.toString().replaceAll('\n', ' ') ?? ''}';
+    final pratinjau = pratinjauChat(percakapan, peranSaya);
     final baru = belumDibaca > 0;
 
     return InkWell(
@@ -289,18 +294,22 @@ class _Baris extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          pratinjau,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: baru
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: baru ? AppColors.ink : AppColors.inkSoft,
-                          ),
-                        ),
+                        child: pratinjau == null
+                            ? const _MulaiPercakapan()
+                            : Text(
+                                pratinjau,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: baru
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                  color: baru
+                                      ? AppColors.ink
+                                      : AppColors.inkSoft,
+                                ),
+                              ),
                       ),
                       if (baru) ...[
                         const SizedBox(width: 10),
@@ -331,6 +340,33 @@ class _Baris extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Pengganti pratinjau untuk percakapan yang belum berisi pesan.
+class _MulaiPercakapan extends StatelessWidget {
+  const _MulaiPercakapan();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Icon(Icons.edit_outlined, size: 14, color: AppColors.orangeDeep),
+        SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            'Mulai percakapan dengan sanggar',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.orangeDeep,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
