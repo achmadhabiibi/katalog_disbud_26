@@ -157,7 +157,8 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Hapus kelas ini?'),
         content: Text(
-          '"${k.nama}" akan dihapus permanen. Untuk menyembunyikannya '
+          '"${k.nama}" beserta foto sampulnya akan dihapus permanen. '
+          'Untuk menyembunyikannya '
           'sementara, matikan "Tampil" saja.',
         ),
         actions: [
@@ -179,7 +180,7 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
     final id = k.id!;
     setState(() => _memproses.add(id));
     try {
-      await KursusSanggarService.hapus(id);
+      await KursusSanggarService.hapus(k);
       await _load();
       _info('"${k.nama}" dihapus.');
     } catch (e) {
@@ -423,8 +424,6 @@ class _LabelBagian extends StatelessWidget {
   }
 }
 
-enum _AksiKursus { ubah, hapus }
-
 class _KartuKursus extends StatelessWidget {
   const _KartuKursus({
     required this.kursus,
@@ -510,35 +509,23 @@ class _KartuKursus extends StatelessWidget {
                         ),
                       ),
                     ),
-                    PopupMenuButton<_AksiKursus>(
-                      tooltip: 'Pilihan',
-                      enabled: !memproses,
+                    IconButton(
+                      tooltip: 'Ubah kelas',
+                      onPressed: memproses ? null : onUbah,
                       icon: const Icon(
-                        Icons.more_horiz_rounded,
+                        Icons.edit_outlined,
+                        size: 20,
                         color: AppColors.inkSoft,
                       ),
-                      onSelected: (aksi) {
-                        switch (aksi) {
-                          case _AksiKursus.ubah:
-                            onUbah();
-                          case _AksiKursus.hapus:
-                            onHapus();
-                        }
-                      },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: _AksiKursus.ubah,
-                          child: _ItemMenu(Icons.edit_outlined, 'Ubah kelas'),
-                        ),
-                        PopupMenuItem(
-                          value: _AksiKursus.hapus,
-                          child: _ItemMenu(
-                            Icons.delete_outline_rounded,
-                            'Hapus kelas',
-                            bahaya: true,
-                          ),
-                        ),
-                      ],
+                    ),
+                    IconButton(
+                      tooltip: 'Hapus kelas',
+                      onPressed: memproses ? null : onHapus,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: AppColors.danger,
+                      ),
                     ),
                   ],
                 ),
@@ -735,29 +722,6 @@ class _BarisIkon extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ItemMenu extends StatelessWidget {
-  const _ItemMenu(this.ikon, this.label, {this.bahaya = false});
-
-  final IconData ikon;
-  final String label;
-  final bool bahaya;
-
-  @override
-  Widget build(BuildContext context) {
-    final warna = bahaya ? AppColors.danger : AppColors.ink;
-    return Row(
-      children: [
-        Icon(ikon, size: 20, color: warna),
-        const SizedBox(width: 12),
-        Text(
-          label,
-          style: TextStyle(fontWeight: FontWeight.w600, color: warna),
-        ),
-      ],
     );
   }
 }
@@ -1055,10 +1019,11 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
     }
 
     setState(() => _menyimpan = true);
+    String? fotoTerunggah;
     try {
       var fotoUrl = _fotoUrl;
       if (_fotoBaru != null) {
-        fotoUrl = await KursusSanggarService.unggahFoto(
+        fotoUrl = fotoTerunggah = await KursusSanggarService.unggahFoto(
           widget.sanggarId,
           _fotoBaru!,
         );
@@ -1084,10 +1049,20 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
           isAktif: _aktif,
         ),
       );
+
+      // Foto lama diganti atau dihapus: bersihkan dari Storage setelah
+      // kelas tersimpan (bukan sebelumnya, agar tidak ada sampul hilang).
+      final fotoLama = widget.awal?.fotoUrl;
+      if (fotoLama != null && fotoLama != fotoUrl) {
+        await KursusSanggarService.hapusFoto(fotoLama);
+      }
+
       if (!mounted) return;
       Navigator.pop(context, _HasilForm.disimpan);
     } catch (e) {
       debugPrint('[KelolaKursus] simpan gagal: $e');
+      // Kelas gagal disimpan: foto yang baru diunggah tidak terpakai.
+      await KursusSanggarService.hapusFoto(fotoTerunggah);
       _info(_pesanGalat(e));
     } finally {
       if (mounted) setState(() => _menyimpan = false);

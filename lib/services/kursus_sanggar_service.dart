@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/kursus_sanggar.dart';
@@ -8,7 +7,8 @@ import '../models/kursus_sanggar.dart';
 // KURSUS & LATIHAN UNTUK PENGELOLA SANGGAR
 // ============================================================
 //
-// CRUD tabel paket_kursus. RLS (migrasi 20260930000000) membatasi
+// CRUD tabel paket_kursus + foto sampul di bucket kursus_images
+// (migrasi 20261001000300). RLS (migrasi 20260930000000) membatasi
 // pengelola ke sanggar miliknya dan menyembunyikan kelas nonaktif
 // dari publik.
 //
@@ -20,7 +20,10 @@ import '../models/kursus_sanggar.dart';
 class KursusSanggarService {
   static SupabaseClient get _db => Supabase.instance.client;
   static const _tabel = 'paket_kursus';
-  static const _bucket = 'galeri_sanggar';
+  static const _bucket = 'kursus_images';
+
+  // Foto sampul sebelum migrasi 20261001000300 masih di sini.
+  static const _bucketLama = 'galeri_sanggar';
 
   /// Semua kelas sanggar, termasuk yang disembunyikan.
   static Future<List<KursusSanggar>> muat(String sanggarId) async {
@@ -53,14 +56,19 @@ class KursusSanggarService {
     );
   }
 
-  static Future<void> hapus(String id) async {
+  /// Hapus kelas, lalu foto sampulnya (bila tersimpan di bucket
+  /// kursus). Foto yang gagal dihapus tidak menggagalkan penghapusan.
+  static Future<void> hapus(KursusSanggar kursus) async {
+    final id = kursus.id;
+    if (id == null) return;
     _pastikanBerubah(await _db.from(_tabel).delete().eq('id', id).select('id'));
+    await hapusFoto(kursus.fotoUrl);
   }
 
-  /// Unggah foto sampul kelas; mengembalikan URL publiknya.
+  /// Unggah foto sampul kelas ke `kursus_images/<sanggarId>/...`;
+  /// mengembalikan URL publiknya.
   static Future<String> unggahFoto(String sanggarId, Uint8List bytes) async {
-    final path =
-        'sanggar/$sanggarId/kursus/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    final path = '$sanggarId/${DateTime.now().microsecondsSinceEpoch}.jpg';
     await _db.storage
         .from(_bucket)
         .uploadBinary(
@@ -72,6 +80,39 @@ class KursusSanggarService {
           ),
         );
     return _db.storage.from(_bucket).getPublicUrl(path);
+  }
+
+  /// Hapus foto sampul dari Storage berdasarkan URL publiknya. Hanya
+  /// foto kursus: berkas di kursus_images, atau foto lama di
+  /// `galeri_sanggar/sanggar/<id>/kursus/`. Galat hanya dicatat.
+  static Future<void> hapusFoto(String? url) async {
+    final lokasi = _lokasiBerkas(url);
+    if (lokasi == null) return;
+    try {
+      await _db.storage.from(lokasi.bucket).remove([lokasi.path]);
+    } catch (e) {
+      debugPrint('[Kursus] foto lama tidak terhapus ($url): $e');
+    }
+  }
+
+  static ({String bucket, String path})? _lokasiBerkas(String? url) {
+    if (url == null) return null;
+    const penanda = '/storage/v1/object/public/';
+    final i = url.indexOf(penanda);
+    if (i < 0) return null;
+
+    final sisa = Uri.decodeComponent(url.substring(i + penanda.length));
+    final garis = sisa.indexOf('/');
+    if (garis < 0) return null;
+    final bucket = sisa.substring(0, garis);
+    final path = sisa.substring(garis + 1).split('?').first;
+
+    if (bucket == _bucket) return (bucket: bucket, path: path);
+    if (bucket == _bucketLama &&
+        RegExp(r'^sanggar/[^/]+/kursus/').hasMatch(path)) {
+      return (bucket: bucket, path: path);
+    }
+    return null;
   }
 
   static void _pastikanBerubah(List<dynamic> baris) {
