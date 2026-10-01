@@ -22,7 +22,7 @@ class AlamatService {
     final data = await _db
         .from(_tabel)
         .select()
-        .order('is_utama', ascending: false)
+        .order('is_primary', ascending: false)
         .order('created_at', ascending: false);
     return [for (final row in data) AlamatUser.fromMap(row)];
   }
@@ -33,7 +33,7 @@ class AlamatService {
     final row = await _db
         .from(_tabel)
         .select()
-        .eq('is_utama', true)
+        .eq('is_primary', true)
         .maybeSingle();
     return row == null ? null : AlamatUser.fromMap(row);
   }
@@ -46,7 +46,7 @@ class AlamatService {
       final belumAda = (await _db.from(_tabel).select('id').limit(1)).isEmpty;
       final row = await _db
           .from(_tabel)
-          .insert({...alamat.toMap(), 'is_utama': belumAda})
+          .insert({...alamat.toMap(), 'is_primary': belumAda})
           .select()
           .single();
       return AlamatUser.fromMap(row);

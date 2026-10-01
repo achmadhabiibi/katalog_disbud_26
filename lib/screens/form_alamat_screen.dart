@@ -269,6 +269,7 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
               ),
               TextFormField(
                 controller: _nama,
+                maxLength: 100,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 decoration: _dekorasi(
@@ -290,6 +291,7 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
               _Label(t(context, 'Nomor HP Koordinasi', 'Coordination Phone')),
               TextFormField(
                 controller: _hp,
+                maxLength: 20,
                 keyboardType: TextInputType.phone,
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),

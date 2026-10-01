@@ -2,7 +2,8 @@
 // MODEL: ALAMAT ACARA PELANGGAN
 // ============================================================
 //
-// Satu baris alamat_user (migrasi 20261001000200_alamat_user):
+// Satu baris alamat_user (migrasi 20261001000200_alamat_user;
+// alamat_lengkap, catatan_lokasi = patokan, is_primary = utama):
 // lokasi acara tersimpan milik pelanggan, lengkap dengan penanggung
 // jawab di lokasi dan patokan untuk tim sanggar/pemusik.
 // ============================================================
@@ -42,24 +43,24 @@ class AlamatUser {
   factory AlamatUser.fromMap(Map<String, dynamic> map) {
     return AlamatUser(
       id: map['id']?.toString(),
-      label: _teks(map['label']) ?? labelLainnya,
+      label: _labelDariDb(map['label']),
       namaPenanggungJawab: _teks(map['nama_penanggung_jawab']) ?? '',
       nomorHp: _teks(map['nomor_hp']) ?? '',
-      alamat: _teks(map['alamat']) ?? '',
-      patokan: _teks(map['patokan']),
+      alamat: _teks(map['alamat_lengkap']) ?? '',
+      patokan: _teks(map['catatan_lokasi']),
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),
-      isUtama: map['is_utama'] == true,
+      isUtama: map['is_primary'] == true,
     );
   }
 
-  /// Kolom yang disimpan (tanpa id, user_id, dan is_utama).
+  /// Kolom yang disimpan (tanpa id, user_id, dan is_primary).
   Map<String, dynamic> toMap() => {
-    'label': label,
+    'label': label == 'Gedung' ? _labelGedungDb : label,
     'nama_penanggung_jawab': namaPenanggungJawab,
     'nomor_hp': nomorHp,
-    'alamat': alamat,
-    'patokan': patokan,
+    'alamat_lengkap': alamat,
+    'catatan_lokasi': patokan,
     'latitude': latitude,
     'longitude': longitude,
   };
@@ -76,6 +77,17 @@ class AlamatUser {
       alamat,
       ?patokan,
     ].any((s) => s.toLowerCase().contains(k));
+  }
+
+  /// Label "Gedung" disimpan sebagai 'Gedung Acara' (default kolom).
+  static const _labelGedungDb = 'Gedung Acara';
+
+  static String _labelDariDb(Object? nilai) {
+    final label = _teks(nilai);
+    if (label == null) return labelLainnya;
+    return label.toLowerCase() == _labelGedungDb.toLowerCase()
+        ? 'Gedung'
+        : label;
   }
 
   static String? _teks(Object? nilai) {

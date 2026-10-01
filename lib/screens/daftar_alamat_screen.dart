@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../l10n/localized_text.dart';
 import '../models/alamat_user.dart';
@@ -43,7 +44,7 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
 
   List<AlamatUser> _alamat = [];
   bool _memuat = true;
-  String? _galat;
+  Object? _galat;
 
   @override
   void initState() {
@@ -75,7 +76,7 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
       if (!mounted) return;
       setState(() {
         _memuat = false;
-        _galat = '$e';
+        _galat = e;
       });
     }
   }
@@ -250,35 +251,55 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
     );
   }
 
+  /// Pesan galat yang bisa dipahami pelanggan; detail teknis cukup
+  /// di log.
+  String _pesanGalat(Object galat) {
+    final tabelBelumAda =
+        galat is PostgrestException &&
+        (galat.code == 'PGRST205' ||
+            galat.code == '42P01' ||
+            galat.message.contains('alamat_user'));
+    if (tabelBelumAda) {
+      return t(
+        context,
+        'Fitur daftar alamat sedang disiapkan. Coba lagi beberapa saat lagi.',
+        'Saved addresses are being set up. Please try again shortly.',
+      );
+    }
+    return t(
+      context,
+      'Periksa koneksi internetmu, lalu coba lagi.',
+      'Check your internet connection, then try again.',
+    );
+  }
+
   Widget _isi(List<AlamatUser> tampil) {
     if (_memuat) {
       return const Center(child: CircularProgressIndicator(color: _oranye));
     }
-    if (_galat != null) {
+    if (_galat case final galat?) {
       return _Pesan(
         ikon: Icons.cloud_off_rounded,
         judul: t(
           context,
-          'Alamat belum dapat dimuat',
-          'Addresses could not be loaded',
+          'Gagal memuat daftar alamat',
+          'Could not load your addresses',
         ),
-        pesan: _galat!,
+        pesan: _pesanGalat(galat),
         aksi: t(context, 'Coba Lagi', 'Try Again'),
         onAksi: _muat,
       );
     }
     if (_alamat.isEmpty) {
       return _Pesan(
-        ikon: Icons.location_on_outlined,
-        judul: t(
-          context,
-          'Belum ada alamat tersimpan',
-          'No saved addresses yet',
-        ),
+        ilustrasi: const _IlustrasiKosong(),
+        judul: t(context, 'Belum ada alamat acara', 'No event addresses yet'),
         pesan: t(
           context,
-          'Simpan gedung, rumah, atau lapangan acaramu agar tinggal pilih saat memesan.',
-          'Save your event venues so you can simply pick one when ordering.',
+          'Simpan gedung, rumah, atau lapangan tempat acaramu. Nanti saat '
+              'memesan, kamu tinggal pilih tanpa mengetik ulang.',
+          'Save the venues for your events. When ordering, just pick one '
+              'instead of typing it again.',
         ),
       );
     }
@@ -508,14 +529,16 @@ class _TitikPeta extends StatelessWidget {
 
 class _Pesan extends StatelessWidget {
   const _Pesan({
-    required this.ikon,
+    this.ikon,
+    this.ilustrasi,
     required this.judul,
     required this.pesan,
     this.aksi,
     this.onAksi,
-  });
+  }) : assert(ikon != null || ilustrasi != null);
 
-  final IconData ikon;
+  final IconData? ikon;
+  final Widget? ilustrasi;
   final String judul;
   final String pesan;
   final String? aksi;
@@ -523,40 +546,174 @@ class _Pesan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(ikon, size: 44, color: const Color(0xFFD1D5DB)),
-            const SizedBox(height: 14),
-            Text(
-              judul,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1F2937),
+    // Bisa digulir: pesan tetap terbaca di layar pendek / saat
+    // keyboard pencarian terbuka.
+    return LayoutBuilder(
+      builder: (context, batas) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: batas.maxHeight),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(32, 24, 32, 40),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ilustrasi ??
+                      Icon(ikon, size: 44, color: const Color(0xFFD1D5DB)),
+                  const SizedBox(height: 18),
+                  Text(
+                    judul,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1F2937),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 300),
+                    child: Text(
+                      pesan,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ),
+                  if (aksi != null) ...[
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: onAksi,
+                      style: TextButton.styleFrom(
+                        foregroundColor: TombolGradien.warnaAwal,
+                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      child: Text(aksi!),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              pesan,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: Color(0xFF6B7280),
-              ),
-            ),
-            if (aksi != null) ...[
-              const SizedBox(height: 12),
-              TextButton(onPressed: onAksi, child: Text(aksi!)),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Ilustrasi daftar alamat kosong: pin jingga di atas "peta" lembut
+/// (lingkaran berlapis + garis jalan tipis), tanpa aset gambar.
+class _IlustrasiKosong extends StatelessWidget {
+  const _IlustrasiKosong();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 148,
+      height: 120,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 120,
+            height: 120,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFF4EC),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const Positioned.fill(child: CustomPaint(painter: _JalanTipis())),
+          Container(
+            width: 74,
+            height: 74,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFFE2CF)),
+              boxShadow: [
+                BoxShadow(
+                  color: TombolGradien.warnaAwal.withValues(alpha: 0.12),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: Icon(
+              Icons.location_on_rounded,
+              size: 38,
+              color: TombolGradien.warnaAwal,
+            ),
+          ),
+          // Bayangan kecil di bawah pin.
+          Positioned(
+            top: 79,
+            child: Container(
+              width: 16,
+              height: 4,
+              decoration: BoxDecoration(
+                color: TombolGradien.warnaAkhir.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ),
+          // Bintik "tempat lain" di sekitar.
+          for (final (dx, dy, r) in const [
+            (-58.0, -30.0, 4.0),
+            (60.0, 18.0, 5.0),
+            (-46.0, 38.0, 3.0),
+          ])
+            Transform.translate(
+              offset: Offset(dx, dy),
+              child: Container(
+                width: r * 2,
+                height: r * 2,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFC9A6),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JalanTipis extends CustomPainter {
+  const _JalanTipis();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final garis = Paint()
+      ..color = const Color(0xFFFFD9C2)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+
+    final jalan = Path()
+      ..moveTo(size.width * 0.08, size.height * 0.72)
+      ..quadraticBezierTo(
+        size.width * 0.45,
+        size.height * 0.52,
+        size.width * 0.94,
+        size.height * 0.62,
+      )
+      ..moveTo(size.width * 0.3, size.height * 0.06)
+      ..quadraticBezierTo(
+        size.width * 0.36,
+        size.height * 0.5,
+        size.width * 0.24,
+        size.height * 0.95,
+      );
+    canvas.drawPath(jalan, garis);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
