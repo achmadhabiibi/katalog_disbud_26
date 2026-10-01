@@ -554,7 +554,10 @@ class KeranjangService {
       // Foto pertama tetap di kolom lama agar halaman publik sanggar
       // (yang membaca foto_url) tidak berubah.
       'foto_url': fotoUrls.firstOrNull,
-    };
+    }
+      // Provider yang tidak dipakai (null) tidak perlu dikirim; kolomnya
+      // default null.
+      ..removeWhere((_, value) => value == null);
 
     Map<String, dynamic> saved;
     try {
@@ -565,8 +568,9 @@ class KeranjangService {
           .single();
     } on PostgrestException catch (e) {
       // Kolom foto_urls belum ada (migrasi 20260930000500 belum
-      // dijalankan): simpan dengan satu foto saja.
-      if (e.code != 'PGRST204') rethrow;
+      // dijalankan): simpan dengan satu foto saja. Kolom lain yang
+      // hilang tetap dilempar agar tidak tertutupi.
+      if (e.code != 'PGRST204' || !e.message.contains('foto_urls')) rethrow;
       debugPrint('[Ulasan] foto_urls belum ada, simpan foto pertama saja');
       saved = await supabase
           .from('ulasan_pesanan')

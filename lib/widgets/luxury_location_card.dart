@@ -46,7 +46,7 @@ class LuxuryLocationCard extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 0.8),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.04),
@@ -90,7 +90,7 @@ class LuxuryLocationCard extends StatelessWidget {
 
             // Main Content
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -262,63 +262,62 @@ class LuxuryLocationCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
 
-                  // Action Button (Buka di Google Maps)
-                  SizedBox(
+                  // Action Button (Buka di Google Maps): putih, garis
+                  // tipis, bayangan halus.
+                  Container(
                     width: double.infinity,
-                    height: 42,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFF7A00), Color(0xFFEA580C)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(
+                            0xFF0F172A,
+                          ).withValues(alpha: 0.05),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
                         ),
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFF7A00,
-                            ).withValues(alpha: 0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
+                      ],
+                    ),
+                    child: OutlinedButton.icon(
+                      onPressed: () => MapsLauncherHelper.openMapByQuery(
+                        context: context,
+                        query: cleanAddress,
+                        label: title,
+                        latitude: latitude,
+                        longitude: longitude,
                       ),
-                      child: ElevatedButton.icon(
-                        onPressed: () => MapsLauncherHelper.openMapByQuery(
-                          context: context,
-                          query: cleanAddress,
-                          label: title,
-                          latitude: latitude,
-                          longitude: longitude,
+                      icon: Icon(
+                        Icons.navigation_rounded,
+                        size: 15,
+                        color: primaryColor,
+                      ),
+                      label: Text(
+                        t(
+                          context,
+                          'Buka Petunjuk Arah di Google Maps',
+                          'Get Directions on Google Maps',
                         ),
-                        icon: const Icon(
-                          Icons.navigation_rounded,
-                          size: 16,
-                          color: Colors.white,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.1,
+                          color: Color(0xFF1E293B),
                         ),
-                        label: Text(
-                          t(
-                            context,
-                            'Buka Petunjuk Arah di Google Maps',
-                            'Get Directions on Google Maps',
-                          ),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.2,
-                            color: Colors.white,
-                          ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: primaryColor,
+                        side: const BorderSide(
+                          color: Color(0xFFE2E8F0),
+                          width: 0.8,
                         ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
                     ),
                   ),
