@@ -47,13 +47,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   List<Map<String, dynamic>> paketSanggar = [];
   List<Map<String, dynamic>> paketKursus = [];
 
-  // Dipakai bila sanggar belum mengisi tabel paket_kursus.
-  static const List<Map<String, dynamic>> _defaultPaketKursus = [
-    {'durasi_bulan': 1, 'jumlah_pertemuan': 8, 'harga': 300000},
-    {'durasi_bulan': 2, 'jumlah_pertemuan': 16, 'harga': 550000},
-    {'durasi_bulan': 3, 'jumlah_pertemuan': 24, 'harga': 750000},
-  ];
-
   final GlobalKey _kursusSectionKey = GlobalKey();
 
   double ratingAverage = 0;
@@ -245,7 +238,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         fotoTarian = fotoTarianData;
         reviews = reviewData;
         paketSanggar = paketData;
-        paketKursus = kursusData.isNotEmpty ? kursusData : _defaultPaketKursus;
+        // Hanya kelas sungguhan dari paket_kursus; tanpa kelas, bagian
+        // kursus & tombol "Daftar Kursus" disembunyikan.
+        paketKursus = kursusData;
         ratingAverage = averageRating;
         ratingCount = totalRatings;
         hargaSatuTarian = hargaSatu ?? minP;
@@ -763,10 +758,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 _dividerSpacer(),
 
                 // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
-                _buildKursusTariSection(),
+                if (paketKursus.isNotEmpty) ...[
+                  _buildKursusTariSection(),
 
-                // Spacer
-                _dividerSpacer(),
+                  // Spacer
+                  _dividerSpacer(),
+                ],
 
                 // ── 7. Fasilitas & Layanan ──
                 _buildLayananSection(),
@@ -2627,37 +2624,40 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               ),
               const SizedBox(width: 4),
 
-              // 2. Daftar Kursus Button (Secondary) -> gulir ke section kursus
-              Expanded(
-                flex: 5,
-                child: SizedBox(
-                  height: 44,
-                  child: OutlinedButton(
-                    onPressed: _gulirKeKursus,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _primaryDark,
-                      side: const BorderSide(color: _primary, width: 1.2),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+              // 2. Daftar Kursus Button (Secondary) -> gulir ke section kursus.
+              //    Hanya bila sanggar punya kelas.
+              if (paketKursus.isNotEmpty) ...[
+                Expanded(
+                  flex: 5,
+                  child: SizedBox(
+                    height: 44,
+                    child: OutlinedButton(
+                      onPressed: _gulirKeKursus,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _primaryDark,
+                        side: const BorderSide(color: _primary, width: 1.2),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'Daftar Kursus',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Daftar Kursus',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
 
               // 3. Pesan Tarian Button (Primary Tokopedia Luxury CTA)
               Expanded(

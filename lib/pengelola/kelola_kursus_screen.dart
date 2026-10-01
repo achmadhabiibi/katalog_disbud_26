@@ -106,6 +106,26 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
     }
   }
 
+  bool _menambahStandar = false;
+
+  /// Simpan tiga paket standar (1/2/3 bulan) sebagai kelas sungguhan.
+  Future<void> _pakaiPaketStandar() async {
+    if (_menambahStandar) return;
+    setState(() => _menambahStandar = true);
+    try {
+      await KursusSanggarService.tambahBanyak(
+        KursusSanggar.paketStandar(widget.sanggarId),
+      );
+      await _load();
+      _info('3 paket standar ditambahkan. Atur hari latihan & fotonya.');
+    } catch (e) {
+      debugPrint('[KelolaKursus] paket standar gagal: $e');
+      _info(_pesanGalat(e));
+    } finally {
+      if (mounted) setState(() => _menambahStandar = false);
+    }
+  }
+
   void _info(String teks) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -274,6 +294,10 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
                       aksi: 'Tambah Kelas Pertama',
                       onAksi: _bukaForm,
                       utama: true,
+                      aksiKedua: _menambahStandar
+                          ? 'Menambahkan paket standar...'
+                          : 'Atau pakai 3 paket standar (1, 2, 3 bulan)',
+                      onAksiKedua: _menambahStandar ? null : _pakaiPaketStandar,
                     )
                   else ...[
                     if (tampil.isNotEmpty) ...[
@@ -734,6 +758,8 @@ class _KartuPesan extends StatelessWidget {
     required this.aksi,
     required this.onAksi,
     this.utama = false,
+    this.aksiKedua,
+    this.onAksiKedua,
   });
 
   final IconData ikon;
@@ -744,6 +770,10 @@ class _KartuPesan extends StatelessWidget {
 
   /// Tombol utama (jingga) alih-alih tombol garis.
   final bool utama;
+
+  /// Tautan teks opsional di bawah tombol (mis. paket standar).
+  final String? aksiKedua;
+  final VoidCallback? onAksiKedua;
 
   @override
   Widget build(BuildContext context) {
@@ -804,6 +834,17 @@ class _KartuPesan extends StatelessWidget {
                   )
                 : OutlinedButton(onPressed: onAksi, child: Text(aksi)),
           ),
+          if (aksiKedua case final kedua?) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: onAksiKedua,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.orangeDeep,
+                textStyle: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              child: Text(kedua, textAlign: TextAlign.center),
+            ),
+          ],
         ],
       ),
     );

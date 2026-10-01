@@ -87,6 +87,24 @@ class KursusSanggar {
     );
   }
 
+  /// Paket awal yang bisa langsung dipakai sanggar yang belum punya
+  /// kelas (dulu ditampilkan halaman publik sebagai data contoh).
+  /// Setelah disimpan menjadi kelas biasa yang bisa diubah/dihapus.
+  static List<KursusSanggar> paketStandar(String sanggarId) => [
+    for (final (bulan, pertemuan, harga) in const [
+      (1, 8, 300000),
+      (2, 16, 550000),
+      (3, 24, 750000),
+    ])
+      KursusSanggar(
+        sanggarId: sanggarId,
+        nama: 'Paket $bulan Bulan',
+        durasiBulan: bulan,
+        jumlahPertemuan: pertemuan,
+        harga: harga,
+      ),
+  ];
+
   /// Kolom yang disimpan (tanpa id).
   Map<String, dynamic> toMap() => {
     'sanggar_id': sanggarId,

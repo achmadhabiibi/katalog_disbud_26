@@ -12,16 +12,15 @@ import '../admin/kelola_paket_sanggar_screen.dart';
 import '../admin/kelola_prestasi_screen.dart';
 import '../auth/login_screen.dart';
 import '../chat/chat_inbox_screen.dart';
-import '../models/kursus_sanggar.dart';
 import '../models/status_pesanan.dart';
 import '../screens/detail_sanggar_screen.dart';
 import '../services/auth_service.dart';
 import '../services/chat_service.dart';
-import '../services/kursus_sanggar_service.dart';
 import '../services/pesanan_sanggar_service.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import 'kelola_kursus_screen.dart';
+import 'kursus_dashboard.dart';
 
 // ============================================================
 // DASHBOARD PENGELOLA SANGGAR
@@ -168,8 +167,9 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
   String? errorMessage;
   Map<String, dynamic>? sanggar;
   List<Map<String, dynamic>> pesanan = [];
-  List<KursusSanggar> kursus = [];
-  String? errorKursus;
+
+  /// Naik setiap dashboard dimuat ulang; daftar kelas ikut dibuat ulang.
+  int _muatKe = 0;
 
   /// Item yang masuk selama dashboard terbuka (ditandai "BARU").
   final Set<String> _idBaru = {};
@@ -207,6 +207,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
 
   Future<void> _load() async {
     setState(() {
+      _muatKe++;
       loading = sanggar == null;
       errorMessage = null;
     });
@@ -240,7 +241,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         loading = false;
       });
 
-      await Future.wait([_muatPesanan(beriTahu: false), _muatKursus()]);
+      await _muatPesanan(beriTahu: false);
       _dengarPesanan(id);
 
       await _hitungChat(id);
@@ -280,26 +281,6 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
       _log('Pesanan gagal dimuat: ${_detail(e)}');
       if (mounted) {
         setState(() => errorPesanan = 'Pesanan gagal dimuat: ${_detail(e)}');
-      }
-    }
-  }
-
-  /// Kelas dimuat terpisah seperti pesanan: bila tabel kursus belum
-  /// dimigrasi, bagian lain dashboard tetap berjalan.
-  Future<void> _muatKursus() async {
-    if (sanggar == null) return;
-    try {
-      final data = await KursusSanggarService.muat(_sanggarId);
-      _log('Kursus dimuat: ${data.length} kelas');
-      if (!mounted) return;
-      setState(() {
-        kursus = data;
-        errorKursus = null;
-      });
-    } catch (e) {
-      _log('Kursus gagal dimuat: ${_detail(e)}');
-      if (mounted) {
-        setState(() => errorKursus = 'Kelas gagal dimuat: ${_detail(e)}');
       }
     }
   }
@@ -453,11 +434,6 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         pesanan.where((item) => item.keputusan == k).length;
     final perluDiputuskan = jumlah(KeputusanSanggar.menunggu);
 
-    final daftarKursus = [
-      ...kursus.where((k) => k.isAktif),
-      ...kursus.where((k) => !k.isAktif),
-    ];
-
     Widget daftarRingkas(
       List<Map<String, dynamic>> data,
       String kosong,
@@ -572,42 +548,21 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
               _BarisTerbaru(item: item, baru: baru, onTap: _bukaPesanan),
         ),
 
-        // ── Kursus & latihan ──
+        // ── Kursus & latihan (daftar hidup + formulir bottom sheet) ──
         _JudulBagian(
           'Kursus & Latihan',
-          aksi: kursus.isEmpty ? null : 'Kelola',
+          aksi: 'Kelola semua',
           onAksi: _bukaKursus,
         ),
-        if (kursus.isEmpty)
-          _Kartu(
-            child: errorKursus != null
-                ? _TeksKosong(errorKursus!)
-                : _AjakanKursus(onTambah: () => _bukaKursus(tambah: true)),
-          )
-        else
-          _Kartu(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Column(
-              children: [
-                for (final (i, k) in daftarKursus.take(3).indexed) ...[
-                  if (i > 0) const Divider(height: 1, color: _Ui.line),
-                  _BarisKursus(kursus: k, onTap: _bukaKursus),
-                ],
-                if (daftarKursus.length > 3) ...[
-                  const Divider(height: 1, color: _Ui.line),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Center(
-                      child: _AksiTeks(
-                        label: 'Lihat semua ${daftarKursus.length} kelas',
-                        onTap: _bukaKursus,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+        _Kartu(
+          padding: EdgeInsets.zero,
+          // Dibuat ulang setiap dashboard dimuat ulang (mis. kembali dari
+          // "Kelola semua"), supaya kelas yang dihapus di sana ikut hilang.
+          child: KursusDashboard(
+            key: ValueKey('kursus-$_sanggarId-$_muatKe'),
+            sanggarId: _sanggarId,
           ),
+        ),
 
         // ── Kelola ──
         const _JudulBagian('Kelola Sanggar'),
@@ -2436,147 +2391,6 @@ class _PemisahDaftar extends StatelessWidget {
 // ============================================================
 // KOMPONEN KURSUS
 // ============================================================
-
-class _BarisKursus extends StatelessWidget {
-  const _BarisKursus({required this.kursus, required this.onTap});
-
-  final KursusSanggar kursus;
-  final VoidCallback onTap;
-
-  static const _ikon = ColoredBox(
-    color: _Ui.orangeTint,
-    child: Center(
-      child: Icon(Icons.school_outlined, size: 22, color: _Ui.orangeDeep),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final k = kursus;
-    final foto = k.fotoUrl;
-
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Opacity(
-              opacity: k.isAktif ? 1 : 0.45,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox.square(
-                  dimension: 46,
-                  child: foto == null
-                      ? _ikon
-                      : Image.network(
-                          foto,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _ikon,
-                        ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    k.nama,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: k.isAktif ? _Ui.ink : _Ui.inkSoft,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    [
-                      k.jadwal ?? 'Jadwal belum diatur',
-                      if (k.pelatih != null) k.pelatih!,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5, color: _Ui.inkSoft),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  _rupiah(k.harga),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: k.isAktif ? _Ui.orangeDeep : _Ui.muted,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  k.isAktif ? '${k.durasiBulan} bulan' : 'Disembunyikan',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: _Ui.muted,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AjakanKursus extends StatelessWidget {
-  const _AjakanKursus({required this.onTambah});
-
-  final VoidCallback onTambah;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Buka kelas tari & latihan rutin',
-          style: TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w700,
-            color: _Ui.ink,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Atur nama kelas, pelatih, hari latihan, dan harga. Kelas yang '
-          'tampil bisa langsung didaftari pelanggan lewat WhatsApp.',
-          style: TextStyle(fontSize: 12.5, color: _Ui.inkSoft, height: 1.45),
-        ),
-        const SizedBox(height: 16),
-        TombolGradien(
-          onPressed: onTambah,
-          height: 46,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.add_rounded, size: 20),
-              SizedBox(width: 8),
-              Text('Tambah Kelas'),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
 
 // ============================================================
 // KOMPONEN UMUM

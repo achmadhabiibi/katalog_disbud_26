@@ -46,6 +46,13 @@ class KursusSanggarService {
     );
   }
 
+  /// Simpan beberapa kelas baru sekaligus (satu insert: semua atau
+  /// tidak sama sekali).
+  static Future<void> tambahBanyak(List<KursusSanggar> daftar) async {
+    if (daftar.isEmpty) return;
+    await _db.from(_tabel).insert([for (final k in daftar) k.toMap()]);
+  }
+
   static Future<void> ubahAktif(String id, bool aktif) async {
     _pastikanBerubah(
       await _db
