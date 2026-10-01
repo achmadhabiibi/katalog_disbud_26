@@ -30,7 +30,10 @@ import 'riwayat_pesanan_screen.dart';
 // ============================================================
 
 class CheckoutScreen extends StatefulWidget {
-  const CheckoutScreen({super.key});
+  const CheckoutScreen({super.key, this.itemIds});
+
+  /// Item keranjang yang dicentang; null = seluruh keranjang.
+  final Set<String>? itemIds;
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
@@ -95,9 +98,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => isLoading = true);
     try {
       final data = await _service.getKeranjang();
+      final pilihan = widget.itemIds;
       if (!mounted) return;
       setState(() {
-        items = data;
+        items = pilihan == null
+            ? data
+            : data.where((item) => pilihan.contains(item.id)).toList();
         isLoading = false;
       });
     } catch (e) {
@@ -180,12 +186,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     setState(() => isCreatingOrder = true);
 
     try {
-      // checkout() membuat pesanan dari seluruh isi keranjang,
-      // lalu mengosongkan keranjang. Pembayaran tidak dilakukan
-      // di aplikasi pada tahap ini.
+      // checkout() membuat pesanan dari item yang ditampilkan (yang
+      // dicentang di keranjang), lalu menghapusnya dari keranjang.
+      // Pembayaran tidak dilakukan di aplikasi pada tahap ini.
       final result = await _service.checkout(
         lokasiAcara: _lokasiAcaraController.text.trim(),
         metodePembayaran: _metodePembayaran,
+        itemIds: widget.itemIds,
       );
 
       BookingEvents.notifyBookingChanged();

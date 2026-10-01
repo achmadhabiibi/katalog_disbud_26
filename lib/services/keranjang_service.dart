@@ -168,6 +168,7 @@ class KeranjangService {
               'sanggar_karya_id': t['sanggar_karya_id'],
               'nama_tarian': t['sanggar_karya']?['nama_karya'] ?? 'Tarian',
               'nama_tarian_en': t['sanggar_karya']?['nama_karya_en'],
+              'foto_url': t['sanggar_karya']?['foto_url'],
             }),
           )
           .toList();
@@ -207,16 +208,25 @@ class KeranjangService {
   // Artinya pelanggan bisa memilih "Bayar Nanti".
   // Bukti transfer tetap bisa diupload kemudian melalui
   // Checkout / Detail Pesanan / Riwayat Pesanan.
+  //
+  // [itemIds]: hanya item terpilih (centang di keranjang) yang
+  // dipesan; sisanya tetap di keranjang. null = seluruh keranjang.
   // ============================================================
 
   Future<Map<String, dynamic>> checkout({
     String? metodePembayaran,
     String? lokasiAcara,
+    Set<String>? itemIds,
   }) async {
-    final items = await getKeranjang();
+    final semua = await getKeranjang();
+    final items = itemIds == null
+        ? semua
+        : semua.where((item) => itemIds.contains(item.id)).toList();
 
     if (items.isEmpty) {
-      throw Exception('Keranjang kosong');
+      throw Exception(
+        itemIds == null ? 'Keranjang kosong' : 'Tidak ada item yang dipilih',
+      );
     }
 
     final totalHarga = items.fold<double>(0, (sum, item) => sum + item.harga);
@@ -586,22 +596,23 @@ class KeranjangService {
           if (!m.isVideo) m.url,
       ];
 
-      final data = {
-        'pesanan_item_id': item['id'].toString(),
-        'pesanan_group_id': group['id'].toString(),
-        'user_id': _uid,
-        'sanggar_id': _nullableUuid(item['sanggar_id']),
-        'pemusik_id': _nullableUuid(item['pemusik_id']),
-        'komunitas_id': _nullableUuid(item['komunitas_id']),
-        'rating': rating,
-        'ulasan': ulasan,
-        // Foto pertama tetap di kolom lama agar halaman publik sanggar
-        // (yang membaca foto_url) tidak berubah.
-        'foto_url': fotoUrls.firstOrNull,
-      }
-        // Provider yang tidak dipakai (null) tidak perlu dikirim; kolomnya
-        // default null.
-        ..removeWhere((_, value) => value == null);
+      final data =
+          {
+              'pesanan_item_id': item['id'].toString(),
+              'pesanan_group_id': group['id'].toString(),
+              'user_id': _uid,
+              'sanggar_id': _nullableUuid(item['sanggar_id']),
+              'pemusik_id': _nullableUuid(item['pemusik_id']),
+              'komunitas_id': _nullableUuid(item['komunitas_id']),
+              'rating': rating,
+              'ulasan': ulasan,
+              // Foto pertama tetap di kolom lama agar halaman publik sanggar
+              // (yang membaca foto_url) tidak berubah.
+              'foto_url': fotoUrls.firstOrNull,
+            }
+            // Provider yang tidak dipakai (null) tidak perlu dikirim; kolomnya
+            // default null.
+            ..removeWhere((_, value) => value == null);
 
       return await _simpanUlasan(
         data,

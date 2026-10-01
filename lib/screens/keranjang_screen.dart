@@ -14,8 +14,13 @@ import 'checkout_screen.dart';
 //
 // Menampilkan semua item keranjang pelanggan, bisa dari
 // beberapa sanggar berbeda sekaligus (mirip keranjang belanja
-// di marketplace). Dari sini pelanggan lanjut ke satu kali
-// checkout untuk semua item.
+// di marketplace).
+//
+// Seperti Tokopedia, item dipilih dengan centang: "Pilih Semua",
+// per sanggar, atau per item. Total & tombol "Lanjut Pembayaran"
+// hanya menghitung item terpilih, dan hanya item itu yang dibawa ke
+// checkout; sisanya tetap di keranjang. Saat dibuka semua item
+// tercentang, begitu juga item baru yang masuk setelahnya.
 // ============================================================
 
 class KeranjangScreen extends StatefulWidget {
@@ -38,6 +43,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   bool isLoading = true;
   List<KeranjangItem> items = [];
 
+  /// id item yang dicentang.
+  final Set<String> _dipilih = {};
+
+  /// id item yang sudah pernah tampil; item di luar ini dianggap baru
+  /// dan langsung dicentang.
+  final Set<String> _dikenal = {};
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +67,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       if (!mounted) return;
       setState(() {
         items = data;
+        final ids = {for (final item in data) item.id};
+        _dipilih
+          ..retainAll(ids)
+          ..addAll(ids.difference(_dikenal));
+        _dikenal.addAll(ids);
         isLoading = false;
       });
     } catch (e) {
@@ -78,7 +95,40 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     ).format(value);
   }
 
-  double get totalHarga => items.fold(0, (sum, item) => sum + item.harga);
+  // ============================================================
+  // PILIHAN
+  // ============================================================
+
+  List<KeranjangItem> get _terpilih =>
+      items.where((item) => _dipilih.contains(item.id)).toList();
+
+  double get _totalTerpilih =>
+      _terpilih.fold(0, (sum, item) => sum + item.harga);
+
+  /// true semua tercentang, false tidak ada, null sebagian.
+  bool? _status(List<KeranjangItem> daftar) {
+    final n = daftar.where((item) => _dipilih.contains(item.id)).length;
+    if (n == 0) return false;
+    return n == daftar.length ? true : null;
+  }
+
+  /// Centang semua [daftar]; bila sudah semua, lepas semua.
+  void _alihkan(List<KeranjangItem> daftar) {
+    final ids = daftar.map((item) => item.id);
+    setState(() {
+      if (_status(daftar) == true) {
+        _dipilih.removeAll(ids);
+      } else {
+        _dipilih.addAll(ids);
+      }
+    });
+  }
+
+  void _alihkanItem(KeranjangItem item) {
+    setState(() {
+      if (!_dipilih.remove(item.id)) _dipilih.add(item.id);
+    });
+  }
 
   String _namaSanggar(KeranjangItem item) {
     final isEnglish = Localizations.localeOf(context).languageCode == 'en';
@@ -130,20 +180,33 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   }
 
   void _lanjutCheckout() {
-    if (items.isEmpty) return;
+    if (_dipilih.isEmpty) return;
 
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+      MaterialPageRoute(
+        builder: (_) => CheckoutScreen(itemIds: Set.of(_dipilih)),
+      ),
     ).then((_) => _load());
   }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+
+    // Dikelompokkan per penyedia (sanggar/pemusik/komunitas).
     final groups = <String, List<KeranjangItem>>{};
     for (final item in items) {
-      groups.putIfAbsent(_namaSanggar(item), () => []).add(item);
+      final kunci =
+          item.sanggarId ??
+          item.pemusikId ??
+          item.komunitasId ??
+          item.namaSanggar;
+      groups.putIfAbsent(kunci, () => []).add(item);
     }
 
     return Scaffold(
@@ -175,10 +238,11 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               color: _orange,
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
-                  for (final entry in groups.entries)
-                    _buildGrup(entry.key, entry.value),
+                  _buildPilihSemua(),
+                  const SizedBox(height: 12),
+                  for (final grup in groups.values) _buildGrup(grup),
                 ],
               ),
             ),
@@ -186,64 +250,110 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     );
   }
 
-  // ============================================================
-  // GRUP PER SANGGAR
-  // ============================================================
-  //
-  // Satu kartu putih per sanggar: nama sanggar di atas, item di
-  // bawahnya dipisah garis tipis -- tanpa kartu di dalam kartu.
+  BoxDecoration get _kartu => BoxDecoration(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(12),
+    boxShadow: [
+      BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10),
+    ],
+  );
 
-  Widget _buildGrup(String namaSanggar, List<KeranjangItem> groupItems) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+  String _jumlahItem(int n) =>
+      '$n ${t(context, 'item', n == 1 ? 'item' : 'items')}';
+
+  Widget _buildPilihSemua() {
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: _kartu,
+        child: InkWell(
+          onTap: () => _alihkan(items),
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
               children: [
-                Expanded(
-                  child: Text(
-                    namaSanggar,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                      color: _ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
+                _Centang(value: _status(items), onTap: () => _alihkan(items)),
+                const SizedBox(width: 4),
                 Text(
-                  _jumlahItem(groupItems.length),
-                  style: const TextStyle(fontSize: 12, color: _muted),
+                  '${t(context, 'Pilih Semua', 'Select All')} (${_jumlahItem(items.length)})',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _ink,
+                  ),
                 ),
               ],
             ),
           ),
-          for (final item in groupItems) ...[
-            const Divider(height: 1, thickness: 1, color: _garis),
-            _buildItem(item),
-          ],
-        ],
+        ),
       ),
     );
   }
 
-  String _jumlahItem(int n) =>
-      '$n ${t(context, 'item', n == 1 ? 'item' : 'items')}';
+  // ============================================================
+  // GRUP PER SANGGAR
+  // ============================================================
+  //
+  // Satu kartu putih per penyedia: centang grup + nama + lencana
+  // terverifikasi di atas, item di bawahnya dipisah garis tipis.
+
+  Widget _buildGrup(List<KeranjangItem> grup) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: _kartu,
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () => _alihkan(grup),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 16, 8),
+                child: Row(
+                  children: [
+                    _Centang(value: _status(grup), onTap: () => _alihkan(grup)),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        _namaSanggar(grup.first),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: _ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Tooltip(
+                      message: t(
+                        context,
+                        'Terverifikasi Dinas Kebudayaan',
+                        'Verified by the Culture Office',
+                      ),
+                      child: Icon(
+                        Icons.verified_rounded,
+                        size: 16,
+                        color: _orange.withValues(alpha: 0.85),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            for (final item in grup) ...[
+              const Divider(height: 1, thickness: 1, color: _garis),
+              _buildItem(item),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _buildKosong() {
     final l10n = AppLocalizations.of(context);
@@ -284,7 +394,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     try {
       return DateFormat(
-        'EEEE, d MMMM y',
+        'EEE, d MMM y',
         isEnglish ? 'en_US' : 'id_ID',
       ).format(tanggal);
     } catch (_) {
@@ -304,14 +414,17 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
   // BARIS ITEM
   // ============================================================
   //
-  // Nama item tebal + tombol hapus, nama paket abu-abu, lalu dua baris
-  // teks polos (tanggal · jam, lokasi) dengan harga rata kanan.
+  // Centang + gambar mini 60x60 di kiri; di kanannya nama item, paket,
+  // tanggal · jam, lokasi, lalu harga rata kanan dan tombol hapus di
+  // pojok kanan bawah. Ketuk baris untuk mencentang/melepas.
 
   Widget _buildItem(KeranjangItem item) {
+    final isMusic = item.pemusikId != null || item.komunitasId != null;
+    final dipilih = _dipilih.contains(item.id);
+
     try {
       final l10n = AppLocalizations.of(context);
       final isEnglish = Localizations.localeOf(context).languageCode == 'en';
-      final isMusic = item.pemusikId != null || item.komunitasId != null;
       final namaPaket =
           '${l10n.translate('packageLabel')} ${item.jumlahTarian} ${l10n.translate('danceLabel')}';
 
@@ -346,95 +459,99 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       ].join(' · ');
       final lokasi = item.lokasiAcara.trim();
 
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 4, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
+      return InkWell(
+        onTap: () => _alihkanItem(item),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 12, 6, 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _Centang(
+                  value: dipilih,
+                  onTap: () => _alihkanItem(item),
+                ),
+              ),
+              const SizedBox(width: 4),
+              _Thumbnail(url: item.fotoThumbnail, musik: isMusic),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontWeight: FontWeight.w700,
-                        fontSize: 14.5,
+                        fontSize: 14,
                         height: 1.35,
                         color: _ink,
                       ),
                     ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _hapusItem(item),
-                  tooltip: t(context, 'Hapus dari keranjang', 'Remove'),
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: _merah,
-                    size: 20,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ],
-            ),
-            if (subjudul != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: Text(
-                  subjudul,
-                  style: const TextStyle(fontSize: 12.5, color: _muted),
-                ),
-              ),
-            const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    if (subjudul != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subjudul,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5, color: _muted),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(waktu, style: _gayaDetail),
+                    if (lokasi.isNotEmpty)
+                      Text(
+                        lokasi,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _gayaDetail,
+                      ),
+                    Row(
                       children: [
-                        Text(waktu, style: _gayaDetail),
-                        if (lokasi.isNotEmpty)
-                          Text(
-                            lokasi,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: _gayaDetail,
+                        Expanded(
+                          child: Text(
+                            item.harga > 0
+                                ? formatRupiah(item.harga)
+                                : t(
+                                    context,
+                                    'Harga dikonfirmasi',
+                                    'Price on request',
+                                  ),
+                            textAlign: TextAlign.right,
+                            style: item.harga > 0
+                                ? const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                    color: _orange,
+                                  )
+                                : const TextStyle(
+                                    fontSize: 12.5,
+                                    color: _muted,
+                                  ),
                           ),
+                        ),
+                        _TombolHapus(onTap: () => _hapusItem(item)),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Text(
-                    item.harga > 0
-                        ? formatRupiah(item.harga)
-                        : t(context, 'Harga dikonfirmasi', 'Price on request'),
-                    style: item.harga > 0
-                        ? const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            color: _orange,
-                          )
-                        : const TextStyle(fontSize: 12.5, color: _muted),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     } catch (e) {
       debugPrint('Gagal render item keranjang ${item.id}: $e');
 
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 10),
         child: Row(
           children: [
+            _Centang(value: dipilih, onTap: () => _alihkanItem(item)),
+            const SizedBox(width: 4),
             Expanded(
               child: Text(
                 t(
@@ -445,15 +562,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 style: const TextStyle(fontSize: 12.5, color: _muted),
               ),
             ),
-            IconButton(
-              onPressed: () => _hapusItem(item),
-              icon: const Icon(
-                Icons.delete_outline_rounded,
-                color: _merah,
-                size: 20,
-              ),
-              visualDensity: VisualDensity.compact,
-            ),
+            _TombolHapus(onTap: () => _hapusItem(item)),
           ],
         ),
       );
@@ -462,14 +571,19 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
   static const _gayaDetail = TextStyle(
     fontSize: 12.5,
-    height: 1.5,
-    color: Color(0xFF4B5563),
+    height: 1.45,
+    color: _muted,
   );
 
+  // ============================================================
+  // BILAH BAWAH
+  // ============================================================
+
   Widget _buildBottomBar() {
-    final l10n = AppLocalizations.of(context);
+    final terpilih = _terpilih.length;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(6, 10, 16, 10),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: _garis)),
@@ -478,40 +592,150 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         top: false,
         child: Row(
           children: [
+            _Centang(
+              value: _status(items),
+              onTap: () => _alihkan(items),
+              label: t(context, 'Pilih semua', 'Select all'),
+            ),
+            const SizedBox(width: 4),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${l10n.translate('totalLabel')} (${_jumlahItem(items.length)})',
-                    style: const TextStyle(fontSize: 12, color: _muted),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      t(
+                        context,
+                        'Total ($terpilih item terpilih)',
+                        'Total ($terpilih selected)',
+                      ),
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 12, color: _muted),
+                    ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    formatRupiah(totalHarga),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatRupiah(_totalTerpilih),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             TombolGradien(
-              onPressed: _lanjutCheckout,
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              onPressed: terpilih == 0 ? null : _lanjutCheckout,
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                t(context, 'Lanjut ke Pembayaran', 'Checkout'),
-                style: const TextStyle(fontSize: 14.5),
+                t(
+                  context,
+                  'Lanjut Pembayaran ($terpilih)',
+                  'Checkout ($terpilih)',
+                ),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+// ============================================================
+// KOMPONEN
+// ============================================================
+
+/// Kotak centang oranye. [value] null = sebagian terpilih (garis).
+class _Centang extends StatelessWidget {
+  const _Centang({required this.value, required this.onTap, this.label});
+
+  final bool? value;
+  final VoidCallback onTap;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Checkbox(
+      value: value,
+      tristate: true,
+      // Nilai berikutnya dihitung pemanggil (centang semua/lepas semua).
+      onChanged: (_) => onTap(),
+      activeColor: _KeranjangScreenState._orange,
+      checkColor: Colors.white,
+      side: const BorderSide(color: Color(0xFFD1D5DB), width: 1.5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      visualDensity: VisualDensity.compact,
+      semanticLabel: label,
+    );
+  }
+}
+
+/// Gambar mini 60x60 bersudut membulat; ikon tari/musik bila tidak
+/// ada foto atau foto gagal dimuat.
+class _Thumbnail extends StatelessWidget {
+  const _Thumbnail({required this.url, required this.musik});
+
+  final String? url;
+  final bool musik;
+
+  @override
+  Widget build(BuildContext context) {
+    final cadangan = Container(
+      color: const Color(0xFFF3F4F6),
+      alignment: Alignment.center,
+      child: Icon(
+        musik ? Icons.music_note_outlined : Icons.theater_comedy_outlined,
+        size: 24,
+        color: const Color(0xFFB0B5BD),
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 60,
+        height: 60,
+        child: url == null
+            ? cadangan
+            : Image.network(
+                url!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => cadangan,
+              ),
+      ),
+    );
+  }
+}
+
+class _TombolHapus extends StatelessWidget {
+  const _TombolHapus({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onTap,
+      tooltip: t(context, 'Hapus dari keranjang', 'Remove from cart'),
+      icon: const Icon(
+        Icons.delete_outline_rounded,
+        size: 20,
+        color: _KeranjangScreenState._merah,
+      ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

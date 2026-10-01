@@ -13,18 +13,22 @@ class TarianDipilih {
   final String sanggarKaryaId;
   final String namaTarian;
   final String? namaTarianEn;
+  final String? fotoUrl;
 
   TarianDipilih({
     required this.sanggarKaryaId,
     required this.namaTarian,
     this.namaTarianEn,
+    this.fotoUrl,
   });
 
   factory TarianDipilih.fromMap(Map<String, dynamic> map) {
+    final foto = map['foto_url']?.toString().trim() ?? '';
     return TarianDipilih(
       sanggarKaryaId: map['sanggar_karya_id'].toString(),
       namaTarian: (map['nama_tarian'] ?? '').toString(),
       namaTarianEn: map['nama_tarian_en']?.toString(),
+      fotoUrl: foto.isEmpty ? null : foto,
     );
   }
 }
@@ -92,7 +96,11 @@ class KeranjangItem {
           map['pemusik']?['nama_musisi']?.toString() ??
           map['komunitas']?['nama_komunitas']?.toString() ??
           '-',
-      fotoSanggarUrl: map['sanggar']?['foto_url']?.toString(),
+      // Foto penyedia: sanggar, atau pemusik/komunitas untuk item musik.
+      fotoSanggarUrl:
+          map['sanggar']?['foto_url']?.toString() ??
+          map['pemusik']?['foto_url']?.toString() ??
+          map['komunitas']?['foto_url']?.toString(),
       namaSanggarEn:
           map['sanggar']?['nama_sanggar_en']?.toString() ??
           map['sanggar']?['nama_sanggar_english']?.toString() ??
@@ -120,6 +128,19 @@ class KeranjangItem {
       catatan: map['catatan']?.toString(),
       tarian: tarian,
     );
+  }
+
+  /// Gambar mini item: foto tarian pertama, foto produk musik, lalu
+  /// foto penyedia; null bila tidak ada sama sekali.
+  String? get fotoThumbnail {
+    for (final url in [
+      ...tarian.map((t) => t.fotoUrl),
+      fotoProdukUrl,
+      fotoSanggarUrl,
+    ]) {
+      if (url != null && url.trim().isNotEmpty) return url.trim();
+    }
+    return null;
   }
 
   static String? _nullableStringUuid(dynamic value) {
