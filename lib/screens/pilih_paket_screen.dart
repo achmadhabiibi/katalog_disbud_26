@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +10,7 @@ import '../models/paket_sanggar.dart';
 import '../services/paket_service.dart';
 import '../services/alamat_service.dart';
 import '../services/keranjang_service.dart';
+import '../services/kontak_profil.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
@@ -67,6 +69,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   final formKey = GlobalKey<FormState>();
   final namaController = TextEditingController();
   final nomorController = TextEditingController();
+  final _namaFocus = FocusNode();
+  final _nomorFocus = FocusNode();
   final catatanController = TextEditingController();
   final lokasiAcaraController = TextEditingController();
 
@@ -118,28 +122,29 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   void initState() {
     super.initState();
 
-    final user = supabase.auth.currentUser;
-    final metadata = user?.userMetadata;
-
-    final nama = metadata?['nama']?.toString();
-    if (nama != null && nama.trim().isNotEmpty) {
-      namaController.text = nama.trim();
-    }
-
-    nomorController.text =
-        metadata?['nomor_telepon']?.toString() ??
-        metadata?['phone']?.toString() ??
-        user?.phone ??
-        '';
-
+    _isiKontakDariProfil();
     _loadProfileLocation();
     _loadData();
+  }
+
+  /// Isi nama & WhatsApp dari Profil, hanya kolom yang masih kosong
+  /// (tidak menimpa yang sudah diketik pelanggan). Dipanggil saat
+  /// layar dibuka dan setelah tamu login di tengah pemesanan.
+  void _isiKontakDariProfil() {
+    if (namaController.text.trim().isEmpty) {
+      namaController.text = KontakProfil.nama ?? '';
+    }
+    if (nomorController.text.trim().isEmpty) {
+      nomorController.text = KontakProfil.nomor ?? '';
+    }
   }
 
   @override
   void dispose() {
     namaController.dispose();
     nomorController.dispose();
+    _namaFocus.dispose();
+    _nomorFocus.dispose();
     catatanController.dispose();
     lokasiAcaraController.dispose();
     _tujuanLainController.dispose();
@@ -355,7 +360,17 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       return;
     }
     if (!mounted) return;
-    if (!formKey.currentState!.validate()) return;
+    // Tamu yang baru login: kontak dari Profil mengisi kolom kosong.
+    setState(_isiKontakDariProfil);
+    if (!formKey.currentState!.validate()) {
+      // Kolom yang salah langsung disorot dan digulir ke layar.
+      if (namaController.text.trim().isEmpty) {
+        _namaFocus.requestFocus();
+      } else if (!KontakProfil.nomorValid(nomorController.text)) {
+        _nomorFocus.requestFocus();
+      }
+      return;
+    }
 
     if (selectedPaket == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -456,22 +471,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       return;
     }
 
-    if (namaController.text.trim().isEmpty ||
-        nomorController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t(
-              context,
-              'Lengkapi nama dan nomor WhatsApp di Profile dulu ya',
-              'Please complete your name and WhatsApp number in Profile first.',
-            ),
-          ),
-        ),
-      );
-      return;
-    }
-
     setState(() => isSubmitting = true);
 
     try {
@@ -527,6 +526,15 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         tarianDipilih: tarianDipilih
             .map((t) => {'id': t['id']!, 'nama': t['nama']!})
             .toList(),
+      );
+
+      // Nama/nomor yang diketik di sini melengkapi Profil yang masih
+      // kosong, di latar belakang (tidak menimpa, tidak menghambat).
+      unawaited(
+        KontakProfil.lengkapiBilaKosong(
+          nama: namaController.text,
+          nomor: nomorController.text,
+        ),
       );
 
       if (!mounted) return;
@@ -698,15 +706,67 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
           const SizedBox(height: 10),
 
-          _profileField(
-            label: t(context, 'Nama Pemesan', 'Customer Name'),
-            value: namaController.text,
+          TextFormField(
+            controller: namaController,
+            focusNode: _namaFocus,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            maxLength: 100,
+            onFieldSubmitted: (_) => _nomorFocus.requestFocus(),
+            decoration: _dekorasiKontak(
+              label: t(context, 'Nama Pemesan', 'Customer Name'),
+              hint: t(context, 'Nama lengkap', 'Full name'),
+            ),
+            validator: (v) => (v ?? '').trim().isEmpty
+                ? t(context, 'Nama pemesan wajib diisi', 'Name is required')
+                : null,
           ),
           const SizedBox(height: 12),
 
-          _profileField(
-            label: t(context, 'Nomor WhatsApp', 'WhatsApp Number'),
-            value: nomorController.text,
+          TextFormField(
+            controller: nomorController,
+            focusNode: _nomorFocus,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            maxLength: 20,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9+ \-]')),
+            ],
+            decoration: _dekorasiKontak(
+              label: t(context, 'Nomor WhatsApp', 'WhatsApp Number'),
+              hint: '08xx xxxx xxxx',
+              // Hanya bila Profil belum punya nomor: beri tahu bahwa
+              // nomor ini sekaligus disimpan, tanpa harus ke Profil.
+              helper: KontakProfil.nomor == null
+                  ? t(
+                      context,
+                      'Dipakai sanggar untuk konfirmasi. Sekaligus tersimpan ke Profil.',
+                      'Used by the studio to confirm. Also saved to your Profile.',
+                    )
+                  : t(
+                      context,
+                      'Dipakai sanggar untuk konfirmasi pesanan.',
+                      'Used by the studio to confirm your order.',
+                    ),
+            ),
+            validator: (v) {
+              final nomor = (v ?? '').trim();
+              if (nomor.isEmpty) {
+                return t(
+                  context,
+                  'Nomor WhatsApp wajib diisi',
+                  'WhatsApp number is required',
+                );
+              }
+              if (!KontakProfil.nomorValid(nomor)) {
+                return t(
+                  context,
+                  'Nomor WhatsApp belum valid (9–15 angka)',
+                  'Enter a valid WhatsApp number (9–15 digits)',
+                );
+              }
+              return null;
+            },
           ),
           const SizedBox(height: 12),
 
@@ -966,23 +1026,20 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     );
   }
 
-  Widget _profileField({required String label, required String value}) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        filled: true,
-        fillColor: Colors.white,
-      ),
-      child: Text(
-        value.trim().isEmpty
-            ? t(context, 'Belum diisi di Profile', 'Not set in Profile')
-            : value.trim(),
-        style: TextStyle(
-          color: value.trim().isEmpty ? Colors.grey : Colors.black87,
-          fontSize: 15,
-        ),
-      ),
+  InputDecoration _dekorasiKontak({
+    required String label,
+    required String hint,
+    String? helper,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 2,
+      counterText: '',
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      filled: true,
+      fillColor: Colors.white,
     );
   }
 

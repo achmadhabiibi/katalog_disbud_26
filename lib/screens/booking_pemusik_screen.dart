@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/alamat_service.dart';
 import '../services/keranjang_service.dart';
+import '../services/kontak_profil.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
 import 'keranjang_screen.dart';
@@ -304,6 +305,14 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             : catatanController.text.trim(),
 
         tarianDipilih: const [],
+      );
+
+      // Lengkapi Profil yang masih kosong, di latar belakang.
+      unawaited(
+        KontakProfil.lengkapiBilaKosong(
+          nama: namaController.text,
+          nomor: nomorController.text,
+        ),
       );
 
       if (!mounted) {
