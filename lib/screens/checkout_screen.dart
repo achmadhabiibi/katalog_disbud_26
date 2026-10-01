@@ -11,6 +11,7 @@ import '../services/booking_events.dart';
 import '../services/chat_service.dart';
 import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/tombol_gradien.dart';
 import 'location_picker_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 
@@ -1361,61 +1362,16 @@ class _TombolOrder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.md);
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      height: 52,
+    return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 156),
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: memuat
-            ? null
-            : const LinearGradient(
-                colors: [AppColors.orange, AppColors.orangeDeep],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-        color: memuat ? AppColors.greyLight : null,
-        boxShadow: memuat
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x40E87519),
-                  blurRadius: 18,
-                  offset: Offset(0, 8),
-                ),
-              ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: memuat ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 26),
-            child: Center(
-              widthFactor: 1,
-              child: memuat
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: AppColors.orangeDeep,
-                      ),
-                    )
-                  : Text(
-                      tr('Pesan Sekarang', 'Order Now'),
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-            ),
-          ),
+      child: TombolGradien(
+        onPressed: onTap,
+        memuat: memuat,
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        child: Text(
+          tr('Pesan Sekarang', 'Order Now'),
+          style: const TextStyle(fontSize: 15.5, letterSpacing: 0.2),
         ),
       ),
     );

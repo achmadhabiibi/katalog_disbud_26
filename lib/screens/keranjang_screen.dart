@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
+import '../widgets/tombol_gradien.dart';
 import 'checkout_screen.dart';
 
 // ============================================================
@@ -610,23 +611,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 ],
               ),
             ),
-            ElevatedButton(
+            TombolGradien(
               onPressed: _lanjutCheckout,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _orange,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-              ),
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 22),
               child: Text(
                 l10n.translate('checkout'),
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                style: const TextStyle(fontSize: 15),
               ),
             ),
           ],

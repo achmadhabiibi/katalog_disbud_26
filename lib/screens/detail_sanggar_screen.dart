@@ -9,6 +9,7 @@ import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/expandable_read_more_text.dart';
+import '../widgets/tombol_gradien.dart';
 import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
@@ -1575,37 +1576,22 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       ),
                                       const SizedBox(width: 4),
                                       Expanded(
-                                        child: SizedBox(
+                                        child: TombolGradien(
+                                          onPressed: () => _bukaPaketTari(
+                                            item,
+                                            langsungPesan: true,
+                                          ),
                                           height: 30,
-                                          child: ElevatedButton(
-                                            onPressed: () => _bukaPaketTari(
-                                              item,
-                                              langsungPesan: true,
-                                            ),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: _primary,
-                                              foregroundColor: Colors.white,
-                                              elevation: 0,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 2,
-                                                  ),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                            ),
-                                            child: const FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                'Pesan',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
+                                          radius: 6,
+                                          ringkas: true,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                          ),
+                                          child: const FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              'Pesan',
+                                              style: TextStyle(fontSize: 10),
                                             ),
                                           ),
                                         ),
@@ -1866,32 +1852,18 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         ),
                         const SizedBox(width: 4),
                         Expanded(
-                          child: SizedBox(
+                          child: TombolGradien(
+                            onPressed: () =>
+                                _daftarKursus(namaPaket, pertemuan),
                             height: 30,
-                            child: ElevatedButton(
-                              onPressed: () =>
-                                  _daftarKursus(namaPaket, pertemuan),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: _primary,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                              ),
-                              child: const FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  'Daftar',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                            radius: 6,
+                            ringkas: true,
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'Daftar',
+                                style: TextStyle(fontSize: 10),
                               ),
                             ),
                           ),
@@ -2687,31 +2659,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               // 3. Pesan Tarian Button (Primary Tokopedia Luxury CTA)
               Expanded(
                 flex: 6,
-                child: SizedBox(
-                  height: 44,
-                  child: ElevatedButton(
-                    onPressed: () => _bukaPaketTari(null),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'Pesan Tarian',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
+                child: TombolGradien(
+                  onPressed: () => _bukaPaketTari(null),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Pesan Tarian',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13.5, letterSpacing: 0.2),
                     ),
                   ),
                 ),
@@ -3045,9 +3002,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(10),
                                       ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
+                                      // Setinggi tombol "Beli Langsung".
+                                      minimumSize: const Size(0, 46),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     child: const Text(
                                       '+ Keranjang',
@@ -3061,28 +3019,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   flex: 2,
-                                  child: ElevatedButton(
+                                  child: TombolGradien(
                                     onPressed: () {
                                       Navigator.pop(context);
                                       _bukaPaketTari(item, langsungPesan: true);
                                     },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: _primary,
-                                      foregroundColor: Colors.white,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                    ),
+                                    height: 46,
                                     child: const Text(
                                       'Beli Langsung',
-                                      style: TextStyle(
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                      style: TextStyle(fontSize: 13.5),
                                     ),
                                   ),
                                 ),
@@ -3233,29 +3178,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                SizedBox(
+                TombolGradien(
                   width: double.infinity,
-                  height: 44,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _daftarKursus(namaPaket, pertemuan);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: const Text(
-                      'Daftar Kursus Ini',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    _daftarKursus(namaPaket, pertemuan);
+                  },
+                  child: const Text(
+                    'Daftar Kursus Ini',
+                    style: TextStyle(fontSize: 14),
                   ),
                 ),
               ],

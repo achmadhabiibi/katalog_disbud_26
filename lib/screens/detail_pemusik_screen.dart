@@ -12,6 +12,7 @@ import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
 import '../widgets/luxury_location_card.dart';
+import '../widgets/tombol_gradien.dart';
 
 class DetailPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -1594,35 +1595,20 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                                       ),
                                       const SizedBox(width: 4),
                                       Expanded(
-                                        child: SizedBox(
+                                        child: TombolGradien(
+                                          onPressed: () =>
+                                              _bukaBookingProduk(item),
                                           height: 30,
-                                          child: ElevatedButton(
-                                            onPressed: () =>
-                                                _bukaBookingProduk(item),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: orange,
-                                              foregroundColor: Colors.white,
-                                              elevation: 0,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 2,
-                                                  ),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                              ),
-                                            ),
-                                            child: const FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Text(
-                                                'Pesan',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
+                                          radius: 6,
+                                          ringkas: true,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 2,
+                                          ),
+                                          child: const FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              'Pesan',
+                                              style: TextStyle(fontSize: 10),
                                             ),
                                           ),
                                         ),
@@ -2241,29 +2227,15 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                         const SizedBox(height: 20),
 
                         // Action Button: Pesan
-                        SizedBox(
+                        TombolGradien(
                           width: double.infinity,
-                          height: 44,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.pop(context);
-                              _bukaBookingProduk(produk);
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: orange,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            child: const Text(
-                              'Pesan Layanan Musik Ini',
-                              style: TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+                          onPressed: () {
+                            Navigator.pop(context);
+                            _bukaBookingProduk(produk);
+                          },
+                          child: const Text(
+                            'Pesan Layanan Musik Ini',
+                            style: TextStyle(fontSize: 13.5),
                           ),
                         ),
                       ],
@@ -2369,10 +2341,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
               // Primary CTA: Pesan Pemusik
               Expanded(
-                child: SizedBox(
-                  height: 44,
-                  child: ElevatedButton(
-                    onPressed: () async {
+                child: TombolGradien(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  onPressed: () async {
                       if (firstBookable != null) {
                         _bukaBookingProduk(firstBookable);
                       } else {
@@ -2395,28 +2366,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                           ),
                         );
                       }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: orange,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'Pesan Pemusik',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
+                  },
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Pesan Pemusik',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13.5, letterSpacing: 0.2),
                     ),
                   ),
                 ),

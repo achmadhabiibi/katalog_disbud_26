@@ -20,7 +20,7 @@ import '../services/keranjang_service.dart';
 //   final _tombolKey = GlobalKey();   // pada tombol tambah
 //   final _keranjangKey = GlobalKey(); // pada CartIconButton
 //   await FlyToCart.terbang(context, dari: _tombolKey, ke: _keranjangKey);
-//   tampilkanToastKeranjang(context);
+//   tampilkanToastKeranjang(context); // toast putih di bawah App Bar
 // ============================================================
 
 class FlyToCart {
@@ -107,67 +107,228 @@ class FlyToCart {
   }
 }
 
-/// Toast bawah setelah item masuk keranjang, dengan aksi langsung ke
-/// keranjang. Navigator diambil sekarang supaya aksi tetap jalan
-/// walau layar pemanggil sudah ditutup.
-void tampilkanToastKeranjang(BuildContext context) {
-  final navigator = Navigator.of(context);
-  final messenger = ScaffoldMessenger.of(context);
+// ============================================================
+// TOAST KERANJANG
+// ============================================================
+//
+// Toast putih mengambang tepat di bawah App Bar (dekat ikon keranjang
+// tempat item mendarat): meluncur turun sambil memudar, bertahan
+// sebentar, lalu naik kembali. Bisa diusap ke atas untuk menutup.
+// Dipasang di overlay root sehingga tetap tampil walau layar
+// pemanggil ditutup; navigator diambil sekarang untuk alasan yang
+// sama.
+// ============================================================
 
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-        backgroundColor: const Color(0xFF1F2937),
-        elevation: 4,
-        duration: const Duration(seconds: 4),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        content: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: const BoxDecoration(
-                color: Color(0xFF22C55E),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_rounded,
-                size: 15,
-                color: Colors.white,
+OverlayEntry? _toastAktif;
+
+/// [denganAksi] false bila pelanggan memang sedang diarahkan ke
+/// keranjang (tombol "Lihat" jadi tidak berguna).
+void tampilkanToastKeranjang(BuildContext context, {bool denganAksi = true}) {
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return;
+  final navigator = Navigator.of(context, rootNavigator: true);
+  // Teks dihitung sekarang: context pemanggil bisa sudah tidak aktif
+  // saat overlay dibangun ulang.
+  final pesan = t(
+    context,
+    'Berhasil ditambahkan ke keranjang',
+    'Added to cart',
+  );
+  final labelAksi = denganAksi ? t(context, 'Lihat', 'View') : null;
+
+  _toastAktif?.remove();
+  _toastAktif = null;
+
+  late final OverlayEntry entry;
+  void tutup() {
+    if (_toastAktif == entry) _toastAktif = null;
+    if (entry.mounted) entry.remove();
+  }
+
+  entry = OverlayEntry(
+    builder: (_) => _ToastKeranjang(
+      pesan: pesan,
+      labelAksi: labelAksi,
+      onAksi: () => navigator.push(
+        MaterialPageRoute(builder: (_) => const KeranjangScreen()),
+      ),
+      onSelesai: tutup,
+    ),
+  );
+  _toastAktif = entry;
+  overlay.insert(entry);
+}
+
+class _ToastKeranjang extends StatefulWidget {
+  const _ToastKeranjang({
+    required this.pesan,
+    required this.labelAksi,
+    required this.onAksi,
+    required this.onSelesai,
+  });
+
+  final String pesan;
+  final String? labelAksi;
+  final VoidCallback onAksi;
+  final VoidCallback onSelesai;
+
+  @override
+  State<_ToastKeranjang> createState() => _ToastKeranjangState();
+}
+
+class _ToastKeranjangState extends State<_ToastKeranjang>
+    with SingleTickerProviderStateMixin {
+  static const _tampil = Duration(milliseconds: 3200);
+
+  static const _oranye = Color(0xFFE0530A);
+  static const _teks = Color(0xFF1F2937);
+
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    reverseDuration: const Duration(milliseconds: 220),
+  );
+  late final Animation<double> _kurva = CurvedAnimation(
+    parent: _c,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  late final Animation<Offset> _geser = Tween(
+    begin: const Offset(0, -0.6),
+    end: Offset.zero,
+  ).animate(_kurva);
+
+  Timer? _timer;
+  bool _menutup = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward();
+    _timer = Timer(_tampil, _tutup);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _tutup() async {
+    if (_menutup) return;
+    _menutup = true;
+    _timer?.cancel();
+    if (mounted) await _c.reverse();
+    widget.onSelesai();
+  }
+
+  void _lihat() {
+    widget.onAksi();
+    _tutup();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final atas = MediaQuery.paddingOf(context).top + kToolbarHeight + 8;
+
+    return Positioned(
+      top: atas,
+      left: 16,
+      right: 16,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: FadeTransition(
+            opacity: _kurva,
+            child: SlideTransition(
+              position: _geser,
+              child: GestureDetector(
+                // Usap ke atas untuk menutup lebih cepat.
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) < -100) _tutup();
+                },
+                child: Semantics(
+                  liveRegion: true,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(
+                        12,
+                        10,
+                        widget.labelAksi == null ? 16 : 6,
+                        10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFF0F0F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 16,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFDCFCE7),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: Color(0xFF16A34A),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              widget.pesan,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                height: 1.3,
+                                fontWeight: FontWeight.w600,
+                                color: _teks,
+                              ),
+                            ),
+                          ),
+                          if (widget.labelAksi != null) ...[
+                            const SizedBox(width: 4),
+                            TextButton(
+                              onPressed: _lihat,
+                              style: TextButton.styleFrom(
+                                foregroundColor: _oranye,
+                                minimumSize: const Size(0, 36),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              child: Text(widget.labelAksi!),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                t(
-                  context,
-                  'Berhasil ditambahkan ke keranjang',
-                  'Added to cart',
-                ),
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-        action: SnackBarAction(
-          label: t(context, 'Lihat Keranjang', 'View Cart'),
-          textColor: const Color(0xFFFF9A3D),
-          onPressed: () {
-            navigator.push(
-              MaterialPageRoute(builder: (_) => const KeranjangScreen()),
-            );
-          },
+          ),
         ),
       ),
     );
+  }
 }
 
 class _Penerbang extends StatefulWidget {

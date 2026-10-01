@@ -295,11 +295,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
       if (widget.langsungKeKeranjang) {
         unawaited(KeranjangService.segarkanJumlahKeranjang());
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Produk berhasil ditambahkan ke keranjang'),
-          ),
-        );
+        // Sudah diarahkan ke keranjang: toast tanpa tombol "Lihat".
+        tampilkanToastKeranjang(context, denganAksi: false);
 
         Navigator.pushReplacement(
           context,
