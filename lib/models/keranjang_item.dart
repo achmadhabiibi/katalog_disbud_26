@@ -53,6 +53,14 @@ class KeranjangItem {
   final DateTime tanggalAcara;
   final String? waktuAcara;
   final String lokasiAcara;
+
+  /// Lokasi acara yang diisi saat memesan (Pesan Paket / booking
+  /// pemusik); null bila kosong atau masih "-".
+  String? get lokasiTerisi {
+    final lokasi = lokasiAcara.trim();
+    return lokasi.isEmpty || lokasi == '-' ? null : lokasi;
+  }
+
   final String? catatan;
   final List<TarianDipilih> tarian;
 

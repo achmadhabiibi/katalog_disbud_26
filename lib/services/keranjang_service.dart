@@ -211,13 +211,23 @@ class KeranjangService {
   //
   // [itemIds]: hanya item terpilih (centang di keranjang) yang
   // dipesan; sisanya tetap di keranjang. null = seluruh keranjang.
+  //
+  // Lokasi acara tiap item: [lokasiAcara] bila pelanggan mengubahnya
+  // di Checkout (berlaku untuk semua item), selain itu lokasi yang
+  // diisi saat memesan; [lokasiCadangan] (lokasi default Profil)
+  // hanya untuk item yang belum punya lokasi.
   // ============================================================
 
   Future<Map<String, dynamic>> checkout({
     String? metodePembayaran,
     String? lokasiAcara,
+    String? lokasiCadangan,
     Set<String>? itemIds,
   }) async {
+    String? isi(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
+    final lokasiUbahan = isi(lokasiAcara);
+    final cadangan = isi(lokasiCadangan);
+
     final semua = await getKeranjang();
     final items = itemIds == null
         ? semua
@@ -288,9 +298,10 @@ class KeranjangService {
                 '${item.tanggalAcara.day.toString().padLeft(2, '0')}',
             'waktu_acara': item.waktuAcara,
             'lokasi_acara':
-                (lokasiAcara != null && lokasiAcara.trim().isNotEmpty)
-                ? lokasiAcara.trim()
-                : item.lokasiAcara,
+                lokasiUbahan ??
+                item.lokasiTerisi ??
+                cadangan ??
+                item.lokasiAcara,
             'catatan': _gabungkanCatatan(
               item.catatan,
               metodePembayaran: metodePembayaran,

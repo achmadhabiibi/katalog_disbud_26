@@ -22,7 +22,7 @@ import 'riwayat_pesanan_screen.dart';
 //
 // Susunan mengikuti pola checkout marketplace:
 //
-//   1. Lokasi acara   (dipakai untuk semua paket di pesanan ini)
+//   1. Lokasi acara   (dari Pesan Paket / booking; "Ubah" = semua paket)
 //   2. Pesanan        (dikelompokkan per sanggar/pemusik)
 //   3. Metode bayar   (kartu pilihan bergaya radio)
 //   4. Rincian harga  (tepat di atas bilah bawah)
@@ -47,10 +47,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool isCreatingOrder = false;
   List<KeranjangItem> items = [];
 
-  final _lokasiAcaraController = TextEditingController();
   String _metodePembayaran = 'Bayar di Tempat';
+
+  // Lokasi acara. Sumber, berurutan:
+  //   1. [_lokasiUbahan]: dipilih lewat "Ubah" di sini, berlaku untuk
+  //      semua paket di pesanan ini.
+  //   2. Lokasi tiap paket yang diisi saat memesan (Pesan Paket /
+  //      booking pemusik).
+  //   3. [_lokasiProfil]: lokasi default Profil, hanya untuk paket yang
+  //      belum punya lokasi.
+  String? _lokasiUbahan;
   double? _lokasiLatitude;
   double? _lokasiLongitude;
+  String? _lokasiProfil;
+  double? _profilLatitude;
+  double? _profilLongitude;
 
   bool get _english => Localizations.localeOf(context).languageCode == 'en';
 
@@ -66,30 +77,65 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final lokasi = metadata?['lokasi_default'];
 
     if (lokasi is Map) {
-      _lokasiAcaraController.text = lokasi['alamat']?.toString() ?? '';
-      _lokasiLatitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
-      _lokasiLongitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
+      final alamat = lokasi['alamat']?.toString().trim() ?? '';
+      _lokasiProfil = alamat.isEmpty ? null : alamat;
+      _profilLatitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
+      _profilLongitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
     }
   }
 
+  /// Alamat berbeda dari paket-paket di pesanan ini, urut keranjang.
+  List<String> get _lokasiPaket =>
+      {for (final item in items) ?item.lokasiTerisi}.toList();
+
+  bool get _adaPaketTanpaLokasi =>
+      items.any((item) => item.lokasiTerisi == null);
+
+  /// Alamat yang akan dipakai pesanan ini, untuk ditampilkan.
+  List<String> get _alamatAcara {
+    if (_lokasiUbahan case final ubahan?) return [ubahan];
+    final paket = _lokasiPaket;
+    final profil = _lokasiProfil;
+    return [
+      ...paket,
+      if (_adaPaketTanpaLokasi && profil != null && !paket.contains(profil))
+        profil,
+    ];
+  }
+
+  /// Setiap paket punya lokasi (sendiri, ubahan, atau dari Profil).
+  bool get _lokasiLengkap =>
+      _lokasiUbahan != null || !_adaPaketTanpaLokasi || _lokasiProfil != null;
+
   Future<void> _pickEventLocation() async {
+    final awal = _alamatAcara.firstOrNull;
+    final dariProfil = _lokasiUbahan == null && awal == _lokasiProfil;
+
     final result = await Navigator.push<PickedLocation>(
       context,
       MaterialPageRoute(
         builder: (_) => LocationPickerScreen(
-          initialAddress: _lokasiAcaraController.text.trim().isEmpty
-              ? null
-              : _lokasiAcaraController.text.trim(),
-          initialLatitude: _lokasiLatitude,
-          initialLongitude: _lokasiLongitude,
+          initialAddress: awal,
+          initialLatitude: _lokasiUbahan != null
+              ? _lokasiLatitude
+              : dariProfil
+              ? _profilLatitude
+              : null,
+          initialLongitude: _lokasiUbahan != null
+              ? _lokasiLongitude
+              : dariProfil
+              ? _profilLongitude
+              : null,
         ),
       ),
     );
 
     if (!mounted || result == null) return;
 
+    final alamat = result.address.trim();
+    if (alamat.isEmpty) return;
     setState(() {
-      _lokasiAcaraController.text = result.address;
+      _lokasiUbahan = alamat;
       _lokasiLatitude = result.latitude;
       _lokasiLongitude = result.longitude;
     });
@@ -167,8 +213,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<void> _konfirmasiBayarNanti() async {
     if (items.isEmpty || isCreatingOrder) return;
 
-    // Lokasi belum dipilih: langsung arahkan ke peta, bukan error.
-    if (_lokasiAcaraController.text.trim().isEmpty) {
+    // Ada paket tanpa lokasi (dan Profil pun kosong): langsung arahkan
+    // ke peta, bukan error.
+    if (!_lokasiLengkap) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -191,7 +238,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // dicentang di keranjang), lalu menghapusnya dari keranjang.
       // Pembayaran tidak dilakukan di aplikasi pada tahap ini.
       final result = await _service.checkout(
-        lokasiAcara: _lokasiAcaraController.text.trim(),
+        lokasiAcara: _lokasiUbahan,
+        lokasiCadangan: _lokasiProfil,
         metodePembayaran: _metodePembayaran,
         itemIds: widget.itemIds,
       );
@@ -221,12 +269,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
       );
     }
-  }
-
-  @override
-  void dispose() {
-    _lokasiAcaraController.dispose();
-    super.dispose();
   }
 
   // ============================================================
@@ -366,102 +408,99 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // ------------------------------------------------------------
 
   Widget _buildLokasi() {
-    final alamat = _lokasiAcaraController.text.trim();
+    final alamat = _alamatAcara;
     final kosong = alamat.isEmpty;
 
-    return _Kartu(
-      padding: EdgeInsets.zero,
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 6, 6, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF0F0F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Garis aksen tipis di tepi atas, gema kartu alamat
-          // marketplace, dalam gradasi jingga-amber.
-          Container(
-            height: 3,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.orange, AppColors.yellow, AppColors.orange],
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 18,
+                color: TombolGradien.warnaAwal,
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t(context, 'Lokasi Acara', 'Event Location'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: _Lokasi.teks,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: _pickEventLocation,
+                style: TextButton.styleFrom(
+                  foregroundColor: TombolGradien.warnaAwal,
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Text(
+                  kosong
+                      ? t(context, 'Pilih', 'Choose')
+                      : t(context, 'Ubah', 'Change'),
+                ),
+              ),
+            ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_rounded,
-                      size: 16,
-                      color: AppColors.orange,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        t(context, 'LOKASI ACARA', 'EVENT LOCATION'),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                          color: AppColors.inkSoft,
-                        ),
+            // Sejajar dengan judul (lebar ikon pin + jarak).
+            padding: const EdgeInsets.only(left: 26, right: 10),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: kosong
+                  ? Text(
+                      t(
+                        context,
+                        'Belum ada lokasi acara.',
+                        'No event location yet.',
                       ),
+                      key: const ValueKey('kosong'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: _Lokasi.redup,
+                      ),
+                    )
+                  : Column(
+                      key: ValueKey(alamat.join('\n')),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final (i, a) in alamat.indexed) ...[
+                          if (i > 0) const SizedBox(height: 8),
+                          Text(
+                            a,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              height: 1.5,
+                              color: _Lokasi.teks,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    _TombolUbah(
-                      label: kosong
-                          ? t(context, 'Pilih Lokasi', 'Choose Location')
-                          : t(context, 'Ubah Lokasi', 'Change Location'),
-                      onTap: _pickEventLocation,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  child: Text(
-                    kosong
-                        ? t(
-                            context,
-                            'Belum ada lokasi. Pilih tempat acara di peta.',
-                            'No location yet. Choose the venue on the map.',
-                          )
-                        : alamat,
-                    key: ValueKey(alamat),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      fontWeight: kosong ? FontWeight.w500 : FontWeight.w600,
-                      color: kosong ? AppColors.muted : AppColors.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.cream,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                  ),
-                  child: Text(
-                    t(
-                      context,
-                      'Dipakai untuk semua paket di pesanan ini. Lokasi default diambil dari Profil.',
-                      'Used for every package in this order. The default comes from your Profile.',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      height: 1.45,
-                      color: AppColors.inkSoft,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
         ],
@@ -1089,47 +1128,6 @@ class _JudulBagian extends StatelessWidget {
   }
 }
 
-class _TombolUbah extends StatelessWidget {
-  const _TombolUbah({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.orangeTint,
-      borderRadius: BorderRadius.circular(999),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.orangeDeep,
-                ),
-              ),
-              const SizedBox(width: 3),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: AppColors.orangeDeep,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Baris label–nilai di rincian paket (tarian, tanggal, jam).
 class _BarisRincian extends StatelessWidget {
   const _BarisRincian({required this.label, required this.nilai});
@@ -1386,4 +1384,10 @@ class _TombolOrder extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Warna kartu Lokasi Acara.
+abstract final class _Lokasi {
+  static const teks = Color(0xFF1F2937);
+  static const redup = Color(0xFF6B7280);
 }
