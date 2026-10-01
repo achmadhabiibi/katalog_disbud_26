@@ -6,6 +6,7 @@ import '../l10n/localized_text.dart';
 import '../services/favorite_service.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/komunitas_card.dart';
+import 'daftar_alamat_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'location_picker_screen.dart';
 
@@ -636,14 +637,14 @@ class SettingsScreen extends StatelessWidget {
                 title: t(context, 'Alamat & Lokasi', 'Address & Location'),
                 subtitle: t(
                   context,
-                  'Kelola lokasi yang tersimpan',
-                  'Manage saved locations',
+                  'Kelola alamat acara yang tersimpan',
+                  'Manage saved event addresses',
                 ),
-                onTap: () async {
-                  await Navigator.push(
+                onTap: () {
+                  Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => const EditProfileScreen(),
+                      builder: (_) => const DaftarAlamatScreen(),
                     ),
                   );
                 },

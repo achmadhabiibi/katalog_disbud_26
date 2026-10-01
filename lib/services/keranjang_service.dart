@@ -212,16 +212,20 @@ class KeranjangService {
   // [itemIds]: hanya item terpilih (centang di keranjang) yang
   // dipesan; sisanya tetap di keranjang. null = seluruh keranjang.
   //
-  // Lokasi acara tiap item: [lokasiAcara] bila pelanggan mengubahnya
-  // di Checkout (berlaku untuk semua item), selain itu lokasi yang
-  // diisi saat memesan; [lokasiCadangan] (lokasi default Profil)
-  // hanya untuk item yang belum punya lokasi.
+  // Lokasi acara tiap item: [lokasiAcara] bila pelanggan memilih
+  // alamat di Checkout (berlaku untuk semua item), selain itu lokasi
+  // yang diisi saat memesan; [lokasiCadangan] (alamat utama / lokasi
+  // Profil) hanya untuk item yang belum punya lokasi.
+  // [catatanLokasi] / [catatanLokasiCadangan] (patokan & penanggung
+  // jawab) ikut ke catatan item yang memakai lokasi tersebut.
   // ============================================================
 
   Future<Map<String, dynamic>> checkout({
     String? metodePembayaran,
     String? lokasiAcara,
+    String? catatanLokasi,
     String? lokasiCadangan,
+    String? catatanLokasiCadangan,
     Set<String>? itemIds,
   }) async {
     String? isi(String? s) => s == null || s.trim().isEmpty ? null : s.trim();
@@ -278,6 +282,14 @@ class KeranjangService {
     // ==========================================================
 
     for (final item in items) {
+      final (lokasi, catatanLokasiItem) = lokasiUbahan != null
+          ? (lokasiUbahan, catatanLokasi)
+          : item.lokasiTerisi != null
+          ? (item.lokasiTerisi!, null)
+          : cadangan != null
+          ? (cadangan, catatanLokasiCadangan)
+          : (item.lokasiAcara, null);
+
       final itemInserted = await supabase
           .from('pesanan_item')
           .insert({
@@ -297,14 +309,11 @@ class KeranjangService {
                 '${item.tanggalAcara.month.toString().padLeft(2, '0')}-'
                 '${item.tanggalAcara.day.toString().padLeft(2, '0')}',
             'waktu_acara': item.waktuAcara,
-            'lokasi_acara':
-                lokasiUbahan ??
-                item.lokasiTerisi ??
-                cadangan ??
-                item.lokasiAcara,
+            'lokasi_acara': lokasi,
             'catatan': _gabungkanCatatan(
               item.catatan,
               metodePembayaran: metodePembayaran,
+              catatanLokasi: catatanLokasiItem,
             ),
           })
           .select()
@@ -358,7 +367,11 @@ class KeranjangService {
   // Alamat TIDAK lagi disisipkan: lokasi acara sudah punya kolom
   // sendiri dan dulu malah tampil sebagai "Catatan" (lihat
   // models/catatan_pesanan.dart untuk data lama).
-  String? _gabungkanCatatan(String? catatanAsli, {String? metodePembayaran}) {
+  String? _gabungkanCatatan(
+    String? catatanAsli, {
+    String? metodePembayaran,
+    String? catatanLokasi,
+  }) {
     final parts = <String>[];
 
     if (catatanAsli != null && catatanAsli.trim().isNotEmpty) {
@@ -366,6 +379,9 @@ class KeranjangService {
     }
     if (metodePembayaran != null && metodePembayaran.trim().isNotEmpty) {
       parts.add('Metode pembayaran: ${metodePembayaran.trim()}');
+    }
+    if (catatanLokasi != null && catatanLokasi.trim().isNotEmpty) {
+      parts.add(catatanLokasi.trim());
     }
 
     return parts.isEmpty ? null : parts.join('\n');

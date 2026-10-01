@@ -7,6 +7,8 @@
 //   "Metode pembayaran: ..."  (checkout)
 //   "Tujuan acara: ..."       (pilih paket)
 //   "Jam Tarian 1: 19:00"     (pilih paket, bila lebih dari 1 tarian)
+//   "Patokan lokasi: ..."     (checkout, dari Daftar Alamat)
+//   "Penanggung jawab lokasi: Nama (HP)"  (checkout, dari Daftar Alamat)
 // Parser ini memisahkan baris-baris itu dari catatan yang benar-benar
 // ditulis pelanggan, sehingga pesanan lama maupun baru tampil benar.
 // ============================================================
@@ -17,7 +19,16 @@ class CatatanPesanan {
     this.metodePembayaran,
     this.tujuanAcara,
     this.jamTarian = const [],
+    this.patokanLokasi,
+    this.penanggungJawabLokasi,
   });
+
+  /// Dari alamat tersimpan (Daftar Alamat) yang dipilih di Checkout.
+  /// Contoh: 'Masuk dari gerbang utama, panggung di lantai 2 aula.'
+  final String? patokanLokasi;
+
+  /// Contoh: 'Budi Santoso (0812 3456 7890)'.
+  final String? penanggungJawabLokasi;
 
   /// Catatan yang ditulis pelanggan, atau null bila kosong.
   final String? catatan;
@@ -43,6 +54,8 @@ class CatatanPesanan {
     final jam = <String>[];
     String? metode;
     String? tujuan;
+    String? patokan;
+    String? penanggungJawab;
 
     for (final baris in mentah.split('\n')) {
       final teks = baris.trim();
@@ -57,6 +70,16 @@ class CatatanPesanan {
       if (kecil.startsWith('tujuan acara:')) {
         final nilai = teks.substring(teks.indexOf(':') + 1).trim();
         if (nilai.isNotEmpty) tujuan = nilai;
+        continue;
+      }
+      if (kecil.startsWith('patokan lokasi:')) {
+        final nilai = teks.substring(teks.indexOf(':') + 1).trim();
+        if (nilai.isNotEmpty) patokan = nilai;
+        continue;
+      }
+      if (kecil.startsWith('penanggung jawab lokasi:')) {
+        final nilai = teks.substring(teks.indexOf(':') + 1).trim();
+        if (nilai.isNotEmpty) penanggungJawab = nilai;
         continue;
       }
       final cocok = _jamTarian.firstMatch(teks);
@@ -77,6 +100,8 @@ class CatatanPesanan {
       metodePembayaran: metode,
       tujuanAcara: tujuan,
       jamTarian: jam,
+      patokanLokasi: patokan,
+      penanggungJawabLokasi: penanggungJawab,
     );
   }
 }

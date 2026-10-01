@@ -1924,6 +1924,10 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                     ),
                   ),
           ),
+          if (catatan.patokanLokasi case final patokan?)
+            _BarisInfo(label: tr('Patokan', 'Landmark'), nilai: patokan),
+          if (catatan.penanggungJawabLokasi case final pj?)
+            _BarisInfo(label: tr('Kontak Lokasi', 'Site Contact'), nilai: pj),
           _BarisInfo(
             label: tr('Catatan', 'Notes'),
             nilai: catatan.catatan ?? '—',

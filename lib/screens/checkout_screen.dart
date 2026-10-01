@@ -5,15 +5,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../chat/chat_room_screen.dart';
 import '../chat/chat_ui.dart' show ChatAvatar;
 import '../l10n/localized_text.dart';
+import '../models/alamat_user.dart';
 import '../models/catatan_pesanan.dart';
 import '../models/keranjang_item.dart';
+import '../services/alamat_service.dart';
 import '../services/booking_events.dart';
 import '../services/chat_service.dart';
 import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
-import 'location_picker_screen.dart';
+import 'daftar_alamat_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 
 // ============================================================
@@ -50,18 +52,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   String _metodePembayaran = 'Bayar di Tempat';
 
   // Lokasi acara. Sumber, berurutan:
-  //   1. [_lokasiUbahan]: dipilih lewat "Ubah" di sini, berlaku untuk
-  //      semua paket di pesanan ini.
+  //   1. [_alamatDipilih]: dipilih dari Daftar Alamat lewat "Ubah" di
+  //      sini, berlaku untuk semua paket di pesanan ini.
   //   2. Lokasi tiap paket yang diisi saat memesan (Pesan Paket /
   //      booking pemusik).
-  //   3. [_lokasiProfil]: lokasi default Profil, hanya untuk paket yang
-  //      belum punya lokasi.
-  String? _lokasiUbahan;
-  double? _lokasiLatitude;
-  double? _lokasiLongitude;
+  //   3. Cadangan, hanya untuk paket yang belum punya lokasi: alamat
+  //      utama di Daftar Alamat, lalu lokasi default Profil.
+  AlamatUser? _alamatDipilih;
+  AlamatUser? _alamatUtama;
   String? _lokasiProfil;
-  double? _profilLatitude;
-  double? _profilLongitude;
 
   bool get _english => Localizations.localeOf(context).languageCode == 'en';
 
@@ -69,6 +68,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _loadProfileLocation();
+    _loadAlamatUtama();
     _load();
   }
 
@@ -79,8 +79,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     if (lokasi is Map) {
       final alamat = lokasi['alamat']?.toString().trim() ?? '';
       _lokasiProfil = alamat.isEmpty ? null : alamat;
-      _profilLatitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
-      _profilLongitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
+    }
+  }
+
+  Future<void> _loadAlamatUtama() async {
+    try {
+      final utama = await AlamatService.utama();
+      if (!mounted || utama == null) return;
+      setState(() => _alamatUtama = utama);
+    } catch (e) {
+      // Tabel alamat_user belum dimigrasi: cukup pakai lokasi Profil.
+      debugPrint('[Checkout] alamat utama tidak dimuat: $e');
     }
   }
 
@@ -91,54 +100,46 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool get _adaPaketTanpaLokasi =>
       items.any((item) => item.lokasiTerisi == null);
 
+  String? get _lokasiCadangan => _alamatUtama?.alamat ?? _lokasiProfil;
+
   /// Alamat yang akan dipakai pesanan ini, untuk ditampilkan.
   List<String> get _alamatAcara {
-    if (_lokasiUbahan case final ubahan?) return [ubahan];
+    if (_alamatDipilih case final dipilih?) return [dipilih.alamat];
     final paket = _lokasiPaket;
-    final profil = _lokasiProfil;
+    final cadangan = _lokasiCadangan;
     return [
       ...paket,
-      if (_adaPaketTanpaLokasi && profil != null && !paket.contains(profil))
-        profil,
+      if (_adaPaketTanpaLokasi && cadangan != null && !paket.contains(cadangan))
+        cadangan,
     ];
   }
 
-  /// Setiap paket punya lokasi (sendiri, ubahan, atau dari Profil).
+  /// Setiap paket punya lokasi (sendiri, dipilih, atau cadangan).
   bool get _lokasiLengkap =>
-      _lokasiUbahan != null || !_adaPaketTanpaLokasi || _lokasiProfil != null;
+      _alamatDipilih != null ||
+      !_adaPaketTanpaLokasi ||
+      _lokasiCadangan != null;
 
-  Future<void> _pickEventLocation() async {
-    final awal = _alamatAcara.firstOrNull;
-    final dariProfil = _lokasiUbahan == null && awal == _lokasiProfil;
+  /// Baris catatan untuk tim sanggar/pemusik: patokan dan penanggung
+  /// jawab di lokasi (diurai kembali oleh CatatanPesanan).
+  static String? _catatanLokasi(AlamatUser? a) {
+    if (a == null) return null;
+    return [
+      if (a.patokan case final patokan?) 'Patokan lokasi: $patokan',
+      'Penanggung jawab lokasi: ${a.namaPenanggungJawab} (${a.nomorHp})',
+    ].join('\n');
+  }
 
-    final result = await Navigator.push<PickedLocation>(
+  Future<void> _pilihAlamat() async {
+    final hasil = await Navigator.push<AlamatUser>(
       context,
       MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
-          initialAddress: awal,
-          initialLatitude: _lokasiUbahan != null
-              ? _lokasiLatitude
-              : dariProfil
-              ? _profilLatitude
-              : null,
-          initialLongitude: _lokasiUbahan != null
-              ? _lokasiLongitude
-              : dariProfil
-              ? _profilLongitude
-              : null,
-        ),
+        builder: (_) =>
+            DaftarAlamatScreen(pilih: true, terpilihId: _alamatDipilih?.id),
       ),
     );
-
-    if (!mounted || result == null) return;
-
-    final alamat = result.address.trim();
-    if (alamat.isEmpty) return;
-    setState(() {
-      _lokasiUbahan = alamat;
-      _lokasiLatitude = result.latitude;
-      _lokasiLongitude = result.longitude;
-    });
+    if (!mounted || hasil == null) return;
+    setState(() => _alamatDipilih = hasil);
   }
 
   Future<void> _load() async {
@@ -227,7 +228,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ),
       );
-      await _pickEventLocation();
+      await _pilihAlamat();
       return;
     }
 
@@ -238,8 +239,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       // dicentang di keranjang), lalu menghapusnya dari keranjang.
       // Pembayaran tidak dilakukan di aplikasi pada tahap ini.
       final result = await _service.checkout(
-        lokasiAcara: _lokasiUbahan,
-        lokasiCadangan: _lokasiProfil,
+        lokasiAcara: _alamatDipilih?.alamat,
+        catatanLokasi: _catatanLokasi(_alamatDipilih),
+        lokasiCadangan: _lokasiCadangan,
+        catatanLokasiCadangan: _catatanLokasi(_alamatUtama),
         metodePembayaran: _metodePembayaran,
         itemIds: widget.itemIds,
       );
@@ -447,7 +450,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               TextButton(
-                onPressed: _pickEventLocation,
+                onPressed: _pilihAlamat,
                 style: TextButton.styleFrom(
                   foregroundColor: TombolGradien.warnaAwal,
                   minimumSize: const Size(0, 40),
@@ -485,9 +488,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ),
                     )
                   : Column(
-                      key: ValueKey(alamat.join('\n')),
+                      key: ValueKey(
+                        '${_alamatDipilih?.id}|${alamat.join('\n')}',
+                      ),
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (_alamatDipilih case final d?) ...[
+                          Text(
+                            '${d.label} · ${d.namaPenanggungJawab} · ${d.nomorHp}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: _Lokasi.teks,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
                         for (final (i, a) in alamat.indexed) ...[
                           if (i > 0) const SizedBox(height: 8),
                           Text(
@@ -496,6 +512,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               fontSize: 14,
                               height: 1.5,
                               color: _Lokasi.teks,
+                            ),
+                          ),
+                        ],
+                        if (_alamatDipilih?.patokan case final patokan?) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            patokan,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: _Lokasi.redup,
                             ),
                           ),
                         ],

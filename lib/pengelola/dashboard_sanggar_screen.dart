@@ -1690,7 +1690,10 @@ class _TombolKeputusan extends StatelessWidget {
             onPressed: onSetujui,
             memuat: memproses,
             height: 50,
-            child: const Text('Setujui Pesanan', style: TextStyle(fontSize: 15)),
+            child: const Text(
+              'Setujui Pesanan',
+              style: TextStyle(fontSize: 15),
+            ),
           ),
         ),
       ],
@@ -2028,6 +2031,10 @@ class _DetailPesanan extends StatelessWidget {
                   ),
                   if (tarian.isNotEmpty) _BarisDetail('Tarian', tarian),
                   _BarisDetail('Lokasi', lokasi.isEmpty ? '—' : lokasi),
+                  if (catatan.patokanLokasi case final patokan?)
+                    _BarisDetail('Patokan', patokan),
+                  if (catatan.penanggungJawabLokasi case final pj?)
+                    _BarisDetail('Kontak Lokasi', pj),
                   _BarisDetail('Catatan', catatan.catatan ?? '—'),
                   const _JudulDetail('Pembayaran'),
                   _BarisDetail('Metode', catatan.metodePembayaran ?? '—'),
