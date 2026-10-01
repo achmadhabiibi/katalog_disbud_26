@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/paket_sanggar.dart';
 import '../services/paket_service.dart';
+import '../services/alamat_service.dart';
 import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
@@ -146,6 +147,12 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     super.dispose();
   }
 
+  /// Teks lokasi hasil isian otomatis; selama isian masih sama dengan
+  /// ini, pelanggan belum memilih lokasi sendiri.
+  String _lokasiOtomatis = '';
+
+  // Isian awal lokasi acara: alamat utama Daftar Alamat, atau (sambil
+  // menunggu / bila belum ada) lokasi default Profil.
   void _loadProfileLocation() {
     final metadata = supabase.auth.currentUser?.userMetadata;
     final lokasi = metadata?['lokasi_default'];
@@ -155,6 +162,21 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       lokasiLatitude = double.tryParse(lokasi['latitude']?.toString() ?? '');
       lokasiLongitude = double.tryParse(lokasi['longitude']?.toString() ?? '');
     }
+    _lokasiOtomatis = lokasiAcaraController.text.trim();
+    _loadAlamatUtama();
+  }
+
+  Future<void> _loadAlamatUtama() async {
+    final utama = await AlamatService.utamaAman();
+    if (!mounted || utama == null) return;
+    // Jangan menimpa lokasi yang sudah dipilih pelanggan.
+    if (lokasiAcaraController.text.trim() != _lokasiOtomatis) return;
+    setState(() {
+      lokasiAcaraController.text = utama.alamat;
+      lokasiLatitude = utama.latitude;
+      lokasiLongitude = utama.longitude;
+      _lokasiOtomatis = utama.alamat;
+    });
   }
 
   Future<void> _pickEventLocation() async {

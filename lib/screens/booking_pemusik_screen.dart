@@ -5,6 +5,7 @@ import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/alamat_service.dart';
 import '../services/keranjang_service.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
@@ -143,6 +144,27 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
         lokasiController.text = alamat;
       }
     }
+
+    _lokasiOtomatis = lokasiController.text.trim();
+    _loadAlamatUtama();
+  }
+
+  /// Teks lokasi hasil isian otomatis; selama isian masih sama dengan
+  /// ini, pelanggan belum memilih lokasi sendiri.
+  String _lokasiOtomatis = '';
+
+  // Alamat utama Daftar Alamat menggantikan lokasi default Profil.
+  Future<void> _loadAlamatUtama() async {
+    final utama = await AlamatService.utamaAman();
+    if (!mounted || utama == null) return;
+    // Jangan menimpa lokasi yang sudah dipilih / diketik pelanggan.
+    if (lokasiController.text.trim() != _lokasiOtomatis) return;
+    setState(() {
+      lokasiController.text = utama.alamat;
+      lokasiLatitude = utama.latitude;
+      lokasiLongitude = utama.longitude;
+      _lokasiOtomatis = utama.alamat;
+    });
   }
 
   Future<void> _pickEventLocation() async {

@@ -68,8 +68,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void initState() {
     super.initState();
     _loadProfileLocation();
-    _loadAlamatUtama();
+    _segarkanAlamat();
+    AlamatService.berubah.addListener(_segarkanAlamat);
     _load();
+  }
+
+  @override
+  void dispose() {
+    AlamatService.berubah.removeListener(_segarkanAlamat);
+    super.dispose();
   }
 
   void _loadProfileLocation() {
@@ -82,15 +89,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  Future<void> _loadAlamatUtama() async {
-    try {
-      final utama = await AlamatService.utama();
-      if (!mounted || utama == null) return;
-      setState(() => _alamatUtama = utama);
-    } catch (e) {
-      // Tabel alamat_user belum dimigrasi: cukup pakai lokasi Profil.
-      debugPrint('[Checkout] alamat utama tidak dimuat: $e');
+  /// Muat ulang alamat utama dan perbarui alamat yang sedang dipilih.
+  /// Dipanggil saat layar dibuka dan setiap kali Daftar Alamat
+  /// mengubah sesuatu (tambah, ubah, hapus, ganti alamat utama), jadi
+  /// kartu Lokasi Acara selalu sesuai tanpa muat ulang halaman.
+  Future<void> _segarkanAlamat() async {
+    final utama = await AlamatService.utamaAman();
+
+    AlamatUser? dipilih = _alamatDipilih;
+    if (dipilih?.id case final id?) {
+      try {
+        final semua = await AlamatService.muat();
+        // Diubah -> pakai versi terbaru; dihapus -> kembali ke otomatis.
+        dipilih = semua.where((a) => a.id == id).firstOrNull;
+      } catch (e) {
+        debugPrint('[Checkout] alamat terpilih tidak disegarkan: $e');
+      }
     }
+
+    if (!mounted) return;
+    setState(() {
+      _alamatUtama = utama;
+      _alamatDipilih = dipilih;
+    });
   }
 
   /// Alamat berbeda dari paket-paket di pesanan ini, urut keranjang.
@@ -114,6 +135,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     ];
   }
 
+  /// Alamat tersimpan di balik kartu Lokasi Acara (untuk label,
+  /// penanggung jawab, dan patokan): yang dipilih lewat "Ubah", atau
+  /// alamat utama bila seluruh pesanan memakai alamat utama (diisi
+  /// otomatis di Pesan Paket, atau cadangan untuk paket tanpa lokasi).
+  AlamatUser? get _alamatTersimpan {
+    if (_alamatDipilih case final dipilih?) return dipilih;
+    final alamat = _alamatAcara;
+    final utama = _alamatUtama;
+    if (utama != null && alamat.length == 1 && alamat.first == utama.alamat) {
+      return utama;
+    }
+    return null;
+  }
+
   /// Setiap paket punya lokasi (sendiri, dipilih, atau cadangan).
   bool get _lokasiLengkap =>
       _alamatDipilih != null ||
@@ -135,7 +170,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       context,
       MaterialPageRoute(
         builder: (_) =>
-            DaftarAlamatScreen(pilih: true, terpilihId: _alamatDipilih?.id),
+            DaftarAlamatScreen(pilih: true, terpilihId: _alamatTersimpan?.id),
       ),
     );
     if (!mounted || hasil == null) return;
@@ -489,11 +524,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     )
                   : Column(
                       key: ValueKey(
-                        '${_alamatDipilih?.id}|${alamat.join('\n')}',
+                        '${_alamatTersimpan?.id}|${alamat.join('\n')}',
                       ),
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (_alamatDipilih case final d?) ...[
+                        if (_alamatTersimpan case final d?) ...[
                           Text(
                             '${d.label} · ${d.namaPenanggungJawab} · ${d.nomorHp}',
                             style: const TextStyle(
@@ -515,7 +550,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                           ),
                         ],
-                        if (_alamatDipilih?.patokan case final patokan?) ...[
+                        if (_alamatTersimpan?.patokan case final patokan?) ...[
                           const SizedBox(height: 4),
                           Text(
                             patokan,

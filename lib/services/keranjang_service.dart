@@ -282,13 +282,16 @@ class KeranjangService {
     // ==========================================================
 
     for (final item in items) {
-      final (lokasi, catatanLokasiItem) = lokasiUbahan != null
-          ? (lokasiUbahan, catatanLokasi)
-          : item.lokasiTerisi != null
-          ? (item.lokasiTerisi!, null)
-          : cadangan != null
-          ? (cadangan, catatanLokasiCadangan)
-          : (item.lokasiAcara, null);
+      final lokasi =
+          lokasiUbahan ?? item.lokasiTerisi ?? cadangan ?? item.lokasiAcara;
+      // Patokan & penanggung jawab ikut bila lokasinya alamat tersimpan:
+      // yang dipilih di Checkout, atau alamat utama (termasuk yang
+      // sudah terisi otomatis sejak Pesan Paket).
+      final catatanLokasiItem = lokasiUbahan != null
+          ? catatanLokasi
+          : lokasi == cadangan
+          ? catatanLokasiCadangan
+          : null;
 
       final itemInserted = await supabase
           .from('pesanan_item')
