@@ -18,6 +18,7 @@ import '../services/chat_service.dart';
 import '../services/maps_launcher_helper.dart';
 import '../services/keranjang_service.dart';
 import '../services/whatsapp_helper.dart';
+import '../widgets/tombol_gradien.dart';
 
 // ============================================================
 // RIWAYAT PESANAN
@@ -3391,38 +3392,17 @@ class _PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return TombolGradien(
+      onPressed: onPressed,
+      memuat: loading,
       height: compact ? 36 : 48,
-      child: ElevatedButton(
-        onPressed: loading ? null : onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: _Ui.orange,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: loading
-              ? _Ui.orange
-              : _Ui.orange.withValues(alpha: 0.35),
-          disabledForegroundColor: Colors.white,
-          elevation: 0,
-          padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(compact ? 10 : 12),
-          ),
-          textStyle: TextStyle(
-            fontSize: compact ? 12.5 : 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-          ),
-        ),
-        child: loading
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ringkas: compact,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 20),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: compact ? 12.5 : 14, letterSpacing: 0.1),
       ),
     );
   }

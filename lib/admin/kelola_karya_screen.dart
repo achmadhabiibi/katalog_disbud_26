@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -269,14 +270,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                 onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('Batal'),
               ),
-              ElevatedButton(
+              TombolGradien(
                 onPressed: () => Navigator.pop(dialogContext, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: orange,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: const RoundedRectangleBorder(),
-                ),
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: const Text('Simpan'),
               ),
             ],
@@ -422,13 +419,12 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: TombolGradien.ikon(
         onPressed: () => _bukaForm(),
-        backgroundColor: orange,
-        label: const Text(
-          'Tambah Tarian',
-          style: TextStyle(color: Colors.white),
-        ),
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        icon: const Icon(Icons.add_rounded, size: 22),
+        label: const Text('Tambah Tarian', style: TextStyle(fontSize: 15)),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))

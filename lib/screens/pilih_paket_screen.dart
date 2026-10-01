@@ -15,6 +15,7 @@ import '../l10n/localized_text.dart';
 import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
+import '../widgets/tombol_gradien.dart';
 
 // ============================================================
 // PILIH PAKET SCREEN
@@ -771,30 +772,16 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           SizedBox(
             key: _tombolKeranjangKey,
             width: double.infinity,
-            child: ElevatedButton(
-              onPressed: isSubmitting ? null : _tambahKeKeranjang,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _orange,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+            child: TombolGradien(
+              onPressed: _tambahKeKeranjang,
+              memuat: isSubmitting,
+              height: 50,
+              child: Text(
+                widget.langsungPesan
+                    ? t(context, 'Beli Langsung', 'Buy Now')
+                    : t(context, '+ Keranjang', '+ Cart'),
+                style: const TextStyle(fontSize: 15),
               ),
-              child: isSubmitting
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(
-                      widget.langsungPesan
-                          ? t(context, 'Beli Langsung', 'Buy Now')
-                          : t(context, '+ Keranjang', '+ Cart'),
-                    ),
             ),
           ),
           const SizedBox(height: 24),

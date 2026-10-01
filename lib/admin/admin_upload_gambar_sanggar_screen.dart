@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class AdminUploadGambarSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -573,17 +574,13 @@ class _AdminUploadGambarSanggarScreenState
 
                 const SizedBox(height: 28),
 
-                SizedBox(
+                TombolGradien(
+                  onPressed: _save,
+                  memuat: saving,
                   height: 48,
-                  child: ElevatedButton(
-                    onPressed: saving ? null : _save,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: orange,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: const RoundedRectangleBorder(),
-                    ),
-                    child: Text(saving ? 'Menyimpan...' : 'Simpan Semua Foto'),
+                  child: const Text(
+                    'Simpan Semua Foto',
+                    style: TextStyle(fontSize: 15),
                   ),
                 ),
               ],

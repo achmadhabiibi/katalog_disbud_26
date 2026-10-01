@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class AdminJadwalScreen extends StatefulWidget {
   const AdminJadwalScreen({super.key});
@@ -522,7 +523,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                         SizedBox(
                           width: double.infinity,
                           height: 52,
-                          child: FilledButton.icon(
+                          child: TombolGradien.ikon(
+                            height: 52,
+                            memuat: isSaving,
                             onPressed: isSaving
                                 ? null
                                 : () async {
@@ -547,29 +550,11 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                       Navigator.of(context).pop(true);
                                     }
                                   },
-                            icon: isSaving
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : Icon(
-                                    isEdit
-                                        ? Icons.save_rounded
-                                        : Icons.add_rounded,
-                                  ),
+                            icon: Icon(
+                              isEdit ? Icons.save_rounded : Icons.add_rounded,
+                            ),
                             label: Text(
                               isEdit ? 'Simpan Perubahan' : 'Simpan Jadwal',
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: orange,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(15),
-                              ),
                             ),
                           ),
                         ),
@@ -1040,15 +1025,12 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         ],
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: TombolGradien.ikon(
         onPressed: () => _showJadwalForm(),
-        backgroundColor: orange,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'Tambah Jadwal',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        icon: const Icon(Icons.add_rounded, size: 22),
+        label: const Text('Tambah Jadwal', style: TextStyle(fontSize: 15)),
       ),
 
       body: Column(
@@ -1507,11 +1489,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
             const SizedBox(height: 18),
 
-            FilledButton.icon(
+            TombolGradien.ikon(
               onPressed: () => _showJadwalForm(),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Tambah Jadwal'),
-              style: FilledButton.styleFrom(backgroundColor: orange),
             ),
           ],
         ),

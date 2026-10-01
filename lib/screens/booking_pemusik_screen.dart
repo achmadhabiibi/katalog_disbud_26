@@ -10,6 +10,7 @@ import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
 import 'keranjang_screen.dart';
 import 'location_picker_screen.dart';
+import '../widgets/tombol_gradien.dart';
 
 class BookingPemusikScreen extends StatefulWidget {
   final String providerId;
@@ -528,36 +529,20 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             SizedBox(
               key: _tombolKeranjangKey,
               width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: submitting ? null : _submit,
-                icon: submitting
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(
-                        widget.langsungKeKeranjang
-                            ? Icons.shopping_bag_outlined
-                            : Icons.shopping_cart_outlined,
-                      ),
+              child: TombolGradien.ikon(
+                onPressed: _submit,
+                memuat: submitting,
+                height: 52,
+                icon: Icon(
+                  widget.langsungKeKeranjang
+                      ? Icons.shopping_bag_outlined
+                      : Icons.shopping_cart_outlined,
+                ),
                 label: Text(
-                  submitting
-                      ? 'Menyimpan...'
-                      : widget.langsungKeKeranjang
+                  widget.langsungKeKeranjang
                       ? 'Pesan Sekarang'
                       : 'Tambahkan ke Keranjang',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF7A00),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  style: const TextStyle(fontSize: 15),
                 ),
               ),
             ),

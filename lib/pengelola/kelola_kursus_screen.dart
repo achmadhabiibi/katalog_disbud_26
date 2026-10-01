@@ -9,6 +9,7 @@ import '../models/kursus_sanggar.dart';
 import '../screens/detail_sanggar_screen.dart';
 import '../services/kursus_sanggar_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/tombol_gradien.dart';
 
 // ============================================================
 // KELOLA KURSUS & LATIHAN (dashboard pengelola sanggar)
@@ -225,12 +226,17 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
         ],
       ),
       floatingActionButton: adaFab
-          ? FloatingActionButton.extended(
+          ? TombolGradien(
               onPressed: _bukaForm,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text(
-                'Tambah Kelas',
-                style: TextStyle(fontWeight: FontWeight.w700),
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.add_rounded, size: 22),
+                  SizedBox(width: 8),
+                  Text('Tambah Kelas', style: TextStyle(fontSize: 15)),
+                ],
               ),
             )
           : null,
@@ -820,10 +826,17 @@ class _KartuPesan extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: utama
-                ? ElevatedButton.icon(
+                ? TombolGradien(
                     onPressed: onAksi,
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text(aksi),
+                    height: 52,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.add_rounded, size: 22),
+                        const SizedBox(width: 8),
+                        Text(aksi, style: const TextStyle(fontSize: 15)),
+                      ],
+                    ),
                   )
                 : OutlinedButton(onPressed: onAksi, child: Text(aksi)),
           ),
@@ -1412,18 +1425,15 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: ElevatedButton(
-                onPressed: _menyimpan ? null : _simpan,
-                child: _menyimpan
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(_baru ? 'Simpan Kelas' : 'Simpan Perubahan'),
+              child: TombolGradien(
+                onPressed: _simpan,
+                memuat: _menyimpan,
+                height: 52,
+                width: double.infinity,
+                child: Text(
+                  _baru ? 'Simpan Kelas' : 'Simpan Perubahan',
+                  style: const TextStyle(fontSize: 15),
+                ),
               ),
             ),
           ),

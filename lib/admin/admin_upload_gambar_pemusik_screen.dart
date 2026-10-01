@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class AdminUploadGambarPemusikScreen extends StatefulWidget {
   final String pemusikId;
@@ -345,7 +346,9 @@ class _AdminUploadGambarPemusikScreenState
                   onPressed: () => Navigator.pop(ctx, null),
                   child: const Text('Batal'),
                 ),
-                ElevatedButton(
+                TombolGradien(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   onPressed: () {
                     final nama = namaController.text.trim();
                     if (nama.isEmpty) {
@@ -361,13 +364,6 @@ class _AdminUploadGambarPemusikScreenState
                       'keterangan': ketController.text.trim(),
                     });
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: orange,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
                   child: const Text('Simpan'),
                 ),
               ],
@@ -714,7 +710,7 @@ class _AdminUploadGambarPemusikScreenState
               width: 110,
               height: 110,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
+              errorBuilder: (_, _, _) => Container(
                 width: 110,
                 height: 110,
                 color: Colors.grey.shade200,
@@ -823,7 +819,7 @@ class _AdminUploadGambarPemusikScreenState
                     Image.network(
                       url,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
+                      errorBuilder: (_, _, _) => Container(
                         color: Colors.grey.shade200,
                         child: const Icon(
                           Icons.broken_image,
@@ -930,7 +926,7 @@ class _AdminUploadGambarPemusikScreenState
               child: Image.network(
                 url,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: Colors.grey.shade200,
                   child: const Icon(Icons.broken_image, color: Colors.grey),
                 ),

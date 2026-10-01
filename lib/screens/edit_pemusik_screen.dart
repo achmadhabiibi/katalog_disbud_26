@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class EditPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -626,40 +627,15 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             SizedBox(
               width: double.infinity,
               height: 54,
-              child: ElevatedButton(
-                onPressed: loading ? null : _simpan,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: orange,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: orange.withValues(alpha: 0.45),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
+              child: TombolGradien.ikon(
+                onPressed: _simpan,
+                memuat: loading,
+                height: 54,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text(
+                  'Simpan Perubahan',
+                  style: TextStyle(fontSize: 15),
                 ),
-                child: loading
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.save_outlined),
-                          SizedBox(width: 8),
-                          Text(
-                            'Simpan Perubahan',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
               ),
             ),
           ],

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../services/whatsapp_helper.dart';
+import '../widgets/tombol_gradien.dart';
 import 'upload_bukti_booking_screen.dart';
 
 class BookingSayaScreen extends StatefulWidget {
@@ -299,7 +300,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                 ),
               ),
               actions: [
-                FilledButton(
+                TombolGradien(
                   onPressed: isSaving
                       ? null
                       : () async {

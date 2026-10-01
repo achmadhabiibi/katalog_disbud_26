@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class TambahPemusikScreen extends StatefulWidget {
   const TambahPemusikScreen({super.key});
@@ -9,8 +10,6 @@ class TambahPemusikScreen extends StatefulWidget {
 }
 
 class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
-  static const Color orange = Color(0xFFFF7A00);
-
   final namaController = TextEditingController();
   final panggungController = TextEditingController();
   final namaEnController = TextEditingController();
@@ -382,15 +381,14 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
-                onPressed: loading ? null : _simpan,
-                style: ElevatedButton.styleFrom(backgroundColor: orange),
-                child: loading
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'Simpan Pemusik',
-                        style: TextStyle(color: Colors.white),
-                      ),
+              child: TombolGradien(
+                onPressed: _simpan,
+                memuat: loading,
+                height: 52,
+                child: const Text(
+                  'Simpan Pemusik',
+                  style: TextStyle(fontSize: 15),
+                ),
               ),
             ),
           ],

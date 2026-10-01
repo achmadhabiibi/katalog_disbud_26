@@ -20,6 +20,7 @@ import '../services/chat_service.dart';
 import '../services/kursus_sanggar_service.dart';
 import '../services/pesanan_sanggar_service.dart';
 import '../services/whatsapp_helper.dart';
+import '../widgets/tombol_gradien.dart';
 import 'kelola_kursus_screen.dart';
 
 // ============================================================
@@ -1661,7 +1662,7 @@ class _TombolKeputusan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const gayaLabel = TextStyle(fontSize: 15, fontWeight: FontWeight.w800);
+    const gayaLabel = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
 
     // Setujui lebih lebar dan berisi jingga; Tolak bergaris merah.
     return Row(
@@ -1685,23 +1686,11 @@ class _TombolKeputusan extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           flex: 3,
-          child: ElevatedButton(
-            onPressed: memproses ? null : onSetujui,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(0, 50),
-              disabledBackgroundColor: _Ui.orange,
-              textStyle: gayaLabel,
-            ),
-            child: memproses
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Setujui Pesanan'),
+          child: TombolGradien(
+            onPressed: onSetujui,
+            memuat: memproses,
+            height: 50,
+            child: const Text('Setujui Pesanan', style: TextStyle(fontSize: 15)),
           ),
         ),
       ],
@@ -2564,11 +2553,18 @@ class _AjakanKursus extends StatelessWidget {
           style: TextStyle(fontSize: 12.5, color: _Ui.inkSoft, height: 1.45),
         ),
         const SizedBox(height: 16),
-        ElevatedButton.icon(
+        TombolGradien(
           onPressed: onTambah,
-          style: ElevatedButton.styleFrom(minimumSize: const Size(0, 46)),
-          icon: const Icon(Icons.add_rounded, size: 20),
-          label: const Text('Tambah Kelas'),
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.add_rounded, size: 20),
+              SizedBox(width: 8),
+              Text('Tambah Kelas'),
+            ],
+          ),
         ),
       ],
     );

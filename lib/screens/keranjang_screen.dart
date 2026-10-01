@@ -26,8 +26,12 @@ class KeranjangScreen extends StatefulWidget {
 }
 
 class _KeranjangScreenState extends State<KeranjangScreen> {
-  static const Color _orange = Color(0xFFF57C00);
-  static const Color _background = Color(0xFFFFFAF4);
+  static const Color _orange = Color(0xFFE0530A);
+  static const Color _background = Color(0xFFF7F7F8);
+  static const Color _ink = Color(0xFF1F2937);
+  static const Color _muted = Color(0xFF6B7280);
+  static const Color _garis = Color(0xFFF1F1F3);
+  static const Color _merah = Color(0xFFDC2626);
 
   final _service = KeranjangService();
 
@@ -101,7 +105,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
             onPressed: () => Navigator.pop(context, true),
             child: Text(
               t(context, 'Hapus', 'Remove'),
-              style: TextStyle(color: Colors.red),
+              style: const TextStyle(color: _merah),
             ),
           ),
         ],
@@ -146,8 +150,9 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       backgroundColor: _background,
       appBar: AppBar(
         backgroundColor: _background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        foregroundColor: const Color(0xFF1F2937),
+        foregroundColor: _ink,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.of(context).maybePop(),
@@ -155,10 +160,10 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         ),
         title: Text(
           l10n.translate('cartTitle'),
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
             fontSize: 18,
-            color: Color(0xFF1F2937),
+            color: _ink,
           ),
         ),
       ),
@@ -167,65 +172,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           : items.isEmpty
           ? _buildKosong()
           : RefreshIndicator(
+              color: _orange,
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 120),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  _buildCartHeader(),
-                  const SizedBox(height: 12),
-                  ...groups.entries.map((entry) {
-                    final groupItems = entry.value;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFEFE7DE)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.02),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.storefront_rounded,
-                                size: 16,
-                                color: _orange,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  entry.key,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 15,
-                                    color: Color(0xFF1F2937),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${groupItems.length} ${groupItems.length == 1 ? t(context, 'item', 'item') : l10n.translate('items')}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          ...groupItems.map((item) => _buildItemCard(item)),
-                        ],
-                      ),
-                    );
-                  }),
+                  for (final entry in groups.entries)
+                    _buildGrup(entry.key, entry.value),
                 ],
               ),
             ),
@@ -233,131 +186,168 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     );
   }
 
-  Widget _buildCartHeader() {
-    final l10n = AppLocalizations.of(context);
+  // ============================================================
+  // GRUP PER SANGGAR
+  // ============================================================
+  //
+  // Satu kartu putih per sanggar: nama sanggar di atas, item di
+  // bawahnya dipisah garis tipis -- tanpa kartu di dalam kartu.
+
+  Widget _buildGrup(String namaSanggar, List<KeranjangItem> groupItems) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFEFE1D2)),
+        borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            blurRadius: 10,
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: Colors.orange.shade50,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.shopping_bag_outlined, color: _orange),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(
-                  l10n.translate('cartSummaryLabel'),
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                Text(
-                  '${items.length} ${items.length == 1 ? t(context, 'pesanan', 'order') : t(context, 'pesanan', 'orders')} • ${formatRupiah(totalHarga)}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: Color(0xFF1F2937),
+                Expanded(
+                  child: Text(
+                    namaSanggar,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                      color: _ink,
+                    ),
                   ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  _jumlahItem(groupItems.length),
+                  style: const TextStyle(fontSize: 12, color: _muted),
                 ),
               ],
             ),
           ),
+          for (final item in groupItems) ...[
+            const Divider(height: 1, thickness: 1, color: _garis),
+            _buildItem(item),
+          ],
         ],
       ),
     );
   }
 
+  String _jumlahItem(int n) =>
+      '$n ${t(context, 'item', n == 1 ? 'item' : 'items')}';
+
   Widget _buildKosong() {
     final l10n = AppLocalizations.of(context);
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.shopping_cart_outlined, color: Colors.grey, size: 48),
-          SizedBox(height: 12),
-          Text(l10n.translate('cartEmpty')),
-          SizedBox(height: 4),
-          Text(
-            l10n.translate('cartEmptyHint'),
-            style: TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.shopping_cart_outlined,
+              color: Color(0xFFD1D5DB),
+              size: 44,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              l10n.translate('cartEmpty'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.translate('cartEmptyHint'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: _muted),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   String _formatTanggalAman(DateTime tanggal) {
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
     try {
       return DateFormat(
         'EEEE, d MMMM y',
-        Localizations.localeOf(context).languageCode == 'en'
-            ? 'en_US'
-            : 'id_ID',
+        isEnglish ? 'en_US' : 'id_ID',
       ).format(tanggal);
     } catch (_) {
-      try {
-        return DateFormat(
-          'EEEE, d MMMM y',
-          Localizations.localeOf(context).languageCode == 'en'
-              ? 'en_US'
-              : 'id_ID',
-        ).format(tanggal);
-      } catch (_) {
-        return '${tanggal.day}/${tanggal.month}/${tanggal.year}';
-      }
+      return '${tanggal.day}/${tanggal.month}/${tanggal.year}';
     }
   }
 
+  /// "19.00" (Indonesia) atau "19:00" (Inggris); kosong bila belum diisi.
   String _formatJamAman(String? waktu) {
-    if (waktu == null || waktu.isEmpty) return '';
-    return waktu.length >= 5 ? waktu.substring(0, 5) : waktu;
+    if (waktu == null || waktu.trim().isEmpty) return '';
+    final jam = waktu.length >= 5 ? waktu.substring(0, 5) : waktu;
+    final isEnglish = Localizations.localeOf(context).languageCode == 'en';
+    return isEnglish ? jam : jam.replaceAll(':', '.');
   }
 
-  Widget _buildItemCard(KeranjangItem item) {
+  // ============================================================
+  // BARIS ITEM
+  // ============================================================
+  //
+  // Nama item tebal + tombol hapus, nama paket abu-abu, lalu dua baris
+  // teks polos (tanggal · jam, lokasi) dengan harga rata kanan.
+
+  Widget _buildItem(KeranjangItem item) {
     try {
       final l10n = AppLocalizations.of(context);
       final isEnglish = Localizations.localeOf(context).languageCode == 'en';
       final isMusic = item.pemusikId != null || item.komunitasId != null;
-      final namaProduk = item.tarian.isNotEmpty
-          ? item.tarian
-                .map(
-                  (t) => isEnglish && t.namaTarianEn?.trim().isNotEmpty == true
-                      ? t.namaTarianEn!
-                      : t.namaTarian,
-                )
-                .join(', ')
-          : isMusic
-          ? (item.namaProduk?.trim().isNotEmpty == true
-                ? item.namaProduk!
-                : t(context, 'Pemesanan musik', 'Music booking'))
-          : '${l10n.translate('packageLabel')} ${item.jumlahTarian} ${l10n.translate('danceLabel')}';
+      final namaPaket =
+          '${l10n.translate('packageLabel')} ${item.jumlahTarian} ${l10n.translate('danceLabel')}';
 
-      return Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF9F4),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.orange.shade100),
-        ),
+      final String judul;
+      final String? subjudul;
+      if (isMusic) {
+        judul = item.namaProduk?.trim().isNotEmpty == true
+            ? item.namaProduk!
+            : t(context, 'Pemesanan musik', 'Music booking');
+        subjudul = item.instrumenProduk?.trim().isNotEmpty == true
+            ? item.instrumenProduk!
+            : null;
+      } else if (item.tarian.isNotEmpty) {
+        judul = item.tarian
+            .map(
+              (t) => isEnglish && t.namaTarianEn?.trim().isNotEmpty == true
+                  ? t.namaTarianEn!
+                  : t.namaTarian,
+            )
+            .join(', ');
+        subjudul = namaPaket;
+      } else {
+        // Tanpa daftar tarian, nama paket sudah menjadi judulnya.
+        judul = namaPaket;
+        subjudul = null;
+      }
+
+      final jam = _formatJamAman(item.waktuAcara);
+      final waktu = [
+        _formatTanggalAman(item.tanggalAcara),
+        if (jam.isNotEmpty) jam,
+      ].join(' · ');
+      final lokasi = item.lokasiAcara.trim();
+
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 4, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -365,148 +355,75 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isMusic
-                            ? t(context, 'Pemusik', 'Musician')
-                            : l10n.translate('danceLabel'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.3,
-                        ),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      judul,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                        height: 1.35,
+                        color: _ink,
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        namaProduk,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                          color: Color(0xFF1F2937),
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      if (!isMusic)
-                        Text(
-                          '${l10n.translate('packageLabel')} ${item.jumlahTarian} ${l10n.translate('danceLabel')}',
-                          style: const TextStyle(
-                            color: _orange,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        )
-                      else
-                        Text(
-                          item.instrumenProduk?.trim().isNotEmpty == true
-                              ? item.instrumenProduk!
-                              : t(
-                                  context,
-                                  'Satu alat musik dari pemusik ini',
-                                  'One musical instrument from this musician',
-                                ),
-                          style: TextStyle(
-                            color: _orange,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
                 IconButton(
                   onPressed: () => _hapusItem(item),
+                  tooltip: t(context, 'Hapus dari keranjang', 'Remove'),
                   icon: const Icon(
-                    Icons.delete_outline,
-                    color: Colors.red,
+                    Icons.delete_outline_rounded,
+                    color: _merah,
                     size: 20,
                   ),
                   visualDensity: VisualDensity.compact,
-                  splashRadius: 18,
                 ),
               ],
             ),
-            const Divider(height: 18),
-            _infoRow(
-              Icons.calendar_month,
-              _formatTanggalAman(item.tanggalAcara),
-            ),
-            if (item.waktuAcara != null && item.waktuAcara!.isNotEmpty)
-              _infoRow(Icons.access_time, _formatJamAman(item.waktuAcara)),
-            _infoRow(Icons.location_on_outlined, item.lokasiAcara),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: Colors.grey.shade200),
+            if (subjudul != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Text(
+                  subjudul,
+                  style: const TextStyle(fontSize: 12.5, color: _muted),
+                ),
               ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Icon(
-                    item.harga > 0
-                        ? Icons.verified_outlined
-                        : Icons.info_outline_rounded,
-                    size: 16,
-                    color: item.harga > 0 ? Colors.green : _orange,
-                  ),
-                  const SizedBox(width: 7),
                   Expanded(
-                    child: Text(
-                      item.harga > 0
-                          ? (isMusic
-                                ? t(
-                                    context,
-                                    'Harga produk musik sudah tersedia',
-                                    'Music service price is available',
-                                  )
-                                : t(
-                                    context,
-                                    'Harga paket sudah tersedia',
-                                    'Package price is available',
-                                  ))
-                          : t(
-                              context,
-                              'Harga akan dikonfirmasi penyedia jasa',
-                              'The price will be confirmed by the service provider',
-                            ),
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF4B5563),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(waktu, style: _gayaDetail),
+                        if (lokasi.isNotEmpty)
+                          Text(
+                            lokasi,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: _gayaDetail,
+                          ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(width: 16),
+                  Text(
+                    item.harga > 0
+                        ? formatRupiah(item.harga)
+                        : t(context, 'Harga dikonfirmasi', 'Price on request'),
+                    style: item.harga > 0
+                        ? const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: _orange,
+                          )
+                        : const TextStyle(fontSize: 12.5, color: _muted),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  l10n.translate('subtotalLabel'),
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
-                ),
-                Text(
-                  item.harga > 0
-                      ? formatRupiah(item.harga)
-                      : t(
-                          context,
-                          'Harga dikonfirmasi',
-                          'Price to be confirmed',
-                        ),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: _orange,
-                  ),
-                ),
-              ],
             ),
           ],
         ),
@@ -514,39 +431,27 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     } catch (e) {
       debugPrint('Gagal render item keranjang ${item.id}: $e');
 
-      return Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.red.shade50,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Colors.red.shade100),
-        ),
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 4, 10),
         child: Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.namaSanggar,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    t(
-                      context,
-                      'Ada data yang tidak lengkap untuk item ini.',
-                      'Some data for this item is incomplete.',
-                    ),
-                    style: TextStyle(fontSize: 12, color: Colors.red.shade700),
-                  ),
-                ],
+              child: Text(
+                t(
+                  context,
+                  'Ada data yang tidak lengkap untuk item ini.',
+                  'Some data for this item is incomplete.',
+                ),
+                style: const TextStyle(fontSize: 12.5, color: _muted),
               ),
             ),
             IconButton(
               onPressed: () => _hapusItem(item),
-              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              icon: const Icon(
+                Icons.delete_outline_rounded,
+                color: _merah,
+                size: 20,
+              ),
               visualDensity: VisualDensity.compact,
             ),
           ],
@@ -555,37 +460,19 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     }
   }
 
-  Widget _infoRow(IconData icon, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: Colors.grey),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(fontSize: 12, color: Colors.black87),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  static const _gayaDetail = TextStyle(
+    fontSize: 12.5,
+    height: 1.5,
+    color: Color(0xFF4B5563),
+  );
 
   Widget _buildBottomBar() {
     final l10n = AppLocalizations.of(context);
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      decoration: const BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        border: Border(top: BorderSide(color: _garis)),
       ),
       child: SafeArea(
         top: false,
@@ -597,27 +484,29 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l10n.translate('totalLabel'),
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    '${l10n.translate('totalLabel')} (${_jumlahItem(items.length)})',
+                    style: const TextStyle(fontSize: 12, color: _muted),
                   ),
+                  const SizedBox(height: 2),
                   Text(
                     formatRupiah(totalHarga),
                     style: const TextStyle(
                       fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: _orange,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
                     ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 12),
             TombolGradien(
               onPressed: _lanjutCheckout,
               height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 22),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
-                l10n.translate('checkout'),
-                style: const TextStyle(fontSize: 15),
+                t(context, 'Lanjut ke Pembayaran', 'Checkout'),
+                style: const TextStyle(fontSize: 14.5),
               ),
             ),
           ],

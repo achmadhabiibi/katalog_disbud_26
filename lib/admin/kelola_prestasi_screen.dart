@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 // ============================================================
 // ADMIN: KELOLA PRESTASI SANGGAR (sanggar_prestasi)
@@ -131,10 +132,11 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Batal'),
           ),
-          ElevatedButton(
+          TombolGradien(
             onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: orange),
-            child: const Text('Simpan', style: TextStyle(color: Colors.white)),
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: const Text('Simpan'),
           ),
         ],
       ),
@@ -223,14 +225,12 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
         foregroundColor: Colors.black87,
         title: Text('Prestasi - ${widget.namaSanggar}'),
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: TombolGradien.ikon(
         onPressed: () => _bukaForm(),
-        backgroundColor: orange,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'Tambah Prestasi',
-          style: TextStyle(color: Colors.white),
-        ),
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        icon: const Icon(Icons.add_rounded, size: 22),
+        label: const Text('Tambah Prestasi', style: TextStyle(fontSize: 15)),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))

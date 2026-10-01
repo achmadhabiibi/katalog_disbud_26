@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class TambahKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -406,29 +407,12 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: FilledButton.icon(
-                onPressed: isLoading ? null : _simpan,
-                style: FilledButton.styleFrom(
-                  backgroundColor: orange,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                icon: isLoading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.save_outlined),
-                label: Text(
-                  isLoading ? 'Menyimpan...' : 'Simpan Tari',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
+              child: TombolGradien.ikon(
+                onPressed: _simpan,
+                memuat: isLoading,
+                height: 52,
+                icon: const Icon(Icons.save_outlined),
+                label: const Text('Simpan Tari', style: TextStyle(fontSize: 15)),
               ),
             ),
           ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class KelolaProdukPemusikScreen extends StatefulWidget {
   final String pemusikId;
@@ -205,8 +206,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                   onPressed: () => Navigator.pop(dialogContext, false),
                   child: const Text('Batal'),
                 ),
-                FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: orange),
+                TombolGradien(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   onPressed: () async {
                     final nama = title.text.trim();
                     final harga = double.tryParse(
@@ -365,12 +367,12 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: orange,
-        foregroundColor: Colors.white,
+      floatingActionButton: TombolGradien.ikon(
         onPressed: saving ? null : () => showForm(),
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah Jasa'),
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        icon: const Icon(Icons.add_rounded, size: 22),
+        label: const Text('Tambah Jasa', style: TextStyle(fontSize: 15)),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))

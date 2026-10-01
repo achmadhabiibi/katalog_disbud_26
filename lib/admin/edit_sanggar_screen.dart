@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'admin_upload_gambar_sanggar_screen.dart';
+import '../widgets/tombol_gradien.dart';
 
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
@@ -388,16 +389,14 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
-                onPressed: loading ? null : updateSanggar,
-
-                child: loading
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Simpan Perubahan'),
+              child: TombolGradien(
+                onPressed: updateSanggar,
+                memuat: loading,
+                height: 52,
+                child: const Text(
+                  'Simpan Perubahan',
+                  style: TextStyle(fontSize: 15),
+                ),
               ),
             ),
           ],

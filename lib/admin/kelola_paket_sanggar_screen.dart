@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/paket_service.dart';
+import '../widgets/tombol_gradien.dart';
 
 // ============================================================
 // ADMIN: KELOLA PAKET SATU SANGGAR
@@ -222,26 +223,14 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: saving ? null : _simpanSemua,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: orange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                  child: TombolGradien(
+                    onPressed: _simpanSemua,
+                    memuat: saving,
+                    height: 50,
+                    child: const Text(
+                      'Simpan Semua Paket',
+                      style: TextStyle(fontSize: 15),
                     ),
-                    child: saving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text('Simpan Semua Paket'),
                   ),
                 ),
               ],

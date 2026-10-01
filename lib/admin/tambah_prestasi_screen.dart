@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/tombol_gradien.dart';
 
 class TambahPrestasiScreen extends StatefulWidget {
   final String sanggarId;
@@ -118,11 +119,14 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
-                onPressed: loading ? null : simpan,
-                child: loading
-                    ? const CircularProgressIndicator()
-                    : const Text('Simpan Prestasi'),
+              child: TombolGradien(
+                onPressed: simpan,
+                memuat: loading,
+                height: 52,
+                child: const Text(
+                  'Simpan Prestasi',
+                  style: TextStyle(fontSize: 15),
+                ),
               ),
             ),
           ],
