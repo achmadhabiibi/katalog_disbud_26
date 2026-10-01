@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +10,7 @@ import '../services/paket_service.dart';
 import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
+import '../widgets/fly_to_cart.dart';
 import '../l10n/localized_text.dart';
 import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
@@ -98,6 +101,9 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   final _tujuanLainController = TextEditingController();
   final _tujuanLainFocus = FocusNode();
   final _kunciTujuan = GlobalKey();
+  // Titik awal & tujuan animasi terbang ke keranjang.
+  final _tombolKeranjangKey = GlobalKey();
+  final _ikonKeranjangKey = GlobalKey();
 
   /// Tujuan yang disimpan, atau null bila belum lengkap.
   String? get _tujuanAcara {
@@ -503,22 +509,29 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       if (!mounted) return;
 
       if (widget.langsungPesan) {
+        unawaited(KeranjangService.segarkanJumlahKeranjang());
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const CheckoutScreen()),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              t(
-                context,
-                'Berhasil ditambahkan ke keranjang',
-                'Successfully added to cart',
-              ),
-            ),
-          ),
+        // Item terbang ke ikon keranjang (badge naik & memantul), toast
+        // muncul, lalu kembali ke halaman sanggar setelah pantulannya
+        // terlihat.
+        final fotoTarian = tarianUnggulan
+            .where((t) => selectedTarianIds.contains(t['id'].toString()))
+            .map((t) => t['foto_url']?.toString())
+            .firstWhere((u) => (u ?? '').trim().isNotEmpty, orElse: () => null);
+        await FlyToCart.terbang(
+          context,
+          dari: _tombolKeranjangKey,
+          ke: _ikonKeranjangKey,
+          gambar: FlyToCart.gambarBulat(fotoTarian),
         );
+        if (!mounted) return;
+        tampilkanToastKeranjang(context);
+        await Future<void>.delayed(const Duration(milliseconds: 450));
+        if (!mounted) return;
         Navigator.pop(context);
       }
     } catch (e) {
@@ -551,7 +564,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         title: Text(
           '${t(context, 'Pesan Paket', 'Book Package')} - ${widget.namaSanggar}',
         ),
-        actions: const [CartIconButton(), SizedBox(width: 4)],
+        actions: [
+          CartIconButton(key: _ikonKeranjangKey),
+          const SizedBox(width: 4),
+        ],
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator(color: _orange))
@@ -753,6 +769,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           const SizedBox(height: 16),
 
           SizedBox(
+            key: _tombolKeranjangKey,
             width: double.infinity,
             child: ElevatedButton(
               onPressed: isSubmitting ? null : _tambahKeKeranjang,

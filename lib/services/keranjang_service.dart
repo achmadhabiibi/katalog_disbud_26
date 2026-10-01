@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/keranjang_item.dart';
+import '../models/media_ulasan.dart';
 
 class KeranjangService {
   final SupabaseClient supabase = Supabase.instance.client;
@@ -18,6 +19,39 @@ class KeranjangService {
     }
 
     return text;
+  }
+
+  // ============================================================
+  // JUMLAH ITEM KERANJANG (BADGE)
+  // ============================================================
+  //
+  // Satu sumber untuk badge semua CartIconButton. Hapus & checkout
+  // menyegarkannya sendiri; tambahKeKeranjang tidak, supaya badge naik
+  // tepat saat animasi terbang mendarat (lihat FlyToCart) -- pemanggil
+  // yang tidak memakai animasi memanggil segarkanJumlahKeranjang().
+  // ============================================================
+
+  static final jumlahItem = ValueNotifier<int>(0);
+
+  static Future<void> segarkanJumlahKeranjang() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) {
+      jumlahItem.value = 0;
+      return;
+    }
+
+    try {
+      final res = await client
+          .from('keranjang')
+          .select('id')
+          .eq('user_id', uid)
+          .count(CountOption.exact);
+      // Sesi bisa berganti selama query berjalan.
+      if (client.auth.currentUser?.id == uid) jumlahItem.value = res.count;
+    } catch (e) {
+      debugPrint('[Keranjang] jumlah item gagal dimuat: $e');
+    }
   }
 
   // ============================================================
@@ -155,6 +189,7 @@ class KeranjangService {
 
   Future<void> hapusDariKeranjang(String id) async {
     await supabase.from('keranjang').delete().eq('id', id);
+    await segarkanJumlahKeranjang();
   }
 
   // ============================================================
@@ -283,6 +318,8 @@ class KeranjangService {
 
       await supabase.from('keranjang').delete().eq('id', item.id);
     }
+
+    await segarkanJumlahKeranjang();
 
     return {
       'id': groupId,
@@ -519,68 +556,106 @@ class KeranjangService {
     required Map<String, dynamic> item,
     required int rating,
     required String ulasan,
-    List<Uint8List> foto = const [],
+    List<MediaUlasanBaru> media = const [],
   }) async {
-    // Unggah foto penampilan (maksimal [maksFotoUlasan]) lalu simpan
-    // URL publiknya bersama ulasan.
-    final fotoUrls = <String>[];
+    // Unggah foto/video penampilan (maksimal [maksMediaUlasan]) ke
+    // bucket ulasan-media lalu simpan URL publik & jenisnya bersama
+    // ulasan.
+    final bucket = supabase.storage.from(bucketMediaUlasan);
     final stempel = DateTime.now().millisecondsSinceEpoch;
-    for (final (i, bytes) in foto.take(maksFotoUlasan).indexed) {
-      final path = '$_uid/review/pesanan_${item['id']}_${stempel}_$i.jpg';
+    final paths = <String>[];
+    final tersimpan = <MediaUlasan>[];
 
-      await supabase.storage
-          .from('bukti_transfer')
-          .uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              upsert: false,
-            ),
-          );
-
-      fotoUrls.add(supabase.storage.from('bukti_transfer').getPublicUrl(path));
-    }
-
-    final data = {
-      'pesanan_item_id': item['id'].toString(),
-      'pesanan_group_id': group['id'].toString(),
-      'user_id': _uid,
-      'sanggar_id': _nullableUuid(item['sanggar_id']),
-      'pemusik_id': _nullableUuid(item['pemusik_id']),
-      'komunitas_id': _nullableUuid(item['komunitas_id']),
-      'rating': rating,
-      'ulasan': ulasan,
-      // Foto pertama tetap di kolom lama agar halaman publik sanggar
-      // (yang membaca foto_url) tidak berubah.
-      'foto_url': fotoUrls.firstOrNull,
-    }
-      // Provider yang tidak dipakai (null) tidak perlu dikirim; kolomnya
-      // default null.
-      ..removeWhere((_, value) => value == null);
-
-    Map<String, dynamic> saved;
     try {
-      saved = await supabase
-          .from('ulasan_pesanan')
-          .insert({...data, 'foto_urls': fotoUrls})
-          .select()
-          .single();
-    } on PostgrestException catch (e) {
-      // Kolom foto_urls belum ada (migrasi 20260930000500 belum
-      // dijalankan): simpan dengan satu foto saja. Kolom lain yang
-      // hilang tetap dilempar agar tidak tertutupi.
-      if (e.code != 'PGRST204' || !e.message.contains('foto_urls')) rethrow;
-      debugPrint('[Ulasan] foto_urls belum ada, simpan foto pertama saja');
-      saved = await supabase
-          .from('ulasan_pesanan')
-          .insert(data)
-          .select()
-          .single();
-    }
+      for (final (i, m) in media.take(maksMediaUlasan).indexed) {
+        final path = '$_uid/pesanan_${item['id']}_${stempel}_$i.${m.ekstensi}';
 
-    return Map<String, dynamic>.from(saved);
+        await bucket.uploadBinary(
+          path,
+          m.bytes,
+          fileOptions: FileOptions(contentType: m.contentType, upsert: false),
+        );
+        paths.add(path);
+        tersimpan.add(
+          MediaUlasan(url: bucket.getPublicUrl(path), jenis: m.jenis),
+        );
+      }
+
+      final fotoUrls = [
+        for (final m in tersimpan)
+          if (!m.isVideo) m.url,
+      ];
+
+      final data = {
+        'pesanan_item_id': item['id'].toString(),
+        'pesanan_group_id': group['id'].toString(),
+        'user_id': _uid,
+        'sanggar_id': _nullableUuid(item['sanggar_id']),
+        'pemusik_id': _nullableUuid(item['pemusik_id']),
+        'komunitas_id': _nullableUuid(item['komunitas_id']),
+        'rating': rating,
+        'ulasan': ulasan,
+        // Foto pertama tetap di kolom lama agar halaman publik sanggar
+        // (yang membaca foto_url) tidak berubah.
+        'foto_url': fotoUrls.firstOrNull,
+      }
+        // Provider yang tidak dipakai (null) tidak perlu dikirim; kolomnya
+        // default null.
+        ..removeWhere((_, value) => value == null);
+
+      return await _simpanUlasan(
+        data,
+        opsional: {
+          'foto_urls': fotoUrls,
+          'media': [for (final m in tersimpan) m.toJson()],
+        },
+        adaVideo: tersimpan.any((m) => m.isVideo),
+      );
+    } catch (_) {
+      // Ulasan gagal tersimpan: jangan tinggalkan berkas yatim.
+      if (paths.isNotEmpty) {
+        try {
+          await bucket.remove(paths);
+        } catch (e) {
+          debugPrint('[Ulasan] media gagal dibersihkan: $e');
+        }
+      }
+      rethrow;
+    }
   }
 
-  static const maksFotoUlasan = 3;
+  /// Insert ulasan. Kolom [opsional] yang migrasinya belum dijalankan
+  /// (PGRST204) dilewati, kecuali `media` saat ada video, karena tanpa
+  /// kolom itu videonya hilang.
+  Future<Map<String, dynamic>> _simpanUlasan(
+    Map<String, dynamic> data, {
+    required Map<String, dynamic> opsional,
+    required bool adaVideo,
+  }) async {
+    final kolom = {...opsional};
+    while (true) {
+      try {
+        final saved = await supabase
+            .from('ulasan_pesanan')
+            .insert({...data, ...kolom})
+            .select()
+            .single();
+        return Map<String, dynamic>.from(saved);
+      } on PostgrestException catch (e) {
+        final hilang = kolom.keys
+            .where((k) => e.message.contains("'$k'"))
+            .firstOrNull;
+        if (e.code != 'PGRST204' || hilang == null) rethrow;
+        if (hilang == 'media' && adaVideo) rethrow;
+        debugPrint('[Ulasan] kolom $hilang belum ada, simpan tanpa kolom itu');
+        kolom.remove(hilang);
+      }
+    }
+  }
+
+  static const bucketMediaUlasan = 'ulasan-media';
+  static const maksMediaUlasan = 3;
+  static const maksVideoUlasan = 1;
+  static const maksDurasiVideoUlasan = Duration(seconds: 15);
+  static const maksUkuranVideoUlasan = 15 * 1024 * 1024;
 }

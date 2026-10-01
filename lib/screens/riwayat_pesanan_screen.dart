@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:io' show File;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 import '../chat/chat_room_screen.dart';
 import '../l10n/localized_text.dart';
 import '../models/catatan_pesanan.dart';
+import '../models/media_ulasan.dart';
 import '../models/status_pesanan.dart';
 import '../services/chat_service.dart';
 import '../services/maps_launcher_helper.dart';
@@ -290,17 +294,45 @@ Future<Map<String, dynamic>?> _bukaFormUlasan(
   );
 }
 
-/// Foto ulasan: daftar foto_urls, atau foto tunggal pada ulasan lama.
-List<String> _fotoUlasan(Map<String, dynamic> ulasan) {
-  final daftar = ulasan['foto_urls'];
-  final urls = [
-    if (daftar is List)
-      for (final u in daftar) u?.toString().trim() ?? '',
-  ].where((u) => u.isNotEmpty).toList();
-  if (urls.isNotEmpty) return urls;
+String _durasiTeks(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
-  final satu = ulasan['foto_url']?.toString().trim() ?? '';
-  return satu.isEmpty ? const [] : [satu];
+/// Pemutar untuk video yang baru dipilih (berkas lokal; di web berupa
+/// blob URL).
+VideoPlayerController _controllerBerkas(XFile file) => kIsWeb
+    ? VideoPlayerController.networkUrl(Uri.parse(file.path))
+    : VideoPlayerController.file(File(file.path));
+
+Future<void> _putarVideo(
+  BuildContext context,
+  VideoPlayerController Function() buatController,
+) {
+  return showDialog<void>(
+    context: context,
+    barrierColor: Colors.black,
+    builder: (_) => _PemutarVideo(buatController: buatController),
+  );
+}
+
+/// Ketuk media ulasan tersimpan: foto diperbesar, video diputar.
+void _bukaMediaUlasan(BuildContext context, MediaUlasan media) {
+  if (media.isVideo) {
+    _putarVideo(
+      context,
+      () => VideoPlayerController.networkUrl(Uri.parse(media.url)),
+    );
+  } else {
+    _lihatFoto(context, NetworkImage(media.url));
+  }
+}
+
+Widget _mediaUlasanJaringan(MediaUlasan media, {required Widget onError}) {
+  if (media.isVideo) return const _GambarMiniVideo();
+  return Image.network(
+    media.url,
+    fit: BoxFit.cover,
+    errorBuilder: (_, _, _) => onError,
+  );
 }
 
 Future<void> _lihatUlasan(
@@ -310,7 +342,7 @@ Future<void> _lihatUlasan(
 ) {
   final rating = ((ulasan['rating'] as num?)?.toInt() ?? 0).clamp(0, 5);
   final teks = ulasan['ulasan']?.toString().trim() ?? '';
-  final foto = _fotoUlasan(ulasan);
+  final media = MediaUlasan.dariUlasan(ulasan);
 
   return showModalBottomSheet<void>(
     context: context,
@@ -368,41 +400,41 @@ Future<void> _lihatUlasan(
                         ),
                       ),
                     ],
-                    if (foto.length == 1) ...[
+                    if (media.length == 1) ...[
                       const SizedBox(height: 18),
                       GestureDetector(
                         onTap: () =>
-                            _lihatFoto(sheetContext, NetworkImage(foto.first)),
+                            _bukaMediaUlasan(sheetContext, media.first),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(14),
-                          child: Image.network(
-                            foto.first,
+                          child: SizedBox(
                             height: 190,
                             width: double.infinity,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                            child: _mediaUlasanJaringan(
+                              media.first,
+                              onError: const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),
-                    ] else if (foto.isNotEmpty) ...[
+                    ] else if (media.isNotEmpty) ...[
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          for (final (i, url) in foto.indexed) ...[
+                          for (final (i, m) in media.indexed) ...[
                             if (i > 0) const SizedBox(width: 8),
                             Expanded(
                               child: GestureDetector(
-                                onTap: () =>
-                                    _lihatFoto(sheetContext, NetworkImage(url)),
+                                onTap: () => _bukaMediaUlasan(sheetContext, m),
                                 child: ClipRRect(
                                   borderRadius: BorderRadius.circular(12),
                                   child: AspectRatio(
                                     aspectRatio: 1,
-                                    child: Image.network(
-                                      url,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          const ColoredBox(color: _Ui.line),
+                                    child: _mediaUlasanJaringan(
+                                      m,
+                                      onError: const ColoredBox(
+                                        color: _Ui.line,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -2024,13 +2056,18 @@ class _UlasanSheetState extends State<_UlasanSheet> {
   final _controller = TextEditingController();
   final Set<String> _sorotan = {};
   int _rating = 0;
-  final List<Uint8List> _foto = [];
+  final List<_Lampiran> _lampiran = [];
+  bool _memprosesMedia = false;
+  String? _errorMedia;
   bool _saving = false;
   String? _error;
 
   @override
   void dispose() {
     _controller.dispose();
+    for (final l in _lampiran) {
+      l.dispose();
+    }
     super.dispose();
   }
 
@@ -2042,56 +2079,154 @@ class _UlasanSheetState extends State<_UlasanSheet> {
     });
   }
 
-  Future<void> _pilihFoto() async {
+  Future<void> _pilihMedia() async {
+    const maks = KeranjangService.maksMediaUlasan;
+    final sisa = maks - _lampiran.length;
+    if (sisa <= 0) return;
+
+    final baru = <_Lampiran>[];
+    final pesan = <String>{};
     try {
-      final sisa = KeranjangService.maksFotoUlasan - _foto.length;
-      if (sisa <= 0) return;
-
-      // Beberapa foto sekaligus bila masih ada lebih dari satu tempat.
-      final picker = ImagePicker();
-      final List<XFile> files;
-      if (sisa > 1) {
-        files = await picker.pickMultiImage(
-          imageQuality: 78,
-          maxWidth: 1600,
-          maxHeight: 1600,
-          limit: sisa,
-        );
-      } else {
-        final file = await picker.pickImage(
-          source: ImageSource.gallery,
-          imageQuality: 78,
-          maxWidth: 1600,
-          maxHeight: 1600,
-        );
-        files = [?file];
-      }
+      // Foto & video sekaligus dari galeri. imageQuality/maxWidth hanya
+      // berlaku untuk foto.
+      final files = await ImagePicker().pickMultipleMedia(
+        imageQuality: 78,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        limit: sisa,
+      );
       if (files.isEmpty) return;
-
-      final semua = <Uint8List>[];
-      for (final f in files.take(sisa)) {
-        final bytes = await f.readAsBytes();
-        if (bytes.isNotEmpty) semua.add(bytes);
-      }
-      if (!mounted || semua.isEmpty) return;
       setState(() {
-        _foto.addAll(semua);
-        _error = files.length > sisa
-            ? tr(
-                'Maksimal ${KeranjangService.maksFotoUlasan} foto.',
-                'Maximum ${KeranjangService.maksFotoUlasan} photos.',
-              )
-            : null;
+        _memprosesMedia = true;
+        _errorMedia = null;
       });
-    } catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = tr(
-            'Gagal memilih foto: $e',
-            'Failed to choose photo: $e',
+
+      var jumlahVideo = _lampiran.where((l) => l.media.isVideo).length;
+      for (final f in files) {
+        if (_lampiran.length + baru.length >= maks) {
+          pesan.add(
+            tr('Maksimal $maks foto/video.', 'Maximum $maks photos/videos.'),
+          );
+          break;
+        }
+
+        final jenis = MediaUlasanBaru.kenali(
+          nama: f.name.isNotEmpty ? f.name : f.path,
+          mimeType: f.mimeType,
+        );
+        if (jenis == null) {
+          pesan.add(
+            tr(
+              'Format ${f.name} tidak didukung.',
+              '${f.name} is not a supported format.',
+            ),
+          );
+          continue;
+        }
+
+        VideoPlayerController? video;
+        if (jenis.jenis == JenisMediaUlasan.video) {
+          if (jumlahVideo >= KeranjangService.maksVideoUlasan) {
+            pesan.add(
+              tr('Hanya 1 video per ulasan.', 'Only 1 video per review.'),
+            );
+            continue;
+          }
+          final hasil = await _siapkanVideo(f);
+          if (hasil.error != null) {
+            pesan.add(hasil.error!);
+            continue;
+          }
+          video = hasil.controller;
+          jumlahVideo++;
+        }
+
+        final bytes = await f.readAsBytes();
+        if (bytes.isEmpty) {
+          await video?.dispose();
+          continue;
+        }
+        baru.add(
+          _Lampiran(
+            media: MediaUlasanBaru(
+              bytes: bytes,
+              jenis: jenis.jenis,
+              ekstensi: jenis.ekstensi,
+              contentType: jenis.contentType,
+            ),
+            file: f,
+            video: video,
           ),
         );
       }
+    } catch (e) {
+      pesan.add(
+        tr('Gagal memilih foto/video: $e', 'Failed to choose media: $e'),
+      );
+    }
+
+    if (!mounted) {
+      for (final l in baru) {
+        l.dispose();
+      }
+      return;
+    }
+    setState(() {
+      _lampiran.addAll(baru);
+      _memprosesMedia = false;
+      _errorMedia = pesan.isEmpty ? null : pesan.join('\n');
+    });
+  }
+
+  /// Periksa ukuran & durasi video. Pemutar yang berhasil disiapkan
+  /// dipakai sebagai gambar mini (frame pertama).
+  Future<({VideoPlayerController? controller, String? error})> _siapkanVideo(
+    XFile file,
+  ) async {
+    if (await file.length() > KeranjangService.maksUkuranVideoUlasan) {
+      return (
+        controller: null,
+        error: tr(
+          'Ukuran video maksimal 15 MB.',
+          'Videos must be 15 MB or smaller.',
+        ),
+      );
+    }
+
+    final controller = _controllerBerkas(file);
+    try {
+      await controller.initialize();
+    } catch (_) {
+      await controller.dispose();
+      return (
+        controller: null,
+        error: tr(
+          'Video tidak dapat diputar di perangkat ini.',
+          'This video cannot be played on this device.',
+        ),
+      );
+    }
+
+    // Toleransi kecil untuk pembulatan durasi hasil rekaman.
+    const batas = KeranjangService.maksDurasiVideoUlasan;
+    if (controller.value.duration > batas + const Duration(milliseconds: 500)) {
+      await controller.dispose();
+      return (
+        controller: null,
+        error: tr(
+          'Durasi video maksimal 15 detik.',
+          'Videos must be 15 seconds or shorter.',
+        ),
+      );
+    }
+    return (controller: controller, error: null);
+  }
+
+  void _pratinjau(_Lampiran lampiran) {
+    if (lampiran.media.isVideo) {
+      _putarVideo(context, () => _controllerBerkas(lampiran.file));
+    } else {
+      _lihatFoto(context, MemoryImage(lampiran.media.bytes));
     }
   }
 
@@ -2112,7 +2247,7 @@ class _UlasanSheetState extends State<_UlasanSheet> {
         item: widget.item,
         rating: _rating,
         ulasan: teks,
-        foto: _foto,
+        media: [for (final l in _lampiran) l.media],
       );
       if (!mounted) return;
       Navigator.pop(context, saved);
@@ -2238,26 +2373,27 @@ class _UlasanSheetState extends State<_UlasanSheet> {
                         ),
                       ],
 
-                      // ── Foto ──
+                      // ── Foto & video ──
                       const SizedBox(height: 26),
                       _FieldLabel(
-                        '${tr('Tambah Foto Penampilan', 'Add Performance Photos')} (${_foto.length}/${KeranjangService.maksFotoUlasan})',
+                        '${tr('Tambah Foto/Video Penampilan', 'Add Performance Photos/Video')} (${_lampiran.length}/${KeranjangService.maksMediaUlasan})',
                       ),
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
                         children: [
-                          for (var i = 0; i < _foto.length; i++)
-                            _buildFotoTile(i),
-                          if (_foto.length < KeranjangService.maksFotoUlasan)
-                            _buildTambahFoto(),
+                          for (var i = 0; i < _lampiran.length; i++)
+                            _buildLampiranTile(i),
+                          if (_lampiran.length <
+                              KeranjangService.maksMediaUlasan)
+                            _buildTambahMedia(),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Text(
                         tr(
-                          'Opsional, maksimal 3 foto. Foto acaramu membantu pelanggan lain melihat pengalaman nyata.',
-                          'Optional, up to 3 photos. Your event photos help other customers see real experiences.',
+                          'Opsional, maksimal 3 foto atau video (1 video, maks. 15 detik & 15 MB). Ketuk untuk melihat pratinjau.',
+                          'Optional, up to 3 photos or videos (1 video, max 15 seconds & 15 MB). Tap to preview.',
                         ),
                         style: TextStyle(
                           fontSize: 12,
@@ -2265,6 +2401,17 @@ class _UlasanSheetState extends State<_UlasanSheet> {
                           height: 1.45,
                         ),
                       ),
+                      if (_errorMedia != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          _errorMedia!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _Ui.danger,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
 
                       // ── Teks ulasan ──
                       const SizedBox(height: 26),
@@ -2376,9 +2523,9 @@ class _UlasanSheetState extends State<_UlasanSheet> {
     );
   }
 
-  Widget _buildTambahFoto() {
+  Widget _buildTambahMedia() {
     return InkWell(
-      onTap: _saving ? null : _pilihFoto,
+      onTap: _saving || _memprosesMedia ? null : _pilihMedia,
       borderRadius: BorderRadius.circular(14),
       child: Container(
         width: 80,
@@ -2389,20 +2536,40 @@ class _UlasanSheetState extends State<_UlasanSheet> {
           border: Border.all(color: _Ui.orange.withValues(alpha: 0.4)),
         ),
         alignment: Alignment.center,
-        child: Text(
-          tr('+ Foto', '+ Photo'),
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: _Ui.orangeDeep,
-          ),
-        ),
+        child: _memprosesMedia
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: _Ui.orange,
+                ),
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 22,
+                    color: _Ui.orangeDeep,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tr('Foto/Video', 'Photo/Video'),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: _Ui.orangeDeep,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
 
-  Widget _buildFotoTile(int i) {
-    final foto = _foto[i];
+  Widget _buildLampiranTile(int i) {
+    final lampiran = _lampiran[i];
 
     return SizedBox(
       width: 80,
@@ -2411,10 +2578,12 @@ class _UlasanSheetState extends State<_UlasanSheet> {
         children: [
           Positioned.fill(
             child: GestureDetector(
-              onTap: () => _lihatFoto(context, MemoryImage(foto)),
+              onTap: () => _pratinjau(lampiran),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: Image.memory(foto, fit: BoxFit.cover),
+                child: lampiran.media.isVideo
+                    ? _GambarMiniVideo(controller: lampiran.video)
+                    : Image.memory(lampiran.media.bytes, fit: BoxFit.cover),
               ),
             ),
           ),
@@ -2426,7 +2595,12 @@ class _UlasanSheetState extends State<_UlasanSheet> {
               shape: const CircleBorder(),
               child: InkWell(
                 customBorder: const CircleBorder(),
-                onTap: _saving ? null : () => setState(() => _foto.removeAt(i)),
+                onTap: _saving
+                    ? null
+                    : () => setState(() {
+                        _lampiran.removeAt(i).dispose();
+                        _errorMedia = null;
+                      }),
                 child: const Padding(
                   padding: EdgeInsets.all(4),
                   child: Icon(
@@ -2438,6 +2612,284 @@ class _UlasanSheetState extends State<_UlasanSheet> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Foto/video yang dipilih di form ulasan. Video menyimpan pemutar
+/// yang sudah disiapkan untuk gambar mini (frame pertama).
+class _Lampiran {
+  _Lampiran({required this.media, required this.file, this.video});
+
+  final MediaUlasanBaru media;
+  final XFile file;
+  final VideoPlayerController? video;
+
+  void dispose() => video?.dispose();
+}
+
+// ============================================================
+// MEDIA ULASAN: GAMBAR MINI & PEMUTAR VIDEO
+// ============================================================
+
+/// Gambar mini video: frame pertama bila [controller] sudah siap
+/// (video lokal), atau latar gelap untuk video tersimpan. Ikon putar
+/// membedakannya dari foto.
+class _GambarMiniVideo extends StatelessWidget {
+  const _GambarMiniVideo({this.controller});
+
+  final VideoPlayerController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = controller?.value;
+    final siap =
+        value != null && value.isInitialized && value.size.width > 0;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: _Ui.ink),
+        if (siap)
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: value.size.width,
+              height: value.size.height,
+              child: VideoPlayer(controller!),
+            ),
+          ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Colors.transparent, Colors.black54],
+            ),
+          ),
+        ),
+        Center(
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.45),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white70, width: 1),
+            ),
+            child: const Icon(
+              Icons.play_arrow_rounded,
+              size: 20,
+              color: Colors.white,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 6,
+          bottom: 4,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.videocam_rounded,
+                size: 12,
+                color: Colors.white,
+              ),
+              if (siap) ...[
+                const SizedBox(width: 3),
+                Text(
+                  _durasiTeks(value.duration),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pratinjau video layar penuh: ketuk untuk putar/jeda, geser bilah
+/// untuk mencari posisi.
+class _PemutarVideo extends StatefulWidget {
+  const _PemutarVideo({required this.buatController});
+
+  final VideoPlayerController Function() buatController;
+
+  @override
+  State<_PemutarVideo> createState() => _PemutarVideoState();
+}
+
+class _PemutarVideoState extends State<_PemutarVideo> {
+  late final VideoPlayerController _c = widget.buatController();
+  bool _gagal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c.addListener(_ubah);
+    _mulai();
+  }
+
+  Future<void> _mulai() async {
+    try {
+      await _c.initialize();
+      if (!mounted) return;
+      await _c.play();
+    } catch (_) {
+      if (mounted) setState(() => _gagal = true);
+    }
+  }
+
+  void _ubah() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_ubah);
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _putarJeda() {
+    final v = _c.value;
+    if (!v.isInitialized) return;
+    if (v.isPlaying) {
+      _c.pause();
+    } else {
+      if (v.position >= v.duration) _c.seekTo(Duration.zero);
+      _c.play();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _c.value;
+
+    final Widget isi;
+    if (_gagal || v.hasError) {
+      isi = Text(
+        tr('Video tidak dapat diputar', 'Video cannot be played'),
+        style: const TextStyle(color: Colors.white),
+      );
+    } else if (!v.isInitialized) {
+      isi = const CircularProgressIndicator(color: Colors.white);
+    } else {
+      isi = GestureDetector(
+        onTap: _putarJeda,
+        child: AspectRatio(
+          aspectRatio: v.aspectRatio,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              VideoPlayer(_c),
+              AnimatedOpacity(
+                opacity: v.isPlaying ? 0 : 1,
+                duration: const Duration(milliseconds: 180),
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    size: 40,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 64, bottom: 84),
+              child: Center(child: isi),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: SafeArea(
+              child: IconButton.filled(
+                tooltip: tr('Tutup', 'Close'),
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white24,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+          ),
+          if (v.isInitialized && !_gagal)
+            Positioned(
+              left: 8,
+              right: 16,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: v.isPlaying
+                            ? tr('Jeda', 'Pause')
+                            : tr('Putar', 'Play'),
+                        onPressed: _putarJeda,
+                        color: Colors.white,
+                        icon: Icon(
+                          v.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                      ),
+                      Expanded(
+                        child: VideoProgressIndicator(
+                          _c,
+                          allowScrubbing: true,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          colors: const VideoProgressColors(
+                            playedColor: _Ui.orange,
+                            bufferedColor: Colors.white38,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        '${_durasiTeks(v.position)} / ${_durasiTeks(v.duration)}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Colors.white,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

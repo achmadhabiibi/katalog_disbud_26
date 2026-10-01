@@ -13,7 +13,6 @@ import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
-import '../widgets/luxury_location_card.dart';
 
 class DetailSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -789,15 +788,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               // Spacer
               _dividerSpacer(),
 
-              // ── Lokasi Sanggar & Petunjuk Arah Google Maps (Luxury Edition) ──
-              LuxuryLocationCard(
-                title: namaSanggar,
-                address: alamatSanggar,
-                latitude: (sanggar!['latitude'] as num?)?.toDouble(),
-                longitude: (sanggar!['longitude'] as num?)?.toDouble(),
-                primaryColor: _primary,
-                isSanggar: true,
-              ),
+              // ── Lokasi Sanggar & Petunjuk Arah Google Maps ──
+              _buildLokasiSection(namaSanggar, alamatSanggar),
 
               // Spacer
               _dividerSpacer(),
@@ -2364,6 +2356,127 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }
 
   // ============================================================
+  // LOKASI SANGGAR
+  // ============================================================
+  //
+  // Tanpa kartu: judul, alamat dengan ikon pin, lalu tautan teks ke
+  // Google Maps (dan salin alamat).
+
+  Widget _buildLokasiSection(String namaSanggar, String alamatSanggar) {
+    final alamat = alamatSanggar.trim().isEmpty
+        ? 'Kota Depok, Jawa Barat'
+        : alamatSanggar.trim();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t(context, 'Lokasi Sanggar', 'Studio Location'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  size: 18,
+                  color: _primary,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaSanggar,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: _textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      alamat,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: _textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Padding(
+            // Sejajar dengan teks alamat (lebar ikon pin + jarak).
+            padding: const EdgeInsets.only(left: 26),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => MapsLauncherHelper.openMapByQuery(
+                    context: context,
+                    query: alamat,
+                    label: namaSanggar,
+                    latitude: (sanggar!['latitude'] as num?)?.toDouble(),
+                    longitude: (sanggar!['longitude'] as num?)?.toDouble(),
+                  ),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+                  label: Text(
+                    t(context, 'Lihat di Google Maps', 'View on Google Maps'),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _primaryDark,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 18),
+                TextButton(
+                  onPressed: () => MapsLauncherHelper.copyAddress(
+                    context: context,
+                    address: alamat,
+                    title: namaSanggar,
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _textMuted,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(t(context, 'Salin alamat', 'Copy address')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
   // 10. KONTAK SECTION
   // ============================================================
 
@@ -2525,23 +2638,19 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
-              // 1. Chat dengan sanggar (in-app)
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _borderColor),
+              // 1. Chat dengan sanggar (in-app): ikon polos beraksen
+              // oranye, tanpa bingkai.
+              IconButton(
+                tooltip: 'Chat dengan sanggar',
+                onPressed: _bukaChat,
+                style: IconButton.styleFrom(
+                  foregroundColor: _primary,
+                  highlightColor: _primary.withValues(alpha: 0.1),
+                  minimumSize: const Size(44, 44),
                 ),
-                child: IconButton(
-                  tooltip: 'Chat dengan sanggar',
-                  onPressed: _bukaChat,
-                  icon: const Icon(
-                    Icons.chat_bubble_outline_rounded,
-                    color: _primary,
-                    size: 20,
-                  ),
-                ),
+                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 24),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
 
               // 2. Daftar Kursus Button (Secondary) -> gulir ke section kursus
               Expanded(

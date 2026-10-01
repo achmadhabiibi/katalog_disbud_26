@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/keranjang_service.dart';
+import '../widgets/cart_icon_button.dart';
+import '../widgets/fly_to_cart.dart';
 import 'keranjang_screen.dart';
 import 'location_picker_screen.dart';
 
@@ -26,9 +30,9 @@ class BookingPemusikScreen extends StatefulWidget {
   // menuju keranjang.
   //
   // false:
-  // setelah booking berhasil tampil dialog
-  // dan user bisa memilih lanjut belanja
-  // atau melihat keranjang.
+  // setelah booking berhasil item terbang ke
+  // ikon keranjang dan muncul toast; user bisa
+  // lanjut belanja atau "Lihat Keranjang".
   final bool langsungKeKeranjang;
 
   const BookingPemusikScreen({
@@ -49,6 +53,10 @@ class BookingPemusikScreen extends StatefulWidget {
 
 class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   final formKey = GlobalKey<FormState>();
+
+  // Titik awal & tujuan animasi terbang ke keranjang.
+  final _tombolKeranjangKey = GlobalKey();
+  final _ikonKeranjangKey = GlobalKey();
 
   final service = KeranjangService();
 
@@ -286,6 +294,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       // ========================================================
 
       if (widget.langsungKeKeranjang) {
+        unawaited(KeranjangService.segarkanJumlahKeranjang());
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Produk berhasil ditambahkan ke keranjang'),
@@ -303,48 +312,18 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       // ========================================================
       // + KERANJANG
       //
-      // Beri pilihan lanjut belanja
-      // atau lihat keranjang.
+      // Item terbang ke ikon keranjang (badge naik & memantul),
+      // lalu toast dengan aksi "Lihat Keranjang". Pelanggan tetap
+      // di halaman ini untuk lanjut belanja.
       // ========================================================
 
-      final showCart = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Berhasil masuk keranjang'),
-          content: Text(
-            widget.produkNama != null && widget.produkNama!.trim().isNotEmpty
-                ? '${widget.produkNama} dari ${widget.nama} '
-                      'berhasil ditambahkan ke keranjang.'
-                : '${widget.nama} berhasil ditambahkan ke keranjang.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('Lanjut belanja'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFF7A00),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Lihat keranjang'),
-            ),
-          ],
-        ),
+      await FlyToCart.terbang(
+        context,
+        dari: _tombolKeranjangKey,
+        ke: _ikonKeranjangKey,
       );
-
-      if (showCart == true && mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const KeranjangScreen()),
-        );
-      }
+      if (!mounted) return;
+      tampilkanToastKeranjang(context);
     } catch (error) {
       if (!mounted) {
         return;
@@ -381,6 +360,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
         backgroundColor: const Color(0xFFFFFAF4),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        actions: [
+          CartIconButton(key: _ikonKeranjangKey),
+          const SizedBox(width: 4),
+        ],
       ),
 
       body: Form(
@@ -546,6 +529,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // TOMBOL
             // ==================================================
             SizedBox(
+              key: _tombolKeranjangKey,
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: submitting ? null : _submit,

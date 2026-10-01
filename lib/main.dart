@@ -13,6 +13,7 @@ import 'admin/admin_dashboard_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
 import 'chat/chat_inbox_screen.dart';
 import 'services/chat_service.dart';
+import 'services/keranjang_service.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'auth/reset_password_screen.dart';
 
@@ -195,10 +196,16 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
     // Badge chat belum dibaca mengikuti sesi: mulai saat login,
     // berhenti saat keluar.
+    // Badge keranjang juga: kosong saat keluar, dimuat ulang saat login.
     ChatService.pantauBelumDibaca();
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
-      (_) => ChatService.pantauBelumDibaca(),
-    );
+    KeranjangService.segarkanJumlahKeranjang();
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      ChatService.pantauBelumDibaca();
+      if (data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.signedOut) {
+        KeranjangService.segarkanJumlahKeranjang();
+      }
+    });
   }
 
   @override
