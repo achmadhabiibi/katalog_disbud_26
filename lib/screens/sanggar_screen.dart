@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sanggar_card.dart';
+import '../widgets/kembali_ke_atas.dart';
 import 'detail_sanggar_screen.dart';
 
 class SanggarScreen extends StatefulWidget {
@@ -100,9 +101,11 @@ class _SanggarScreenState extends State<SanggarScreen> {
             _search(),
             _gradeFilter(),
             Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
-                child: _content(),
+              child: KembaliKeAtas(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: _content(),
+                ),
               ),
             ),
           ],

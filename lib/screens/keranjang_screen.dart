@@ -6,6 +6,7 @@ import '../l10n/localized_text.dart';
 import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/kembali_ke_atas.dart';
 import 'checkout_screen.dart';
 
 // ============================================================
@@ -237,13 +238,15 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           : RefreshIndicator(
               color: _orange,
               onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                children: [
-                  _buildPilihSemua(),
-                  const SizedBox(height: 12),
-                  for (final grup in groups.values) _buildGrup(grup),
-                ],
+              child: KembaliKeAtas(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  children: [
+                    _buildPilihSemua(),
+                    const SizedBox(height: 12),
+                    for (final grup in groups.values) _buildGrup(grup),
+                  ],
+                ),
               ),
             ),
       bottomNavigationBar: items.isEmpty ? null : _buildBottomBar(),

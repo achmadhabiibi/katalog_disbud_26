@@ -8,6 +8,7 @@ import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
+import '../widgets/kembali_ke_atas.dart';
 
 import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
@@ -75,121 +76,123 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return SafeArea(
-      child: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFFFF8F1), Color(0xFFFFF3E8)],
+    return KembaliKeAtas(
+      child: SafeArea(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFF8F1), Color(0xFFFFF3E8)],
+            ),
           ),
-        ),
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _HomeHeader(onLanguageChanged: onLanguageChanged),
-            ),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 16)),
-
-            const SliverToBoxAdapter(child: _SearchBox()),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 18)),
-
-            const SliverToBoxAdapter(child: _PromoBanner()),
-
-            const SliverToBoxAdapter(child: SizedBox(height: 22)),
-
-            // =====================================================
-            // KATEGORI
-            // =====================================================
-            SliverToBoxAdapter(
-              child: _SectionTitle(
-                title: l10n.translate('homeExploreTitle'),
-                subtitle: l10n.translate('homeExploreSubtitle'),
-                showSeeAll: false,
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: _HomeHeader(onLanguageChanged: onLanguageChanged),
               ),
-            ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
-            const SliverToBoxAdapter(child: _CategoryList()),
+              const SliverToBoxAdapter(child: _SearchBox()),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 30)),
+              const SliverToBoxAdapter(child: SizedBox(height: 18)),
 
-            // =====================================================
-            // SANGGAR
-            // =====================================================
-            SliverToBoxAdapter(
-              child: _SectionTitle(
-                title: l10n.translate('featuredStudiosTitle'),
-                subtitle: l10n.translate('featuredStudiosSubtitle'),
-                showSeeAll: true,
-                onSeeAll: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SanggarScreen()),
-                  );
-                },
+              const SliverToBoxAdapter(child: _PromoBanner()),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 22)),
+
+              // =====================================================
+              // KATEGORI
+              // =====================================================
+              SliverToBoxAdapter(
+                child: _SectionTitle(
+                  title: l10n.translate('homeExploreTitle'),
+                  subtitle: l10n.translate('homeExploreSubtitle'),
+                  showSeeAll: false,
+                ),
               ),
-            ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+              const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
-            const SliverToBoxAdapter(child: _SanggarHorizontal()),
+              const SliverToBoxAdapter(child: _CategoryList()),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              const SliverToBoxAdapter(child: SizedBox(height: 30)),
 
-            // =====================================================
-            // PEMUSIK
-            // =====================================================
-            SliverToBoxAdapter(
-              child: _SectionTitle(
-                title: l10n.translate('selectedMusicians'),
-                subtitle: l10n.translate('selectedMusiciansSubtitle'),
-                showSeeAll: true,
-                onSeeAll: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const PemusikScreen()),
-                  );
-                },
+              // =====================================================
+              // SANGGAR
+              // =====================================================
+              SliverToBoxAdapter(
+                child: _SectionTitle(
+                  title: l10n.translate('featuredStudiosTitle'),
+                  subtitle: l10n.translate('featuredStudiosSubtitle'),
+                  showSeeAll: true,
+                  onSeeAll: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SanggarScreen()),
+                    );
+                  },
+                ),
               ),
-            ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+              const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
-            const SliverToBoxAdapter(child: _PemusikHorizontal()),
+              const SliverToBoxAdapter(child: _SanggarHorizontal()),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
 
-            // =====================================================
-            // KOMUNITAS
-            // =====================================================
-            SliverToBoxAdapter(
-              child: _SectionTitle(
-                title: l10n.translate('communityTitle'),
-                subtitle: l10n.translate('communitySubtitle'),
-                showSeeAll: true,
-                onSeeAll: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          const PemusikScreen(initialJenis: 'komunitas'),
-                    ),
-                  );
-                },
+              // =====================================================
+              // PEMUSIK
+              // =====================================================
+              SliverToBoxAdapter(
+                child: _SectionTitle(
+                  title: l10n.translate('selectedMusicians'),
+                  subtitle: l10n.translate('selectedMusiciansSubtitle'),
+                  showSeeAll: true,
+                  onSeeAll: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const PemusikScreen()),
+                    );
+                  },
+                ),
               ),
-            ),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 14)),
+              const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
-            const SliverToBoxAdapter(child: _KomunitasHorizontal()),
+              const SliverToBoxAdapter(child: _PemusikHorizontal()),
 
-            const SliverToBoxAdapter(child: SizedBox(height: 36)),
-          ],
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
+
+              // =====================================================
+              // KOMUNITAS
+              // =====================================================
+              SliverToBoxAdapter(
+                child: _SectionTitle(
+                  title: l10n.translate('communityTitle'),
+                  subtitle: l10n.translate('communitySubtitle'),
+                  showSeeAll: true,
+                  onSeeAll: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            const PemusikScreen(initialJenis: 'komunitas'),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 14)),
+
+              const SliverToBoxAdapter(child: _KomunitasHorizontal()),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 36)),
+            ],
+          ),
         ),
       ),
     );

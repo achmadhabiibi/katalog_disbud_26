@@ -14,6 +14,7 @@ import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
+import '../widgets/kembali_ke_atas.dart';
 
 class DetailSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -731,76 +732,78 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         ),
         actions: const [CartIconButton(), SizedBox(width: 4)],
       ),
-      body: RefreshIndicator(
-        color: _primary,
-        onRefresh: loadData,
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge with 1/N badge) ──
-              _buildTokopediaHeroCarousel(),
+      body: KembaliKeAtas(
+        child: RefreshIndicator(
+          color: _primary,
+          onRefresh: loadData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge with 1/N badge) ──
+                _buildTokopediaHeroCarousel(),
 
-              // ── 2. PDP Main Pricing & Product Title (Tokopedia Style) ──
-              _buildMainPriceAndTitle(namaSanggar, tagline, alamatSanggar),
+                // ── 2. PDP Main Pricing & Product Title (Tokopedia Style) ──
+                _buildMainPriceAndTitle(namaSanggar, tagline, alamatSanggar),
 
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 3. Official Store Merchant Card ──
-              _buildMerchantCard(namaSanggar, alamatSanggar),
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 5. Katalog Tarian Unggulan (Tokopedia Catalog Cards) ──
-              _buildKatalogTarian(namaSanggar),
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
-              _buildKursusTariSection(),
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 7. Fasilitas & Layanan ──
-              _buildLayananSection(),
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 8. Ulasan Pembeli (Tokopedia Review Breakdown) ──
-              _buildReviewsSection(),
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 9. Tentang Sanggar & Prestasi ──
-              _buildTentangSanggarSection(deskripsi),
-
-              if (prestasi.isNotEmpty) ...[
+                // Spacer
                 _dividerSpacer(),
-                _buildPrestasiSection(),
+
+                // ── 3. Official Store Merchant Card ──
+                _buildMerchantCard(namaSanggar, alamatSanggar),
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── 5. Katalog Tarian Unggulan (Tokopedia Catalog Cards) ──
+                _buildKatalogTarian(namaSanggar),
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
+                _buildKursusTariSection(),
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── 7. Fasilitas & Layanan ──
+                _buildLayananSection(),
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── 8. Ulasan Pembeli (Tokopedia Review Breakdown) ──
+                _buildReviewsSection(),
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── 9. Tentang Sanggar & Prestasi ──
+                _buildTentangSanggarSection(deskripsi),
+
+                if (prestasi.isNotEmpty) ...[
+                  _dividerSpacer(),
+                  _buildPrestasiSection(),
+                ],
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── Lokasi Sanggar & Petunjuk Arah Google Maps ──
+                _buildLokasiSection(namaSanggar, alamatSanggar),
+
+                // Spacer
+                _dividerSpacer(),
+
+                // ── 10. Kontak & Media Sosial ──
+                _buildKontakSection(namaSanggar, alamatSanggar),
+
+                // Bottom padding so content is not obscured by sticky bottom bar
+                const SizedBox(height: 100),
               ],
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── Lokasi Sanggar & Petunjuk Arah Google Maps ──
-              _buildLokasiSection(namaSanggar, alamatSanggar),
-
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 10. Kontak & Media Sosial ──
-              _buildKontakSection(namaSanggar, alamatSanggar),
-
-              // Bottom padding so content is not obscured by sticky bottom bar
-              const SizedBox(height: 100),
-            ],
+            ),
           ),
         ),
       ),

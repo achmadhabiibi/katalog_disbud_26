@@ -13,6 +13,7 @@ import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
 import '../widgets/luxury_location_card.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/kembali_ke_atas.dart';
 
 class DetailPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -673,93 +674,95 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        color: orange,
-        onRefresh: () async {
-          await _loadProduk();
-          await _loadFotoPemusik();
-          await _checkAdmin();
-        },
-        child: SingleChildScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge) ──
-              _buildTokopediaHeroCarousel(),
+      body: KembaliKeAtas(
+        child: RefreshIndicator(
+          color: orange,
+          onRefresh: () async {
+            await _loadProduk();
+            await _loadFotoPemusik();
+            await _checkAdmin();
+          },
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge) ──
+                _buildTokopediaHeroCarousel(),
 
-              // ── 2. PDP Main Pricing & Musician Title (Tokopedia Style) ──
-              _buildMainPriceAndTitle(nama, panggung, jenis, alamat),
+                // ── 2. PDP Main Pricing & Musician Title (Tokopedia Style) ──
+                _buildMainPriceAndTitle(nama, panggung, jenis, alamat),
 
-              // Spacer
-              _dividerSpacer(),
-
-              // ── 3. Official Store Merchant Card ──
-              _buildMerchantCard(nama, panggung, jenis, kontak),
-
-              // ── Admin Action Buttons (If Admin) ──
-              if (isAdmin) ...[_buildAdminBar(), _dividerSpacer()],
-
-              // ── 5. Katalog Karya & Layanan Musik (Tokopedia 2-Column Grid) ──
-              _dividerSpacer(),
-              _buildKatalogMusik(nama),
-
-              // ── 6. Tentang Pemusik (Biografi) ──
-              if (bio.isNotEmpty) ...[
+                // Spacer
                 _dividerSpacer(),
-                _buildTentangPemusik(bio),
-              ],
 
-              // ── 7. Genre Musik ──
-              if (genre.isNotEmpty) ...[
+                // ── 3. Official Store Merchant Card ──
+                _buildMerchantCard(nama, panggung, jenis, kontak),
+
+                // ── Admin Action Buttons (If Admin) ──
+                if (isAdmin) ...[_buildAdminBar(), _dividerSpacer()],
+
+                // ── 5. Katalog Karya & Layanan Musik (Tokopedia 2-Column Grid) ──
                 _dividerSpacer(),
-                _buildGenreSection(genre),
-              ],
+                _buildKatalogMusik(nama),
 
-              // ── 8. Alat Musik ──
-              if (alat.isNotEmpty) ...[
+                // ── 6. Tentang Pemusik (Biografi) ──
+                if (bio.isNotEmpty) ...[
+                  _dividerSpacer(),
+                  _buildTentangPemusik(bio),
+                ],
+
+                // ── 7. Genre Musik ──
+                if (genre.isNotEmpty) ...[
+                  _dividerSpacer(),
+                  _buildGenreSection(genre),
+                ],
+
+                // ── 8. Alat Musik ──
+                if (alat.isNotEmpty) ...[
+                  _dividerSpacer(),
+                  _buildAlatMusikSection(alat),
+                ],
+
+                // ── 9. Layanan Tambahan ──
+                if (layanan.isNotEmpty) ...[
+                  _dividerSpacer(),
+                  _buildLayananSection(layanan),
+                ],
+
+                // ── 10. Prestasi / Penghargaan ──
+                if (prestasi.isNotEmpty) ...[
+                  _dividerSpacer(),
+                  _buildPrestasiSection(prestasi),
+                ],
+
+                // ── Lokasi Musisi & Petunjuk Arah Google Maps (Luxury Edition) ──
                 _dividerSpacer(),
-                _buildAlatMusikSection(alat),
-              ],
+                LuxuryLocationCard(
+                  title: nama,
+                  address: alamat,
+                  latitude: (item['latitude'] as num?)?.toDouble(),
+                  longitude: (item['longitude'] as num?)?.toDouble(),
+                  primaryColor: orange,
+                  isSanggar: false,
+                ),
 
-              // ── 9. Layanan Tambahan ──
-              if (layanan.isNotEmpty) ...[
+                // ── 11. Kontak & Media Sosial ──
                 _dividerSpacer(),
-                _buildLayananSection(layanan),
+                _buildKontakSection(
+                  nama: nama,
+                  alamat: alamat,
+                  kontak: kontak,
+                  email: email,
+                  instagram: instagram,
+                  youtube: youtube,
+                  tiktok: tiktok,
+                ),
+
+                // Bottom padding so content is not obscured by bottom bar
+                const SizedBox(height: 100),
               ],
-
-              // ── 10. Prestasi / Penghargaan ──
-              if (prestasi.isNotEmpty) ...[
-                _dividerSpacer(),
-                _buildPrestasiSection(prestasi),
-              ],
-
-              // ── Lokasi Musisi & Petunjuk Arah Google Maps (Luxury Edition) ──
-              _dividerSpacer(),
-              LuxuryLocationCard(
-                title: nama,
-                address: alamat,
-                latitude: (item['latitude'] as num?)?.toDouble(),
-                longitude: (item['longitude'] as num?)?.toDouble(),
-                primaryColor: orange,
-                isSanggar: false,
-              ),
-
-              // ── 11. Kontak & Media Sosial ──
-              _dividerSpacer(),
-              _buildKontakSection(
-                nama: nama,
-                alamat: alamat,
-                kontak: kontak,
-                email: email,
-                instagram: instagram,
-                youtube: youtube,
-                tiktok: tiktok,
-              ),
-
-              // Bottom padding so content is not obscured by bottom bar
-              const SizedBox(height: 100),
-            ],
+            ),
           ),
         ),
       ),
@@ -2344,28 +2347,27 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 child: TombolGradien(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   onPressed: () async {
-                      if (firstBookable != null) {
-                        _bukaBookingProduk(firstBookable);
-                      } else {
-                        if (!await pastikanLogin(
-                          context,
-                          alasan: 'Masuk dulu untuk memesan layanan musik.',
-                        )) {
-                          return;
-                        }
-                        if (!mounted) return;
-                        // Fallback booking without preselected product
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => BookingPemusikScreen(
-                              providerId: item['id'].toString(),
-                              nama:
-                                  item['nama_musisi']?.toString() ?? 'Pemusik',
-                            ),
-                          ),
-                        );
+                    if (firstBookable != null) {
+                      _bukaBookingProduk(firstBookable);
+                    } else {
+                      if (!await pastikanLogin(
+                        context,
+                        alasan: 'Masuk dulu untuk memesan layanan musik.',
+                      )) {
+                        return;
                       }
+                      if (!mounted) return;
+                      // Fallback booking without preselected product
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BookingPemusikScreen(
+                            providerId: item['id'].toString(),
+                            nama: item['nama_musisi']?.toString() ?? 'Pemusik',
+                          ),
+                        ),
+                      );
+                    }
                   },
                   child: const FittedBox(
                     fit: BoxFit.scaleDown,

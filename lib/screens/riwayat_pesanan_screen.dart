@@ -19,6 +19,7 @@ import '../services/maps_launcher_helper.dart';
 import '../services/keranjang_service.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/kembali_ke_atas.dart';
 
 // ============================================================
 // RIWAYAT PESANAN
@@ -923,7 +924,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
           : RefreshIndicator(
               color: _Ui.orange,
               onRefresh: _load,
-              child: _buildList(),
+              child: KembaliKeAtas(child: _buildList()),
             ),
     );
   }
@@ -1563,7 +1564,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
           : RefreshIndicator(
               color: _Ui.orange,
               onRefresh: _load,
-              child: _buildBody(),
+              child: KembaliKeAtas(child: _buildBody()),
             ),
     );
   }
@@ -2646,8 +2647,7 @@ class _GambarMiniVideo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final value = controller?.value;
-    final siap =
-        value != null && value.isInitialized && value.size.width > 0;
+    final siap = value != null && value.isInitialized && value.size.width > 0;
 
     return Stack(
       fit: StackFit.expand,
@@ -2694,11 +2694,7 @@ class _GambarMiniVideo extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.videocam_rounded,
-                size: 12,
-                color: Colors.white,
-              ),
+              const Icon(Icons.videocam_rounded, size: 12, color: Colors.white),
               if (siap) ...[
                 const SizedBox(width: 3),
                 Text(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/kembali_ke_atas.dart';
 import 'detail_pemusik_screen.dart';
 
 class PemusikScreen extends StatefulWidget {
@@ -180,7 +181,11 @@ class _PemusikScreenState extends State<PemusikScreen> {
             // DATA
             // ====================================================
             Expanded(
-              child: jenis == 'komunitas' ? _buildKomunitas() : _buildPemusik(),
+              child: KembaliKeAtas(
+                child: jenis == 'komunitas'
+                    ? _buildKomunitas()
+                    : _buildPemusik(),
+              ),
             ),
           ],
         ),

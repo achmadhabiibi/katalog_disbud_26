@@ -12,6 +12,7 @@ import '../services/chat_service.dart';
 import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/kembali_ke_atas.dart';
 import 'location_picker_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 
@@ -269,42 +270,44 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           : Column(
               children: [
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
-                    children: [
-                      _buildLokasi(),
-                      const SizedBox(height: 26),
-                      _JudulBagian(
-                        judul: t(context, 'Pesanan Kamu', 'Your Order'),
-                        keterangan: t(
-                          context,
-                          '${items.length} paket',
-                          '${items.length} ${items.length == 1 ? 'package' : 'packages'}',
+                  child: KembaliKeAtas(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                      children: [
+                        _buildLokasi(),
+                        const SizedBox(height: 26),
+                        _JudulBagian(
+                          judul: t(context, 'Pesanan Kamu', 'Your Order'),
+                          keterangan: t(
+                            context,
+                            '${items.length} paket',
+                            '${items.length} ${items.length == 1 ? 'package' : 'packages'}',
+                          ),
                         ),
-                      ),
-                      for (final grup in _perPenyedia.values) ...[
-                        _buildGrupPenyedia(grup),
-                        const SizedBox(height: 12),
+                        for (final grup in _perPenyedia.values) ...[
+                          _buildGrupPenyedia(grup),
+                          const SizedBox(height: 12),
+                        ],
+                        const SizedBox(height: 14),
+                        _JudulBagian(
+                          judul: t(
+                            context,
+                            'Metode Pembayaran',
+                            'Payment Method',
+                          ),
+                        ),
+                        _buildPembayaran(),
+                        const SizedBox(height: 26),
+                        _JudulBagian(
+                          judul: t(
+                            context,
+                            'Rincian Pembayaran',
+                            'Payment Details',
+                          ),
+                        ),
+                        _buildRincian(),
                       ],
-                      const SizedBox(height: 14),
-                      _JudulBagian(
-                        judul: t(
-                          context,
-                          'Metode Pembayaran',
-                          'Payment Method',
-                        ),
-                      ),
-                      _buildPembayaran(),
-                      const SizedBox(height: 26),
-                      _JudulBagian(
-                        judul: t(
-                          context,
-                          'Rincian Pembayaran',
-                          'Payment Details',
-                        ),
-                      ),
-                      _buildRincian(),
-                    ],
+                    ),
                   ),
                 ),
                 _buildBilahBawah(),
