@@ -10,6 +10,8 @@ import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/ulasan_publik_section.dart';
+import '../services/ulasan_publik_service.dart';
 import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
@@ -43,15 +45,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   List<Map<String, dynamic>> prestasi = [];
   List<Map<String, dynamic>> foto = [];
   Map<String, List<String>> fotoTarian = {};
-  List<Map<String, dynamic>> reviews = [];
   List<Map<String, dynamic>> paketSanggar = [];
   List<Map<String, dynamic>> paketKursus = [];
 
   final GlobalKey _kursusSectionKey = GlobalKey();
 
-  double ratingAverage = 0;
-  int ratingCount = 0;
-  bool showAllReviews = false;
+  // Ulasan semua pembeli (bukan hanya akun yang login); lihat
+  // UlasanPublikService.
+  RingkasanUlasan ulasan = RingkasanUlasan.kosong;
+  double get ratingAverage => ulasan.rataRata;
+  int get ratingCount => ulasan.jumlahRating;
   bool showAllKarya = false;
   bool showAllPrestasi = false;
 
@@ -160,31 +163,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         debugPrint('Foto tarian tidak tersedia: $e');
       }
 
-      // 6. ULASAN & RATING
-      final ratings = <double>[];
-      final reviewData = <Map<String, dynamic>>[];
-      for (final table in ['ulasan_booking', 'ulasan_pesanan']) {
-        try {
-          final revs = await supabase
-              .from(table)
-              .select()
-              .eq('sanggar_id', widget.sanggarId);
-          final rows = List<Map<String, dynamic>>.from(revs);
-          reviewData.addAll(rows);
-          ratings.addAll(
-            rows
-                .map((item) => (item['rating'] as num?)?.toDouble())
-                .whereType<double>()
-                .where((value) => value >= 1 && value <= 5),
-          );
-        } catch (e) {
-          debugPrint('Rating dari $table tidak tersedia: $e');
-        }
-      }
-      final averageRating = ratings.isEmpty
-          ? 0.0
-          : ratings.reduce((a, b) => a + b) / ratings.length;
-      final totalRatings = ratings.length;
+      // 6. ULASAN & RATING (semua pembeli, sama untuk setiap pengunjung)
+      final ulasanData = await UlasanPublikService.sanggar(widget.sanggarId);
 
       // 7. PAKET SANGGAR
       List<Map<String, dynamic>> paketData = [];
@@ -236,13 +216,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         prestasi = prestasiData;
         foto = fotoData;
         fotoTarian = fotoTarianData;
-        reviews = reviewData;
         paketSanggar = paketData;
         // Hanya kelas sungguhan dari paket_kursus; tanpa kelas, bagian
         // kursus & tombol "Daftar Kursus" disembunyikan.
         paketKursus = kursusData;
-        ratingAverage = averageRating;
-        ratingCount = totalRatings;
+        ulasan = ulasanData;
         hargaSatuTarian = hargaSatu ?? minP;
         minHargaPaket = minP;
         maxHargaPaket = maxP;
@@ -772,7 +750,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 _dividerSpacer(),
 
                 // ── 8. Ulasan Pembeli (Tokopedia Review Breakdown) ──
-                _buildReviewsSection(),
+                UlasanPublikSection(
+                  ringkasan: ulasan,
+                  teksKosong: t(
+                    context,
+                    "Belum ada ulasan pembeli untuk sanggar ini. Jadilah yang pertama memesan!",
+                    "No customer reviews for this studio yet. Be the first to book!",
+                  ),
+                ),
 
                 // Spacer
                 _dividerSpacer(),
@@ -1072,19 +1057,25 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     size: 18,
                   ),
                   const SizedBox(width: 3),
-                  Text(
-                    ratingCount > 0 ? ratingAverage.toStringAsFixed(1) : '5.0',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: _textDark,
+                  if (ratingCount > 0) ...[
+                    Text(
+                      ratingAverage.toStringAsFixed(1),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: _textDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 3),
-                  Text(
-                    '($ratingCount ulasan)',
-                    style: const TextStyle(fontSize: 12, color: _textMuted),
-                  ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '($ratingCount ${t(context, 'ulasan', 'reviews')})',
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
+                    ),
+                  ] else
+                    Text(
+                      t(context, 'Belum ada ulasan', 'No reviews yet'),
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
+                    ),
                 ],
               ),
 
@@ -1980,195 +1971,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
   // 8. ULASAN PEMBELI (Tokopedia Review Breakdown)
   // ============================================================
-
-  Widget _buildReviewsSection() {
-    final visibleReviews = showAllReviews ? reviews : reviews.take(3).toList();
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Ulasan Pembeli',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: _textDark,
-                ),
-              ),
-              if (reviews.isNotEmpty)
-                Text(
-                  '${reviews.length} ulasan',
-                  style: const TextStyle(fontSize: 12.5, color: _textMuted),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Rating summary box (Tokopedia Score Card)
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _borderColor, width: 0.8),
-            ),
-            child: Row(
-              children: [
-                Text(
-                  ratingAverage > 0 ? ratingAverage.toStringAsFixed(1) : '5.0',
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: _textDark,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _stars(ratingAverage > 0 ? ratingAverage : 5.0),
-                    const SizedBox(height: 3),
-                    Text(
-                      ratingCount > 0
-                          ? '$ratingCount pembeli puas dengan layanan'
-                          : 'Sanggar resmi siap melayani pemesanan Anda',
-                      style: const TextStyle(fontSize: 11.5, color: _textMuted),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Review Cards
-          if (reviews.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              child: const Text(
-                'Belum ada ulasan pembeli untuk sanggar ini. Jadilah yang pertama memesan!',
-                style: TextStyle(color: _textMuted, fontSize: 12.5),
-              ),
-            )
-          else ...[
-            ...visibleReviews.map(_reviewCard),
-            if (reviews.length > visibleReviews.length)
-              Center(
-                child: TextButton(
-                  onPressed: () => setState(() => showAllReviews = true),
-                  child: const Text(
-                    'Lihat Semua Ulasan',
-                    style: TextStyle(
-                      color: _primaryDark,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _reviewCard(Map<String, dynamic> review) {
-    final rating = (review['rating'] as num?)?.toDouble() ?? 5.0;
-    final text = review['ulasan']?.toString().trim() ?? '';
-    final photoUrl = review['foto_url']?.toString();
-    final date = review['created_at']?.toString();
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _borderColor, width: 0.8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 14,
-                backgroundColor: _primary.withValues(alpha: 0.12),
-                child: const Icon(Icons.person, size: 16, color: _primary),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pembeli Terverifikasi',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (date != null && date.isNotEmpty)
-                Text(
-                  date.length > 10 ? date.substring(0, 10) : date,
-                  style: const TextStyle(fontSize: 11, color: _textMuted),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          _stars(rating),
-          if (text.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              text,
-              style: const TextStyle(
-                fontSize: 12.5,
-                height: 1.35,
-                color: _textDark,
-              ),
-            ),
-          ],
-          if (photoUrl != null && photoUrl.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: Image.network(
-                photoUrl,
-                height: 60,
-                width: 60,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _stars(double rating) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (index) {
-        return Icon(
-          index < rating.round()
-              ? Icons.star_rounded
-              : Icons.star_border_rounded,
-          color: const Color(0xFFFFB800),
-          size: 15,
-        );
-      }),
-    );
-  }
 
   // ============================================================
   // 9. TENTANG SANGGAR & PRESTASI

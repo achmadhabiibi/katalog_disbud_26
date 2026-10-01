@@ -14,6 +14,9 @@ import '../services/maps_launcher_helper.dart';
 import '../widgets/luxury_location_card.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/ulasan_publik_section.dart';
+import '../services/ulasan_publik_service.dart';
+import '../l10n/localized_text.dart';
 
 class DetailPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -64,7 +67,25 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     item = widget.pemusik;
     _loadProduk();
     _loadFotoPemusik();
+    _loadUlasan();
     _checkAdmin();
+  }
+
+  // Ulasan semua pembeli untuk pemusik/komunitas ini (bukan hanya
+  // milik akun yang login); gagal dimuat = tampil "Belum ada ulasan".
+  RingkasanUlasan _ulasan = RingkasanUlasan.kosong;
+  bool _memuatUlasan = true;
+
+  Future<void> _loadUlasan() async {
+    final id = item['id']?.toString().trim() ?? '';
+    final hasil = id.isEmpty
+        ? RingkasanUlasan.kosong
+        : await UlasanPublikService.pemusikAtauKomunitas(id);
+    if (!mounted) return;
+    setState(() {
+      _ulasan = hasil;
+      _memuatUlasan = false;
+    });
   }
 
   @override
@@ -680,6 +701,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           onRefresh: () async {
             await _loadProduk();
             await _loadFotoPemusik();
+            await _loadUlasan();
             await _checkAdmin();
           },
           child: SingleChildScrollView(
@@ -705,6 +727,18 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 // ── 5. Katalog Karya & Layanan Musik (Tokopedia 2-Column Grid) ──
                 _dividerSpacer(),
                 _buildKatalogMusik(nama),
+
+                // ── Ulasan Pembeli (semua pembeli, sama untuk setiap akun) ──
+                _dividerSpacer(),
+                UlasanPublikSection(
+                  ringkasan: _ulasan,
+                  memuat: _memuatUlasan,
+                  teksKosong: t(
+                    context,
+                    'Belum ada ulasan pembeli untuk pemusik ini.',
+                    'No customer reviews for this musician yet.',
+                  ),
+                ),
 
                 // ── 6. Tentang Pemusik (Biografi) ──
                 if (bio.isNotEmpty) ...[
@@ -1028,25 +1062,37 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              // Rating
-              const Row(
+              // Rating: rata-rata semua ulasan pembeli (bukan angka tetap).
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.star_rounded, color: Color(0xFFFFB800), size: 18),
-                  SizedBox(width: 3),
-                  Text(
-                    '5.0',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      color: textDark,
+                  const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFFFB800),
+                    size: 18,
+                  ),
+                  const SizedBox(width: 3),
+                  if (_ulasan.adaRating) ...[
+                    Text(
+                      _ulasan.rataRata.toStringAsFixed(1),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: textDark,
+                      ),
                     ),
-                  ),
-                  SizedBox(width: 3),
-                  Text(
-                    '(0 ulasan)',
-                    style: TextStyle(fontSize: 12, color: _textMuted),
-                  ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '(${_ulasan.jumlahRating} ${t(context, 'ulasan', 'reviews')})',
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
+                    ),
+                  ] else
+                    Text(
+                      _memuatUlasan
+                          ? '…'
+                          : t(context, 'Belum ada ulasan', 'No reviews yet'),
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
+                    ),
                 ],
               ),
 
