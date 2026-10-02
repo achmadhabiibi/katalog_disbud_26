@@ -10,6 +10,7 @@ import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
+import '../widgets/pilih_jam_dialog.dart';
 import 'keranjang_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
@@ -225,9 +226,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // ============================================================
 
   Future<void> _pickTime() async {
-    final time = await showTimePicker(
-      context: context,
-      initialTime: const TimeOfDay(hour: 19, minute: 0),
+    final time = await pilihJam24(
+      context,
+      initialTime: waktuAcara ?? const TimeOfDay(hour: 19, minute: 0),
+      helpText: 'Jam Acara (WIB)',
     );
 
     if (time != null && mounted) {
@@ -721,7 +723,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       onPressed: _pickTime,
       icon: const Icon(Icons.schedule_outlined),
       label: Text(
-        waktuAcara == null ? 'Jam acara' : waktuAcara!.format(context),
+        waktuAcara == null ? 'Jam acara' : formatJamWib(waktuAcara!),
         overflow: TextOverflow.ellipsis,
       ),
       style: OutlinedButton.styleFrom(

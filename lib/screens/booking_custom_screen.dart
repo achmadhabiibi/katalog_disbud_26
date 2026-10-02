@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/booking_events.dart';
+import '../widgets/pilih_jam_dialog.dart';
 
 class BookingCustomScreen extends StatefulWidget {
   final String sanggarId;
@@ -120,7 +121,7 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
 
   String _formatTimeOfDay(TimeOfDay? time) {
     if (time == null) return 'Pilih jam';
-    return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    return formatJamWib(time);
   }
 
   String _timeToString(TimeOfDay time) {
@@ -185,9 +186,10 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
   }
 
   Future<void> _pickJamMulai() async {
-    final picked = await showTimePicker(
-      context: context,
+    final picked = await pilihJam24(
+      context,
       initialTime: selectedJamMulai ?? const TimeOfDay(hour: 9, minute: 0),
+      helpText: 'Jam Mulai (WIB)',
     );
 
     if (picked == null || !mounted) return;
@@ -213,9 +215,10 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
       minute: defaultMinutes >= 24 * 60 ? 59 : defaultMinutes % 60,
     );
 
-    final picked = await showTimePicker(
-      context: context,
+    final picked = await pilihJam24(
+      context,
       initialTime: selectedJamSelesai ?? fallback,
+      helpText: 'Jam Selesai (WIB)',
     );
 
     if (picked == null) return;

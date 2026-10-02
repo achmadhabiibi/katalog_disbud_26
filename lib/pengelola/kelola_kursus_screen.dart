@@ -9,6 +9,7 @@ import '../models/kursus_sanggar.dart';
 import '../screens/detail_sanggar_screen.dart';
 import '../services/kursus_sanggar_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/tombol_gradien.dart';
 
 // ============================================================
@@ -971,14 +972,10 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
             ? const TimeOfDay(hour: 16, minute: 0)
             : _tambahDuaJam(_jamMulai) ?? const TimeOfDay(hour: 18, minute: 0));
 
-    final jam = await showTimePicker(
-      context: context,
+    final jam = await pilihJam24(
+      context,
       initialTime: awal,
-      helpText: mulai ? 'Jam mulai latihan' : 'Jam selesai latihan',
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
+      helpText: mulai ? 'Jam Mulai Latihan (WIB)' : 'Jam Selesai Latihan (WIB)',
     );
     if (jam == null || !mounted) return;
 

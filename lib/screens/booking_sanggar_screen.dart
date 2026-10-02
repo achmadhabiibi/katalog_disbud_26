@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/booking_events.dart';
+import '../widgets/pilih_jam_dialog.dart';
 import 'upload_bukti_booking_screen.dart';
 import 'location_picker_screen.dart';
 
@@ -279,9 +280,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
   String _formatTimeOfDay(TimeOfDay? time) {
     if (time == null) return '-';
 
-    String two(int n) => n.toString().padLeft(2, '0');
-
-    return '${two(time.hour)}:${two(time.minute)}';
+    return formatJamWib(time);
   }
 
   // ============================================================
@@ -417,9 +416,10 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
   Future<void> _pickJamMulai() async {
     if (!bisaSesuaikanJadwal) return;
 
-    final picked = await showTimePicker(
-      context: context,
+    final picked = await pilihJam24(
+      context,
       initialTime: selectedJamMulai ?? jadwalJamMulai!,
+      helpText: 'Jam Mulai (WIB)',
     );
 
     if (picked == null) return;
@@ -460,9 +460,10 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
   Future<void> _pickJamSelesai() async {
     if (!bisaSesuaikanJadwal) return;
 
-    final picked = await showTimePicker(
-      context: context,
+    final picked = await pilihJam24(
+      context,
       initialTime: selectedJamSelesai ?? jadwalJamSelesai!,
+      helpText: 'Jam Selesai (WIB)',
     );
 
     if (picked == null) return;

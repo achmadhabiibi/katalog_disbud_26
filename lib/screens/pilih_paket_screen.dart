@@ -14,6 +14,7 @@ import '../services/kontak_profil.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
+import '../widgets/pilih_jam_dialog.dart';
 import '../l10n/localized_text.dart';
 import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
@@ -332,8 +333,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   }
 
   Future<void> _pilihWaktu(int index) async {
-    final result = await showTimePicker(
-      context: context,
+    final result = await pilihJam24(
+      context,
       initialTime: waktuTarian.isNotEmpty && waktuTarian[index] != null
           ? waktuTarian[index]!
           : const TimeOfDay(hour: 19, minute: 0),
@@ -802,7 +803,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                 child: Text(
                   waktuTarian.isEmpty || waktuTarian[0] == null
                       ? t(context, 'Pilih jam', 'Choose time')
-                      : waktuTarian[0]!.format(context),
+                      : formatJamWib(waktuTarian[0]!),
                 ),
               ),
             )
@@ -820,7 +821,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                     ),
                     child: Text(
                       waktuTarian.length > index && waktuTarian[index] != null
-                          ? waktuTarian[index]!.format(context)
+                          ? formatJamWib(waktuTarian[index]!)
                           : t(context, 'Pilih jam', 'Choose time'),
                     ),
                   ),

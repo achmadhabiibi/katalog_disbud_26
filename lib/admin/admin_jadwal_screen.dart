@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/tombol_gradien.dart';
 
 class AdminJadwalScreen extends StatefulWidget {
@@ -382,9 +383,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(14),
                                 onTap: () async {
-                                  final picked = await showTimePicker(
-                                    context: context,
+                                  final picked = await pilihJam24(
+                                    context,
                                     initialTime: selectedJamMulai,
+                                    helpText: 'Jam Mulai (WIB)',
                                   );
 
                                   if (picked != null) {
@@ -398,7 +400,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                     'Jam mulai',
                                     Icons.access_time_outlined,
                                   ),
-                                  child: Text(selectedJamMulai.format(context)),
+                                  child: Text(formatJamWib(selectedJamMulai)),
                                 ),
                               ),
                             ),
@@ -409,9 +411,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(14),
                                 onTap: () async {
-                                  final picked = await showTimePicker(
-                                    context: context,
+                                  final picked = await pilihJam24(
+                                    context,
                                     initialTime: selectedJamSelesai,
+                                    helpText: 'Jam Selesai (WIB)',
                                   );
 
                                   if (picked != null) {
@@ -426,7 +429,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                     Icons.access_time_filled_outlined,
                                   ),
                                   child: Text(
-                                    selectedJamSelesai.format(context),
+                                    formatJamWib(selectedJamSelesai),
                                   ),
                                 ),
                               ),
