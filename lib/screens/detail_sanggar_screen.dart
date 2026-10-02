@@ -2376,47 +2376,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // 11. TOKOPEDIA STICKY BOTTOM ACTION BAR
   // ============================================================
   //
-  // Kiri  : Chat dengan pengelola sanggar (in-app).
+  // Kiri  : ikon Chat polos (tanpa bingkai), lebar tetap 44.
   // Tengah: + Keranjang -> pilih paket & tarian, simpan ke keranjang.
   // Kanan : Pesan Tarian -> pilih paket & tarian, lalu langsung ke
   //         checkout untuk pesanan itu saja.
-  // Ketiganya Expanded + FittedBox, jadi teks mengecil (bukan
-  // overflow) di layar sempit. Pendaftaran kursus lewat tombol
-  // "Daftar" di tiap kartu kursus.
+  // Dua tombol aksi berbagi sisa lebar (5 : 6) dengan FittedBox,
+  // jadi teks mengecil (bukan overflow) di layar sempit.
+  // Pendaftaran kursus lewat tombol "Daftar" di tiap kartu kursus.
   // ============================================================
 
   static const Color _jingga = Color(0xFFE0530A);
   static const Color _slate = Color(0xFF1F2937);
-
-  /// Tombol bergaris jingga untuk bottom bar (Chat, + Keranjang).
-  Widget _tombolGarisBar({
-    required VoidCallback? onPressed,
-    required Widget child,
-    Color warnaTeks = _slate,
-  }) {
-    return SizedBox(
-      height: 44,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: warnaTeks,
-          side: const BorderSide(color: _jingga, width: 1.2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          minimumSize: const Size(0, 44),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        child: FittedBox(fit: BoxFit.scaleDown, child: child),
-      ),
-    );
-  }
-
-  static const _gayaTeksBar = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w700,
-  );
 
   Widget _buildTokopediaBottomBar(String namaSanggar) {
     return Container(
@@ -2436,49 +2406,62 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(6, 8, 12, 8),
           child: Row(
             children: [
-              // 1. Chat: garis jingga, ikon jingga, teks slate.
-              Expanded(
-                flex: 4,
-                child: _tombolGarisBar(
-                  onPressed: _membukaChat ? null : _bukaChat,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _membukaChat
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: _jingga,
-                              ),
-                            )
-                          : const Icon(
-                              Icons.chat_bubble_outline_rounded,
-                              size: 17,
-                              color: _jingga,
-                            ),
-                      const SizedBox(width: 6),
-                      const Text('Chat', maxLines: 1, style: _gayaTeksBar),
-                    ],
-                  ),
+              // 1. Chat: ikon polos slate, tanpa bingkai; spinner saat
+              //    ruang chat sedang dibuka.
+              IconButton(
+                tooltip: 'Chat dengan sanggar',
+                onPressed: _membukaChat ? null : _bukaChat,
+                style: IconButton.styleFrom(
+                  foregroundColor: _slate,
+                  highlightColor: _slate.withValues(alpha: 0.08),
+                  fixedSize: const Size(44, 44),
+                  minimumSize: const Size(44, 44),
+                  padding: EdgeInsets.zero,
                 ),
+                icon: _membukaChat
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _slate,
+                        ),
+                      )
+                    : const Icon(Icons.chat_bubble_outline_rounded, size: 24),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
 
               // 2. + Keranjang: garis & teks jingga.
               Expanded(
                 flex: 5,
-                child: _tombolGarisBar(
-                  onPressed: () => _bukaPaketTari(null),
-                  warnaTeks: _jingga,
-                  child: const Text(
-                    '+ Keranjang',
-                    maxLines: 1,
-                    style: _gayaTeksBar,
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () => _bukaPaketTari(null),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _jingga,
+                      side: const BorderSide(color: _jingga, width: 1.2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '+ Keranjang',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
