@@ -64,6 +64,40 @@ class AuthService {
   }
 
   // =========================================================
+  // LOGIN EMAIL OTP (kode 6 digit)
+  // =========================================================
+  //
+  // Email yang belum terdaftar otomatis dibuatkan akun. Template
+  // email "Magic Link" dan "Confirm signup" di Supabase harus
+  // memuat {{ .Token }} supaya yang terkirim berupa kode.
+
+  Future<void> kirimKodeOtp({required String email}) async {
+    final cleanEmail = email.trim().toLowerCase();
+    debugPrint('[OTP] signInWithOtp email=$cleanEmail');
+    await supabase.auth.signInWithOtp(
+      email: cleanEmail,
+      shouldCreateUser: true,
+      emailRedirectTo: kIsWeb ? null : mobileAuthRedirect,
+    );
+  }
+
+  Future<AuthResponse> verifikasiKodeOtp({
+    required String email,
+    required String kode,
+  }) async {
+    final response = await supabase.auth.verifyOTP(
+      email: email.trim().toLowerCase(),
+      token: kode.trim(),
+      type: OtpType.email,
+    );
+    debugPrint(
+      '[OTP] Terverifikasi: user=${response.user?.id} '
+      'session=${response.session != null}',
+    );
+    return response;
+  }
+
+  // =========================================================
   // REGISTER
   // =========================================================
 
