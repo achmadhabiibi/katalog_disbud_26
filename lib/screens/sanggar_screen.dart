@@ -64,8 +64,9 @@ class _SanggarScreenState extends State<SanggarScreen> {
   }
 
   /// Tunggu pengguna selesai mengetik sebelum mencari.
+  /// Tombol hapus di kolom cari ikut controller (ValueListenableBuilder),
+  /// jadi ketikan tidak membangun ulang seluruh grid.
   void _cariDenganJeda(String _) {
-    setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
       setState(() => loading = true);
@@ -174,23 +175,26 @@ class _SanggarScreenState extends State<SanggarScreen> {
   Widget _search() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-      child: TextField(
-        controller: searchController,
-        onChanged: _cariDenganJeda,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(
-          hintText: 'Cari nama sanggar',
-          fillColor: Colors.white,
-          suffixIcon: searchController.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: 'Hapus pencarian',
-                  onPressed: () {
-                    searchController.clear();
-                    _cariDenganJeda('');
-                  },
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                ),
+      child: ValueListenableBuilder<TextEditingValue>(
+        valueListenable: searchController,
+        builder: (context, nilai, _) => TextField(
+          controller: searchController,
+          onChanged: _cariDenganJeda,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+            hintText: 'Cari nama sanggar',
+            fillColor: Colors.white,
+            suffixIcon: nilai.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Hapus pencarian',
+                    onPressed: () {
+                      searchController.clear();
+                      _cariDenganJeda('');
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+          ),
         ),
       ),
     );

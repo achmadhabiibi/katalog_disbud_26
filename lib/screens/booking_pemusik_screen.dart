@@ -14,6 +14,7 @@ import '../widgets/pilih_jam_dialog.dart';
 import 'keranjang_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/rute_ringan.dart';
 
 class BookingPemusikScreen extends StatefulWidget {
   final String providerId;
@@ -156,9 +157,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   String _lokasiOtomatis = '';
 
   // Alamat utama Daftar Alamat menggantikan lokasi default Profil.
+  // Diterapkan setelah transisi masuk selesai: tidak ada rebuild
+  // formulir di tengah animasi buka halaman.
   Future<void> _loadAlamatUtama() async {
     final utama = await AlamatService.utamaAman();
     if (!mounted || utama == null) return;
+    await tungguTransisiMasuk(context);
+    if (!mounted) return;
     // Jangan menimpa lokasi yang sudah dipilih / diketik pelanggan.
     if (lokasiController.text.trim() != _lokasiOtomatis) return;
     setState(() {

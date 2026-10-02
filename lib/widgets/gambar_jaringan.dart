@@ -1,0 +1,110 @@
+import 'dart:math' as math;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+
+// ============================================================
+// GAMBAR JARINGAN (cache disk + decode seukuran tampilan)
+// ============================================================
+//
+// Pengganti Image.network untuk foto katalog:
+//   - disimpan di cache disk (cached_network_image), jadi foto yang
+//     sama tidak diunduh ulang saat kembali ke halaman/menggulir;
+//   - di-decode seukuran kotak tampilnya (memCacheWidth), bukan
+//     resolusi asli kamera. Foto 4000 px di kartu 180 dp cukup
+//     di-decode ~1100 px: hemat RAM dan waktu raster per frame.
+//
+// Lebar decode untuk BoxFit.cover memperhitungkan foto lanskap
+// hingga 16:9 (dibatasi tinggi kotak) supaya tetap tajam; hanya
+// lebar yang diset sehingga rasio asli foto terjaga.
+// ============================================================
+
+class GambarJaringan extends StatelessWidget {
+  const GambarJaringan(
+    this.url, {
+    super.key,
+    this.fit = BoxFit.cover,
+    this.latar = const Color(0xFFF3F4F6),
+    this.saatGagal,
+    this.skalaDecode = 1,
+    this.pudarMasuk = const Duration(milliseconds: 250),
+    this.lebarTampil,
+    this.tinggiTampil,
+  });
+
+  final String url;
+  final BoxFit fit;
+
+  /// Warna kotak selama foto dimuat (dan saat gagal tanpa [saatGagal]).
+  final Color latar;
+
+  /// Tampilan bila foto gagal dimuat.
+  final Widget? saatGagal;
+
+  /// > 1 untuk foto yang bisa diperbesar (galeri layar penuh).
+  final double skalaDecode;
+
+  final Duration pudarMasuk;
+
+  /// Ukuran tampil (dp) bila sudah diketahui pemanggil. Wajib diisi bila
+  /// foto berada di dalam IntrinsicHeight/IntrinsicWidth: tanpa ini
+  /// ukuran diukur lewat LayoutBuilder, yang tidak mendukung
+  /// pengukuran intrinsik. [tinggiTampil] cukup perkiraan atas.
+  final double? lebarTampil;
+  final double? tinggiTampil;
+
+  /// Rasio terlebar yang dijaga tetap tajam pada BoxFit.cover.
+  static const _rasioLebarMaks = 16 / 9;
+
+  int? _lebarDecode(double? lebar, double? tinggi, double dpr) {
+    double? logis;
+    if (fit == BoxFit.cover && tinggi != null) {
+      logis = math.max(lebar ?? 0, tinggi * _rasioLebarMaks);
+    } else {
+      logis = lebar;
+    }
+    if (logis == null || logis <= 0) return null;
+    return (logis * dpr * skalaDecode).ceil();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kosong = ColoredBox(color: latar);
+    final url = this.url.trim();
+    if (url.isEmpty) return saatGagal ?? kosong;
+
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+
+    Widget gambar({double? lebar, double? tinggi, int? lebarDecode}) {
+      return CachedNetworkImage(
+        imageUrl: url,
+        fit: fit,
+        width: lebar,
+        height: tinggi,
+        memCacheWidth: lebarDecode,
+        fadeInDuration: pudarMasuk,
+        fadeOutDuration: Duration.zero,
+        placeholder: (_, _) => kosong,
+        errorWidget: (_, _, _) => saatGagal ?? kosong,
+      );
+    }
+
+    // Ukuran dari pemanggil: tanpa LayoutBuilder (aman untuk intrinsik);
+    // ukuran tampil mengikuti induk seperti Image.network biasa.
+    if (lebarTampil != null) {
+      return gambar(lebarDecode: _lebarDecode(lebarTampil, tinggiTampil, dpr));
+    }
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final lebar = c.hasBoundedWidth ? c.maxWidth : null;
+        final tinggi = c.hasBoundedHeight ? c.maxHeight : null;
+        return gambar(
+          lebar: lebar,
+          tinggi: tinggi,
+          lebarDecode: _lebarDecode(lebar, tinggi, dpr),
+        );
+      },
+    );
+  }
+}

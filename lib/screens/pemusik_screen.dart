@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/rute_ringan.dart';
 import 'detail_pemusik_screen.dart';
 
 class PemusikScreen extends StatefulWidget {
@@ -20,17 +22,41 @@ class _PemusikScreenState extends State<PemusikScreen> {
 
   bool isGridView = true;
 
+  // Future disimpan per kata kunci: setState lain (ganti grid/list,
+  // rebuild saat kembali dari detail) tidak memicu query & spinner ulang.
+  Future<List<Map<String, dynamic>>>? _dataPemusik;
+  String? _kunciPemusik;
+  Future<List<Map<String, dynamic>>>? _dataKomunitas;
+  String? _kunciKomunitas;
+
+  Future<List<Map<String, dynamic>>> get _futurePemusik {
+    if (_dataPemusik == null || _kunciPemusik != searchQuery) {
+      _kunciPemusik = searchQuery;
+      _dataPemusik = SupabaseService.getPemusik(
+        jenis: 'solo',
+        search: searchQuery,
+      );
+    }
+    return _dataPemusik!;
+  }
+
+  Future<List<Map<String, dynamic>>> get _futureKomunitas {
+    if (_dataKomunitas == null || _kunciKomunitas != searchQuery) {
+      _kunciKomunitas = searchQuery;
+      _dataKomunitas = SupabaseService.getKomunitas(search: searchQuery);
+    }
+    return _dataKomunitas!;
+  }
+
   @override
   void initState() {
     super.initState();
     jenis = widget.initialJenis;
   }
 
+  /// Rute ringan (geser tanpa fade halaman penuh), lihat rute_ringan.dart.
   void bukaDetail(Map<String, dynamic> data) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => DetailPemusikScreen(data: data)),
-    );
+    Navigator.push(context, ruteRingan((_) => DetailPemusikScreen(data: data)));
   }
 
   @override
@@ -232,7 +258,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
 
   Widget _buildPemusik() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: SupabaseService.getPemusik(jenis: 'solo', search: searchQuery),
+      future: _futurePemusik,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
@@ -263,7 +289,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
 
   Widget _buildKomunitas() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: SupabaseService.getKomunitas(search: searchQuery),
+      future: _futureKomunitas,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
@@ -576,12 +602,10 @@ class _PemusikCard extends StatelessWidget {
       return _placeholder();
     }
 
-    return Image.network(
+    return GambarJaringan(
       url,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      errorBuilder: (_, _, _) => _placeholder(),
+      latar: const Color(0xFFF2E8DA),
+      saatGagal: _placeholder(),
     );
   }
 
@@ -745,10 +769,15 @@ class _PemusikListCard extends StatelessWidget {
       return _placeholder();
     }
 
-    return Image.network(
+    // Foto di dalam IntrinsicHeight: ukuran tampil diberikan langsung
+    // (lebar 125, tinggi kartu ±180) karena LayoutBuilder tidak
+    // mendukung pengukuran intrinsik.
+    return GambarJaringan(
       url,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => _placeholder(),
+      latar: const Color(0xFFF2E8DA),
+      saatGagal: _placeholder(),
+      lebarTampil: 125,
+      tinggiTampil: 180,
     );
   }
 

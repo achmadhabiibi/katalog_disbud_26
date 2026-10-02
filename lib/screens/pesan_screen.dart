@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../services/supabase_service.dart';
@@ -100,7 +101,18 @@ class _PesanScreenState extends State<PesanScreen> {
                       leading: CircleAvatar(
                         backgroundImage:
                             (item['foto_url']?.toString().isNotEmpty ?? false)
-                            ? NetworkImage(item['foto_url'].toString())
+                            // Avatar 40 dp: cache disk + decode kecil.
+                            ? ResizeImage(
+                                CachedNetworkImageProvider(
+                                  item['foto_url'].toString(),
+                                ),
+                                width:
+                                    (40 *
+                                            MediaQuery.devicePixelRatioOf(
+                                              context,
+                                            ))
+                                        .ceil(),
+                              )
                             : null,
                         child: item['foto_url']?.toString().isNotEmpty ?? false
                             ? null

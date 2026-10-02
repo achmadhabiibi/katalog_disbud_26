@@ -57,7 +57,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   bool _mapReady = false;
   bool _loading = false;
   bool _searching = false;
-  bool _isPanning = false;
+  // Status geser peta: hanya pin yang mendengarkan (ValueListenableBuilder),
+  // jadi awal/akhir geser tidak membangun ulang seluruh layar & peta.
+  final ValueNotifier<bool> _sedangGeser = ValueNotifier<bool>(false);
+  bool get _isPanning => _sedangGeser.value;
   bool _isGeocoding = false;
 
   List<Map<String, dynamic>> _searchResults = [];
@@ -128,6 +131,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     _searchController.dispose();
     _addressController.dispose();
     _searchFocus.dispose();
+    _sedangGeser.dispose();
     super.dispose();
   }
 
@@ -933,6 +937,183 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     );
   }
 
+  // ── Peta (dibangun SEKALI) ──
+  //
+  // Disimpan sebagai satu instans widget: setiap setState di layar ini
+  // (hasil geocoding, hasil cari, loading) mengembalikan instans yang
+  // sama sehingga Flutter melewati rebuild FlutterMap & TileLayer.
+  // RepaintBoundary: geser peta (tile bergerak tiap frame) tidak ikut
+  // melukis ulang pin, kartu alamat, dan bilah cari yang berbayang.
+  late final Widget _peta = RepaintBoundary(
+    child: FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: _position,
+        initialZoom: 16,
+        minZoom: 4,
+        maxZoom: 19,
+        // Disable rotation: saves heavy projection math on mobile GPU
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        ),
+        onMapReady: () {
+          _mapReady = true;
+          _mapController.move(_position, 16);
+        },
+        // Fixed Center Pin sync: updates smoothly when user pans map.
+        // Status geser lewat notifier (hanya pin yang membangun ulang).
+        onPositionChanged: (camera, hasGesture) {
+          if (hasGesture) {
+            if (!_sedangGeser.value) {
+              _sedangGeser.value = true;
+              if (_showResults) setState(() => _showResults = false);
+            }
+            _position = camera.center;
+            _scheduleReverseGeocode(camera.center);
+          } else if (_sedangGeser.value) {
+            _sedangGeser.value = false;
+            _position = camera.center;
+            _scheduleReverseGeocode(camera.center);
+          }
+        },
+        onTap: (tapPosition, point) {
+          if (_showResults) {
+            setState(() => _showResults = false);
+            _searchFocus.unfocus();
+          }
+          _position = point;
+          if (_mapReady) {
+            _mapController.move(point, _mapController.camera.zoom);
+          }
+          _scheduleReverseGeocode(point);
+        },
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.disbud.katalog_disbud',
+          panBuffer: 1, // Only load immediate surrounding tiles
+          keepBuffer: 2, // Minimal memory footprint
+          maxZoom: 19,
+        ),
+      ],
+    ),
+  );
+
+  // ── Pin tengah (mendengarkan _sedangGeser) ──
+
+  Widget _buildPin() {
+    return Center(
+      child: Padding(
+        // Offset by half pin height so pin tip points exactly to map center
+        padding: const EdgeInsets.only(bottom: 38),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Floating helper pill when panning
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: _isPanning ? 1.0 : 0.0,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: _textDark.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x24000000),
+                      blurRadius: 10,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  t(
+                    context,
+                    'Lepas untuk memilih titik',
+                    'Release to select point',
+                  ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ),
+            ),
+
+            // Animated Luxury Pin Head
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              transform: Matrix4.translationValues(0, _isPanning ? -10 : 0, 0),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Custom Luxury Sculpted Pin
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [_accent, _accentDark],
+                      ),
+                      border: Border.all(color: Colors.white, width: 3.5),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x3D000000),
+                          blurRadius: 12,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.place,
+                      color: Colors.white,
+                      size: 24,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Pin needle stem
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              width: 3,
+              height: _isPanning ? 18 : 8,
+              decoration: BoxDecoration(
+                color: _accentDark,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+
+            // Realistic Pin Ground Shadow
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              width: _isPanning ? 14 : 8,
+              height: _isPanning ? 5 : 4,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: _isPanning ? 0.18 : 0.35),
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   // ── Build UI ──
 
   @override
@@ -946,185 +1127,19 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       body: Stack(
         children: [
           // ── 1. Lightweight Full-Screen Map (Zero-Lag Center Pin Architecture) ──
-          Positioned.fill(
-            child: FlutterMap(
-              mapController: _mapController,
-              options: MapOptions(
-                initialCenter: _position,
-                initialZoom: 16,
-                minZoom: 4,
-                maxZoom: 19,
-                // Disable rotation: saves heavy projection math on mobile GPU
-                interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-                ),
-                onMapReady: () {
-                  _mapReady = true;
-                  _mapController.move(_position, 16);
-                },
-                // Fixed Center Pin sync: updates smoothly when user pans map
-                onPositionChanged: (camera, hasGesture) {
-                  if (hasGesture) {
-                    if (!_isPanning) {
-                      setState(() {
-                        _isPanning = true;
-                        if (_showResults) _showResults = false;
-                      });
-                    }
-                    _position = camera.center;
-                    _scheduleReverseGeocode(camera.center);
-                  } else {
-                    if (_isPanning) {
-                      setState(() => _isPanning = false);
-                      _position = camera.center;
-                      _scheduleReverseGeocode(camera.center);
-                    }
-                  }
-                },
-                onTap: (tapPosition, point) {
-                  if (_showResults) {
-                    setState(() => _showResults = false);
-                    _searchFocus.unfocus();
-                  }
-                  _position = point;
-                  if (_mapReady) {
-                    _mapController.move(point, _mapController.camera.zoom);
-                  }
-                  _scheduleReverseGeocode(point);
-                },
-              ),
-              children: [
-                TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName: 'com.disbud.katalog_disbud',
-                  panBuffer: 1, // Only load immediate surrounding tiles
-                  keepBuffer: 2, // Minimal memory footprint
-                  maxZoom: 19,
-                ),
-              ],
-            ),
-          ),
+          // Instans widget yang sama setiap build: setState di layar ini
+          // (geocoding, hasil cari, loading) tidak membangun ulang peta.
+          Positioned.fill(child: _peta),
 
           // ── 2. Fixed Luxury Center Pin (Google Maps / Uber Aesthetic) ──
           // The pin is anchored in the center: smooth 60fps pan without MarkerLayer lag!
+          // Hanya pin yang mendengarkan status geser; layer-nya sendiri.
           Positioned.fill(
             child: IgnorePointer(
-              child: Center(
-                child: Padding(
-                  // Offset by half pin height so pin tip points exactly to map center
-                  padding: const EdgeInsets.only(bottom: 38),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Floating helper pill when panning
-                      AnimatedOpacity(
-                        duration: const Duration(milliseconds: 200),
-                        opacity: _isPanning ? 1.0 : 0.0,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: _textDark.withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(20),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x24000000),
-                                blurRadius: 10,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            t(
-                              context,
-                              'Lepas untuk memilih titik',
-                              'Release to select point',
-                            ),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Animated Luxury Pin Head
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        transform: Matrix4.translationValues(
-                          0,
-                          _isPanning ? -10 : 0,
-                          0,
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            // Custom Luxury Sculpted Pin
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [_accent, _accentDark],
-                                ),
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 3.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x3D000000),
-                                    blurRadius: 12,
-                                    offset: Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.place,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Pin needle stem
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        width: 3,
-                        height: _isPanning ? 18 : 8,
-                        decoration: BoxDecoration(
-                          color: _accentDark,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-
-                      // Realistic Pin Ground Shadow
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOutCubic,
-                        width: _isPanning ? 14 : 8,
-                        height: _isPanning ? 5 : 4,
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(
-                            alpha: _isPanning ? 0.18 : 0.35,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ],
-                  ),
+              child: RepaintBoundary(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: _sedangGeser,
+                  builder: (context, _, _) => _buildPin(),
                 ),
               ),
             ),

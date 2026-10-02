@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,6 +18,7 @@ import '../services/keranjang_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/rute_ringan.dart';
 import 'daftar_alamat_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 
@@ -64,6 +68,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool get _english => Localizations.localeOf(context).languageCode == 'en';
 
+  // Keranjang & alamat dimuat SEKARANG, tetapi hasilnya baru di-setState
+  // setelah transisi masuk selesai (keduanya digabung Flutter dalam satu
+  // frame); animasi buka checkout tidak terganggu rebuild di tengahnya.
+  final Completer<void> _transisiSelesai = Completer<void>();
+  bool _transisiDipantau = false;
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +81,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _segarkanAlamat();
     AlamatService.berubah.addListener(_segarkanAlamat);
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_transisiDipantau) {
+      _transisiDipantau = true;
+      tungguTransisiMasuk(context).then((_) {
+        if (!_transisiSelesai.isCompleted) _transisiSelesai.complete();
+      });
+    }
   }
 
   @override
@@ -107,6 +128,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     }
 
+    await _transisiSelesai.future;
     if (!mounted) return;
     setState(() {
       _alamatUtama = utama;
@@ -178,10 +200,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => isLoading = true);
+    // Dari initState status sudah "memuat".
+    if (!isLoading) setState(() => isLoading = true);
     try {
       final data = await _service.getKeranjang();
       final pilihan = widget.itemIds;
+      await _transisiSelesai.future;
       if (!mounted) return;
       setState(() {
         items = pilihan == null
@@ -190,6 +214,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         isLoading = false;
       });
     } catch (e) {
+      await _transisiSelesai.future;
       if (!mounted) return;
       setState(() => isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -202,11 +227,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  String formatRupiah(num value) => NumberFormat.currency(
+  static final _rupiah = NumberFormat.currency(
     locale: 'id_ID',
     symbol: 'Rp ',
     decimalDigits: 0,
-  ).format(value);
+  );
+
+  String formatRupiah(num value) => _rupiah.format(value);
 
   String _formatTanggal(DateTime tanggal) {
     try {
@@ -695,11 +722,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   width: 60,
                   height: 60,
                   child: (foto?.trim().isNotEmpty ?? false)
-                      ? Image.network(
+                      ? GambarJaringan(
                           foto!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              _GambarPengganti(musik: musik),
+                          saatGagal: _GambarPengganti(musik: musik),
                         )
                       : _GambarPengganti(musik: musik),
                 ),

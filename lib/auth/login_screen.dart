@@ -52,7 +52,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final formKey = GlobalKey<FormState>();
 
-  bool isLoading = false;
+  // Status memuat login email: hanya tombol Masuk & tombol Google yang
+  // mendengarkan (ValueListenableBuilder), bukan seluruh layar.
+  final ValueNotifier<bool> _memuatEmail = ValueNotifier<bool>(false);
   bool obscurePassword = true;
 
   // Dipakai supaya navigasi setelah login Google tidak dobel dijalankan
@@ -136,6 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _authStateSub?.cancel();
     emailController.dispose();
     passwordController.dispose();
+    _memuatEmail.dispose();
     super.dispose();
   }
 
@@ -150,9 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     FocusScope.of(context).unfocus();
 
-    setState(() {
-      isLoading = true;
-    });
+    _memuatEmail.value = true;
 
     try {
       await _authService.login(
@@ -185,11 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
         'Terjadi kesalahan saat login. Silakan coba beberapa saat lagi.',
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) _memuatEmail.value = false;
     }
   }
 
@@ -290,9 +287,11 @@ class _LoginScreenState extends State<LoginScreen> {
   // ── Kepala: logo ringkas melayang tanpa kotak ──
   List<Widget> _buildKepala() => [
     Center(
+      // Aset 981 px: decode seukuran tampilan (104 dp).
       child: Image.asset(
         'assets/images/logo.png',
         width: 104,
+        cacheWidth: (104 * MediaQuery.devicePixelRatioOf(context)).ceil(),
         fit: BoxFit.contain,
         errorBuilder: (_, _, _) => const SizedBox(
           height: 48,
@@ -403,7 +402,11 @@ class _LoginScreenState extends State<LoginScreen> {
       },
     ),
     const SizedBox(height: 30),
-    TombolGradasi(label: 'Masuk ke Akun', memuat: isLoading, onTap: login),
+    ValueListenableBuilder<bool>(
+      valueListenable: _memuatEmail,
+      builder: (_, memuat, _) =>
+          TombolGradasi(label: 'Masuk ke Akun', memuat: memuat, onTap: login),
+    ),
     const SizedBox(height: 22),
     const Row(
       children: [
@@ -423,10 +426,15 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     ),
     const SizedBox(height: 22),
-    TombolMasukGoogle(
-      aktif: !isLoading,
-      onBerhasil: _lanjutkanSetelahLogin,
-      onGagal: _showError,
+    // Status memuat Google ada di dalam TombolMasukGoogle sendiri, jadi
+    // ketukan Google tidak membangun ulang LoginScreen.
+    ValueListenableBuilder<bool>(
+      valueListenable: _memuatEmail,
+      builder: (_, memuat, _) => TombolMasukGoogle(
+        aktif: !memuat,
+        onBerhasil: _lanjutkanSetelahLogin,
+        onGagal: _showError,
+      ),
     ),
   ];
 

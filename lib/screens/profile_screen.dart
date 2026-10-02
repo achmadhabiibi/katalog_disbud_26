@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_guard.dart';
@@ -472,15 +473,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _avatar() {
     if (avatarUrl.isNotEmpty) {
       return ClipOval(
-        child: Image.network(
-          avatarUrl,
+        child: SizedBox(
           width: 65,
           height: 65,
-          fit: BoxFit.cover,
-
-          errorBuilder: (context, error, stackTrace) {
-            return _defaultAvatar();
-          },
+          child: GambarJaringan(avatarUrl, saatGagal: _defaultAvatar()),
         ),
       );
     }

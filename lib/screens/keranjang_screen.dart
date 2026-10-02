@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../widgets/rute_ringan.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
@@ -185,9 +187,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
 
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => CheckoutScreen(itemIds: Set.of(_dipilih)),
-      ),
+      ruteRingan((_) => CheckoutScreen(itemIds: Set.of(_dipilih))),
     ).then((_) => _load());
   }
 
@@ -713,11 +713,7 @@ class _Thumbnail extends StatelessWidget {
         height: 60,
         child: url == null
             ? cadangan
-            : Image.network(
-                url!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => cadangan,
-              ),
+            : GambarJaringan(url!, saatGagal: cadangan),
       ),
     );
   }

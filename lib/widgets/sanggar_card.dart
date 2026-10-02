@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../utils/localized_data.dart';
+import 'gambar_jaringan.dart';
 
 // ============================================================
 // SANGGAR CARD
@@ -221,23 +222,12 @@ class _Foto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kosong = ColoredBox(color: AppColors.creamDeep);
-    if (url.isEmpty) return kosong;
-
-    // Foto memudar masuk saat siap, bukan muncul tiba-tiba.
-    return Image.network(
+    // Memudar masuk saat siap; di-decode seukuran kartu, bukan
+    // resolusi asli, dan disimpan di cache disk.
+    return GambarJaringan(
       url,
-      fit: BoxFit.cover,
-      frameBuilder: (context, child, frame, sinkron) {
-        if (sinkron) return child;
-        return AnimatedOpacity(
-          opacity: frame == null ? 0 : 1,
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-          child: child,
-        );
-      },
-      errorBuilder: (_, _, _) => kosong,
+      latar: AppColors.creamDeep,
+      pudarMasuk: const Duration(milliseconds: 350),
     );
   }
 }

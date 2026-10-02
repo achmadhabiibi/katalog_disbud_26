@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../services/google_auth_service.dart' show GoogleAuthService;
 import '../theme/app_theme.dart';
 
 // ============================================================
@@ -42,6 +43,14 @@ class TombolMasukGoogle extends StatefulWidget {
 class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
   final _authService = AuthService();
   bool _memuat = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Siapkan Google Sign-In di latar sejak tombol tampil, supaya saat
+    // diketuk pemilih akun langsung muncul (spinner lebih singkat).
+    GoogleAuthService.siapkan();
+  }
 
   Future<void> _masuk() async {
     if (_memuat) return;
@@ -92,14 +101,18 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
         ),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
+          // RepaintBoundary: putaran spinner (60 fps) hanya melukis ulang
+          // layer kecilnya sendiri, bukan seluruh formulir di belakangnya.
           child: _memuat
-              ? const SizedBox(
+              ? const RepaintBoundary(
                   key: ValueKey('memuat'),
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.orange,
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.orange,
+                    ),
                   ),
                 )
               : Row(
@@ -110,6 +123,9 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
                       'assets/images/google_logo.png',
                       width: 18,
                       height: 18,
+                      // Aset 1024 px (persegi): decode seukuran tampilan.
+                      cacheWidth: (18 * MediaQuery.devicePixelRatioOf(context))
+                          .ceil(),
                       errorBuilder: (_, _, _) => const Icon(
                         Icons.g_mobiledata,
                         size: 24,

@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
 import '../widgets/pilih_jam_dialog.dart';
+import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
 import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
@@ -119,6 +120,12 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     return isian.isEmpty ? null : isian;
   }
 
+  // Data dimuat SEKARANG (tanpa menambah latensi), tetapi formulir baru
+  // dibangun setelah transisi masuk selesai: animasi buka halaman tidak
+  // terganggu rebuild formulir penuh di tengah jalan.
+  final Completer<void> _transisiSelesai = Completer<void>();
+  bool _transisiDipantau = false;
+
   @override
   void initState() {
     super.initState();
@@ -126,6 +133,17 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     _isiKontakDariProfil();
     _loadProfileLocation();
     _loadData();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_transisiDipantau) {
+      _transisiDipantau = true;
+      tungguTransisiMasuk(context).then((_) {
+        if (!_transisiSelesai.isCompleted) _transisiSelesai.complete();
+      });
+    }
   }
 
   /// Isi nama & WhatsApp dari Profil, hanya kolom yang masih kosong
@@ -174,6 +192,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
   Future<void> _loadAlamatUtama() async {
     final utama = await AlamatService.utamaAman();
+    await _transisiSelesai.future;
     if (!mounted || utama == null) return;
     // Jangan menimpa lokasi yang sudah dipilih pelanggan.
     if (lokasiAcaraController.text.trim() != _lokasiOtomatis) return;
@@ -209,31 +228,39 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   }
 
   Future<void> _loadData() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = null;
-    });
+    // Dari initState status sudah "memuat"; setState hanya perlu saat
+    // dimuat ulang dari tombol Coba Lagi.
+    if (!isLoading || errorMessage != null) {
+      setState(() {
+        isLoading = true;
+        errorMessage = null;
+      });
+    }
 
     try {
-      final paket = await _paketService.getPaketBySanggar(widget.sanggarId);
-      final tarian = await _paketService.getTarianUnggulan(widget.sanggarId);
+      // Paket & tarian diambil paralel, bukan berurutan.
+      // Future.wait meneruskan error asli (pesan error tetap sama).
+      final hasil = await Future.wait<Object>([
+        _paketService.getPaketBySanggar(widget.sanggarId),
+        _paketService.getTarianUnggulan(widget.sanggarId),
+      ]);
+      final paket = hasil[0] as List<PaketSanggar>;
+      final tarian = hasil[1] as List<Map<String, dynamic>>;
 
+      await _transisiSelesai.future;
       if (!mounted) return;
 
+      // Data + pilihan otomatis diterapkan dalam satu rebuild.
       setState(() {
         paketList = paket;
         tarianUnggulan = tarian;
         isLoading = false;
+
+        // AUTO-PILIH KALAU DATANG DARI TAP LANGSUNG TARIAN
+        if (widget.preselectedTarianId != null) _terapkanPreselect();
       });
-
-      // --------------------------------------------------------
-      // AUTO-PILIH KALAU DATANG DARI TAP LANGSUNG TARIAN
-      // --------------------------------------------------------
-
-      if (widget.preselectedTarianId != null) {
-        _terapkanPreselect();
-      }
     } catch (e) {
+      await _transisiSelesai.future;
       if (!mounted) return;
 
       setState(() {
@@ -244,13 +271,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
     }
   }
 
-  String formatRupiah(num value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(value);
-  }
+  static final _rupiah = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  String formatRupiah(num value) => _rupiah.format(value);
 
   void _pilihPaket(PaketSanggar paket) {
     setState(() {
@@ -286,13 +313,12 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
     if (paketSatu == null) return;
 
-    setState(() {
-      selectedPaket = paketSatu;
-      selectedTarianIds
-        ..clear()
-        ..add(tarianId);
-      waktuTarian = List.filled(paketSatu!.jumlahTarian, null);
-    });
+    // Dipanggil di dalam setState _loadData (satu rebuild bersama data).
+    selectedPaket = paketSatu;
+    selectedTarianIds
+      ..clear()
+      ..add(tarianId);
+    waktuTarian = List.filled(paketSatu.jumlahTarian, null);
   }
 
   void _toggleTarian(String id) {
@@ -545,9 +571,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         unawaited(KeranjangService.segarkanJumlahKeranjang());
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(
-            builder: (_) => CheckoutScreen(itemIds: {keranjangId}),
-          ),
+          ruteRingan((_) => CheckoutScreen(itemIds: {keranjangId})),
         );
       } else {
         // Item terbang ke ikon keranjang (badge naik & memantul), toast
@@ -605,7 +629,11 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         ],
       ),
       body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: _orange))
+          ? const Center(
+              child: RepaintBoundary(
+                child: CircularProgressIndicator(color: _orange),
+              ),
+            )
           : errorMessage != null
           ? _buildError()
           : paketList.isEmpty

@@ -7,7 +7,9 @@ import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/language_flag.dart';
+import '../widgets/rute_ringan.dart';
 import '../widgets/kembali_ke_atas.dart';
 
 import 'detail_sanggar_screen.dart';
@@ -257,9 +259,14 @@ class _LogoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Logo aslinya hingga 5551x5906 px (~130 MB bila di-decode penuh)
+    // untuk tampilan 32 dp; cacheHeight men-decode seukuran tampilan.
+    // Hanya tinggi yang diset supaya rasio logo terjaga.
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     return Image.asset(
       assetPath,
       height: _LogoCluster._height,
+      cacheHeight: (_LogoCluster._height * dpr).ceil(),
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) {
         return Icon(
@@ -533,57 +540,106 @@ class _PromoBanner extends StatefulWidget {
 class _PromoBannerState extends State<_PromoBanner> {
   final PageController controller = PageController();
 
-  int currentPage = 0;
+  // Halaman aktif: hanya titik indikator & status "aktif" tiap banner
+  // yang mendengarkan, bukan seluruh carousel.
+  final ValueNotifier<int> _halaman = ValueNotifier<int>(0);
+
+  static const _tinggi = 172.0;
+  static const _jarakTepi = 20.0;
+
+  static const _gambar = [
+    'assets/images/iklan1.jpg',
+    'assets/images/iklan2.jpg',
+    'assets/images/iklan3.jpg',
+  ];
+
+  /// Lebar decode foto banner (px); null sebelum layout diketahui.
+  int? _lebarDecode;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Lebar kartu = lebar layar - inset aman kiri/kanan (SafeArea di
+    // HomeScreen) - padding 20 di kedua sisi.
+    final mq = MediaQuery.of(context);
+    final lebarKartu = mq.size.width - mq.padding.horizontal - _jarakTepi * 2;
+    final lebar = _BannerCard.hitungLebarDecode(
+      lebarKartu,
+      _tinggi,
+      mq.devicePixelRatio,
+    );
+    if (lebar != _lebarDecode) {
+      _lebarDecode = lebar;
+      _precacheTetangga(_halaman.value);
+    }
+  }
+
+  /// Decode banner sebelah kiri/kanan lebih dulu supaya tidak ada
+  /// frame berat saat digeser. Provider-nya identik dengan yang
+  /// dipakai _BannerCard, jadi kena cache yang sama.
+  void _precacheTetangga(int index) {
+    final lebar = _lebarDecode;
+    if (lebar == null) return;
+    for (final i in [index - 1, index + 1]) {
+      if (i < 0 || i >= _gambar.length) continue;
+      precacheImage(_BannerCard.gambar(_gambar[i], lebar), context);
+    }
+  }
 
   @override
   void dispose() {
     controller.dispose();
+    _halaman.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final label = l10n.translate('bannerLabel');
 
     final banners = <_BannerData>[
       _BannerData(
         title: l10n.translate('bannerStudioTitle'),
         subtitle: l10n.translate('bannerStudioSubtitle'),
-        imagePath: 'assets/images/iklan1.jpg',
+        imagePath: _gambar[0],
         // Wajah penari utama berada di sepertiga atas foto.
         fokus: const Alignment(-0.2, -0.45),
       ),
       _BannerData(
         title: l10n.translate('bannerMusicianTitle'),
         subtitle: l10n.translate('bannerMusicianSubtitle'),
-        imagePath: 'assets/images/iklan2.jpg',
+        imagePath: _gambar[1],
       ),
       _BannerData(
         title: l10n.translate('bannerCultureTitle'),
         subtitle: l10n.translate('bannerCultureSubtitle'),
-        imagePath: 'assets/images/iklan3.jpg',
+        imagePath: _gambar[2],
       ),
     ];
 
     return Column(
       children: [
         SizedBox(
-          height: 172,
+          height: _tinggi,
           child: PageView.builder(
             controller: controller,
             itemCount: banners.length,
             onPageChanged: (index) {
-              setState(() {
-                currentPage = index;
-              });
+              _halaman.value = index;
+              _precacheTetangga(index);
             },
             itemBuilder: (_, index) {
               return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _BannerCard(
-                  data: banners[index],
-                  label: l10n.translate('bannerLabel'),
-                  aktif: index == currentPage,
+                padding: const EdgeInsets.symmetric(horizontal: _jarakTepi),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _halaman,
+                  builder: (_, halaman, _) => _BannerCard(
+                    data: banners[index],
+                    label: label,
+                    aktif: index == halaman,
+                    lebarDecode: _lebarDecode,
+                  ),
                 ),
               );
             },
@@ -592,24 +648,41 @@ class _PromoBannerState extends State<_PromoBanner> {
 
         const SizedBox(height: 10),
 
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(banners.length, (index) {
-            final selected = index == currentPage;
-
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              width: selected ? 20 : 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: selected ? _T.orange : _T.orange.withValues(alpha: 0.22),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            );
-          }),
+        ValueListenableBuilder<int>(
+          valueListenable: _halaman,
+          builder: (_, halaman, _) =>
+              _TitikHalaman(jumlah: banners.length, aktif: halaman),
         ),
       ],
+    );
+  }
+}
+
+/// Indikator titik carousel; hanya ini yang dibangun ulang saat geser.
+class _TitikHalaman extends StatelessWidget {
+  const _TitikHalaman({required this.jumlah, required this.aktif});
+
+  final int jumlah;
+  final int aktif;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(jumlah, (index) {
+        final selected = index == aktif;
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: selected ? 20 : 6,
+          height: 6,
+          decoration: BoxDecoration(
+            color: selected ? _T.orange : _T.orange.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(10),
+          ),
+        );
+      }),
     );
   }
 }
@@ -632,16 +705,40 @@ class _BannerData {
 
 /// Banner sinematik: foto bergeser-perbesar sangat pelan saat tampil,
 /// gradasi hangat dari bawah, teks di kiri bawah dengan garis amber.
+///
+/// Performa (raster): foto aset aslinya ~4000 px; di sini di-decode
+/// seukuran kartu ([lebarDecode]) sehingga gerak Ken Burns tiap frame
+/// hanya menggambar ~1200 px. Foto yang bergerak berada di layer
+/// sendiri (RepaintBoundary), sedangkan gradasi, teks berbayang, dan
+/// bingkai di layer statis yang tidak dilukis ulang tiap frame.
 class _BannerCard extends StatefulWidget {
   final _BannerData data;
   final String label;
   final bool aktif;
 
+  /// Lebar decode (px) foto; null = belum diketahui, pakai aset asli.
+  final int? lebarDecode;
+
   const _BannerCard({
     required this.data,
     required this.label,
     required this.aktif,
+    required this.lebarDecode,
   });
+
+  static const _skalaMaks = 1.08;
+
+  /// Lebar decode untuk BoxFit.cover di kotak [lebar] x [tinggi] dp:
+  /// cukup untuk foto lanskap s.d. 16:9 dan perbesaran Ken Burns.
+  /// Hanya lebar yang diset supaya rasio foto terjaga.
+  static int hitungLebarDecode(double lebar, double tinggi, double dpr) {
+    final logis = lebar > tinggi * 16 / 9 ? lebar : tinggi * 16 / 9;
+    return (logis * _skalaMaks * dpr).ceil();
+  }
+
+  /// Provider yang sama untuk tampilan & precache (kunci cache identik).
+  static ImageProvider gambar(String path, int lebar) =>
+      ResizeImage(AssetImage(path), width: lebar);
 
   @override
   State<_BannerCard> createState() => _BannerCardState();
@@ -653,6 +750,11 @@ class _BannerCardState extends State<_BannerCard>
     vsync: this,
     duration: const Duration(seconds: 14),
   );
+
+  late final Animation<double> _skala = Tween<double>(
+    begin: 1.02,
+    end: _BannerCard._skalaMaks,
+  ).animate(CurvedAnimation(parent: _gerak, curve: Curves.easeInOut));
 
   @override
   void initState() {
@@ -688,6 +790,7 @@ class _BannerCardState extends State<_BannerCard>
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
+    final lebar = widget.lebarDecode;
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -706,127 +809,127 @@ class _BannerCardState extends State<_BannerCard>
           fit: StackFit.expand,
           children: [
             // Foto dengan gerak Ken Burns yang nyaris tak terasa.
-            AnimatedBuilder(
-              animation: _gerak,
-              builder: (context, child) {
-                final t = Curves.easeInOut.transform(_gerak.value);
-                return Transform.scale(
-                  scale: 1.02 + 0.06 * t,
-                  alignment: data.fokus,
-                  child: child,
-                );
-              },
-              child: Image.asset(
-                data.imagePath,
-                fit: BoxFit.cover,
+            // ScaleTransition hanya melukis ulang (tanpa rebuild widget)
+            // dan dibatasi RepaintBoundary-nya sendiri.
+            RepaintBoundary(
+              child: ScaleTransition(
+                scale: _skala,
                 alignment: data.fokus,
-                filterQuality: FilterQuality.medium,
-              ),
-            ),
-
-            // Gradasi sinematik: gelap hangat dari bawah-kiri.
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [
-                    Color(0xE016130F),
-                    Color(0x5516130F),
-                    Color(0x00000000),
-                  ],
-                  stops: [0, 0.5, 0.9],
-                ),
-              ),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [Color(0x662A1405), Color(0x00000000)],
-                  stops: [0, 0.65],
+                child: Image(
+                  image: lebar == null
+                      ? AssetImage(data.imagePath)
+                      : _BannerCard.gambar(data.imagePath, lebar),
+                  fit: BoxFit.cover,
+                  alignment: data.fokus,
+                  // Sudah seukuran tampilan: tidak perlu mipmap (medium).
+                  filterQuality: FilterQuality.low,
+                  gaplessPlayback: true,
                 ),
               ),
             ),
 
-            // Teks
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.end,
+            // Lapisan statis (gradasi, teks berbayang, bingkai) di layer
+            // terpisah: tidak dilukis ulang selama foto bergerak.
+            RepaintBoundary(child: _overlay(data)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _overlay(_BannerData data) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Gradasi sinematik: gelap hangat dari bawah-kiri.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [Color(0xE016130F), Color(0x5516130F), Color(0x00000000)],
+              stops: [0, 0.5, 0.9],
+            ),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0x662A1405), Color(0x00000000)],
+              stops: [0, 0.65],
+            ),
+          ),
+        ),
+
+        // Teks
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 16,
-                        height: 1.2,
-                        color: AppColors.yellow,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        widget.label,
-                        style: const TextStyle(
-                          color: AppColors.yellow,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 240),
-                    child: Text(
-                      data.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        shadows: [
-                          Shadow(color: Color(0x6616130F), blurRadius: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 240),
-                    child: Text(
-                      data.subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.86),
-                        fontSize: 12,
-                        height: 1.35,
-                      ),
+                  Container(width: 16, height: 1.2, color: AppColors.yellow),
+                  const SizedBox(width: 8),
+                  Text(
+                    widget.label,
+                    style: const TextStyle(
+                      color: AppColors.yellow,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 2.4,
                     ),
                   ),
                 ],
               ),
-            ),
-
-            // Garis rambut dalam: tepi terasa "dibingkai".
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.10),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: Text(
+                  data.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    height: 1.1,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    shadows: [Shadow(color: Color(0x6616130F), blurRadius: 12)],
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 5),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 240),
+                child: Text(
+                  data.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.86),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
+
+        // Garis rambut dalam: tepi terasa "dibingkai".
+        IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -965,15 +1068,27 @@ class _CategoryList extends StatelessWidget {
 // SANGGAR
 // ============================================================================
 
-class _SanggarHorizontal extends StatelessWidget {
+// Bagian horizontal di bawah menyimpan Future-nya di State: query
+// berjalan sekali saat bagian dibuat, bukan di setiap build (ganti
+// bahasa / rebuild induk tidak memicu query & spinner ulang).
+
+class _SanggarHorizontal extends StatefulWidget {
   const _SanggarHorizontal();
+
+  @override
+  State<_SanggarHorizontal> createState() => _SanggarHorizontalState();
+}
+
+class _SanggarHorizontalState extends State<_SanggarHorizontal> {
+  late final Future<List<Map<String, dynamic>>> _data =
+      SupabaseService.getSanggar();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: SupabaseService.getSanggar(),
+      future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
@@ -1151,15 +1266,23 @@ class _SanggarHomeCard extends StatelessWidget {
 // PEMUSIK
 // ============================================================================
 
-class _PemusikHorizontal extends StatelessWidget {
+class _PemusikHorizontal extends StatefulWidget {
   const _PemusikHorizontal();
+
+  @override
+  State<_PemusikHorizontal> createState() => _PemusikHorizontalState();
+}
+
+class _PemusikHorizontalState extends State<_PemusikHorizontal> {
+  late final Future<List<Map<String, dynamic>>> _data =
+      SupabaseService.getPemusik(unggulan: true);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: SupabaseService.getPemusik(unggulan: true),
+      future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
@@ -1258,9 +1381,7 @@ class _PemusikHomeCard extends StatelessWidget {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => DetailPemusikScreen(data: pemusik),
-              ),
+              ruteRingan((_) => DetailPemusikScreen(data: pemusik)),
             );
           },
           child: Container(
@@ -1348,21 +1469,11 @@ class _PemusikHomeCard extends StatelessWidget {
       return _placeholder();
     }
 
-    return Image.network(
+    // Cache disk + decode seukuran kotak 110 dp (bukan resolusi asli).
+    return GambarJaringan(
       url,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      errorBuilder: (_, _, _) {
-        return _placeholder();
-      },
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) {
-          return child;
-        }
-
-        return _placeholder();
-      },
+      latar: const Color(0xFFF0EAFB),
+      saatGagal: _placeholder(),
     );
   }
 
@@ -1404,15 +1515,23 @@ class _PemusikHomeCard extends StatelessWidget {
 // KOMUNITAS
 // ============================================================================
 
-class _KomunitasHorizontal extends StatelessWidget {
+class _KomunitasHorizontal extends StatefulWidget {
   const _KomunitasHorizontal();
+
+  @override
+  State<_KomunitasHorizontal> createState() => _KomunitasHorizontalState();
+}
+
+class _KomunitasHorizontalState extends State<_KomunitasHorizontal> {
+  late final Future<List<Map<String, dynamic>>> _data =
+      SupabaseService.getKomunitas(unggulan: true);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: SupabaseService.getKomunitas(unggulan: true),
+      future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
@@ -1499,9 +1618,7 @@ class _KomunitasHomeCard extends StatelessWidget {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => DetailPemusikScreen(data: komunitas),
-              ),
+              ruteRingan((_) => DetailPemusikScreen(data: komunitas)),
             );
           },
           child: Container(
@@ -1741,10 +1858,21 @@ Widget _errorBox(String text) {
 // SEARCH RESULT
 // ============================================================================
 
-class SearchResultScreen extends StatelessWidget {
+class SearchResultScreen extends StatefulWidget {
   final String query;
 
   const SearchResultScreen({super.key, required this.query});
+
+  @override
+  State<SearchResultScreen> createState() => _SearchResultScreenState();
+}
+
+class _SearchResultScreenState extends State<SearchResultScreen> {
+  // Pencarian sekali per layar, bukan di setiap build.
+  late final Future<Map<String, List<Map<String, dynamic>>>> _hasil =
+      SupabaseService.searchAll(widget.query);
+
+  String get query => widget.query;
 
   @override
   Widget build(BuildContext context) {
@@ -1763,7 +1891,7 @@ class SearchResultScreen extends StatelessWidget {
         iconTheme: const IconThemeData(color: _T.ink),
       ),
       body: FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
-        future: SupabaseService.searchAll(query),
+        future: _hasil,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -1790,66 +1918,77 @@ class SearchResultScreen extends StatelessWidget {
 
           final komunitas = result['komunitas'] ?? [];
 
-          return SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.translate('resultsFor', args: {'query': query}),
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: _T.ink,
-                  ),
-                ),
+          // Kartu hasil dibangun lazily per kelompok (SliverList.builder);
+          // hanya yang tampil di layar yang dibuat & dilukis.
+          Widget teks(Widget child) => SliverToBoxAdapter(child: child);
+          const jarakKelompok = SliverToBoxAdapter(child: SizedBox(height: 24));
+          const jarakJudul = SliverToBoxAdapter(child: SizedBox(height: 10));
 
-                const SizedBox(height: 24),
-
-                _resultSectionLabel(l10n.translate('sanggarLabel')),
-
-                const SizedBox(height: 10),
-
-                if (sanggar.isEmpty)
-                  Text(
-                    l10n.translate('noResultsSanggar'),
-                    style: const TextStyle(color: _T.muted),
+          Widget kelompok(
+            String judul,
+            String teksKosong,
+            List<Map<String, dynamic>> data,
+            Widget Function(Map<String, dynamic> item) kartu,
+          ) {
+            return SliverMainAxisGroup(
+              slivers: [
+                teks(_resultSectionLabel(judul)),
+                jarakJudul,
+                if (data.isEmpty)
+                  teks(
+                    Text(teksKosong, style: const TextStyle(color: _T.muted)),
                   )
                 else
-                  ...sanggar.map((item) => _SearchSanggarCard(sanggar: item)),
-
-                const SizedBox(height: 24),
-
-                _resultSectionLabel(l10n.translate('pemusikLabel')),
-
-                const SizedBox(height: 10),
-
-                if (pemusik.isEmpty)
-                  Text(
-                    l10n.translate('noResultsPemusik'),
-                    style: const TextStyle(color: _T.muted),
-                  )
-                else
-                  ...pemusik.map((item) => _SearchPemusikCard(pemusik: item)),
-
-                const SizedBox(height: 24),
-
-                _resultSectionLabel(l10n.translate('categoryCommunity')),
-
-                const SizedBox(height: 10),
-
-                if (komunitas.isEmpty)
-                  Text(
-                    l10n.translate('noResultsCommunity'),
-                    style: const TextStyle(color: _T.muted),
-                  )
-                else
-                  ...komunitas.map(
-                    (item) => _SearchKomunitasCard(komunitas: item),
+                  SliverList.builder(
+                    itemCount: data.length,
+                    itemBuilder: (_, i) => kartu(data[i]),
                   ),
               ],
-            ),
+            );
+          }
+
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    teks(
+                      Text(
+                        l10n.translate('resultsFor', args: {'query': query}),
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: _T.ink,
+                        ),
+                      ),
+                    ),
+                    jarakKelompok,
+                    kelompok(
+                      l10n.translate('sanggarLabel'),
+                      l10n.translate('noResultsSanggar'),
+                      sanggar,
+                      (item) => _SearchSanggarCard(sanggar: item),
+                    ),
+                    jarakKelompok,
+                    kelompok(
+                      l10n.translate('pemusikLabel'),
+                      l10n.translate('noResultsPemusik'),
+                      pemusik,
+                      (item) => _SearchPemusikCard(pemusik: item),
+                    ),
+                    jarakKelompok,
+                    kelompok(
+                      l10n.translate('categoryCommunity'),
+                      l10n.translate('noResultsCommunity'),
+                      komunitas,
+                      (item) => _SearchKomunitasCard(komunitas: item),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -1936,7 +2075,7 @@ class _SearchPemusikCard extends StatelessWidget {
     return InkWell(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => DetailPemusikScreen(data: pemusik)),
+        ruteRingan((_) => DetailPemusikScreen(data: pemusik)),
       ),
       borderRadius: BorderRadius.circular(15),
       child: Container(
@@ -1995,7 +2134,7 @@ class _SearchKomunitasCard extends StatelessWidget {
     return InkWell(
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => DetailPemusikScreen(data: komunitas)),
+        ruteRingan((_) => DetailPemusikScreen(data: komunitas)),
       ),
       borderRadius: BorderRadius.circular(15),
       child: Container(

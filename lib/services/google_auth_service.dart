@@ -66,9 +66,26 @@ class GoogleAuthService {
       defaultTargetPlatform == TargetPlatform.android &&
       webClientId.isNotEmpty;
 
-  /// GoogleSignIn.initialize wajib dipanggil tepat sekali.
-  static Future<void> _pastikanSiap() =>
-      _inisialisasi ??= _google.initialize(serverClientId: webClientId);
+  /// GoogleSignIn.initialize wajib dipanggil tepat sekali. Bila gagal,
+  /// cache dikosongkan supaya ketukan berikutnya mencoba lagi.
+  static Future<void> _pastikanSiap() {
+    return _inisialisasi ??= _google
+        .initialize(serverClientId: webClientId)
+        .catchError((Object e) {
+          _inisialisasi = null;
+          throw e;
+        });
+  }
+
+  /// Panaskan Google Sign-In di latar (dipanggil saat tombol tampil),
+  /// supaya ketukan pertama langsung membuka pemilih akun. Semua kerja
+  /// berjalan async lewat platform channel; tidak memblok frame UI.
+  static void siapkan() {
+    if (!nativeAktif) return;
+    _pastikanSiap().catchError((Object e) {
+      _log('Persiapan Google Sign-In gagal (dicoba lagi saat diketuk): $e');
+    });
+  }
 
   // =========================================================
   // MASUK

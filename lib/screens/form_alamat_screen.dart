@@ -363,40 +363,44 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          // RepaintBoundary: tile yang memudar masuk tidak ikut melukis
+          // ulang formulir di sekitarnya.
           if (adaTitik)
             IgnorePointer(
-              child: FlutterMap(
-                key: ValueKey('$_lat,$_lng'),
-                options: MapOptions(
-                  initialCenter: LatLng(_lat!, _lng!),
-                  initialZoom: 16,
-                  interactionOptions: const InteractionOptions(
-                    flags: InteractiveFlag.none,
+              child: RepaintBoundary(
+                child: FlutterMap(
+                  key: ValueKey('$_lat,$_lng'),
+                  options: MapOptions(
+                    initialCenter: LatLng(_lat!, _lng!),
+                    initialZoom: 16,
+                    interactionOptions: const InteractionOptions(
+                      flags: InteractiveFlag.none,
+                    ),
                   ),
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'com.disbud.katalog_disbud',
-                    maxZoom: 19,
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: LatLng(_lat!, _lng!),
-                        width: 40,
-                        height: 40,
-                        alignment: Alignment.topCenter,
-                        child: const Icon(
-                          Icons.location_on,
-                          size: 40,
-                          color: _oranye,
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.disbud.katalog_disbud',
+                      maxZoom: 19,
+                    ),
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: LatLng(_lat!, _lng!),
+                          width: 40,
+                          height: 40,
+                          alignment: Alignment.topCenter,
+                          child: const Icon(
+                            Icons.location_on,
+                            size: 40,
+                            color: _oranye,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             )
           else

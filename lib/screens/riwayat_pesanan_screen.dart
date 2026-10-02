@@ -3,6 +3,7 @@ import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -1657,21 +1658,24 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
               onTap: () => lihatFotoLayarPenuh(context, NetworkImage(buktiUrl)),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: Image.network(
-                  buktiUrl,
+                // Pratinjau di-decode seukuran kotak 200 dp; layar penuh
+                // ("Perbesar") tetap memakai foto asli.
+                child: SizedBox(
                   height: 200,
                   width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    height: 200,
-                    color: _Ui.canvas,
-                    alignment: Alignment.center,
-                    child: Text(
-                      tr(
-                        'Bukti transfer tidak dapat ditampilkan',
-                        'Transfer receipt cannot be displayed',
+                  child: GambarJaringan(
+                    buktiUrl,
+                    latar: _Ui.canvas,
+                    saatGagal: Container(
+                      color: _Ui.canvas,
+                      alignment: Alignment.center,
+                      child: Text(
+                        tr(
+                          'Bukti transfer tidak dapat ditampilkan',
+                          'Transfer receipt cannot be displayed',
+                        ),
+                        style: TextStyle(color: _Ui.muted),
                       ),
-                      style: TextStyle(color: _Ui.muted),
                     ),
                   ),
                 ),

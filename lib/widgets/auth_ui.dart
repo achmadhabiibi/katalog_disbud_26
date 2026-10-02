@@ -163,13 +163,17 @@ class TombolGradasi extends StatelessWidget {
             borderRadius: radius,
             onTap: memuat ? null : onTap,
             child: Center(
+              // RepaintBoundary: putaran spinner tidak melukis ulang
+              // formulir di sekitarnya setiap frame.
               child: memuat
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        color: Colors.white,
-                        strokeWidth: 2.2,
+                  ? const RepaintBoundary(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.2,
+                        ),
                       ),
                     )
                   : ExcludeSemantics(

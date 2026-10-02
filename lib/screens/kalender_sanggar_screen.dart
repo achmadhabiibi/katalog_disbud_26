@@ -24,7 +24,11 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
   final SupabaseClient supabase = Supabase.instance.client;
 
   late DateTime focusedDay;
-  late DateTime selectedDay;
+
+  // Tanggal terpilih: ketuk tanggal hanya membangun ulang kalender &
+  // daftar jadwal (ValueListenableBuilder), bukan seluruh layar.
+  late final ValueNotifier<DateTime> _hariDipilih;
+  DateTime get selectedDay => _hariDipilih.value;
 
   bool isLoading = true;
 
@@ -32,6 +36,46 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
   // ID jadwal yang sedang mempunyai booking aktif.
   final Set<String> bookedScheduleIds = {};
+
+  // Indeks per hari, disusun SEKALI setiap data dimuat. Sebelumnya
+  // eventLoader (dipanggil untuk ~42 sel tanggal di setiap build) dan
+  // daftar jadwal memindai & mem-parse seluruh jadwal 13 bulan untuk
+  // setiap sel; kini cukup satu lookup map per sel.
+  Map<int, List<Map<String, dynamic>>> _jadwalPerHari = const {};
+  Map<int, List<Map<String, dynamic>>> _tersediaPerHari = const {};
+
+  static int _kunciHari(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
+  static final _formatTanggalDb = DateFormat('yyyy-MM-dd');
+  static final _formatJudulTanggal = DateFormat('EEEE, dd MMMM yyyy', 'id_ID');
+  static final _rupiah = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  /// Susun ulang indeks per hari dari [jadwal] & [bookedScheduleIds].
+  /// Status "sudah lewat" dihitung saat ini juga (diperbarui setiap
+  /// muat ulang); validasi saat memesan tetap memakai cek langsung.
+  void _susunIndeks() {
+    final perHari = <int, List<Map<String, dynamic>>>{};
+    final tersedia = <int, List<Map<String, dynamic>>>{};
+    for (final item in jadwal) {
+      final DateTime tanggal;
+      try {
+        tanggal = _parseTanggal(item['tanggal']);
+      } catch (_) {
+        continue;
+      }
+      final kunci = _kunciHari(tanggal);
+      perHari.putIfAbsent(kunci, () => []).add(item);
+      if (isScheduleAvailable(item)) {
+        tersedia.putIfAbsent(kunci, () => []).add(item);
+      }
+    }
+    _jadwalPerHari = perHari;
+    _tersediaPerHari = tersedia;
+  }
 
   // =========================================================
   // INIT
@@ -45,9 +89,15 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
     focusedDay = DateTime(today.year, today.month, today.day);
 
-    selectedDay = focusedDay;
+    _hariDipilih = ValueNotifier<DateTime>(focusedDay);
 
     loadJadwal();
+  }
+
+  @override
+  void dispose() {
+    _hariDipilih.dispose();
+    super.dispose();
   }
 
   // =========================================================
@@ -78,8 +128,8 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
           .from('jadwal_sanggar')
           .select()
           .eq('sanggar_id', sanggarId)
-          .gte('tanggal', DateFormat('yyyy-MM-dd').format(startDate))
-          .lte('tanggal', DateFormat('yyyy-MM-dd').format(endDate))
+          .gte('tanggal', _formatTanggalDb.format(startDate))
+          .lte('tanggal', _formatTanggalDb.format(endDate))
           .order('tanggal')
           .order('jam_mulai');
 
@@ -139,6 +189,8 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
         bookedScheduleIds
           ..clear()
           ..addAll(activeBookedIds);
+
+        _susunIndeks();
 
         isLoading = false;
       });
@@ -240,14 +292,10 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
   // JADWAL PADA TANGGAL
   // =========================================================
 
+  /// Lookup indeks (O(1)); tanggal dari TableCalendar berupa UTC, jadi
+  /// kunci memakai komponen tahun/bulan/hari saja.
   List<Map<String, dynamic>> getJadwalUntukTanggal(DateTime tanggal) {
-    return jadwal.where((item) {
-      final itemDate = _parseTanggal(item['tanggal']);
-
-      return itemDate.year == tanggal.year &&
-          itemDate.month == tanggal.month &&
-          itemDate.day == tanggal.day;
-    }).toList();
+    return _jadwalPerHari[_kunciHari(tanggal)] ?? const [];
   }
 
   // =========================================================
@@ -283,11 +331,7 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
   String formatRupiah(dynamic value) {
     final number = double.tryParse(value?.toString() ?? '') ?? 0;
 
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(number);
+    return _rupiah.format(number);
   }
 
   // =========================================================
@@ -504,8 +548,15 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
                 padding: const EdgeInsets.only(bottom: 30),
 
+                // Hanya bagian yang bergantung pada tanggal terpilih yang
+                // mendengarkan _hariDipilih. Tiap anak ListView sudah
+                // punya RepaintBoundary sendiri (addRepaintBoundaries),
+                // jadi kalender tidak melukis ulang bagian lain.
                 children: [
-                  _buildCalendar(),
+                  ValueListenableBuilder<DateTime>(
+                    valueListenable: _hariDipilih,
+                    builder: (_, _, _) => _buildCalendar(),
+                  ),
 
                   const SizedBox(height: 12),
 
@@ -513,11 +564,17 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
                   const SizedBox(height: 22),
 
-                  _buildSelectedDate(),
-
-                  const SizedBox(height: 10),
-
-                  _buildScheduleList(),
+                  ValueListenableBuilder<DateTime>(
+                    valueListenable: _hariDipilih,
+                    builder: (_, _, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildSelectedDate(),
+                        const SizedBox(height: 10),
+                        _buildScheduleList(),
+                      ],
+                    ),
+                  ),
                 ],
               ),
       ),
@@ -567,21 +624,16 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
         // JANGAN LAGI memakai markerDecoration hijau untuk
         // semua event.
         // =====================================================
-        eventLoader: (day) {
-          final schedules = getJadwalUntukTanggal(day);
+        // Marker hanya untuk tanggal yang memiliki jadwal yang masih
+        // bisa dipesan; dibaca dari indeks yang sudah disusun.
+        eventLoader: (day) => _tersediaPerHari[_kunciHari(day)] ?? const [],
 
-          // Marker hanya untuk tanggal yang memiliki
-          // jadwal yang masih bisa dipakai / dipesan.
-          return schedules.where(isScheduleAvailable).toList();
-        },
-
+        // Tanpa setState: notifier hanya membangun ulang kalender dan
+        // daftar jadwal tanggal itu.
         onDaySelected: (selected, focused) {
-          if (!mounted) return;
-
-          setState(() {
-            selectedDay = selected;
-            focusedDay = focused;
-          });
+          if (isSameDay(selectedDay, selected)) return;
+          focusedDay = focused;
+          _hariDipilih.value = selected;
         },
 
         onPageChanged: (focused) {
@@ -591,8 +643,8 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
         calendarStyle: CalendarStyle(
           outsideDaysVisible: false,
 
-          todayDecoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.18),
+          todayDecoration: const BoxDecoration(
+            color: Color(0x2EFF9800), // oranye 18%
             shape: BoxShape.circle,
           ),
 
@@ -694,7 +746,7 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
         children: [
           Text(
-            DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(selectedDay),
+            _formatJudulTanggal.format(selectedDay),
 
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),

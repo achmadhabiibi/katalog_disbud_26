@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/localized_data.dart';
+import 'gambar_jaringan.dart';
 
 class PemusikCard extends StatelessWidget {
   final Map<String, dynamic> pemusik;
@@ -66,10 +67,11 @@ class PemusikCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   fotoUrl != null && fotoUrl.toString().trim().isNotEmpty
-                      ? Image.network(
+                      // Cache disk + decode seukuran kartu (bukan
+                      // resolusi asli kamera).
+                      ? GambarJaringan(
                           fotoUrl.toString(),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _placeholder(),
+                          saatGagal: _placeholder(),
                         )
                       : _placeholder(),
                   if (showFavorite)

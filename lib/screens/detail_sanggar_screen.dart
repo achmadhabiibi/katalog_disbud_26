@@ -8,7 +8,9 @@ import '../l10n/app_localizations.dart';
 import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
+import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/ulasan_publik_section.dart';
 import '../services/ulasan_publik_service.dart';
@@ -17,6 +19,7 @@ import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/rute_ringan.dart';
 
 class DetailSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -57,7 +60,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   bool showAllPrestasi = false;
 
   final PageController _heroCarouselController = PageController();
-  int _currentCarouselIndex = 0;
+  // Indeks foto hero: hanya pil "1/N" yang mendengarkan, jadi geser
+  // carousel tidak membangun ulang seluruh halaman.
+  final ValueNotifier<int> _indeksCarousel = ValueNotifier<int>(0);
   int _selectedCategoryIndex = 0;
 
   static const int _listPreviewCount = 4;
@@ -75,6 +80,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   @override
   void dispose() {
     _heroCarouselController.dispose();
+    _indeksCarousel.dispose();
     super.dispose();
   }
 
@@ -223,6 +229,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         minHargaPaket = minP;
         maxHargaPaket = maxP;
         isLoading = false;
+        _cacheGaleri = null;
       });
     } catch (e) {
       debugPrint('Gagal mengambil data sanggar: $e');
@@ -234,8 +241,37 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
   // GALLERY COLLECTIONS
   // ============================================================
+  //
+  // Dihitung sekali per data (dan per bahasa, karena nama tarian
+  // dilokalkan), bukan di setiap build. Cache dikosongkan di loadData.
 
-  List<Map<String, dynamic>> get _fotoCollections {
+  ({String bahasa, List<Map<String, dynamic>> koleksi, List<String> semua})?
+  _cacheGaleri;
+
+  ({List<Map<String, dynamic>> koleksi, List<String> semua}) get _galeri {
+    final bahasa = Localizations.localeOf(context).languageCode;
+    final cache = _cacheGaleri;
+    if (cache != null && cache.bahasa == bahasa) {
+      return (koleksi: cache.koleksi, semua: cache.semua);
+    }
+
+    final koleksi = _hitungFotoCollections();
+    final semua = <String>[];
+    final seen = <String>{};
+    for (final col in koleksi) {
+      for (final u in col['urls'] as List<String>) {
+        if (seen.add(u)) semua.add(u);
+      }
+    }
+    _cacheGaleri = (bahasa: bahasa, koleksi: koleksi, semua: semua);
+    return (koleksi: koleksi, semua: semua);
+  }
+
+  List<Map<String, dynamic>> get _fotoCollections => _galeri.koleksi;
+
+  List<String> get _allFlattenedPhotos => _galeri.semua;
+
+  List<Map<String, dynamic>> _hitungFotoCollections() {
     if (sanggar == null) return [];
     final collections = <Map<String, dynamic>>[];
     final globalSeen = <String>{};
@@ -299,29 +335,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     return collections;
   }
 
-  List<String> get _allFlattenedPhotos {
-    final list = <String>[];
-    final seen = <String>{};
-    for (final col in _fotoCollections) {
-      final urls = List<String>.from(col['urls'] as List);
-      for (final u in urls) {
-        if (seen.add(u)) list.add(u);
-      }
-    }
-    return list;
-  }
-
   // ============================================================
   // HELPERS
   // ============================================================
 
-  String formatRupiah(num value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(value);
-  }
+  static final _rupiah = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  String formatRupiah(num value) => _rupiah.format(value);
 
   String _formatPriceDisplay() {
     if (minHargaPaket != null && maxHargaPaket != null) {
@@ -355,10 +379,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       fallback: 'Sanggar',
     );
 
+    // Tanpa setState di layar ini; rute ringan (geser tanpa fade halaman
+    // penuh) supaya halaman detail yang berat tidak ikut dipudarkan.
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => PilihPaketScreen(
+      ruteRingan(
+        (_) => PilihPaketScreen(
           sanggarId: sanggar!['id'].toString(),
           namaSanggar: namaSanggar,
           preselectedTarianId: item?['id']?.toString(),
@@ -537,10 +563,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                           minScale: 1,
                           maxScale: 4,
                           child: Center(
-                            child: Image.network(
+                            // Decode 2x lebar layar: tetap tajam saat
+                            // dicubit-perbesar, tanpa resolusi asli.
+                            child: GambarJaringan(
                               validUrls[index],
                               fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
+                              latar: Colors.black,
+                              skalaDecode: 2,
+                              saatGagal: const Icon(
                                 Icons.broken_image_outlined,
                                 color: Colors.white54,
                                 size: 55,
@@ -707,48 +737,52 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         child: RefreshIndicator(
           color: _primary,
           onRefresh: loadData,
-          child: SingleChildScrollView(
+          // Bagian dibangun lazily (lihat widgets/bagian_lazy.dart).
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            slivers: [
+              SliverBagianLazy([
                 // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge with 1/N badge) ──
-                _buildTokopediaHeroCarousel(),
+                (_) => _buildTokopediaHeroCarousel(),
 
                 // ── 2. PDP Main Pricing & Product Title (Tokopedia Style) ──
-                _buildMainPriceAndTitle(namaSanggar, tagline, alamatSanggar),
+                (_) => _buildMainPriceAndTitle(
+                  namaSanggar,
+                  tagline,
+                  alamatSanggar,
+                ),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 3. Official Store Merchant Card ──
-                _buildMerchantCard(namaSanggar, alamatSanggar),
+                (_) => _buildMerchantCard(namaSanggar, alamatSanggar),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 5. Katalog Tarian Unggulan (Tokopedia Catalog Cards) ──
-                _buildKatalogTarian(namaSanggar),
+                (_) => _buildKatalogTarian(namaSanggar),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
                 if (paketKursus.isNotEmpty) ...[
-                  _buildKursusTariSection(),
+                  (_) => _buildKursusTariSection(),
 
                   // Spacer
-                  _dividerSpacer(),
+                  (_) => _dividerSpacer(),
                 ],
 
                 // ── 7. Fasilitas & Layanan ──
-                _buildLayananSection(),
+                (_) => _buildLayananSection(),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 8. Ulasan Pembeli (Tokopedia Review Breakdown) ──
-                UlasanPublikSection(
+                (context) => UlasanPublikSection(
                   ringkasan: ulasan,
                   teksKosong: t(
                     context,
@@ -758,32 +792,32 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 ),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 9. Tentang Sanggar & Prestasi ──
-                _buildTentangSanggarSection(deskripsi),
+                (_) => _buildTentangSanggarSection(deskripsi),
 
                 if (prestasi.isNotEmpty) ...[
-                  _dividerSpacer(),
-                  _buildPrestasiSection(),
+                  (_) => _dividerSpacer(),
+                  (_) => _buildPrestasiSection(),
                 ],
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── Lokasi Sanggar & Petunjuk Arah Google Maps ──
-                _buildLokasiSection(namaSanggar, alamatSanggar),
+                (_) => _buildLokasiSection(namaSanggar, alamatSanggar),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 10. Kontak & Media Sosial ──
-                _buildKontakSection(namaSanggar, alamatSanggar),
+                (_) => _buildKontakSection(namaSanggar, alamatSanggar),
 
                 // Bottom padding so content is not obscured by sticky bottom bar
-                const SizedBox(height: 100),
-              ],
-            ),
+                (_) => const SizedBox(height: 100),
+              ]),
+            ],
           ),
         ),
       ),
@@ -818,9 +852,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       );
     }
 
-    final currentDisplayIndex = _currentCarouselIndex < photos.length
-        ? _currentCarouselIndex
-        : 0;
+    int indeksTampil() {
+      final i = _indeksCarousel.value;
+      return i < photos.length ? i : 0;
+    }
 
     return Column(
       children: [
@@ -831,23 +866,22 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               child: PageView.builder(
                 controller: _heroCarouselController,
                 itemCount: photos.length,
-                onPageChanged: (idx) {
-                  setState(() => _currentCarouselIndex = idx);
-                },
+                onPageChanged: (idx) => _indeksCarousel.value = idx,
                 itemBuilder: (context, index) {
                   final url = photos[index];
                   return GestureDetector(
                     onTap: () =>
                         _showFullGallery(photos, 'Galeri Sanggar', index),
-                    child: Image.network(
+                    child: GambarJaringan(
                       url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: const Color(0xFFF3F4F6),
-                        child: const Icon(
-                          Icons.broken_image_outlined,
-                          size: 48,
-                          color: Colors.grey,
+                      saatGagal: const ColoredBox(
+                        color: Color(0xFFF3F4F6),
+                        child: Center(
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            size: 48,
+                            color: Colors.grey,
+                          ),
                         ),
                       ),
                     ),
@@ -869,13 +903,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   color: Colors.black.withValues(alpha: 0.62),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(
-                  '${currentDisplayIndex + 1}/${photos.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _indeksCarousel,
+                  builder: (_, _, _) => Text(
+                    '${indeksTampil() + 1}/${photos.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ),
@@ -886,11 +923,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               top: 12,
               right: 14,
               child: InkWell(
-                onTap: () => _showFullGallery(
-                  photos,
-                  'Galeri Sanggar',
-                  currentDisplayIndex,
-                ),
+                onTap: () =>
+                    _showFullGallery(photos, 'Galeri Sanggar', indeksTampil()),
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -1224,10 +1258,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     height: 48,
                     color: const Color(0xFFF3F4F6),
                     child: logoUrl.isNotEmpty
-                        ? Image.network(
+                        ? GambarJaringan(
                             logoUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => const Icon(
+                            saatGagal: const Icon(
                               Icons.theater_comedy,
                               color: _primary,
                             ),
@@ -1464,11 +1497,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                               color: const Color(0xFFF3F4F6),
                               child:
                                   fotoUrl != null && fotoUrl.trim().isNotEmpty
-                                  ? Image.network(
+                                  ? GambarJaringan(
                                       fotoUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          _karyaPlaceholder(),
+                                      saatGagal: _karyaPlaceholder(),
                                     )
                                   : _karyaPlaceholder(),
                             ),
@@ -1727,11 +1758,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 fit: StackFit.expand,
                 children: [
                   fotoUrl != null && fotoUrl.trim().isNotEmpty
-                      ? Image.network(
-                          fotoUrl,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _kursusPlaceholder(),
-                        )
+                      ? GambarJaringan(fotoUrl, saatGagal: _kursusPlaceholder())
                       : _kursusPlaceholder(),
                   Positioned(
                     top: 8,
@@ -2595,10 +2622,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                                   nama,
                                                   idx,
                                                 ),
-                                                child: Image.network(
+                                                child: GambarJaringan(
                                                   url,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, _, _) =>
+                                                  saatGagal:
                                                       _karyaPlaceholder(),
                                                 ),
                                               );
@@ -3031,6 +3057,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
 
   Widget _dividerSpacer() {
-    return Container(height: 8, color: _bgGrey);
+    return const SizedBox(
+      width: double.infinity,
+      height: 8,
+      child: ColoredBox(color: _bgGrey),
+    );
   }
 }

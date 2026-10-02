@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -832,12 +833,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                 width: double.infinity,
 
                 child: fotoUrl.isNotEmpty
-                    ? Image.network(
-                        fotoUrl,
-                        fit: BoxFit.cover,
-
-                        errorBuilder: (_, _, _) => _imagePlaceholder(),
-                      )
+                    ? GambarJaringan(fotoUrl, saatGagal: _imagePlaceholder())
                     : _imagePlaceholder(),
               ),
 
@@ -1160,11 +1156,10 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.network(
-                fotoUrl,
+              child: SizedBox(
                 height: 150,
                 width: double.infinity,
-                fit: BoxFit.cover,
+                child: GambarJaringan(fotoUrl),
               ),
             ),
           ],

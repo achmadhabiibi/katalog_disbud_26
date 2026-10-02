@@ -198,6 +198,19 @@ class _MainScreenState extends State<MainScreen> {
 
   static const _tabSanggar = 1;
 
+  // Tab dibangun saat pertama dikunjungi, lalu tetap hidup di
+  // IndexedStack seperti sebelumnya. Tanpa ini kelima tab (beserta
+  // query & listener-nya) dibangun di frame pertama MainScreen --
+  // tepat saat transisi setelah login / splash.
+  final Set<int> _tabDibangun = {0};
+
+  void _pilihTab(int index) {
+    setState(() {
+      currentIndex = index;
+      _tabDibangun.add(index);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -244,15 +257,19 @@ class _MainScreenState extends State<MainScreen> {
 
       const PemusikScreen(),
 
-      ChatInboxScreen(
-        onJelajahi: () => setState(() => currentIndex = _tabSanggar),
-      ),
+      ChatInboxScreen(onJelajahi: () => _pilihTab(_tabSanggar)),
 
       ProfileScreen(onLanguageChanged: _changeLanguage),
     ];
 
     return Scaffold(
-      body: IndexedStack(index: currentIndex, children: pages),
+      body: IndexedStack(
+        index: currentIndex,
+        children: [
+          for (final (i, page) in pages.indexed)
+            _tabDibangun.contains(i) ? page : const SizedBox.shrink(),
+        ],
+      ),
 
       // =======================================================
       // BOTTOM NAVIGATION
@@ -281,11 +298,7 @@ class _MainScreenState extends State<MainScreen> {
             indicatorColor: Colors.transparent,
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
 
-            onDestinationSelected: (index) {
-              setState(() {
-                currentIndex = index;
-              });
-            },
+            onDestinationSelected: _pilihTab,
 
             destinations: [
               for (final (i, (jenis, label)) in [

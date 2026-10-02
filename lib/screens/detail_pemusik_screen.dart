@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
@@ -5,7 +7,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'edit_pemusik_screen.dart';
 import 'booking_pemusik_screen.dart';
+import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
+import '../widgets/gambar_jaringan.dart';
+import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
 import '../admin/admin_upload_gambar_pemusik_screen.dart';
 import '../utils/localized_data.dart';
@@ -55,11 +60,20 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   bool showAllKarya = false;
 
   final PageController _heroCarouselController = PageController();
-  int _currentCarouselIndex = 0;
+  // Indeks foto hero: hanya pil "1/N" yang mendengarkan, jadi geser
+  // carousel tidak membangun ulang seluruh halaman.
+  final ValueNotifier<int> _indeksCarousel = ValueNotifier<int>(0);
   int _selectedCategoryIndex = 0;
 
   double? minHargaProduk;
   double? maxHargaProduk;
+
+  // Query Supabase mulai SEKARANG (tanpa menambah latensi), tetapi
+  // hasilnya baru di-setState setelah transisi masuk selesai: tidak
+  // ada rebuild seluruh halaman di tengah animasi. Beberapa hasil
+  // yang tiba bersamaan digabung Flutter dalam satu frame.
+  final Completer<void> _transisiSelesai = Completer<void>();
+  bool _transisiDipantau = false;
 
   @override
   void initState() {
@@ -69,6 +83,23 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     _loadFotoPemusik();
     _loadUlasan();
     _checkAdmin();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_transisiDipantau) {
+      _transisiDipantau = true;
+      tungguTransisiMasuk(context).then((_) {
+        if (!_transisiSelesai.isCompleted) _transisiSelesai.complete();
+      });
+    }
+  }
+
+  /// setState yang menunggu transisi masuk selesai lebih dulu.
+  Future<void> _terapkan(VoidCallback ubah) async {
+    await _transisiSelesai.future;
+    if (mounted) setState(ubah);
   }
 
   // Ulasan semua pembeli untuk pemusik/komunitas ini (bukan hanya
@@ -81,8 +112,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final hasil = id.isEmpty
         ? RingkasanUlasan.kosong
         : await UlasanPublikService.pemusikAtauKomunitas(id);
-    if (!mounted) return;
-    setState(() {
+    await _terapkan(() {
       _ulasan = hasil;
       _memuatUlasan = false;
     });
@@ -91,6 +121,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   @override
   void dispose() {
     _heroCarouselController.dispose();
+    _indeksCarousel.dispose();
     super.dispose();
   }
 
@@ -114,12 +145,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           .maybeSingle();
 
       final role = result?['role']?.toString().toLowerCase() ?? '';
-      if (!mounted) return;
-      setState(() => isAdmin = role == 'admin');
+      await _terapkan(() => isAdmin = role == 'admin');
     } catch (e) {
       debugPrint('CEK ADMIN ERROR: $e');
-      if (!mounted) return;
-      setState(() => isAdmin = false);
+      await _terapkan(() => isAdmin = false);
     }
   }
 
@@ -146,8 +175,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         }
       }
 
-      if (!mounted) return;
-      setState(() {
+      await _terapkan(() {
         produkList = list;
         minHargaProduk = minP;
         maxHargaProduk = maxP;
@@ -155,8 +183,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       });
     } catch (e) {
       debugPrint('LOAD PRODUK PEMUSIK ERROR: $e');
-      if (!mounted) return;
-      setState(() {
+      await _terapkan(() {
         produkList = [];
         loadingProduk = false;
       });
@@ -184,8 +211,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             .order('urutan', ascending: true),
       ]);
 
-      if (!mounted) return;
-      setState(() {
+      await _terapkan(() {
         fotoAlatMusikList = List<Map<String, dynamic>>.from(results[0] as List);
         fotoPenampilanList = List<Map<String, dynamic>>.from(
           results[1] as List,
@@ -193,8 +219,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       });
     } catch (e) {
       debugPrint('LOAD FOTO PEMUSIK ERROR: $e');
-      if (!mounted) return;
-      setState(() {
+      await _terapkan(() {
         fotoAlatMusikList = [];
         fotoPenampilanList = [];
       });
@@ -345,8 +370,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => BookingPemusikScreen(
+      ruteRingan(
+        (_) => BookingPemusikScreen(
           providerId: item['id'].toString(),
           nama: item['nama_musisi']?.toString() ?? 'Pemusik',
           produkNama: judul,
@@ -362,7 +387,46 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // GALLERY COLLECTIONS
   // ============================================================
 
-  List<Map<String, dynamic>> get _fotoCollections {
+  // Dihitung ulang hanya bila sumbernya berganti (list baru dari
+  // loader / item hasil edit), bukan di setiap build.
+  List<Object>? _sumberGaleri;
+  ({List<Map<String, dynamic>> koleksi, List<String> semua})? _cacheGaleri;
+
+  ({List<Map<String, dynamic>> koleksi, List<String> semua}) get _galeri {
+    final sumber = <Object>[
+      item,
+      fotoAlatMusikList,
+      fotoPenampilanList,
+      produkList,
+    ];
+    final lama = _sumberGaleri;
+    final cache = _cacheGaleri;
+    if (cache != null &&
+        lama != null &&
+        List.generate(
+          sumber.length,
+          (i) => identical(sumber[i], lama[i]),
+        ).every((sama) => sama)) {
+      return cache;
+    }
+
+    final koleksi = _hitungFotoCollections();
+    final semua = <String>[];
+    final seen = <String>{};
+    for (final col in koleksi) {
+      for (final u in col['urls'] as List<String>) {
+        if (seen.add(u)) semua.add(u);
+      }
+    }
+    _sumberGaleri = sumber;
+    return _cacheGaleri = (koleksi: koleksi, semua: semua);
+  }
+
+  List<Map<String, dynamic>> get _fotoCollections => _galeri.koleksi;
+
+  List<String> get _allFlattenedPhotos => _galeri.semua;
+
+  List<Map<String, dynamic>> _hitungFotoCollections() {
     final collections = <Map<String, dynamic>>[];
     final globalSeen = <String>{};
 
@@ -418,18 +482,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     return collections;
   }
 
-  List<String> get _allFlattenedPhotos {
-    final list = <String>[];
-    final seen = <String>{};
-    for (final col in _fotoCollections) {
-      final urls = List<String>.from(col['urls'] as List);
-      for (final u in urls) {
-        if (seen.add(u)) list.add(u);
-      }
-    }
-    return list;
-  }
-
   void _showFullGallery(List<String> urls, String title, int initialIndex) {
     final validUrls = urls
         .map((url) => url.trim())
@@ -470,10 +522,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                           minScale: 1,
                           maxScale: 4,
                           child: Center(
-                            child: Image.network(
+                            // Decode 2x lebar layar: tetap tajam saat
+                            // dicubit-perbesar, tanpa resolusi asli.
+                            child: GambarJaringan(
                               validUrls[index],
                               fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
+                              latar: Colors.black,
+                              skalaDecode: 2,
+                              saatGagal: const Icon(
                                 Icons.broken_image_outlined,
                                 color: Colors.white54,
                                 size: 55,
@@ -535,13 +591,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // HELPERS
   // ============================================================
 
-  String _formatRupiah(num value) {
-    return NumberFormat.currency(
-      locale: 'id_ID',
-      symbol: 'Rp ',
-      decimalDigits: 0,
-    ).format(value);
-  }
+  static final _rupiah = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  String _formatRupiah(num value) => _rupiah.format(value);
 
   String _formatPriceDisplay() {
     if (minHargaProduk != null && maxHargaProduk != null) {
@@ -576,7 +632,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   Widget _dividerSpacer() {
-    return Container(height: 8, color: _bgGrey);
+    return const SizedBox(
+      width: double.infinity,
+      height: 8,
+      child: ColoredBox(color: _bgGrey),
+    );
   }
 
   // ============================================================
@@ -704,33 +764,41 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             await _loadUlasan();
             await _checkAdmin();
           },
-          child: SingleChildScrollView(
+          // Bagian dibangun lazily (lihat widgets/bagian_lazy.dart):
+          // frame pertama transisi hanya membangun bagian yang tampil.
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            slivers: [
+              SliverBagianLazy([
                 // ── 1. Hero Image Carousel (Tokopedia Edge-to-Edge) ──
-                _buildTokopediaHeroCarousel(),
+                (_) => _buildTokopediaHeroCarousel(),
 
                 // ── 2. PDP Main Pricing & Musician Title (Tokopedia Style) ──
-                _buildMainPriceAndTitle(nama, panggung, jenis, alamat),
+                (_) => _buildMainPriceAndTitle(nama, panggung, jenis, alamat),
 
                 // Spacer
-                _dividerSpacer(),
+                (_) => _dividerSpacer(),
 
                 // ── 3. Official Store Merchant Card ──
-                _buildMerchantCard(nama, panggung, jenis, kontak),
+                (_) => _buildMerchantCard(nama, panggung, jenis, kontak),
 
                 // ── Admin Action Buttons (If Admin) ──
-                if (isAdmin) ...[_buildAdminBar(), _dividerSpacer()],
+                // Slot tetap (kosong bila bukan admin): isAdmin datang
+                // belakangan, dan indeks bagian lazy harus tetap stabil.
+                (_) => isAdmin
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [_buildAdminBar(), _dividerSpacer()],
+                      )
+                    : const SizedBox.shrink(),
 
                 // ── 5. Katalog Karya & Layanan Musik (Tokopedia 2-Column Grid) ──
-                _dividerSpacer(),
-                _buildKatalogMusik(nama),
+                (_) => _dividerSpacer(),
+                (_) => _buildKatalogMusik(nama),
 
                 // ── Ulasan Pembeli (semua pembeli, sama untuk setiap akun) ──
-                _dividerSpacer(),
-                UlasanPublikSection(
+                (_) => _dividerSpacer(),
+                (context) => UlasanPublikSection(
                   ringkasan: _ulasan,
                   memuat: _memuatUlasan,
                   teksKosong: t(
@@ -742,37 +810,37 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
                 // ── 6. Tentang Pemusik (Biografi) ──
                 if (bio.isNotEmpty) ...[
-                  _dividerSpacer(),
-                  _buildTentangPemusik(bio),
+                  (_) => _dividerSpacer(),
+                  (_) => _buildTentangPemusik(bio),
                 ],
 
                 // ── 7. Genre Musik ──
                 if (genre.isNotEmpty) ...[
-                  _dividerSpacer(),
-                  _buildGenreSection(genre),
+                  (_) => _dividerSpacer(),
+                  (_) => _buildGenreSection(genre),
                 ],
 
                 // ── 8. Alat Musik ──
                 if (alat.isNotEmpty) ...[
-                  _dividerSpacer(),
-                  _buildAlatMusikSection(alat),
+                  (_) => _dividerSpacer(),
+                  (_) => _buildAlatMusikSection(alat),
                 ],
 
                 // ── 9. Layanan Tambahan ──
                 if (layanan.isNotEmpty) ...[
-                  _dividerSpacer(),
-                  _buildLayananSection(layanan),
+                  (_) => _dividerSpacer(),
+                  (_) => _buildLayananSection(layanan),
                 ],
 
                 // ── 10. Prestasi / Penghargaan ──
                 if (prestasi.isNotEmpty) ...[
-                  _dividerSpacer(),
-                  _buildPrestasiSection(prestasi),
+                  (_) => _dividerSpacer(),
+                  (_) => _buildPrestasiSection(prestasi),
                 ],
 
                 // ── Lokasi Musisi & Petunjuk Arah Google Maps (Luxury Edition) ──
-                _dividerSpacer(),
-                LuxuryLocationCard(
+                (_) => _dividerSpacer(),
+                (_) => LuxuryLocationCard(
                   title: nama,
                   address: alamat,
                   latitude: (item['latitude'] as num?)?.toDouble(),
@@ -782,8 +850,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 ),
 
                 // ── 11. Kontak & Media Sosial ──
-                _dividerSpacer(),
-                _buildKontakSection(
+                (_) => _dividerSpacer(),
+                (_) => _buildKontakSection(
                   nama: nama,
                   alamat: alamat,
                   kontak: kontak,
@@ -794,9 +862,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 ),
 
                 // Bottom padding so content is not obscured by bottom bar
-                const SizedBox(height: 100),
-              ],
-            ),
+                (_) => const SizedBox(height: 100),
+              ]),
+            ],
           ),
         ),
       ),
@@ -831,9 +899,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       );
     }
 
-    final currentDisplayIndex = _currentCarouselIndex < photos.length
-        ? _currentCarouselIndex
-        : 0;
+    int indeksTampil() {
+      final i = _indeksCarousel.value;
+      return i < photos.length ? i : 0;
+    }
 
     return Column(
       children: [
@@ -844,23 +913,22 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               child: PageView.builder(
                 controller: _heroCarouselController,
                 itemCount: photos.length,
-                onPageChanged: (idx) {
-                  setState(() => _currentCarouselIndex = idx);
-                },
+                onPageChanged: (idx) => _indeksCarousel.value = idx,
                 itemBuilder: (context, index) {
                   final url = photos[index];
                   return GestureDetector(
                     onTap: () =>
                         _showFullGallery(photos, 'Portofolio Pemusik', index),
-                    child: Image.network(
+                    child: GambarJaringan(
                       url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: const Color(0xFFF3F4F6),
-                        child: const Icon(
-                          Icons.broken_image_outlined,
-                          size: 48,
-                          color: Colors.grey,
+                      saatGagal: const ColoredBox(
+                        color: Color(0xFFF3F4F6),
+                        child: Center(
+                          child: Icon(
+                            Icons.broken_image_outlined,
+                            size: 48,
+                            color: Colors.grey,
+                          ),
                         ),
                       ),
                     ),
@@ -882,13 +950,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   color: Colors.black.withValues(alpha: 0.62),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(
-                  '${currentDisplayIndex + 1}/${photos.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _indeksCarousel,
+                  builder: (_, _, _) => Text(
+                    '${indeksTampil() + 1}/${photos.length}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ),
@@ -902,7 +973,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 onTap: () => _showFullGallery(
                   photos,
                   'Portofolio Pemusik',
-                  currentDisplayIndex,
+                  indeksTampil(),
                 ),
                 child: Container(
                   padding: const EdgeInsets.all(6),
@@ -1241,11 +1312,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                     height: 48,
                     color: const Color(0xFFF3F4F6),
                     child: foto.isNotEmpty
-                        ? Image.network(
+                        ? GambarJaringan(
                             foto,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                const Icon(Icons.person, color: orange),
+                            saatGagal: const Icon(Icons.person, color: orange),
                           )
                         : const Icon(Icons.person, color: orange),
                   ),
@@ -1543,11 +1612,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                               color: const Color(0xFFF3F4F6),
                               child:
                                   fotoUrl != null && fotoUrl.trim().isNotEmpty
-                                  ? Image.network(
+                                  ? GambarJaringan(
                                       fotoUrl,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          _karyaPlaceholder(),
+                                      saatGagal: _karyaPlaceholder(),
                                     )
                                   : _karyaPlaceholder(),
                             ),
@@ -2100,11 +2167,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                               width: double.infinity,
                               height: 210,
                               child: foto.isNotEmpty
-                                  ? Image.network(
+                                  ? GambarJaringan(
                                       foto,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          _karyaPlaceholder(),
+                                      saatGagal: _karyaPlaceholder(),
                                     )
                                   : _karyaPlaceholder(),
                             ),
@@ -2406,8 +2471,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                       // Fallback booking without preselected product
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
-                          builder: (_) => BookingPemusikScreen(
+                        ruteRingan(
+                          (_) => BookingPemusikScreen(
                             providerId: item['id'].toString(),
                             nama: item['nama_musisi']?.toString() ?? 'Pemusik',
                           ),
