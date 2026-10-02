@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -241,10 +242,10 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         loading = false;
       });
 
-      await _muatPesanan(beriTahu: false);
+      // Pesanan & jumlah chat dimuat paralel (bukan berurutan); hasil
+      // yang tiba bersamaan digabung Flutter dalam satu frame.
+      await Future.wait([_muatPesanan(beriTahu: false), _hitungChat(id)]);
       _dengarPesanan(id);
-
-      await _hitungChat(id);
       _chatChannel ??= ChatService.dengarPercakapan(
         pemakai: 'dashboard',
         kolom: 'sanggar_id',
@@ -2023,18 +2024,21 @@ class _DetailPesanan extends StatelessWidget {
                       onTap: onLihatBukti,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(14),
-                        child: Image.network(
-                          url,
+                        // Pratinjau di-decode seukuran kotak 220 dp; layar
+                        // penuh (ketuk) memakai resolusi lebih tinggi.
+                        child: SizedBox(
                           height: 220,
                           width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Container(
-                            height: 120,
-                            color: _Ui.canvas,
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'Bukti transfer tidak dapat ditampilkan',
-                              style: TextStyle(color: _Ui.muted),
+                          child: GambarJaringan(
+                            url,
+                            latar: _Ui.canvas,
+                            saatGagal: Container(
+                              color: _Ui.canvas,
+                              alignment: Alignment.center,
+                              child: const Text(
+                                'Bukti transfer tidak dapat ditampilkan',
+                                style: TextStyle(color: _Ui.muted),
+                              ),
                             ),
                           ),
                         ),
@@ -2304,10 +2308,14 @@ class _PenampilBukti extends StatelessWidget {
       body: InteractiveViewer(
         maxScale: 5,
         child: Center(
-          child: Image.network(
+          // Decode 2x lebar layar: angka/teks bukti tetap tajam saat
+          // diperbesar, tanpa men-decode foto kamera resolusi penuh.
+          child: GambarJaringan(
             url,
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => const Text(
+            latar: Colors.black,
+            skalaDecode: 2,
+            saatGagal: const Text(
               'Bukti transfer tidak dapat ditampilkan',
               style: TextStyle(color: Colors.white70),
             ),

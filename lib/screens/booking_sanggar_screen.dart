@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/rute_ringan.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -114,8 +115,8 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
   Future<void> _pickEventLocation() async {
     final result = await Navigator.push<PickedLocation>(
       context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
+      ruteRingan(
+        (_) => LocationPickerScreen(
           initialAddress: tempatController.text.trim().isEmpty
               ? null
               : tempatController.text.trim(),

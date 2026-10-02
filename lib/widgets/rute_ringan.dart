@@ -19,20 +19,36 @@ import 'package:flutter/material.dart';
 // translasi + gestur usap-kembali).
 // ============================================================
 
-Route<T> ruteRingan<T>(WidgetBuilder builder, {RouteSettings? settings}) {
+/// [fullscreenDialog]: halaman bergaya dialog (mis. login) masuk dari
+/// bawah, bukan dari kanan.
+Route<T> ruteRingan<T>(
+  WidgetBuilder builder, {
+  RouteSettings? settings,
+  bool fullscreenDialog = false,
+}) {
   final apple =
       defaultTargetPlatform == TargetPlatform.iOS ||
       defaultTargetPlatform == TargetPlatform.macOS;
-  if (apple) return MaterialPageRoute<T>(builder: builder, settings: settings);
+  if (apple) {
+    return MaterialPageRoute<T>(
+      builder: builder,
+      settings: settings,
+      fullscreenDialog: fullscreenDialog,
+    );
+  }
 
   return PageRouteBuilder<T>(
     settings: settings,
+    fullscreenDialog: fullscreenDialog,
     transitionDuration: const Duration(milliseconds: 300),
     reverseTransitionDuration: const Duration(milliseconds: 250),
     pageBuilder: (context, _, _) => builder(context),
     transitionsBuilder: (_, animation, _, child) => SlideTransition(
-      position: Tween<Offset>(begin: const Offset(1, 0), end: Offset.zero)
-          .animate(
+      position:
+          Tween<Offset>(
+            begin: fullscreenDialog ? const Offset(0, 1) : const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(
             CurvedAnimation(
               parent: animation,
               curve: Curves.easeOutCubic,
@@ -41,6 +57,31 @@ Route<T> ruteRingan<T>(WidgetBuilder builder, {RouteSettings? settings}) {
           ),
       child: child,
     ),
+  );
+}
+
+/// Selesai ketika animasi KELUAR [rute] tuntas (rute sudah tidak
+/// terlihat). Future dari Navigator.push sudah selesai saat pop
+/// DIMULAI; pakai ini sebelum navigasi lanjutan supaya dua transisi
+/// tidak berjalan bersamaan.
+Future<void> tungguRuteTertutup(Route<dynamic> rute) {
+  final animasi = rute is ModalRoute ? rute.animation : null;
+  if (animasi == null || animasi.status == AnimationStatus.dismissed) {
+    return Future<void>.value();
+  }
+  final selesai = Completer<void>();
+  void dengar(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) {
+      animasi.removeStatusListener(dengar);
+      if (!selesai.isCompleted) selesai.complete();
+    }
+  }
+
+  animasi.addStatusListener(dengar);
+  // Jaga-jaga: rute dibuang tanpa animasi (mis. removeRoute).
+  return selesai.future.timeout(
+    const Duration(seconds: 1),
+    onTimeout: () => animasi.removeStatusListener(dengar),
   );
 }
 

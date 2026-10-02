@@ -177,8 +177,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   Future<void> _pickEventLocation() async {
     final result = await Navigator.push<PickedLocation>(
       context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
+      ruteRingan(
+        (_) => LocationPickerScreen(
           initialAddress: lokasiController.text.trim().isEmpty
               ? null
               : lokasiController.text.trim(),

@@ -5,6 +5,7 @@ import '../l10n/localized_text.dart';
 import '../models/alamat_user.dart';
 import '../services/alamat_service.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/rute_ringan.dart';
 import 'form_alamat_screen.dart';
 
 // ============================================================
@@ -41,6 +42,7 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
   static const _merah = Color(0xFFDC2626);
 
   final _cari = TextEditingController();
+  String _teksCariTerakhir = '';
 
   List<AlamatUser> _alamat = [];
   bool _memuat = true;
@@ -49,7 +51,12 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
   @override
   void initState() {
     super.initState();
-    _cari.addListener(() => setState(() {}));
+    // Saring ulang hanya bila teks berubah (bukan saat kursor bergeser).
+    _cari.addListener(() {
+      if (_cari.text == _teksCariTerakhir) return;
+      _teksCariTerakhir = _cari.text;
+      setState(() {});
+    });
     _muat();
   }
 
@@ -60,12 +67,18 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
   }
 
   Future<void> _muat() async {
-    setState(() {
-      _memuat = _alamat.isEmpty;
-      _galat = null;
-    });
+    final memuat = _alamat.isEmpty;
+    if (_memuat != memuat || _galat != null) {
+      setState(() {
+        _memuat = memuat;
+        _galat = null;
+      });
+    }
     try {
       final data = await AlamatService.muat();
+      // Daftar dibangun setelah transisi masuk selesai, bukan di tengahnya.
+      if (!mounted) return;
+      await tungguTransisiMasuk(context);
       if (!mounted) return;
       setState(() {
         _alamat = data;
@@ -84,7 +97,7 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
   Future<void> _bukaForm([AlamatUser? awal]) async {
     final hasil = await Navigator.push<AlamatUser>(
       context,
-      MaterialPageRoute(builder: (_) => FormAlamatScreen(awal: awal)),
+      ruteRingan((_) => FormAlamatScreen(awal: awal)),
     );
     if (!mounted || hasil == null) return;
 

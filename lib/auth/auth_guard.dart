@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/rute_ringan.dart';
 import 'login_screen.dart';
 
 // ============================================================
@@ -45,19 +46,23 @@ Future<bool> bukaLogin(
   String? alasan,
   bool daftar = false,
 }) async {
-  final berhasil = await Navigator.of(context).push<bool>(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => LoginScreen(
-        kembaliSetelahLogin: true,
-        alasan: alasan,
-        mulaiDariDaftar: daftar,
-      ),
+  // Rute ringan (geser dari bawah, tanpa fade halaman penuh).
+  final rute = ruteRingan<bool>(
+    fullscreenDialog: true,
+    (_) => LoginScreen(
+      kembaliSetelahLogin: true,
+      alasan: alasan,
+      mulaiDariDaftar: daftar,
     ),
   );
+  final berhasil = await Navigator.of(context).push<bool>(rute);
 
   debugPrint('[AuthGuard] Kembali dari login: berhasil=$berhasil');
-  return berhasil == true && sudahLogin;
+  final masuk = berhasil == true && sudahLogin;
+  // Aksi pemanggil (mis. buka halaman pesan) baru berjalan setelah layar
+  // login selesai bergeser keluar, bukan bersamaan dengannya.
+  if (masuk) await tungguRuteTertutup(rute);
+  return masuk;
 }
 
 enum _Pilihan { masuk, daftar }

@@ -16,6 +16,7 @@ import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
 import 'widgets/ikon_navigasi.dart';
+import 'widgets/rute_ringan.dart';
 import 'auth/reset_password_screen.dart';
 
 import 'screens/splash_page.dart';
@@ -160,12 +161,17 @@ class EtalaseAppState extends State<EtalaseApp> {
 
       home: const SplashScreen(),
 
-      routes: {
-        '/home': (_) => const MainScreen(),
-
-        '/admin': (_) => const AdminDashboardScreen(),
-
-        '/sanggar': (_) => const DashboardSanggarScreen(),
+      // Rute pasca-login memakai transisi ringan (geser tanpa fade dua
+      // halaman penuh); lihat widgets/rute_ringan.dart.
+      onGenerateRoute: (settings) {
+        final halaman = switch (settings.name) {
+          '/home' => const MainScreen(),
+          '/admin' => const AdminDashboardScreen(),
+          '/sanggar' => const DashboardSanggarScreen(),
+          _ => null,
+        };
+        if (halaman == null) return null;
+        return ruteRingan((_) => halaman, settings: settings);
       },
     );
   }

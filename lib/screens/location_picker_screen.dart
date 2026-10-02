@@ -61,7 +61,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   // jadi awal/akhir geser tidak membangun ulang seluruh layar & peta.
   final ValueNotifier<bool> _sedangGeser = ValueNotifier<bool>(false);
   bool get _isPanning => _sedangGeser.value;
-  bool _isGeocoding = false;
+  // Status reverse-geocoding: hanya indikator kecil di kartu alamat yang
+  // mendengarkan; hasilnya langsung ke controller (TextField membangun
+  // ulang dirinya sendiri). Tidak ada setState seluruh layar per geser.
+  final ValueNotifier<bool> _memuatAlamat = ValueNotifier<bool>(false);
 
   List<Map<String, dynamic>> _searchResults = [];
   bool _showResults = false;
@@ -132,6 +135,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     _addressController.dispose();
     _searchFocus.dispose();
     _sedangGeser.dispose();
+    _memuatAlamat.dispose();
     super.dispose();
   }
 
@@ -288,7 +292,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
 
   Future<String?> _reverseGeocode(LatLng point) async {
     if (!mounted) return null;
-    setState(() => _isGeocoding = true);
+    _memuatAlamat.value = true;
 
     final languageCode = mounted
         ? Localizations.localeOf(context).languageCode
@@ -330,16 +334,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       final result = address.isNotEmpty ? address : displayName;
 
       if (result.isNotEmpty && mounted) {
-        setState(() {
-          _addressController.text = result;
-        });
+        _addressController.text = result;
       }
 
       return result.isEmpty ? null : result;
     } catch (_) {
       return null;
     } finally {
-      if (mounted) setState(() => _isGeocoding = false);
+      if (mounted) _memuatAlamat.value = false;
     }
   }
 
@@ -876,14 +878,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
 
       final point = LatLng(current.latitude, current.longitude);
 
-      setState(() {
-        _position = point;
-        _addressController.text = t(
-          context,
-          'Mendeteksi alamat...',
-          'Detecting address...',
-        );
-      });
+      // Tanpa setState: _position tidak ditampilkan langsung, dan
+      // TextField alamat membangun ulang sendiri dari controller-nya.
+      _position = point;
+      _addressController.text = t(
+        context,
+        'Mendeteksi alamat...',
+        'Detecting address...',
+      );
 
       if (_mapReady) {
         _mapController.move(point, 17);
@@ -1609,38 +1611,46 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                               ),
                             ],
                           ),
-                          if (_isGeocoding)
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 1.8,
-                                color: _accent,
-                              ),
-                            )
-                          else
-                            InkWell(
-                              onTap: _loading ? null : _useCurrentLocation,
-                              borderRadius: BorderRadius.circular(6),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                child: Text(
-                                  t(
-                                    context,
-                                    'GPS Lokasi Saya',
-                                    'GPS My Location',
+                          // Hanya slot kecil ini yang berganti saat alamat
+                          // sedang dicari; spinner di layer sendiri.
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _memuatAlamat,
+                            builder: (context, memuat, _) => memuat
+                                ? const RepaintBoundary(
+                                    child: SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.8,
+                                        color: _accent,
+                                      ),
+                                    ),
+                                  )
+                                : InkWell(
+                                    onTap: _loading
+                                        ? null
+                                        : _useCurrentLocation,
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        t(
+                                          context,
+                                          'GPS Lokasi Saya',
+                                          'GPS My Location',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: _accent,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: _accent,
-                                  ),
-                                ),
-                              ),
-                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),

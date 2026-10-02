@@ -207,8 +207,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   Future<void> _pickEventLocation() async {
     final result = await Navigator.push<PickedLocation>(
       context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
+      ruteRingan(
+        (_) => LocationPickerScreen(
           initialAddress: lokasiAcaraController.text.trim().isEmpty
               ? null
               : lokasiAcaraController.text.trim(),

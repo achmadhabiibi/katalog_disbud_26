@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../widgets/bagian_lazy.dart';
+
 import 'admin_booking_screen.dart';
 import 'admin_jadwal_screen.dart';
 import 'admin_pemusik_screen.dart';
@@ -58,6 +60,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> pesanan = [];
   List<Map<String, dynamic>> jadwalList = [];
 
+  // Indeks per hari, disusun SEKALI setiap data dimuat. Sebelumnya
+  // kalender (~30 sel) dan grafik 7 hari memindai & mem-parse seluruh
+  // booking/pesanan untuk setiap sel di setiap build (termasuk setiap
+  // ketuk tanggal dan setiap refresh realtime).
+  Map<int, List<Map<String, dynamic>>> _bookingPerHari = const {};
+  Map<int, int> _pesananPerHari = const {};
+
+  static int _kunciHari(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
+
   RealtimeChannel? _realtimeChannel;
   Timer? _realtimeRefreshTimer;
 
@@ -97,17 +108,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // LOAD DASHBOARD
   // ============================================================
 
-  Future<void> loadDashboard() async {
-    if (mounted) {
+  bool _sedangMemuat = false;
+  bool _perluMuatLagi = false;
+
+  /// [diam]: muat ulang di latar (realtime / tarik-segarkan / kembali
+  /// dari layar kelola) tanpa mengganti seluruh dashboard dengan spinner.
+  /// Permintaan saat pemuatan masih berjalan digabung jadi satu muat
+  /// ulang berikutnya (tidak ada dua pemuatan yang saling balap).
+  Future<void> loadDashboard({bool diam = false}) async {
+    if (_sedangMemuat) {
+      _perluMuatLagi = true;
+      return;
+    }
+    _sedangMemuat = true;
+    try {
+      await _muatDashboard(diam: diam);
+    } finally {
+      _sedangMemuat = false;
+      if (_perluMuatLagi && mounted) {
+        _perluMuatLagi = false;
+        loadDashboard(diam: true);
+      }
+    }
+  }
+
+  Future<void> _muatDashboard({required bool diam}) async {
+    if (mounted && !diam) {
       setState(() {
         isLoading = true;
       });
     }
 
     try {
-      final results = await Future.wait([
-        supabase.from('sanggar').select('id'),
-        supabase.from('pemusik').select('id'),
+      final awal7Hari = DateTime.now().subtract(const Duration(days: 7));
+      final results = await Future.wait<Object>([
+        // Jumlah saja (head/count), bukan seluruh baris tabel.
+        supabase.from('sanggar').count(),
+        supabase.from('pemusik').count(),
+        supabase.from('pesanan_group').count(),
+        // Booking tetap lengkap: dipakai kalender (bulan mana pun),
+        // booking terbaru, dan export CSV.
         supabase
             .from('booking_sanggar')
             .select('''
@@ -122,16 +162,20 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               created_at
               ''')
             .order('created_at', ascending: false),
+        // Pesanan cukup 7 hari terakhir (grafik traffic & "hari ini");
+        // totalnya dari count di atas.
         supabase
             .from('pesanan_group')
             .select('id, order_code, status, total_harga, created_at')
+            .gte('created_at', awal7Hari.toUtc().toIso8601String())
             .order('created_at', ascending: false),
       ]);
 
-      final sanggarData = List<dynamic>.from(results[0] as List);
-      final pemusikData = List<dynamic>.from(results[1] as List);
-      final bookingData = List<dynamic>.from(results[2] as List);
-      final pesananData = List<dynamic>.from(results[3] as List);
+      final totalSanggar = results[0] as int;
+      final totalPemusik = results[1] as int;
+      final totalPesanan = results[2] as int;
+      final bookingData = List<dynamic>.from(results[3] as List);
+      final pesananData = List<dynamic>.from(results[4] as List);
 
       final loadedBookings = bookingData
           .map<Map<String, dynamic>>(
@@ -221,50 +265,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
       final tomorrow = today.add(const Duration(days: 1));
 
-      int todayCount = 0;
-      int tomorrowCount = 0;
-
+      // Indeks per hari: setiap tanggal di-parse sekali di sini.
+      final bookingPerHari = <int, List<Map<String, dynamic>>>{};
       for (final booking in enrichedBookings) {
         final bookingDate = _bookingDate(booking);
-
-        if (bookingDate == null) {
-          continue;
-        }
-
-        final normalizedDate = DateTime(
-          bookingDate.year,
-          bookingDate.month,
-          bookingDate.day,
-        );
-
-        if (_isSameDate(normalizedDate, today)) {
-          todayCount++;
-        }
-
-        if (_isSameDate(normalizedDate, tomorrow)) {
-          tomorrowCount++;
-        }
+        if (bookingDate == null) continue;
+        bookingPerHari
+            .putIfAbsent(_kunciHari(bookingDate), () => [])
+            .add(booking);
       }
 
-      int ordersTodayCount = 0;
+      final pesananPerHari = <int, int>{};
       for (final order in loadedPesanan) {
         final createdAt = DateTime.tryParse(
           order['created_at']?.toString() ?? '',
         )?.toLocal();
-        if (createdAt != null && _isSameDate(createdAt, today)) {
-          ordersTodayCount++;
-        }
+        if (createdAt == null) continue;
+        final kunci = _kunciHari(createdAt);
+        pesananPerHari[kunci] = (pesananPerHari[kunci] ?? 0) + 1;
       }
+
+      final todayCount = bookingPerHari[_kunciHari(today)]?.length ?? 0;
+      final tomorrowCount = bookingPerHari[_kunciHari(tomorrow)]?.length ?? 0;
+      final ordersTodayCount = pesananPerHari[_kunciHari(today)] ?? 0;
 
       if (!mounted) {
         return;
       }
 
       setState(() {
-        jumlahSanggar = sanggarData.length;
-        jumlahPemusik = pemusikData.length;
+        jumlahSanggar = totalSanggar;
+        jumlahPemusik = totalPemusik;
         jumlahBooking = enrichedBookings.length;
-        jumlahPesanan = loadedPesanan.length;
+        jumlahPesanan = totalPesanan;
+
+        _bookingPerHari = bookingPerHari;
+        _pesananPerHari = pesananPerHari;
 
         bookingHariIni = todayCount;
         bookingBesok = tomorrowCount;
@@ -340,7 +376,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _realtimeRefreshTimer?.cancel();
     _realtimeRefreshTimer = Timer(const Duration(milliseconds: 350), () {
       if (mounted && !isLoading) {
-        loadDashboard();
+        loadDashboard(diam: true);
       }
     });
   }
@@ -386,7 +422,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   Future<void> _refreshDashboard() async {
-    await loadDashboard();
+    await loadDashboard(diam: true);
   }
 
   // ============================================================
@@ -552,108 +588,114 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         onRefresh: _refreshDashboard,
         child: isLoading
             ? const Center(child: CircularProgressIndicator(color: orange))
-            : SingleChildScrollView(
+            // Bagian dashboard dibangun lazily: hanya kartu yang tampil yang
+            // di-layout & dilukis (lihat widgets/bagian_lazy.dart).
+            : CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildWelcomeCard(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+                    sliver: SliverBagianLazy([
+                      for (final bagian in <Widget>[
+                        _buildWelcomeCard(),
 
-                    const SizedBox(height: 24),
+                        const SizedBox(height: 24),
 
-                    _sectionHeader(
-                      'Ringkasan',
-                      'Pantau kondisi aplikasi secara cepat',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildStatistics(),
-
-                    const SizedBox(height: 24),
-
-                    _sectionHeader(
-                      'Aktivitas Pesanan',
-                      'Booking dan pesanan yang masuk hari ini',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildTodayTomorrowCards(),
-
-                    const SizedBox(height: 24),
-
-                    _sectionHeader(
-                      'Traffic Checkout',
-                      'Jumlah pesanan dalam 7 hari terakhir',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildTrafficCard(),
-
-                    const SizedBox(height: 24),
-
-                    _sectionHeader(
-                      'Kalender Booking',
-                      'Pilih tanggal untuk melihat aktivitas booking',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildCalendarCard(),
-
-                    const SizedBox(height: 24),
-
-                    _sectionHeader(
-                      'Kelola Data',
-                      'Atur data dan jadwal aplikasi',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildManagementMenu(),
-
-                    const SizedBox(height: 24),
-
-                    _sectionHeader(
-                      'Booking Terbaru',
-                      'Hubungi dan kelola pesanan dengan cepat',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildRecentBookings(),
-
-                    const SizedBox(height: 24),
-
-                    _buildExportCard(),
-
-                    const SizedBox(height: 24),
-
-                    _buildInformationCard(),
-
-                    const SizedBox(height: 24),
-
-                    _buildAdminAccountCard(),
-
-                    const SizedBox(height: 22),
-
-                    Center(
-                      child: Text(
-                        'Etalase Seni & Budaya Jakarta',
-                        style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                        _sectionHeader(
+                          'Ringkasan',
+                          'Pantau kondisi aplikasi secara cepat',
                         ),
-                      ),
-                    ),
-                  ],
-                ),
+
+                        const SizedBox(height: 12),
+
+                        _buildStatistics(),
+
+                        const SizedBox(height: 24),
+
+                        _sectionHeader(
+                          'Aktivitas Pesanan',
+                          'Booking dan pesanan yang masuk hari ini',
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _buildTodayTomorrowCards(),
+
+                        const SizedBox(height: 24),
+
+                        _sectionHeader(
+                          'Traffic Checkout',
+                          'Jumlah pesanan dalam 7 hari terakhir',
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _buildTrafficCard(),
+
+                        const SizedBox(height: 24),
+
+                        _sectionHeader(
+                          'Kalender Booking',
+                          'Pilih tanggal untuk melihat aktivitas booking',
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _buildCalendarCard(),
+
+                        const SizedBox(height: 24),
+
+                        _sectionHeader(
+                          'Kelola Data',
+                          'Atur data dan jadwal aplikasi',
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _buildManagementMenu(),
+
+                        const SizedBox(height: 24),
+
+                        _sectionHeader(
+                          'Booking Terbaru',
+                          'Hubungi dan kelola pesanan dengan cepat',
+                        ),
+
+                        const SizedBox(height: 12),
+
+                        _buildRecentBookings(),
+
+                        const SizedBox(height: 24),
+
+                        _buildExportCard(),
+
+                        const SizedBox(height: 24),
+
+                        _buildInformationCard(),
+
+                        const SizedBox(height: 24),
+
+                        _buildAdminAccountCard(),
+
+                        const SizedBox(height: 22),
+
+                        Center(
+                          child: Text(
+                            'Etalase Seni & Budaya Jakarta',
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ])
+                        (_) => bagian,
+                    ]),
+                  ),
+                ],
               ),
       ),
     );
@@ -1266,17 +1308,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         now.day,
       ).subtract(Duration(days: i));
 
-      int count = 0;
-
-      for (final order in pesanan) {
-        final bookingDate = DateTime.tryParse(
-          order['created_at']?.toString() ?? '',
-        )?.toLocal();
-
-        if (bookingDate != null && _isSameDate(bookingDate, date)) {
-          count++;
-        }
-      }
+      final count = _pesananPerHari[_kunciHari(date)] ?? 0;
 
       result.add({
         'date': date,
@@ -1307,15 +1339,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     final firstWeekday = monthStart.weekday;
 
-    final selectedBookings = bookings.where((booking) {
-      final date = _bookingDate(booking);
-
-      if (date == null) {
-        return false;
-      }
-
-      return _isSameDate(date, selectedCalendarDate);
-    }).toList();
+    final selectedBookings =
+        _bookingPerHari[_kunciHari(selectedCalendarDate)] ?? const [];
 
     final cells = <Widget>[];
 
@@ -1507,19 +1532,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  int _bookingCountOnDate(DateTime date) {
-    int count = 0;
-
-    for (final booking in bookings) {
-      final bookingDate = _bookingDate(booking);
-
-      if (bookingDate != null && _isSameDate(bookingDate, date)) {
-        count++;
-      }
-    }
-
-    return count;
-  }
+  int _bookingCountOnDate(DateTime date) =>
+      _bookingPerHari[_kunciHari(date)]?.length ?? 0;
 
   Widget _calendarBookingItem(Map<String, dynamic> booking) {
     final jadwal = booking['jadwal'];
@@ -1594,7 +1608,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   );
 
                   if (mounted) {
-                    loadDashboard();
+                    loadDashboard(diam: true);
                   }
                 },
               ),
@@ -1614,7 +1628,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   );
 
                   if (mounted) {
-                    loadDashboard();
+                    loadDashboard(diam: true);
                   }
                 },
               ),
@@ -1654,7 +1668,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             );
 
             if (mounted) {
-              loadDashboard();
+              loadDashboard(diam: true);
             }
           },
         ),
@@ -1671,7 +1685,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             );
 
             if (mounted) {
-              loadDashboard();
+              loadDashboard(diam: true);
             }
           },
         ),
@@ -1688,7 +1702,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             );
 
             if (mounted) {
-              loadDashboard();
+              loadDashboard(diam: true);
             }
           },
         ),
@@ -1708,7 +1722,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             );
 
             if (mounted) {
-              loadDashboard();
+              loadDashboard(diam: true);
             }
           },
         ),
@@ -1811,7 +1825,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               );
 
               if (mounted) {
-                loadDashboard();
+                loadDashboard(diam: true);
               }
             },
             child: Container(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/media_ulasan.dart';
@@ -10,11 +11,13 @@ import 'media_ulasan_viewer.dart';
 // BAGIAN "ULASAN PEMBELI" (HALAMAN SANGGAR & PEMUSIK)
 // ============================================================
 //
-// Ringkasan rating (rata-rata semua ulasan, sama untuk setiap
-// pengunjung) dan kartu ulasan dengan foto/video. Media dibaca lewat
-// MediaUlasan.dariUlasan (media -> foto_urls -> foto_url), sehingga
-// ulasan lama berfoto satu maupun ulasan baru berfoto/berisi video
-// tampil lengkap dari URL publik Storage.
+// 1. Ringkasan rating global (rata-rata semua ulasan, sama untuk setiap
+//    pengunjung) dengan breakdown bintang 5..1 ala Tokopedia.
+// 2. Daftar ulasan pelanggan dalam ListView.builder yang menampilkan
+//    nama pelanggan, foto avatar profil, rating, teks, dan media foto/video.
+// 3. Tombol tulis ulasan yang dapat digunakan oleh akun yang login
+//    (user_id = auth.currentUser!.id) dengan auto-refresh instan
+//    dan dukungan sinkronisasi Realtime antar sesi/pengguna.
 // ============================================================
 
 class UlasanPublikSection extends StatefulWidget {
@@ -23,6 +26,11 @@ class UlasanPublikSection extends StatefulWidget {
     required this.ringkasan,
     this.memuat = false,
     required this.teksKosong,
+    this.sanggarId,
+    this.pemusikId,
+    this.komunitasId,
+    this.namaItem,
+    this.onUlasanBerubah,
   });
 
   final RingkasanUlasan ringkasan;
@@ -30,6 +38,12 @@ class UlasanPublikSection extends StatefulWidget {
 
   /// Contoh: 'Belum ada ulasan untuk sanggar ini.'
   final String teksKosong;
+
+  final String? sanggarId;
+  final String? pemusikId;
+  final String? komunitasId;
+  final String? namaItem;
+  final Future<void> Function()? onUlasanBerubah;
 
   @override
   State<UlasanPublikSection> createState() => _UlasanPublikSectionState();
@@ -40,9 +54,238 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
   static const _muted = Color(0xFF6D7588);
   static const _garis = Color(0xFFE5E7EB);
   static const _bintang = Color(0xFFFFB800);
+  static const _primary = Color(0xFFE0530A);
   static const _pratinjau = 3;
 
   bool _semua = false;
+  RealtimeChannel? _realtimeChannel;
+
+  @override
+  void initState() {
+    super.initState();
+    _langgananRealtime();
+  }
+
+  @override
+  void dispose() {
+    _realtimeChannel?.unsubscribe();
+    super.dispose();
+  }
+
+  void _langgananRealtime() {
+    if (widget.onUlasanBerubah == null) return;
+    try {
+      _realtimeChannel = UlasanPublikService.langgananRealtime(
+        onBerubah: () {
+          if (mounted && widget.onUlasanBerubah != null) {
+            widget.onUlasanBerubah!();
+          }
+        },
+      );
+    } catch (e) {
+      debugPrint('[UlasanPublik] Realtime subscription error: $e');
+    }
+  }
+
+  Future<void> _bukaDialogTulisUlasan() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              context,
+              'Silakan masuk / login terlebih dahulu untuk menulis ulasan.',
+              'Please log in first to write a review.',
+            ),
+          ),
+          backgroundColor: _primary,
+        ),
+      );
+      return;
+    }
+
+    final reviewController = TextEditingController();
+    var rating = 5;
+    var isSaving = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: Row(
+                children: [
+                  const Icon(Icons.rate_review_outlined, color: _primary, size: 22),
+                  const SizedBox(width: 8),
+                  Text(
+                    t(context, 'Tulis Ulasan', 'Write a Review'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.namaItem != null && widget.namaItem!.isNotEmpty) ...[
+                      Text(
+                        widget.namaItem!,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: _ink,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(5, (index) {
+                          final star = index + 1;
+                          return IconButton(
+                            tooltip: '$star bintang',
+                            onPressed: isSaving
+                                ? null
+                                : () => setDialogState(() => rating = star),
+                            icon: Icon(
+                              star <= rating
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: _bintang,
+                              size: 34,
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: reviewController,
+                      enabled: !isSaving,
+                      maxLines: 4,
+                      maxLength: 500,
+                      decoration: InputDecoration(
+                        hintText: t(
+                          context,
+                          'Ceritakan pengalamanmu (kualitas tarian, kostum, ketepatan waktu)...',
+                          'Share your experience (performance quality, costumes, punctuality)...',
+                        ),
+                        hintStyle: const TextStyle(color: _muted, fontSize: 12.5),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: _garis),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: const BorderSide(color: _primary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
+                  child: Text(
+                    t(context, 'Batal', 'Cancel'),
+                    style: const TextStyle(color: _muted),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: isSaving
+                      ? null
+                      : () async {
+                          final teks = reviewController.text.trim();
+                          if (teks.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  t(
+                                    context,
+                                    'Ulasan tidak boleh kosong.',
+                                    'Review cannot be empty.',
+                                  ),
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setDialogState(() => isSaving = true);
+                          try {
+                            await UlasanPublikService.tambahUlasan(
+                              sanggarId: widget.sanggarId,
+                              pemusikId: widget.pemusikId,
+                              komunitasId: widget.komunitasId,
+                              rating: rating,
+                              ulasan: teks,
+                            );
+
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    t(
+                                      this.context,
+                                      'Terima kasih! Ulasanmu berhasil dikirim.',
+                                      'Thank you! Your review has been submitted.',
+                                    ),
+                                  ),
+                                  backgroundColor: const Color(0xFF16A34A),
+                                ),
+                              );
+                              widget.onUlasanBerubah?.call();
+                            }
+                          } catch (e) {
+                            setDialogState(() => isSaving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Gagal mengirim ulasan: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primary,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  child: Text(
+                    isSaving
+                        ? t(context, 'Mengirim...', 'Submitting...')
+                        : t(context, 'Kirim Ulasan', 'Submit Review'),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    reviewController.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -57,54 +300,102 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                t(context, 'Ulasan Pembeli', 'Customer Reviews'),
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t(context, 'Ulasan Pembeli', 'Customer Reviews'),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    r.adaRating
+                        ? '${r.ulasan.length} ${t(context, 'ulasan dari pembeli', 'reviews from customers')}'
+                        : t(context, 'Belum ada ulasan', 'No reviews yet'),
+                    style: const TextStyle(fontSize: 12, color: _muted),
+                  ),
+                ],
+              ),
+              OutlinedButton.icon(
+                onPressed: _bukaDialogTulisUlasan,
+                icon: const Icon(Icons.edit_outlined, size: 14),
+                label: Text(
+                  t(context, 'Tulis Ulasan', 'Write Review'),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _primary,
+                  side: const BorderSide(color: _primary, width: 1),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  visualDensity: VisualDensity.compact,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
-              if (r.ulasan.isNotEmpty)
-                Text(
-                  '${r.ulasan.length} ${t(context, 'ulasan', 'reviews')}',
-                  style: const TextStyle(fontSize: 12.5, color: _muted),
-                ),
             ],
           ),
           const SizedBox(height: 12),
           _ringkasanRating(r),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           if (widget.memuat && r.ulasan.isEmpty)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
+              padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: _primary),
                 ),
               ),
             )
           else if (r.ulasan.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                widget.teksKosong,
-                style: const TextStyle(color: _muted, fontSize: 12.5),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _garis),
+              ),
+              child: Column(
+                children: [
+                  const Icon(Icons.rate_review_outlined, color: _muted, size: 32),
+                  const SizedBox(height: 8),
+                  Text(
+                    widget.teksKosong,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: _muted, fontSize: 12.5),
+                  ),
+                ],
               ),
             )
           else ...[
-            for (final u in tampil) _KartuUlasan(ulasan: u),
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: tampil.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                return _KartuUlasan(ulasan: tampil[index]);
+              },
+            ),
             if (r.ulasan.length > tampil.length)
-              Center(
-                child: TextButton(
-                  onPressed: () => setState(() => _semua = true),
-                  child: Text(
-                    '${t(context, 'Lihat Semua Ulasan', 'See All Reviews')} (${r.ulasan.length})',
-                    style: const TextStyle(
-                      color: Color(0xFFE0530A),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Center(
+                  child: TextButton(
+                    onPressed: () => setState(() => _semua = true),
+                    child: Text(
+                      '${t(context, 'Lihat Semua Ulasan', 'See All Reviews')} (${r.ulasan.length})',
+                      style: const TextStyle(
+                        color: _primary,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -115,41 +406,116 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
     );
   }
 
+  /// Breakdown rating gaya Tokopedia: Skor besar di kiri, bar distribusi di kanan
   Widget _ringkasanRating(RingkasanUlasan r) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(10),
+        color: const Color(0xFFFAFAFA),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: _garis, width: 0.8),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(
-            r.adaRating ? r.rataRata.toStringAsFixed(1) : '–',
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
-          ),
-          const SizedBox(width: 12),
+          // Skor rating utama
           Expanded(
+            flex: 4,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      r.adaRating ? r.rataRata.toStringAsFixed(1) : '0.0',
+                      style: const TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        color: _ink,
+                        height: 1.0,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      '/ 5.0',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: _muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Bintang(rating: r.rataRata, ukuran: 16),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   r.adaRating
-                      ? t(
-                          context,
-                          'Dari ${r.jumlahRating} rating pembeli',
-                          'From ${r.jumlahRating} customer ratings',
-                        )
+                      ? '${r.jumlahRating} ${t(context, 'rating', 'ratings')}'
                       : t(context, 'Belum ada rating', 'No ratings yet'),
-                  style: const TextStyle(fontSize: 11.5, color: _muted),
+                  style: const TextStyle(fontSize: 11, color: _muted),
                 ),
+              ],
+            ),
+          ),
+
+          // Garis pemisah vertikal
+          Container(
+            height: 80,
+            width: 1,
+            color: _garis,
+            margin: const EdgeInsets.symmetric(horizontal: 12),
+          ),
+
+          // Breakdown bar per bintang (5..1) ala Tokopedia
+          Expanded(
+            flex: 6,
+            child: Column(
+              children: [
+                for (int star = 5; star >= 1; star--)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 1.5),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.star_rounded, size: 13, color: _bintang),
+                        const SizedBox(width: 2),
+                        Text(
+                          '$star',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: _muted,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(
+                              value: r.persentaseBintang(star),
+                              backgroundColor: const Color(0xFFE5E7EB),
+                              color: _bintang,
+                              minHeight: 5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        SizedBox(
+                          width: 22,
+                          child: Text(
+                            '${r.distribusi[star] ?? 0}',
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: _muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -201,44 +567,97 @@ class _KartuUlasan extends StatelessWidget {
     }
   }
 
+  String _namaPengguna(BuildContext context) {
+    final raw = ulasan['user_name']?.toString().trim() ??
+        ulasan['nama_user']?.toString().trim();
+    if (raw != null && raw.isNotEmpty) return raw;
+    return t(context, 'Pembeli Terverifikasi', 'Verified Customer');
+  }
+
+  String? _avatarUrl() {
+    final url = ulasan['avatar_url']?.toString().trim();
+    return (url != null && url.isNotEmpty) ? url : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final rating = ((ulasan['rating'] as num?)?.toDouble() ?? 0).clamp(0, 5);
     final teks = ulasan['ulasan']?.toString().trim() ?? '';
     final media = MediaUlasan.dariUlasan(ulasan);
     final tanggal = _tanggal(context);
+    final nama = _namaPengguna(context);
+    final avatar = _avatarUrl();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: _UlasanPublikSectionState._garis, width: 0.8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 1),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              // Avatar pembeli
               CircleAvatar(
-                radius: 14,
+                radius: 15,
                 backgroundColor: const Color(0xFFFFF1E8),
-                child: const Icon(
-                  Icons.person,
-                  size: 16,
-                  color: Color(0xFFE0530A),
-                ),
+                backgroundImage: avatar != null ? NetworkImage(avatar) : null,
+                child: avatar == null
+                    ? Text(
+                        nama.isNotEmpty ? nama[0].toUpperCase() : 'U',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _UlasanPublikSectionState._primary,
+                        ),
+                      )
+                    : null,
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  t(context, 'Pembeli Terverifikasi', 'Verified Customer'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: _UlasanPublikSectionState._ink,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nama,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _UlasanPublikSectionState._ink,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 1),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.verified,
+                          size: 11,
+                          color: Color(0xFF16A34A),
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          t(context, 'Pembeli Terverifikasi', 'Verified Buyer'),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: Color(0xFF16A34A),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               if (tanggal != null)
@@ -251,15 +670,15 @@ class _KartuUlasan extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
-          Bintang(rating: rating.toDouble()),
+          const SizedBox(height: 8),
+          Bintang(rating: rating.toDouble(), ukuran: 14),
           if (teks.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
               teks,
               style: const TextStyle(
                 fontSize: 12.5,
-                height: 1.4,
+                height: 1.45,
                 color: _UlasanPublikSectionState._ink,
               ),
             ),
@@ -299,3 +718,4 @@ class _KartuUlasan extends StatelessWidget {
     );
   }
 }
+

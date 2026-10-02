@@ -784,6 +784,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 // ── 8. Ulasan Pembeli (Tokopedia Review Breakdown) ──
                 (context) => UlasanPublikSection(
                   ringkasan: ulasan,
+                  sanggarId: widget.sanggarId,
+                  namaItem: namaSanggar,
+                  onUlasanBerubah: () async {
+                    final dataBaru =
+                        await UlasanPublikService.sanggar(widget.sanggarId);
+                    if (mounted) {
+                      setState(() => ulasan = dataBaru);
+                    }
+                  },
                   teksKosong: t(
                     context,
                     "Belum ada ulasan pembeli untuk sanggar ini. Jadilah yang pertama memesan!",

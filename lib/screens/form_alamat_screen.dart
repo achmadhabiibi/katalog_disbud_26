@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/rute_ringan.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -96,8 +97,8 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
   Future<void> _pilihTitik() async {
     final hasil = await Navigator.push<PickedLocation>(
       context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
+      ruteRingan(
+        (_) => LocationPickerScreen(
           initialAddress: _alamat.isEmpty ? null : _alamat,
           initialLatitude: _lat,
           initialLongitude: _lng,

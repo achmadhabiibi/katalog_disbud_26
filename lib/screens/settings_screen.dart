@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/rute_ringan.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
@@ -63,8 +64,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final result = await Navigator.push<PickedLocation>(
       context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
+      ruteRingan(
+        (_) => LocationPickerScreen(
           initialAddress: address?.trim().isEmpty == true ? null : address,
           initialLatitude: latitude,
           initialLongitude: longitude,

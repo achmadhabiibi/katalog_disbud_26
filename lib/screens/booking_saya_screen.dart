@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
+import '../services/kontak_profil.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import 'upload_bukti_booking_screen.dart';
@@ -344,14 +345,53 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                   .from('bukti_transfer')
                                   .getPublicUrl(storagePath);
                             }
-                            await supabase.from('ulasan_booking').insert({
+                            final curUser = supabase.auth.currentUser;
+                            final meta = curUser?.userMetadata;
+                            final uName =
+                                KontakProfil.nama ??
+                                meta?['nama']?.toString().trim() ??
+                                meta?['name']?.toString().trim() ??
+                                meta?['full_name']?.toString().trim() ??
+                                curUser?.email?.split('@').first ??
+                                'Pengguna';
+                            final avUrl =
+                                meta?['avatar_url']?.toString().trim() ??
+                                meta?['picture']?.toString().trim() ??
+                                '';
+
+                            try {
+                              if (curUser != null) {
+                                await supabase.from('profiles').upsert({
+                                  'id': curUser.id,
+                                  'user_name': uName,
+                                  'avatar_url': avUrl,
+                                  'updated_at': DateTime.now()
+                                      .toIso8601String(),
+                                });
+                              }
+                            } catch (_) {}
+
+                            final ulasanMap = <String, dynamic>{
                               'booking_id': booking['id'],
-                              'user_id': supabase.auth.currentUser!.id,
+                              'user_id': curUser!.id,
                               'sanggar_id': booking['sanggar_id'],
                               'rating': rating,
                               'ulasan': review,
                               'foto_url': fotoUrl,
-                            });
+                              'user_name': uName,
+                              'avatar_url': avUrl,
+                            };
+                            try {
+                              await supabase
+                                  .from('ulasan_booking')
+                                  .insert(ulasanMap);
+                            } catch (_) {
+                              ulasanMap.remove('user_name');
+                              ulasanMap.remove('avatar_url');
+                              await supabase
+                                  .from('ulasan_booking')
+                                  .insert(ulasanMap);
+                            }
 
                             reviewedBookingIds.add(booking['id'].toString());
                             if (dialogContext.mounted) {

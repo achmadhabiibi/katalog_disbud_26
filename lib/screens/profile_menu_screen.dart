@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/rute_ringan.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/app_localizations.dart';
@@ -292,8 +293,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   Future<void> _pickLocation() async {
     final result = await Navigator.push<PickedLocation>(
       context,
-      MaterialPageRoute(
-        builder: (_) => LocationPickerScreen(
+      ruteRingan(
+        (_) => LocationPickerScreen(
           initialAddress: lokasiController.text.trim().isEmpty
               ? null
               : lokasiController.text.trim(),

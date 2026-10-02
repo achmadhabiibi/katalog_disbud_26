@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 
 import '../services/keranjang_service.dart';
@@ -217,7 +218,13 @@ class _AdminKonfirmasiPembayaranScreenState
       context: context,
       builder: (context) => Dialog(
         child: InteractiveViewer(
-          child: Image.network(url, fit: BoxFit.contain),
+          // Decode 2x lebar dialog (tetap terbaca saat diperbesar).
+          child: GambarJaringan(
+            url,
+            fit: BoxFit.contain,
+            latar: Colors.white,
+            skalaDecode: 2,
+          ),
         ),
       ),
     );

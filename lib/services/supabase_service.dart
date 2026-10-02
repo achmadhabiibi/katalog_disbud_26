@@ -192,7 +192,41 @@ class SupabaseService {
         .order('is_unggulan', ascending: false)
         .order('nama_musisi', ascending: true);
 
-    return List<Map<String, dynamic>>.from(response);
+    final musicians = List<Map<String, dynamic>>.from(response);
+    final musicianIds = musicians
+        .map((item) => item['id'])
+        .where((id) => id != null)
+        .toList();
+
+    if (musicianIds.isNotEmpty) {
+      final ratingsByMusician = <String, List<double>>{};
+      try {
+        final reviews = await client
+            .from('ulasan_pesanan')
+            .select('pemusik_id, rating')
+            .inFilter('pemusik_id', musicianIds);
+        for (final review in reviews) {
+          final rating = (review['rating'] as num?)?.toDouble();
+          final musicianId = review['pemusik_id']?.toString();
+          if (rating == null || musicianId == null || rating < 1 || rating > 5) {
+            continue;
+          }
+          ratingsByMusician.putIfAbsent(musicianId, () => []).add(rating);
+        }
+      } catch (e) {
+        debugPrint('LOAD RATINGS PEMUSIK ERROR: $e');
+      }
+
+      for (final musician in musicians) {
+        final ratings = ratingsByMusician[musician['id']?.toString()] ?? [];
+        musician['rating_count'] = ratings.length;
+        musician['rating_average'] = ratings.isEmpty
+            ? 0.0
+            : ratings.reduce((a, b) => a + b) / ratings.length;
+      }
+    }
+
+    return musicians;
   }
 
   // ============================================================

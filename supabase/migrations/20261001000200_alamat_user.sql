@@ -26,7 +26,15 @@ create table if not exists public.alamat_user (
   nama_penanggung_jawab varchar(100),
   nomor_hp varchar(20),
   alamat_lengkap text not null,
-  catatan_lokasi text,
+  catatan_lokasi text,Please ensure automatic address auto-fill from Profile to Checkout across both Sanggar and Pemusik flows:
+
+1. **Profile to Checkout Fallback Logic**:
+   - Query the default/primary address from Supabase (`alamat_user` table where `user_id = auth.uid()` AND `is_primary = true`).
+   - If the user did not specify a venue location during the "Pesan Paket" selection step, automatically set the Checkout page's "Lokasi Acara" to this primary Profile address.
+
+2. **State Sync & Realtime UI Update**:
+   - When returning to Checkout after selecting or adding a new address in "Daftar Alamat" / Profile, update the Checkout location state instantly without requiring a page refresh.
+   - Maintain a clean, luxury card layout for the autofilled address with a simple "Ubah" text action button.
   latitude double precision,
   longitude double precision,
   is_primary boolean not null default false,

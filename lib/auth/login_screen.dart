@@ -55,7 +55,8 @@ class _LoginScreenState extends State<LoginScreen> {
   // Status memuat login email: hanya tombol Masuk & tombol Google yang
   // mendengarkan (ValueListenableBuilder), bukan seluruh layar.
   final ValueNotifier<bool> _memuatEmail = ValueNotifier<bool>(false);
-  bool obscurePassword = true;
+  // Tampil/sembunyikan sandi: hanya isian sandi yang mendengarkan.
+  final ValueNotifier<bool> _sandiTersembunyi = ValueNotifier<bool>(true);
 
   // Dipakai supaya navigasi setelah login Google tidak dobel dijalankan
   bool _sudahNavigasiDariAuthState = false;
@@ -139,6 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
     emailController.dispose();
     passwordController.dispose();
     _memuatEmail.dispose();
+    _sandiTersembunyi.dispose();
     super.dispose();
   }
 
@@ -226,9 +228,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Saat keyboard naik, Scaffold hanya me-layout ulang body (LoginScreen
+    // tidak di-build ulang). Tiap kelompok di bawah punya RepaintBoundary
+    // sendiri sehingga per frame animasi keyboard layer-nya cukup digeser,
+    // bukan dilukis ulang (logo, ornamen, bayangan tombol, pita bawah).
     return Scaffold(
       backgroundColor: AppColors.cream,
       extendBodyBehindAppBar: true,
+      resizeToAvoidBottomInset: true,
       // Mode kembali: bisa ditutup untuk lanjut menjelajah sebagai tamu.
       appBar: widget.kembaliSetelahLogin
           ? AppBar(
@@ -264,11 +271,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            ..._buildKepala(),
+                            _lapisan(_buildKepala()),
                             const SizedBox(height: 36),
-                            ..._buildFormulir(),
+                            _lapisan(_buildIsian()),
+                            const SizedBox(height: 30),
+                            _lapisan(_buildTombol()),
                             const SizedBox(height: 28),
-                            ..._buildTautan(),
+                            _lapisan(_buildTautan()),
                           ],
                         ),
                       ),
@@ -276,13 +285,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const PitaGigiBalang(opasitas: 0.22),
+              const RepaintBoundary(child: PitaGigiBalang(opasitas: 0.22)),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Satu kelompok tampilan di layer sendiri (RepaintBoundary).
+  Widget _lapisan(List<Widget> isi) => RepaintBoundary(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: isi,
+    ),
+  );
 
   // ── Kepala: logo ringkas melayang tanpa kotak ──
   List<Widget> _buildKepala() => [
@@ -341,7 +358,9 @@ class _LoginScreenState extends State<LoginScreen> {
   ];
 
   // ── Formulir: isian langsung di atas latar ──
-  List<Widget> _buildFormulir() => [
+  // Mengetik tidak memanggil setState: TextFormField mengelola teksnya
+  // lewat controller, dan validasi hanya berjalan saat tombol Masuk.
+  List<Widget> _buildIsian() => [
     const LabelIsian('Email'),
     TextFormField(
       controller: emailController,
@@ -372,36 +391,44 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     ),
-    TextFormField(
-      controller: passwordController,
-      obscureText: obscurePassword,
-      textInputAction: TextInputAction.done,
-      autofillHints: const [AutofillHints.password],
-      onFieldSubmitted: (_) => login(),
-      style: gayaIsian,
-      decoration: dekorasiIsian(hint: 'Masukkan kata sandi').copyWith(
-        suffixIcon: IconButton(
-          tooltip: obscurePassword
-              ? 'Perlihatkan kata sandi'
-              : 'Sembunyikan kata sandi',
-          onPressed: () => setState(() => obscurePassword = !obscurePassword),
-          icon: Icon(
-            obscurePassword
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
-            color: AppColors.muted,
-            size: 20,
+    // Tampil/sembunyikan sandi: hanya isian ini yang dibangun ulang.
+    ValueListenableBuilder<bool>(
+      valueListenable: _sandiTersembunyi,
+      builder: (_, tersembunyi, _) => TextFormField(
+        controller: passwordController,
+        obscureText: tersembunyi,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.password],
+        onFieldSubmitted: (_) => login(),
+        style: gayaIsian,
+        decoration: dekorasiIsian(hint: 'Masukkan kata sandi').copyWith(
+          suffixIcon: IconButton(
+            tooltip: tersembunyi
+                ? 'Perlihatkan kata sandi'
+                : 'Sembunyikan kata sandi',
+            onPressed: () => _sandiTersembunyi.value = !tersembunyi,
+            icon: Icon(
+              tersembunyi
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              color: AppColors.muted,
+              size: 20,
+            ),
           ),
         ),
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return 'Silakan isi kata sandi';
+          }
+          return null;
+        },
       ),
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return 'Silakan isi kata sandi';
-        }
-        return null;
-      },
     ),
-    const SizedBox(height: 30),
+  ];
+
+  // ── Tombol Masuk & Google (layer sendiri: bayangan tombol tidak
+  //    dilukis ulang saat isian berubah fokus/teks) ──
+  List<Widget> _buildTombol() => [
     ValueListenableBuilder<bool>(
       valueListenable: _memuatEmail,
       builder: (_, memuat, _) =>

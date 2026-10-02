@@ -79,7 +79,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     super.initState();
     _loadProfileLocation();
     _segarkanAlamat();
-    AlamatService.berubah.addListener(_segarkanAlamat);
+    AlamatService.berubah.addListener(_alamatBerubah);
     _load();
   }
 
@@ -96,7 +96,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   void dispose() {
-    AlamatService.berubah.removeListener(_segarkanAlamat);
+    AlamatService.berubah.removeListener(_alamatBerubah);
     super.dispose();
   }
 
@@ -114,6 +114,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   /// Dipanggil saat layar dibuka dan setiap kali Daftar Alamat
   /// mengubah sesuatu (tambah, ubah, hapus, ganti alamat utama), jadi
   /// kartu Lokasi Acara selalu sesuai tanpa muat ulang halaman.
+  // Perubahan alamat saat checkout tertutup layar lain (Daftar Alamat,
+  // Form Alamat, peta) ditunda: tidak ada query + setState checkout di
+  // latar selama pelanggan memilih. Disegarkan sekali saat kembali.
+  bool _alamatPerluDisegarkan = false;
+
+  void _alamatBerubah() {
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent ?? true) {
+      _segarkanAlamat();
+    } else {
+      _alamatPerluDisegarkan = true;
+    }
+  }
+
   Future<void> _segarkanAlamat() async {
     final utama = await AlamatService.utamaAman();
 
@@ -187,16 +201,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     ].join('\n');
   }
 
+  /// Satu-satunya setState checkout dalam alur "Ubah": setelah pelanggan
+  /// memilih (kembali dari Daftar Alamat). Memilih/menggeser peta dan
+  /// mengisi formulir alamat tidak menyentuh state layar ini.
   Future<void> _pilihAlamat() async {
     final hasil = await Navigator.push<AlamatUser>(
       context,
-      MaterialPageRoute(
-        builder: (_) =>
+      ruteRingan(
+        (_) =>
             DaftarAlamatScreen(pilih: true, terpilihId: _alamatTersimpan?.id),
       ),
     );
-    if (!mounted || hasil == null) return;
-    setState(() => _alamatDipilih = hasil);
+    if (!mounted) return;
+    if (hasil != null) setState(() => _alamatDipilih = hasil);
+    if (_alamatPerluDisegarkan) {
+      _alamatPerluDisegarkan = false;
+      _segarkanAlamat();
+    }
   }
 
   Future<void> _load() async {

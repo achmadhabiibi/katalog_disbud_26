@@ -1,18 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'kontak_profil.dart';
+
 // ============================================================
 // ULASAN PUBLIK SANGGAR / PEMUSIK / KOMUNITAS
 // ============================================================
 //
-// Ulasan dibaca per penyedia (sanggar_id / pemusik_id /
-// komunitas_id), TIDAK pernah difilter dengan auth.uid(): setiap
-// pengunjung -- tamu maupun akun mana pun -- melihat daftar ulasan
-// dan rata-rata rating yang sama. Kebijakan baca publiknya ada di
-// migrasi 20261001000500_ulasan_publik.sql.
+// Ulasan dibaca secara publik per penyedia (sanggar_id / pemusik_id /
+// komunitas_id), TIDAK pernah difilter dengan auth.uid() atau user_id:
+// setiap pengunjung -- tamu maupun akun mana pun -- dapat langsung melihat
+// semua daftar ulasan dan rata-rata rating yang sama secara transparan
+// mirip Tokopedia.
 //
-//   sanggar           : ulasan_pesanan + ulasan_booking (lama)
-//   pemusik/komunitas : ulasan_pesanan (pemusik_id atau komunitas_id)
+// Data profil pembeli (user_name & avatar_url) di-join dari tabel profiles
+// atau dibaca dari kolom ulasan, dengan fallback batch fetch dan nama default.
+//
+// Tersedia fungsi langganan Realtime untuk pembaruan instan antar sesi/akun.
 // ============================================================
 
 class RingkasanUlasan {
@@ -20,12 +24,14 @@ class RingkasanUlasan {
     required this.ulasan,
     required this.rataRata,
     required this.jumlahRating,
+    this.distribusi = const {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
   });
 
   static const kosong = RingkasanUlasan(
     ulasan: [],
     rataRata: 0,
     jumlahRating: 0,
+    distribusi: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0},
   );
 
   /// Terbaru lebih dulu.
@@ -35,7 +41,15 @@ class RingkasanUlasan {
   final double rataRata;
   final int jumlahRating;
 
+  /// Distribusi per bintang (1..5) untuk breakdown visual Tokopedia.
+  final Map<int, int> distribusi;
+
   bool get adaRating => jumlahRating > 0;
+
+  double persentaseBintang(int bintang) {
+    if (jumlahRating <= 0) return 0.0;
+    return (distribusi[bintang] ?? 0) / jumlahRating;
+  }
 }
 
 class UlasanPublikService {
@@ -48,8 +62,8 @@ class UlasanPublikService {
     ('ulasan_booking', 'sanggar_id.eq.$sanggarId'),
   ]);
 
-  /// Untuk halaman detail pemusik, yang juga dipakai komunitas: id
-  /// dicocokkan ke pemusik_id maupun komunitas_id.
+  /// Untuk halaman detail pemusik & komunitas: id dicocokkan ke pemusik_id
+  /// maupun komunitas_id.
   static Future<RingkasanUlasan> pemusikAtauKomunitas(String id) =>
       _muat([('ulasan_pesanan', 'pemusik_id.eq.$id,komunitas_id.eq.$id')]);
 
@@ -58,26 +72,81 @@ class UlasanPublikService {
   ) async {
     final semua = <Map<String, dynamic>>[];
 
-    // Satu tabel gagal (belum dimigrasi / kolom belum ada) tidak
-    // menggagalkan yang lain.
+    // 1. Ambil ulasan dari tabel-tabel sumber tanpa filter user_id (public read)
     for (final (tabel, filter) in sumber) {
       try {
-        final rows = await _db
-            .from(tabel)
-            .select()
-            .or(filter)
-            .order('created_at', ascending: false);
-        semua.addAll(List<Map<String, dynamic>>.from(rows));
+        List<dynamic> rows;
+        try {
+          // Coba join relasi profiles
+          rows = await _db
+              .from(tabel)
+              .select('*, profiles:user_id(user_name, avatar_url)')
+              .or(filter)
+              .order('created_at', ascending: false);
+        } catch (_) {
+          // Fallback bila relasi FK profiles belum dibuat di Supabase
+          rows = await _db
+              .from(tabel)
+              .select()
+              .or(filter)
+              .order('created_at', ascending: false);
+        }
+
+        for (final raw in rows) {
+          if (raw is! Map) continue;
+          final map = Map<String, dynamic>.from(raw);
+          if (map['profiles'] is Map) {
+            final p = map['profiles'] as Map;
+            map['user_name'] ??= p['user_name'] ?? p['nama'];
+            map['avatar_url'] ??= p['avatar_url'];
+          }
+          semua.add(map);
+        }
       } catch (e) {
         debugPrint('[UlasanPublik] $tabel tidak dimuat: $e');
       }
     }
 
+    // 2. Batch resolve nama/avatar dari tabel profiles bila belum ada di baris ulasan
+    final userIdsPerluProfil = semua
+        .where((u) =>
+            (u['user_name'] == null ||
+                u['user_name'].toString().trim().isEmpty) &&
+            u['user_id'] != null)
+        .map((u) => u['user_id'].toString())
+        .toSet()
+        .toList();
+
+    if (userIdsPerluProfil.isNotEmpty) {
+      try {
+        final profilesRes = await _db
+            .from('profiles')
+            .select('id, user_name, avatar_url')
+            .inFilter('id', userIdsPerluProfil);
+        final profileMap = {
+          for (final p in profilesRes)
+            p['id'].toString(): p,
+        };
+        for (final u in semua) {
+          final id = u['user_id']?.toString();
+          if (id != null && profileMap.containsKey(id)) {
+            final p = profileMap[id]!;
+            u['user_name'] ??= p['user_name'];
+            u['avatar_url'] ??= p['avatar_url'];
+          }
+        }
+      } catch (e) {
+        debugPrint('[UlasanPublik] Batch fetch profiles: $e');
+      }
+    }
+
+    // Urutkan ulasan terbaru lebih dulu
     semua.sort(
       (a, b) =>
           '${b['created_at'] ?? ''}'.compareTo('${a['created_at'] ?? ''}'),
     );
 
+    // Hitung rating agregat & distribusi bintang
     final rating = [
       for (final u in semua)
         if ((u['rating'] as num?)?.toDouble() case final r?
@@ -85,12 +154,109 @@ class UlasanPublikService {
           r,
     ];
 
+    final distribusi = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0};
+    for (final r in rating) {
+      final bintang = r.round().clamp(1, 5);
+      distribusi[bintang] = (distribusi[bintang] ?? 0) + 1;
+    }
+
+    final double avg = rating.isEmpty
+        ? 0.0
+        : rating.reduce((a, b) => a + b) / rating.length;
+
     return RingkasanUlasan(
       ulasan: semua,
-      rataRata: rating.isEmpty
-          ? 0
-          : rating.reduce((a, b) => a + b) / rating.length,
+      rataRata: avg,
       jumlahRating: rating.length,
+      distribusi: distribusi,
     );
   }
+
+  /// Tambahkan ulasan baru oleh user yang sedang login (user_id = auth.currentUser!.id).
+  /// Data ulasan dan profil tersimpan otomatis dan langsung dapat dibaca oleh publik.
+  static Future<void> tambahUlasan({
+    String? sanggarId,
+    String? pemusikId,
+    String? komunitasId,
+    required int rating,
+    required String ulasan,
+    List<String> fotoUrls = const [],
+  }) async {
+    final user = _db.auth.currentUser;
+    if (user == null) {
+      throw Exception('Harus login untuk memberikan ulasan.');
+    }
+
+    final meta = user.userMetadata;
+    final userName = KontakProfil.nama ??
+        meta?['nama']?.toString().trim() ??
+        meta?['name']?.toString().trim() ??
+        meta?['full_name']?.toString().trim() ??
+        user.email?.split('@').first ??
+        'Pengguna';
+    final avatarUrl = meta?['avatar_url']?.toString().trim() ??
+        meta?['picture']?.toString().trim() ??
+        '';
+
+    // 1. Simpan/update profil ke tabel profiles agar selalu dapat di-join oleh publik
+    try {
+      await _db.from('profiles').upsert({
+        'id': user.id,
+        'user_name': userName,
+        'avatar_url': avatarUrl,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('[UlasanPublik] Upsert profile: $e');
+    }
+
+    // 2. Simpan ulasan ke ulasan_pesanan (mendukung sanggar, pemusik, & komunitas)
+    final payload = <String, dynamic>{
+      'user_id': user.id,
+      'user_name': userName,
+      'avatar_url': avatarUrl,
+      'rating': rating,
+      'ulasan': ulasan.trim(),
+      'sanggar_id': ?sanggarId,
+      'pemusik_id': ?pemusikId,
+      'komunitas_id': ?komunitasId,
+      if (fotoUrls.isNotEmpty) 'foto_url': fotoUrls.first,
+      if (fotoUrls.isNotEmpty) 'foto_urls': fotoUrls,
+    };
+
+    payload.removeWhere((_, v) => v == null);
+
+    try {
+      await _db.from('ulasan_pesanan').insert(payload);
+    } catch (e) {
+      // Jika kolom user_name atau avatar_url belum ada di ulasan_pesanan (PGRST204),
+      // coba simpan tanpa kolom tersebut
+      payload.remove('user_name');
+      payload.remove('avatar_url');
+      await _db.from('ulasan_pesanan').insert(payload);
+    }
+  }
+
+  /// Langganan realtime untuk perubahan tabel ulasan_pesanan & ulasan_booking.
+  static RealtimeChannel langgananRealtime({
+    required VoidCallback onBerubah,
+  }) {
+    final channelName = 'ulasan-live-${DateTime.now().microsecondsSinceEpoch}';
+    return _db
+        .channel(channelName)
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'ulasan_pesanan',
+          callback: (_) => onBerubah(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'ulasan_booking',
+          callback: (_) => onBerubah(),
+        )
+        .subscribe();
+  }
 }
+

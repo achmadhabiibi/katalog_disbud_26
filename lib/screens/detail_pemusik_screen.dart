@@ -801,6 +801,15 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 (context) => UlasanPublikSection(
                   ringkasan: _ulasan,
                   memuat: _memuatUlasan,
+                  pemusikId: item['id']?.toString(),
+                  namaItem: nama,
+                  onUlasanBerubah: () async {
+                    final id = item['id']?.toString().trim() ?? '';
+                    if (id.isEmpty) return;
+                    final baru =
+                        await UlasanPublikService.pemusikAtauKomunitas(id);
+                    if (mounted) setState(() => _ulasan = baru);
+                  },
                   teksKosong: t(
                     context,
                     'Belum ada ulasan pembeli untuk pemusik ini.',

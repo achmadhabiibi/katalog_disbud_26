@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/keranjang_item.dart';
 import '../models/media_ulasan.dart';
+import 'kontak_profil.dart';
 
 class KeranjangService {
   final SupabaseClient supabase = Supabase.instance.client;
@@ -629,11 +630,38 @@ class KeranjangService {
           if (!m.isVideo) m.url,
       ];
 
+      final curUser = supabase.auth.currentUser;
+      final meta = curUser?.userMetadata;
+      final uName =
+          KontakProfil.nama ??
+          meta?['nama']?.toString().trim() ??
+          meta?['name']?.toString().trim() ??
+          meta?['full_name']?.toString().trim() ??
+          curUser?.email?.split('@').first ??
+          'Pengguna';
+      final avUrl =
+          meta?['avatar_url']?.toString().trim() ??
+          meta?['picture']?.toString().trim() ??
+          '';
+
+      try {
+        if (curUser != null) {
+          await supabase.from('profiles').upsert({
+            'id': curUser.id,
+            'user_name': uName,
+            'avatar_url': avUrl,
+            'updated_at': DateTime.now().toIso8601String(),
+          });
+        }
+      } catch (_) {}
+
       final data =
           {
               'pesanan_item_id': item['id'].toString(),
               'pesanan_group_id': group['id'].toString(),
               'user_id': _uid,
+              'user_name': uName,
+              'avatar_url': avUrl,
               'sanggar_id': _nullableUuid(item['sanggar_id']),
               'pemusik_id': _nullableUuid(item['pemusik_id']),
               'komunitas_id': _nullableUuid(item['komunitas_id']),
