@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/ornamen_budaya.dart';
+import '../widgets/tombol_google.dart';
 import 'register_screen.dart';
 import 'lupa_password_screen.dart';
 import 'admin_login_screen.dart';
@@ -52,7 +53,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final formKey = GlobalKey<FormState>();
 
   bool isLoading = false;
-  bool isGoogleLoading = false;
   bool obscurePassword = true;
 
   // Dipakai supaya navigasi setelah login Google tidak dobel dijalankan
@@ -188,36 +188,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) {
         setState(() {
           isLoading = false;
-        });
-      }
-    }
-  }
-
-  // =========================================================
-  // LOGIN GOOGLE
-  // =========================================================
-
-  Future<void> loginGoogle() async {
-    if (isGoogleLoading) return;
-
-    setState(() {
-      isGoogleLoading = true;
-    });
-
-    try {
-      await _authService.loginWithGoogle();
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      _showError(e.message);
-    } catch (e) {
-      if (!mounted) return;
-      _showError(
-        'Gagal menghubungkan ke Google. Periksa koneksi internet Anda.',
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          isGoogleLoading = false;
         });
       }
     }
@@ -453,52 +423,10 @@ class _LoginScreenState extends State<LoginScreen> {
       ],
     ),
     const SizedBox(height: 22),
-    SizedBox(
-      height: 52,
-      child: OutlinedButton(
-        onPressed: isGoogleLoading ? null : loginGoogle,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.ink,
-          side: const BorderSide(color: AppColors.greyLight),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-        ),
-        child: isGoogleLoading
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.orange,
-                ),
-              )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset(
-                    'assets/images/google_logo.png',
-                    width: 18,
-                    height: 18,
-                    errorBuilder: (_, _, _) => const Icon(
-                      Icons.g_mobiledata,
-                      size: 24,
-                      color: AppColors.inkSoft,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Lanjutkan dengan Google',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                  ),
-                ],
-              ),
-      ),
+    TombolMasukGoogle(
+      aktif: !isLoading,
+      onBerhasil: _lanjutkanSetelahLogin,
+      onGagal: _showError,
     ),
   ];
 

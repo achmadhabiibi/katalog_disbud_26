@@ -1,0 +1,176 @@
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+// ============================================================
+// LOGIN GOOGLE NATIVE (Android)
+// ============================================================
+//
+// Memakai pemilih akun bawaan Android (bottom sheet Credential
+// Manager) lalu menukar ID token Google ke sesi Supabase lewat
+// signInWithIdToken — tanpa membuka Chrome/WebView.
+//
+// Alur:
+//   1. bottom sheet akun (attemptLightweightAuthentication)
+//   2. bila Android tidak memberi kredensial (mis. masa jeda
+//      setelah sheet berkali-kali ditutup), pakai pemilih akun
+//      penuh (authenticate)
+//   3. idToken (+ accessToken bila tersedia tanpa dialog izin)
+//      -> supabase.auth.signInWithIdToken
+//
+// Platform lain (web/iOS) atau bila [webClientId] belum diisi
+// tetap memakai login OAuth lewat browser (AuthService).
+// ============================================================
+
+/// Hasil login Google dari sisi UI.
+enum HasilLoginGoogle {
+  /// Sesi Supabase sudah aktif.
+  berhasil,
+
+  /// Pengguna menutup pemilih akun.
+  dibatalkan,
+
+  /// Login dilanjutkan di browser; sesi datang lewat onAuthStateChange.
+  dialihkanKeBrowser,
+}
+
+/// Kegagalan login Google dengan pesan yang siap ditampilkan.
+class LoginGoogleGagal implements Exception {
+  const LoginGoogleGagal(this.pesan);
+
+  final String pesan;
+
+  @override
+  String toString() => 'LoginGoogleGagal: $pesan';
+}
+
+class GoogleAuthService {
+  GoogleAuthService._();
+
+  /// OAuth Client ID bertipe **Web application** dari Google Cloud
+  /// (sama dengan Client ID di Supabase > Authentication > Providers >
+  /// Google). Bukan Client ID Android. Kosong = login native nonaktif.
+  static const webClientId = '';
+
+  static const _scopes = ['email', 'profile'];
+
+  static Future<void>? _inisialisasi;
+
+  static GoogleSignIn get _google => GoogleSignIn.instance;
+
+  static void _log(String pesan) => debugPrint('[GoogleAuth] $pesan');
+
+  /// true bila login memakai pemilih akun native.
+  static bool get nativeAktif =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      webClientId.isNotEmpty;
+
+  /// GoogleSignIn.initialize wajib dipanggil tepat sekali.
+  static Future<void> _pastikanSiap() =>
+      _inisialisasi ??= _google.initialize(serverClientId: webClientId);
+
+  // =========================================================
+  // MASUK
+  // =========================================================
+
+  static Future<HasilLoginGoogle> masuk() async {
+    await _pastikanSiap();
+
+    final GoogleSignInAccount akun;
+    try {
+      // reportAllExceptions: sheet yang ditutup dilaporkan sebagai
+      // `canceled`, bukan null, supaya tidak lanjut ke pemilih penuh.
+      final dariSheet = await _google.attemptLightweightAuthentication(
+        reportAllExceptions: true,
+      );
+      if (dariSheet != null) {
+        akun = dariSheet;
+      } else {
+        _log('Bottom sheet tidak tersedia, pakai pemilih akun penuh.');
+        akun = await _google.authenticate(scopeHint: _scopes);
+      }
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        _log('Dibatalkan pengguna.');
+        return HasilLoginGoogle.dibatalkan;
+      }
+      _log('GoogleSignInException code=${e.code} ${e.description}');
+      throw LoginGoogleGagal(_pesanUntuk(e.code));
+    }
+
+    final idToken = akun.authentication.idToken;
+    if (idToken == null) {
+      _log('idToken kosong untuk ${akun.email} — cek webClientId.');
+      throw const LoginGoogleGagal(
+        'Google tidak mengirim token masuk. Silakan coba lagi.',
+      );
+    }
+
+    // Supabase cukup dengan idToken; accessToken diambil hanya bila
+    // bisa tanpa dialog izin tambahan.
+    String? accessToken;
+    try {
+      final izin = await akun.authorizationClient.authorizationForScopes(
+        _scopes,
+      );
+      accessToken = izin?.accessToken;
+    } on GoogleSignInException catch (e) {
+      _log('accessToken dilewati: ${e.code} ${e.description}');
+    }
+
+    try {
+      await Supabase.instance.client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
+        accessToken: accessToken,
+      );
+    } on AuthException catch (e) {
+      _log('signInWithIdToken gagal: ${e.statusCode} ${e.code} ${e.message}');
+      // Jangan biarkan akun Google "menempel" bila sesi Supabase gagal.
+      await _keluarDiam();
+      throw const LoginGoogleGagal(
+        'Akun Google tidak dapat digunakan untuk masuk saat ini. '
+        'Silakan coba lagi atau masuk dengan email.',
+      );
+    }
+
+    _log('Berhasil: ${akun.email}');
+    return HasilLoginGoogle.berhasil;
+  }
+
+  // =========================================================
+  // KELUAR
+  // =========================================================
+
+  /// Hapus status kredensial Google supaya login berikutnya kembali
+  /// menampilkan pemilih akun (bukan otomatis memakai akun terakhir).
+  static Future<void> keluar() async {
+    if (!nativeAktif) return;
+    await _keluarDiam();
+  }
+
+  static Future<void> _keluarDiam() async {
+    try {
+      await _pastikanSiap();
+      await _google.signOut();
+    } catch (e) {
+      _log('signOut Google gagal: $e');
+    }
+  }
+
+  static String _pesanUntuk(GoogleSignInExceptionCode code) {
+    switch (code) {
+      case GoogleSignInExceptionCode.clientConfigurationError:
+      case GoogleSignInExceptionCode.providerConfigurationError:
+        return 'Login Google belum dapat digunakan di perangkat ini. '
+            'Silakan masuk dengan email.';
+      case GoogleSignInExceptionCode.interrupted:
+      case GoogleSignInExceptionCode.uiUnavailable:
+        return 'Proses masuk dengan Google terputus. Silakan coba lagi.';
+      default:
+        return 'Gagal masuk dengan Google. Periksa koneksi internet Anda '
+            'lalu coba lagi.';
+    }
+  }
+}

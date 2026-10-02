@@ -13,6 +13,7 @@ import 'admin/admin_dashboard_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
 import 'chat/chat_inbox_screen.dart';
 import 'services/chat_service.dart';
+import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'auth/reset_password_screen.dart';
@@ -91,6 +92,12 @@ class EtalaseAppState extends State<EtalaseApp> {
         final event = data.event;
 
         debugPrint('AUTH STATE CHANGE: $event');
+
+        // Semua jalur logout (profil, admin, pengelola) berakhir di sini:
+        // hapus juga kredensial Google agar pemilih akun muncul lagi.
+        if (event == AuthChangeEvent.signedOut) {
+          unawaited(GoogleAuthService.keluar());
+        }
 
         if (event == AuthChangeEvent.passwordRecovery) {
           navigatorKey.currentState?.push(

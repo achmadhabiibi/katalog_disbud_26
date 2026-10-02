@@ -1,6 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'google_auth_service.dart';
+
+export 'google_auth_service.dart' show HasilLoginGoogle, LoginGoogleGagal;
+
 class AuthService {
   final SupabaseClient supabase = Supabase.instance.client;
 
@@ -91,7 +95,18 @@ class AuthService {
   // LOGIN GOOGLE
   // =========================================================
 
-  Future<bool> loginWithGoogle() async {
+  /// Android memakai pemilih akun native (lihat GoogleAuthService);
+  /// platform lain, atau bila Web Client ID belum diisi, lewat browser.
+  Future<HasilLoginGoogle> loginWithGoogle() async {
+    if (GoogleAuthService.nativeAktif) {
+      return GoogleAuthService.masuk();
+    }
+
+    await _loginGoogleBrowser();
+    return HasilLoginGoogle.dialihkanKeBrowser;
+  }
+
+  Future<bool> _loginGoogleBrowser() async {
     final redirectUrl = kIsWeb ? null : mobileAuthRedirect;
 
     return await supabase.auth.signInWithOAuth(

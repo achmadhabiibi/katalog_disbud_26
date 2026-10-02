@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+
+import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
+
+// ============================================================
+// TOMBOL MASUK DENGAN GOOGLE
+// ============================================================
+//
+// Tombol putih bergaris tipis dengan logo Google, mengikuti gaya
+// formulir masuk DisBud. Menangani sendiri status memuat; layar
+// pemakai cukup menerima hasilnya:
+//   - onBerhasil   : sesi Supabase sudah aktif (lanjutkan navigasi)
+//   - onGagal      : pesan error siap tampil (mis. SnackBar)
+//   - onDibatalkan : pengguna menutup pemilih akun (opsional)
+// Pada alur browser (web / Web Client ID belum diisi) sesi datang
+// lewat onAuthStateChange, jadi onBerhasil tidak dipanggil di sini.
+// ============================================================
+
+class TombolMasukGoogle extends StatefulWidget {
+  const TombolMasukGoogle({
+    super.key,
+    required this.onBerhasil,
+    required this.onGagal,
+    this.onDibatalkan,
+    this.label = 'Lanjutkan dengan Google',
+    this.aktif = true,
+  });
+
+  final Future<void> Function() onBerhasil;
+  final void Function(String pesan) onGagal;
+  final VoidCallback? onDibatalkan;
+  final String label;
+
+  /// false saat proses lain (mis. login email) sedang berjalan.
+  final bool aktif;
+
+  @override
+  State<TombolMasukGoogle> createState() => _TombolMasukGoogleState();
+}
+
+class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
+  final _authService = AuthService();
+  bool _memuat = false;
+
+  Future<void> _masuk() async {
+    if (_memuat) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _memuat = true);
+
+    try {
+      final hasil = await _authService.loginWithGoogle();
+      if (!mounted) return;
+
+      switch (hasil) {
+        case HasilLoginGoogle.berhasil:
+          // Tetap memuat selama navigasi supaya tidak bisa diketuk dua kali.
+          await widget.onBerhasil();
+        case HasilLoginGoogle.dibatalkan:
+          widget.onDibatalkan?.call();
+        case HasilLoginGoogle.dialihkanKeBrowser:
+          break;
+      }
+    } on LoginGoogleGagal catch (e) {
+      if (mounted) widget.onGagal(e.pesan);
+    } catch (e) {
+      debugPrint('[GoogleAuth] Error tak terduga: $e');
+      if (mounted) {
+        widget.onGagal(
+          'Gagal menghubungkan ke Google. Periksa koneksi internet Anda.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _memuat = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: OutlinedButton(
+        onPressed: widget.aktif && !_memuat ? _masuk : null,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          disabledBackgroundColor: Colors.white,
+          foregroundColor: AppColors.ink,
+          side: const BorderSide(color: AppColors.greyLight),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+        ),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          child: _memuat
+              ? const SizedBox(
+                  key: ValueKey('memuat'),
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.orange,
+                  ),
+                )
+              : Row(
+                  key: const ValueKey('label'),
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/images/google_logo.png',
+                      width: 18,
+                      height: 18,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.g_mobiledata,
+                        size: 24,
+                        color: AppColors.inkSoft,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
