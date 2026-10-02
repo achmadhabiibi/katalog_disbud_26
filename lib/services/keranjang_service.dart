@@ -61,9 +61,10 @@ class KeranjangService {
   // Harga di-snapshot dari paket yang dipilih pada saat ini juga
   // -- begitu masuk keranjang, harga terkunci dan tidak berubah
   // walau harga paket di sanggar diedit admin setelahnya.
+  // Mengembalikan id baris keranjang baru (dipakai Pesan Langsung).
   // ============================================================
 
-  Future<void> tambahKeKeranjang({
+  Future<String> tambahKeKeranjang({
     String? sanggarId,
     String? pemusikId,
     String? komunitasId,
@@ -132,6 +133,8 @@ class KeranjangService {
                 .toList(),
           );
     }
+
+    return keranjangId;
   }
 
   // ============================================================

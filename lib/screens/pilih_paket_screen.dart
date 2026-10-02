@@ -513,7 +513,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         if (catatanPelanggan.isNotEmpty) catatanPelanggan,
       ].join('\n\n');
 
-      await _keranjangService.tambahKeKeranjang(
+      final keranjangId = await _keranjangService.tambahKeKeranjang(
         sanggarId: widget.sanggarId,
         paketId: selectedPaket!.id,
         jumlahTarian: selectedPaket!.jumlahTarian,
@@ -541,10 +541,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       if (!mounted) return;
 
       if (widget.langsungPesan) {
+        // Checkout hanya pesanan ini, bukan seluruh isi keranjang.
         unawaited(KeranjangService.segarkanJumlahKeranjang());
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+          MaterialPageRoute(
+            builder: (_) => CheckoutScreen(itemIds: {keranjangId}),
+          ),
         );
       } else {
         // Item terbang ke ikon keranjang (badge naik & memantul), toast

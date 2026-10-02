@@ -48,8 +48,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   List<Map<String, dynamic>> paketSanggar = [];
   List<Map<String, dynamic>> paketKursus = [];
 
-  final GlobalKey _kursusSectionKey = GlobalKey();
-
   // Ulasan semua pembeli (bukan hanya akun yang login); lihat
   // UlasanPublikService.
   RingkasanUlasan ulasan = RingkasanUlasan.kosong;
@@ -218,7 +216,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         fotoTarian = fotoTarianData;
         paketSanggar = paketData;
         // Hanya kelas sungguhan dari paket_kursus; tanpa kelas, bagian
-        // kursus & tombol "Daftar Kursus" disembunyikan.
+        // kursus (dan tombol "Daftar" di kartunya) disembunyikan.
         paketKursus = kursusData;
         ulasan = ulasanData;
         hargaSatuTarian = hargaSatu ?? minP;
@@ -1618,7 +1616,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
   Widget _buildKursusTariSection() {
     return Container(
-      key: _kursusSectionKey,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2378,18 +2375,48 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
   // 11. TOKOPEDIA STICKY BOTTOM ACTION BAR
   // ============================================================
+  //
+  // Kiri  : Chat dengan pengelola sanggar (in-app).
+  // Tengah: + Keranjang -> pilih paket & tarian, simpan ke keranjang.
+  // Kanan : Pesan Tarian -> pilih paket & tarian, lalu langsung ke
+  //         checkout untuk pesanan itu saja.
+  // Ketiganya Expanded + FittedBox, jadi teks mengecil (bukan
+  // overflow) di layar sempit. Pendaftaran kursus lewat tombol
+  // "Daftar" di tiap kartu kursus.
+  // ============================================================
 
-  void _gulirKeKursus() {
-    final sectionContext = _kursusSectionKey.currentContext;
-    if (sectionContext == null) return;
+  static const Color _jingga = Color(0xFFE0530A);
+  static const Color _slate = Color(0xFF1F2937);
 
-    Scrollable.ensureVisible(
-      sectionContext,
-      duration: const Duration(milliseconds: 450),
-      curve: Curves.easeInOutCubic,
-      alignment: 0.02,
+  /// Tombol bergaris jingga untuk bottom bar (Chat, + Keranjang).
+  Widget _tombolGarisBar({
+    required VoidCallback? onPressed,
+    required Widget child,
+    Color warnaTeks = _slate,
+  }) {
+    return SizedBox(
+      height: 44,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: warnaTeks,
+          side: const BorderSide(color: _jingga, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          minimumSize: const Size(0, 44),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: FittedBox(fit: BoxFit.scaleDown, child: child),
+      ),
     );
   }
+
+  static const _gayaTeksBar = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+  );
 
   Widget _buildTokopediaBottomBar(String namaSanggar) {
     return Container(
@@ -2409,70 +2436,65 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              // 1. Chat dengan sanggar (in-app): ikon polos beraksen
-              // oranye, tanpa bingkai.
-              IconButton(
-                tooltip: 'Chat dengan sanggar',
-                onPressed: _bukaChat,
-                style: IconButton.styleFrom(
-                  foregroundColor: _primary,
-                  highlightColor: _primary.withValues(alpha: 0.1),
-                  minimumSize: const Size(44, 44),
-                ),
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 24),
-              ),
-              const SizedBox(width: 4),
-
-              // 2. Daftar Kursus Button (Secondary) -> gulir ke section kursus.
-              //    Hanya bila sanggar punya kelas.
-              if (paketKursus.isNotEmpty) ...[
-                Expanded(
-                  flex: 5,
-                  child: SizedBox(
-                    height: 44,
-                    child: OutlinedButton(
-                      onPressed: _gulirKeKursus,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _primaryDark,
-                        side: const BorderSide(color: _primary, width: 1.2),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Daftar Kursus',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+              // 1. Chat: garis jingga, ikon jingga, teks slate.
+              Expanded(
+                flex: 4,
+                child: _tombolGarisBar(
+                  onPressed: _membukaChat ? null : _bukaChat,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _membukaChat
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: _jingga,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.chat_bubble_outline_rounded,
+                              size: 17,
+                              color: _jingga,
+                            ),
+                      const SizedBox(width: 6),
+                      const Text('Chat', maxLines: 1, style: _gayaTeksBar),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
-              ],
+              ),
+              const SizedBox(width: 8),
 
-              // 3. Pesan Tarian Button (Primary Tokopedia Luxury CTA)
+              // 2. + Keranjang: garis & teks jingga.
+              Expanded(
+                flex: 5,
+                child: _tombolGarisBar(
+                  onPressed: () => _bukaPaketTari(null),
+                  warnaTeks: _jingga,
+                  child: const Text(
+                    '+ Keranjang',
+                    maxLines: 1,
+                    style: _gayaTeksBar,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // 3. Pesan Tarian (utama): pilih tarian -> checkout.
               Expanded(
                 flex: 6,
                 child: TombolGradien(
-                  onPressed: () => _bukaPaketTari(null),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  onPressed: () => _bukaPaketTari(null, langsungPesan: true),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: const FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
                       'Pesan Tarian',
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 13.5, letterSpacing: 0.2),
                     ),
                   ),
