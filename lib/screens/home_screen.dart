@@ -595,25 +595,24 @@ class _PromoBannerState extends State<_PromoBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final label = l10n.translate('bannerLabel');
-
     final banners = <_BannerData>[
       _BannerData(
-        title: l10n.translate('bannerStudioTitle'),
-        subtitle: l10n.translate('bannerStudioSubtitle'),
+        tag: 'ETALASE BUDAYA JAKARTA',
+        title: 'Lestarikan Seni,\nSemarakkan Acaramu!',
+        subtitle: 'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
         imagePath: _gambar[0],
-        // Wajah penari utama berada di sepertiga atas foto.
         fokus: const Alignment(-0.2, -0.45),
       ),
       _BannerData(
-        title: l10n.translate('bannerMusicianTitle'),
-        subtitle: l10n.translate('bannerMusicianSubtitle'),
+        tag: 'MUSIK TRADISIONAL BETAWI',
+        title: 'Meriahkan Momen Spesial\ndengan Gambang Kromong!',
+        subtitle: 'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
         imagePath: _gambar[1],
       ),
       _BannerData(
-        title: l10n.translate('bannerCultureTitle'),
-        subtitle: l10n.translate('bannerCultureSubtitle'),
+        tag: 'BOOKING PRAKTIS & AMAN',
+        title: 'Pesan Jasa Seni Kapan Saja\n& Transparan',
+        subtitle: 'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
         imagePath: _gambar[2],
       ),
     ];
@@ -636,7 +635,6 @@ class _PromoBannerState extends State<_PromoBanner> {
                   valueListenable: _halaman,
                   builder: (_, halaman, _) => _BannerCard(
                     data: banners[index],
-                    label: label,
                     aktif: index == halaman,
                     lebarDecode: _lebarDecode,
                   ),
@@ -688,6 +686,7 @@ class _TitikHalaman extends StatelessWidget {
 }
 
 class _BannerData {
+  final String tag;
   final String title;
   final String subtitle;
   final String imagePath;
@@ -696,6 +695,7 @@ class _BannerData {
   final Alignment fokus;
 
   const _BannerData({
+    required this.tag,
     required this.title,
     required this.subtitle,
     required this.imagePath,
@@ -713,7 +713,6 @@ class _BannerData {
 /// bingkai di layer statis yang tidak dilukis ulang tiap frame.
 class _BannerCard extends StatefulWidget {
   final _BannerData data;
-  final String label;
   final bool aktif;
 
   /// Lebar decode (px) foto; null = belum diketahui, pakai aset asli.
@@ -721,7 +720,6 @@ class _BannerCard extends StatefulWidget {
 
   const _BannerCard({
     required this.data,
-    required this.label,
     required this.aktif,
     required this.lebarDecode,
   });
@@ -875,7 +873,7 @@ class _BannerCardState extends State<_BannerCard>
                   Container(width: 16, height: 1.2, color: AppColors.yellow),
                   const SizedBox(width: 8),
                   Text(
-                    widget.label,
+                    data.tag,
                     style: const TextStyle(
                       color: AppColors.yellow,
                       fontSize: 9.5,
@@ -907,12 +905,15 @@ class _BannerCardState extends State<_BannerCard>
                 constraints: const BoxConstraints(maxWidth: 240),
                 child: Text(
                   data.subtitle,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.86),
                     fontSize: 12,
                     height: 1.35,
+                    shadows: const [
+                      Shadow(color: Color(0x4416130F), blurRadius: 8),
+                    ],
                   ),
                 ),
               ),
@@ -940,15 +941,13 @@ class _BannerCardState extends State<_BannerCard>
 
 class _CategoryItem {
   final String title;
-  final IconData icon;
-  final Color iconColor;
+  final Widget customIcon;
   final Color backgroundColor;
   final VoidCallback onTap;
 
   const _CategoryItem({
     required this.title,
-    required this.icon,
-    required this.iconColor,
+    required this.customIcon,
     required this.backgroundColor,
     required this.onTap,
   });
@@ -964,8 +963,18 @@ class _CategoryList extends StatelessWidget {
     final categories = <_CategoryItem>[
       _CategoryItem(
         title: l10n.translate('categoryStudio'),
-        icon: Icons.theater_comedy_rounded,
-        iconColor: const Color(0xFFB85C18),
+        customIcon: Image.asset(
+          'assets/icons/icon_sanggar.png',
+          width: 60,
+          height: 60,
+          cacheWidth: 120,
+          fit: BoxFit.cover,
+          errorBuilder: (_, error, _) {
+            debugPrint('[HomeScreen Category Icon Error] Sanggar: $error');
+            return const Icon(Icons.theater_comedy_rounded,
+                size: 30, color: _T.orangeDeep);
+          },
+        ),
         backgroundColor: const Color(0xFFFFE7CF),
         onTap: () {
           Navigator.push(
@@ -976,8 +985,18 @@ class _CategoryList extends StatelessWidget {
       ),
       _CategoryItem(
         title: l10n.translate('categoryMusician'),
-        icon: Icons.music_note_rounded,
-        iconColor: const Color(0xFF7350C8),
+        customIcon: Image.asset(
+          'assets/icons/icon_pemusik.png',
+          width: 60,
+          height: 60,
+          cacheWidth: 120,
+          fit: BoxFit.cover,
+          errorBuilder: (_, error, _) {
+            debugPrint('[HomeScreen Category Icon Error] Pemusik: $error');
+            return const Icon(Icons.music_note_rounded,
+                size: 30, color: Colors.deepPurple);
+          },
+        ),
         backgroundColor: const Color(0xFFE9DEFF),
         onTap: () {
           Navigator.push(
@@ -988,8 +1007,18 @@ class _CategoryList extends StatelessWidget {
       ),
       _CategoryItem(
         title: l10n.translate('categoryCommunity'),
-        icon: Icons.groups_rounded,
-        iconColor: const Color(0xFF2D8B68),
+        customIcon: Image.asset(
+          'assets/icons/icon_komunitas.png',
+          width: 60,
+          height: 60,
+          cacheWidth: 120,
+          fit: BoxFit.cover,
+          errorBuilder: (_, error, _) {
+            debugPrint('[HomeScreen Category Icon Error] Komunitas: $error');
+            return const Icon(Icons.groups_rounded,
+                size: 30, color: Color(0xFF1B8755));
+          },
+        ),
         backgroundColor: const Color(0xFFDDF5E9),
         onTap: () {
           Navigator.push(
@@ -1002,8 +1031,18 @@ class _CategoryList extends StatelessWidget {
       ),
       _CategoryItem(
         title: l10n.translate('categoryBooking'),
-        icon: Icons.calendar_month_rounded,
-        iconColor: const Color(0xFFD47A24),
+        customIcon: Image.asset(
+          'assets/icons/icon_booking.png',
+          width: 60,
+          height: 60,
+          cacheWidth: 120,
+          fit: BoxFit.cover,
+          errorBuilder: (_, error, _) {
+            debugPrint('[HomeScreen Category Icon Error] Booking: $error');
+            return const Icon(Icons.confirmation_number_rounded,
+                size: 30, color: _T.orangeDeep);
+          },
+        ),
         backgroundColor: const Color(0xFFFFE9CF),
         onTap: () {
           Navigator.push(
@@ -1039,7 +1078,8 @@ class _CategoryList extends StatelessWidget {
                       color: item.backgroundColor,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(item.icon, color: item.iconColor, size: 31),
+                    clipBehavior: Clip.antiAlias,
+                    child: Center(child: item.customIcon),
                   ),
                   const SizedBox(height: 9),
                   Text(
@@ -1067,6 +1107,11 @@ class _CategoryList extends StatelessWidget {
 // ============================================================================
 // SANGGAR
 // ============================================================================
+
+const String _kDefaultSanggarPhoto =
+    'https://images.unsplash.com/photo-1546707012-0c9f63da0956?auto=format&fit=crop&w=600&q=80';
+const String _kDefaultPemusikPhoto =
+    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80';
 
 // Bagian horizontal di bawah menyimpan Future-nya di State: query
 // berjalan sekali saat bagian dibuat, bukan di setiap build (ganti
@@ -1104,6 +1149,18 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
         }
 
         final data = snapshot.data ?? [];
+
+        // Debug log print returned image URLs from Supabase
+        for (final item in data) {
+          debugPrint(
+            '[HomeScreen DEBUG SANGGAR] ID: ${item['id']} | '
+            'Nama: "${item['nama_sanggar']}" | '
+            'foto_url: "${item['foto_url']}" | '
+            'foto_grup_url: "${item['foto_grup_url']}" | '
+            'image_url: "${item['image_url']}" | '
+            'logo_url: "${item['logo_url']}"',
+          );
+        }
 
         if (data.isEmpty) {
           return _emptyBox(l10n.translate('emptyStudio'));
@@ -1150,11 +1207,52 @@ class _SanggarHomeCard extends StatelessWidget {
       fallback: l10n.translate('defaultStudioName'),
     );
 
-    final grade = sanggar['grade']?.toString() ?? 'C';
-
-    final tagline = sanggar['tagline']?.toString() ?? '';
-
+    final grade = sanggar['grade']?.toString() ?? '';
     final id = sanggar['id'];
+
+    // Foto: coba beberapa key umum
+    String foto = '';
+    for (final key in [
+      'foto_url',
+      'foto_grup_url',
+      'image_url',
+      'logo_url',
+      'foto_ketua_url',
+      'foto',
+      'photo_url',
+      'photo',
+    ]) {
+      final v = sanggar[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty && (v.startsWith('http://') || v.startsWith('https://'))) {
+        foto = v;
+        break;
+      }
+    }
+
+    final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultSanggarPhoto;
+    debugPrint(
+      '[HomeScreen DEBUG SANGGAR CARD] "$nama" -> Resolved Image: "${foto.isNotEmpty ? foto : 'NULL/EMPTY -> using fallback: $_kDefaultSanggarPhoto'}"',
+    );
+
+    // Lokasi
+    String lokasi = '';
+    for (final key in ['lokasi', 'kecamatan', 'alamat', 'wilayah']) {
+      final v = sanggar[key]?.toString() ?? '';
+      if (v.trim().isNotEmpty) { lokasi = v; break; }
+    }
+
+    // Rating
+    final ratingAvg = (sanggar['rating_average'] as num?)?.toDouble() ?? 0.0;
+    final ratingCount = (sanggar['rating_count'] as num?)?.toInt() ?? 0;
+    final hasRating = ratingAvg >= 1.0 && ratingCount > 0;
+
+    // Grade color
+    Color gradeColor;
+    switch (grade.toUpperCase()) {
+      case 'A': gradeColor = const Color(0xFF16A34A); break;
+      case 'B': gradeColor = const Color(0xFF2563EB); break;
+      default:  gradeColor = _T.orangeDeep;
+    }
 
     return SizedBox(
       width: 196,
@@ -1189,19 +1287,56 @@ class _SanggarHomeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  height: 128,
-                  width: double.infinity,
-                  color: const Color(0xFFF5EBDC),
-                  child: const Icon(
-                    Icons.theater_comedy_rounded,
-                    color: _T.orange,
-                    size: 40,
-                  ),
+                // ── Foto ──────────────────────────────────────────
+                Stack(
+                  children: [
+                    SizedBox(
+                      height: 128,
+                      width: double.infinity,
+                      child: GambarJaringan(
+                        effectiveFoto,
+                        latar: const Color(0xFFF5EBDC),
+                        lebarTampil: 196,
+                        tinggiTampil: 128,
+                        saatGagal: _photoPlaceholder(),
+                      ),
+                    ),
+                    // Rating badge top-right
+                    if (hasRating)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded,
+                                  size: 11, color: Color(0xFFFBBF24)),
+                              const SizedBox(width: 3),
+                              Text(
+                                ratingAvg.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
 
+                // ── Info ──────────────────────────────────────────
                 Padding(
-                  padding: const EdgeInsets.all(13),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1213,43 +1348,52 @@ class _SanggarHomeCard extends StatelessWidget {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: _T.ink,
+                          height: 1.25,
                         ),
                       ),
 
-                      if (tagline.isNotEmpty) ...[
+                      if (lokasi.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          tagline,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            color: _T.muted,
-                          ),
+                        Row(
+                          children: [
+                            const Icon(Icons.location_on_rounded,
+                                size: 11, color: _T.muted),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                lokasi,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 10.5, color: _T.muted),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
 
-                      const SizedBox(height: 9),
+                      const SizedBox(height: 8),
 
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _T.orange.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(_T.chipRadius),
-                        ),
-                        child: Text(
-                          '${l10n.translate('gradeLabel')} $grade',
-                          style: const TextStyle(
-                            color: _T.orangeDeep,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
+                      // Grade badge
+                      if (grade.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: gradeColor.withValues(alpha: 0.10),
+                            borderRadius:
+                                BorderRadius.circular(_T.chipRadius),
+                          ),
+                          child: Text(
+                            '${l10n.translate('gradeLabel')} $grade',
+                            style: TextStyle(
+                              color: gradeColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.2,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -1260,7 +1404,18 @@ class _SanggarHomeCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _photoPlaceholder() {
+    return Container(
+      color: const Color(0xFFF5EBDC),
+      child: const Center(
+        child: Icon(Icons.theater_comedy_rounded,
+            color: _T.orange, size: 40),
+      ),
+    );
+  }
 }
+
 
 // ============================================================================
 // PEMUSIK
@@ -1298,6 +1453,17 @@ class _PemusikHorizontalState extends State<_PemusikHorizontal> {
         }
 
         final data = snapshot.data ?? [];
+
+        // Debug log print returned image URLs from Supabase
+        for (final item in data) {
+          debugPrint(
+            '[HomeScreen DEBUG PEMUSIK] ID: ${item['id']} | '
+            'Nama: "${item['nama_musisi'] ?? item['nama_pemusik']}" | '
+            'foto_url: "${item['foto_url']}" | '
+            'image_url: "${item['image_url']}" | '
+            'foto: "${item['foto']}"',
+          );
+        }
 
         if (data.isEmpty) {
           return _emptyBox(l10n.translate('emptyMusician'));
@@ -1359,7 +1525,25 @@ class _PemusikHomeCard extends StatelessWidget {
 
     final jenis = _value(['jenis_pemusik']);
 
-    final foto = _value(['foto_url']);
+    String foto = '';
+    for (final key in [
+      'foto_url',
+      'image_url',
+      'foto',
+      'photo_url',
+      'photo',
+    ]) {
+      final v = pemusik[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty && (v.startsWith('http://') || v.startsWith('https://'))) {
+        foto = v;
+        break;
+      }
+    }
+
+    final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultPemusikPhoto;
+    debugPrint(
+      '[HomeScreen DEBUG PEMUSIK CARD] "$nama" -> Resolved Image: "${foto.isNotEmpty ? foto : 'NULL/EMPTY -> using fallback: $_kDefaultPemusikPhoto'}"',
+    );
 
     final genreValue = pemusik['genre_musik'];
 
@@ -1370,6 +1554,10 @@ class _PemusikHomeCard extends StatelessWidget {
     } else if (genreValue != null) {
       genre = genreValue.toString();
     }
+
+    final ratingAvg = (pemusik['rating_average'] as num?)?.toDouble() ?? 0.0;
+    final ratingCount = (pemusik['rating_count'] as num?)?.toInt() ?? 0;
+    final hasRating = ratingAvg >= 1.0 && ratingCount > 0;
 
     return SizedBox(
       width: 196,
@@ -1401,10 +1589,44 @@ class _PemusikHomeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  height: 110,
-                  width: double.infinity,
-                  child: _foto(foto),
+                // ── Foto ──────────────────────────────────────────
+                Stack(
+                  children: [
+                    SizedBox(
+                      height: 110,
+                      width: double.infinity,
+                      child: _foto(effectiveFoto),
+                    ),
+                    if (hasRating)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded,
+                                  size: 11, color: Color(0xFFFBBF24)),
+                              const SizedBox(width: 3),
+                              Text(
+                                ratingAvg.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
 
                 Padding(
@@ -1450,7 +1672,8 @@ class _PemusikHomeCard extends StatelessWidget {
                           genre,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: _T.muted),
+                          style: const TextStyle(
+                              fontSize: 10, color: _T.muted),
                         ),
                       ],
                     ],
@@ -1465,14 +1688,14 @@ class _PemusikHomeCard extends StatelessWidget {
   }
 
   Widget _foto(String url) {
-    if (url.trim().isEmpty) {
-      return _placeholder();
-    }
+    final effectiveUrl =
+        url.trim().isNotEmpty ? url.trim() : _kDefaultPemusikPhoto;
 
-    // Cache disk + decode seukuran kotak 110 dp (bukan resolusi asli).
     return GambarJaringan(
-      url,
+      effectiveUrl,
       latar: const Color(0xFFF0EAFB),
+      lebarTampil: 196,
+      tinggiTampil: 110,
       saatGagal: _placeholder(),
     );
   }

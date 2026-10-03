@@ -38,3 +38,8 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/icons/
+    - assets/icons/icon_sanggar.png
+    - assets/icons/icon_pemusik.png
+    - assets/icons/icon_komunitas.png
+    - assets/icons/icon_booking.png
