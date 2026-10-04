@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
 
@@ -10,285 +13,512 @@ class TambahSanggarScreen extends StatefulWidget {
 }
 
 class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
-  final namaController = TextEditingController();
-  final taglineController = TextEditingController();
-  final namaEnController = TextEditingController();
-  final taglineEnController = TextEditingController();
-  final alamatController = TextEditingController();
-  final alamatEnController = TextEditingController();
-  final waController = TextEditingController();
-  final deskripsiController = TextEditingController();
-  final deskripsiEnController = TextEditingController();
-  final layananController = TextEditingController();
-  final layananEnController = TextEditingController();
-  final ketuaController = TextEditingController();
-  final ketuaEnController = TextEditingController();
+  final SupabaseClient supabase = Supabase.instance.client;
+  final _formKey = GlobalKey<FormState>();
 
-  String grade = 'A';
+  static const Color orange = Color(0xFFE87519);
+  static const Color background = Color(0xFFFAF8F6);
+  static const String bucketName = 'galeri_sanggar';
 
-  bool loading = false;
+  final TextEditingController _namaController = TextEditingController();
+  final TextEditingController _taglineController = TextEditingController();
+  final TextEditingController _ketuaController = TextEditingController();
+  final TextEditingController _alamatSanggarController = TextEditingController();
+  final TextEditingController _alamatLatihanController = TextEditingController();
+  final TextEditingController _namaPicController = TextEditingController();
+  final TextEditingController _nomorPicController = TextEditingController();
+  final TextEditingController _deskripsiController = TextEditingController();
+  final TextEditingController _layananController = TextEditingController();
 
-  List<String> _splitCsv(String value) =>
-      value.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+  String _selectedGrade = 'A';
+  bool _isLoading = false;
 
-  Future<void> simpan() async {
-    if (namaController.text.trim().isEmpty) {
-      _showMessage('Nama sanggar wajib diisi');
-      return;
-    }
+  Uint8List? _fotoUtamaBytes;
+  String? _fotoUtamaFileName;
 
-    setState(() {
-      loading = true;
-    });
-
-    try {
-      await Supabase.instance.client.from('sanggar').insert({
-        'nama_sanggar': namaController.text.trim(),
-        'nama_sanggar_en': namaEnController.text.trim(),
-        'grade': grade,
-        'tagline': taglineController.text.trim(),
-        'tagline_en': taglineEnController.text.trim(),
-        'alamat_sanggar': alamatController.text.trim(),
-        'alamat_sanggar_en': alamatEnController.text.trim(),
-        'nomor_pic': waController.text.trim(),
-        'deskripsi': deskripsiController.text.trim(),
-        'deskripsi_en': deskripsiEnController.text.trim(),
-        'layanan': _splitCsv(layananController.text),
-        'layanan_en': _splitCsv(layananEnController.text),
-        'ketua_sanggar': ketuaController.text.trim(),
-        'ketua_sanggar_en': ketuaEnController.text.trim(),
-      });
-
-      if (!mounted) return;
-
-      _showMessage(
-        'Sanggar berhasil ditambahkan. Tambahkan foto lewat menu '
-        'Kelola Foto Sanggar.',
-      );
-
-      Navigator.pop(context, true);
-    } catch (e) {
-      _showMessage('Gagal menyimpan: $e');
-    } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
-      }
-    }
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
-  }
+  Uint8List? _fotoKetuaBytes;
+  String? _fotoKetuaFileName;
 
   @override
   void dispose() {
-    namaController.dispose();
-    taglineController.dispose();
-    namaEnController.dispose();
-    taglineEnController.dispose();
-    alamatController.dispose();
-    alamatEnController.dispose();
-    waController.dispose();
-    deskripsiController.dispose();
-    deskripsiEnController.dispose();
-    layananController.dispose();
-    layananEnController.dispose();
-    ketuaController.dispose();
-    ketuaEnController.dispose();
+    _namaController.dispose();
+    _taglineController.dispose();
+    _ketuaController.dispose();
+    _alamatSanggarController.dispose();
+    _alamatLatihanController.dispose();
+    _namaPicController.dispose();
+    _nomorPicController.dispose();
+    _deskripsiController.dispose();
+    _layananController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pilihFotoUtama() async {
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _fotoUtamaBytes = bytes;
+        _fotoUtamaFileName = file.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memilih foto: $e')),
+      );
+    }
+  }
+
+  Future<void> _pilihFotoKetua() async {
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1200,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _fotoKetuaBytes = bytes;
+        _fotoKetuaFileName = file.name;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memilih foto pimpinan: $e')),
+      );
+    }
+  }
+
+  Future<String?> _uploadImage(Uint8List bytes, String folder, String prefix) async {
+    try {
+      final ext = 'jpg';
+      final fileName = '$prefix-${DateTime.now().microsecondsSinceEpoch}.$ext';
+      final path = 'sanggar_assets/$folder/$fileName';
+
+      await supabase.storage.from(bucketName).uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+
+      return supabase.storage.from(bucketName).getPublicUrl(path);
+    } catch (e) {
+      debugPrint('[Upload Image Error]: $e');
+      return null;
+    }
+  }
+
+  Future<void> _simpan() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      String? fotoUtamaUrl;
+      if (_fotoUtamaBytes != null) {
+        fotoUtamaUrl = await _uploadImage(
+          _fotoUtamaBytes!,
+          'utama',
+          'utama',
+        );
+      }
+
+      String? fotoKetuaUrl;
+      if (_fotoKetuaBytes != null) {
+        fotoKetuaUrl = await _uploadImage(
+          _fotoKetuaBytes!,
+          'ketua',
+          'ketua',
+        );
+      }
+
+      final payload = <String, dynamic>{
+        'nama_sanggar': _namaController.text.trim(),
+        'grade': _selectedGrade,
+        'tagline': _taglineController.text.trim(),
+        'ketua_sanggar': _ketuaController.text.trim(),
+        'alamat_sanggar': _alamatSanggarController.text.trim(),
+        'alamat': _alamatSanggarController.text.trim(),
+        'alamat_latihan': _alamatLatihanController.text.trim(),
+        'tempat_latihan': _alamatLatihanController.text.trim(),
+        'nama_pic': _namaPicController.text.trim(),
+        'nomor_pic': _nomorPicController.text.trim(),
+        'whatsapp': _nomorPicController.text.trim(),
+        'deskripsi': _deskripsiController.text.trim(),
+        'layanan': _layananController.text.trim(),
+      };
+
+      if (fotoUtamaUrl != null && fotoUtamaUrl.isNotEmpty) {
+        payload['foto_url'] = fotoUtamaUrl;
+      }
+      if (fotoKetuaUrl != null && fotoKetuaUrl.isNotEmpty) {
+        payload['foto_ketua_url'] = fotoKetuaUrl;
+      }
+
+      await supabase.from('sanggar').insert(payload);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sanggar berhasil ditambahkan!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal menambahkan sanggar: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tambah Sanggar')),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      backgroundColor: background,
+      appBar: AppBar(
+        title: const Text(
+          'Tambah Sanggar',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: const Color(0xFF1F1A16),
+        elevation: 0.5,
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'Informasi Sanggar',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 20),
-
-            TextField(
-              controller: namaController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Sanggar',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 10),
-            TextField(
-              controller: namaEnController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Sanggar — English',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            DropdownButtonFormField<String>(
-              initialValue: grade,
-              decoration: const InputDecoration(
-                labelText: 'Grade',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'A', child: Text('Grade A')),
-                DropdownMenuItem(value: 'B', child: Text('Grade B')),
+            _buildSectionCard(
+              title: 'Informasi Utama',
+              children: [
+                _buildTextField(
+                  controller: _namaController,
+                  label: 'Nama Sanggar *',
+                  hintText: 'Contoh: Sanggar Ayodya Pala',
+                  validator: (v) =>
+                      v == null || v.trim().isEmpty ? 'Nama sanggar wajib diisi' : null,
+                ),
+                const SizedBox(height: 14),
+                _buildGradeDropdown(),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _taglineController,
+                  label: 'Tagline / Slogan',
+                  hintText: 'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                ),
               ],
-              onChanged: loading
-                  ? null
-                  : (value) {
-                      setState(() {
-                        grade = value ?? 'A';
-                      });
-                    },
             ),
-
             const SizedBox(height: 16),
-
-            TextField(
-              controller: taglineController,
-              decoration: const InputDecoration(
-                labelText: 'Tagline',
-                border: OutlineInputBorder(),
-              ),
+            _buildSectionCard(
+              title: 'Pimpinan & Kontak PIC',
+              children: [
+                _buildTextField(
+                  controller: _ketuaController,
+                  label: 'Nama Ketua / Pimpinan Sanggar',
+                  hintText: 'Contoh: Hj. Budi Hartati',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _namaPicController,
+                  label: 'Nama PIC / Admin',
+                  hintText: 'Contoh: Rina Kusuma',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _nomorPicController,
+                  label: 'Nomor WhatsApp / Kontak',
+                  hintText: 'Contoh: 081234567890',
+                  keyboardType: TextInputType.phone,
+                ),
+              ],
             ),
-
-            const SizedBox(height: 10),
-            TextField(
-              controller: taglineEnController,
-              decoration: const InputDecoration(
-                labelText: 'Tagline — English',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
             const SizedBox(height: 16),
-
-            TextField(
-              controller: alamatController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Alamat',
-                border: OutlineInputBorder(),
-              ),
+            _buildSectionCard(
+              title: 'Alamat & Lokasi',
+              children: [
+                _buildTextField(
+                  controller: _alamatSanggarController,
+                  label: 'Alamat Sanggar / Sekretariat',
+                  hintText: 'Alamat lengkap kantor sanggar...',
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _alamatLatihanController,
+                  label: 'Alamat Tempat Latihan',
+                  hintText: 'Alamat studio / gedung tempat latihan...',
+                  maxLines: 2,
+                ),
+              ],
             ),
-
-            const SizedBox(height: 10),
-            TextField(
-              controller: alamatEnController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Alamat — English',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
             const SizedBox(height: 16),
-
-            TextField(
-              controller: waController,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'WhatsApp',
-                border: OutlineInputBorder(),
-              ),
+            _buildSectionCard(
+              title: 'Deskripsi & Layanan',
+              children: [
+                _buildTextField(
+                  controller: _deskripsiController,
+                  label: 'Deskripsi / Profil Sanggar',
+                  hintText: 'Profil singkat, visi misi, sejarah sanggar...',
+                  maxLines: 4,
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _layananController,
+                  label: 'Daftar Layanan / Jasa Seni',
+                  hintText: 'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
+                  maxLines: 2,
+                ),
+              ],
             ),
-
             const SizedBox(height: 16),
-
-            TextField(
-              controller: deskripsiController,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
+            _buildSectionCard(
+              title: 'Foto & Gambar',
+              children: [
+                _buildImagePickerRow(
+                  label: 'Foto Utama / Banner',
+                  fileName: _fotoUtamaFileName,
+                  bytes: _fotoUtamaBytes,
+                  onPick: _pilihFotoUtama,
+                ),
+                const Divider(height: 28),
+                _buildImagePickerRow(
+                  label: 'Foto Ketua / Pimpinan',
+                  fileName: _fotoKetuaFileName,
+                  bytes: _fotoKetuaBytes,
+                  onPick: _pilihFotoKetua,
+                ),
+              ],
             ),
-
-            const SizedBox(height: 10),
-            TextField(
-              controller: deskripsiEnController,
-              maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Description — English',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            TextField(
-              controller: layananController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Layanan',
-                hintText: 'Pisahkan dengan koma',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 10),
-            TextField(
-              controller: layananEnController,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Services — English',
-                hintText: 'Separate with commas',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 16),
-            TextField(
-              controller: ketuaController,
-              decoration: const InputDecoration(
-                labelText: 'Ketua Sanggar',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 10),
-            TextField(
-              controller: ketuaEnController,
-              decoration: const InputDecoration(
-                labelText: 'Head of Studio — English',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
             const SizedBox(height: 28),
-
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: TombolGradien(
-                onPressed: simpan,
-                memuat: loading,
-                height: 52,
-                child: const Text(
-                  'Simpan Sanggar',
-                  style: TextStyle(fontSize: 15),
+            TombolGradien(
+              memuat: _isLoading,
+              onPressed: _simpan,
+              child: const Text(
+                'Simpan Sanggar',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
                 ),
               ),
             ),
+            const SizedBox(height: 20),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSectionCard({
+    required String title,
+    required List<Widget> children,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEAD7C2)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x081F1A16),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1F1A16),
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...children,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    String? hintText,
+    int maxLines = 1,
+    TextInputType keyboardType = TextInputType.text,
+    String? Function(String?)? validator,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF4B423B),
+          ),
+        ),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          maxLines: maxLines,
+          keyboardType: keyboardType,
+          validator: validator,
+          decoration: InputDecoration(
+            hintText: hintText,
+            hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFFA39A92)),
+            filled: true,
+            fillColor: const Color(0xFFFAF8F6),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: orange, width: 1.5),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGradeDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Grade Sanggar *',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF4B423B),
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: _selectedGrade,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xFFFAF8F6),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: orange, width: 1.5),
+            ),
+          ),
+          items: const [
+            DropdownMenuItem(value: 'A', child: Text('Grade A (Tingkat Utama)')),
+            DropdownMenuItem(value: 'B', child: Text('Grade B (Tingkat Menengah)')),
+            DropdownMenuItem(value: 'C', child: Text('Grade C (Tingkat Dasar)')),
+          ],
+          onChanged: (val) {
+            if (val != null) setState(() => _selectedGrade = val);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImagePickerRow({
+    required String label,
+    required String? fileName,
+    required Uint8List? bytes,
+    required VoidCallback onPick,
+  }) {
+    return Row(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 70,
+            height: 70,
+            color: const Color(0xFFF3ECE6),
+            child: bytes != null
+                ? Image.memory(bytes, fit: BoxFit.cover)
+                : const Icon(Icons.image_outlined, color: Color(0xFFA39A92), size: 30),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1F1A16),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                fileName ?? 'Belum ada foto dipilih',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Color(0xFFA39A92)),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: onPick,
+                icon: const Icon(Icons.photo_library_outlined, size: 16),
+                label: const Text('Pilih Foto', style: TextStyle(fontSize: 12)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: orange,
+                  side: const BorderSide(color: orange),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
