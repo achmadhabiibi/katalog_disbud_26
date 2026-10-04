@@ -212,12 +212,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         'tagline': _taglineController.text.trim(),
         'ketua_sanggar': _ketuaController.text.trim(),
         'alamat_sanggar': _alamatSanggarController.text.trim(),
-        'alamat': _alamatSanggarController.text.trim(),
         'alamat_latihan': _alamatLatihanController.text.trim(),
-        'tempat_latihan': _alamatLatihanController.text.trim(),
         'nama_pic': _namaPicController.text.trim(),
         'nomor_pic': _nomorPicController.text.trim(),
-        'whatsapp': _nomorPicController.text.trim(),
         'deskripsi': _deskripsiController.text.trim(),
         'layanan': _layananController.text.trim(),
       };
