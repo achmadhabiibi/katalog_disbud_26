@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
 
 class AdminUploadGambarSanggarScreen extends StatefulWidget {
@@ -149,9 +150,9 @@ class _AdminUploadGambarSanggarScreenState
   Future<Uint8List?> _pickSingle() async {
     final file = await picker.pickImage(
       source: ImageSource.gallery,
-      imageQuality: 78,
-      maxWidth: 1600,
-      maxHeight: 1600,
+      imageQuality: 80,
+      maxWidth: 1080,
+      maxHeight: 1080,
     );
 
     return file?.readAsBytes();
@@ -160,9 +161,9 @@ class _AdminUploadGambarSanggarScreenState
   Future<void> _pickBeranda() async {
     try {
       final files = await picker.pickMultiImage(
-        imageQuality: 78,
-        maxWidth: 1600,
-        maxHeight: 1600,
+        imageQuality: 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
       );
 
       if (files.isEmpty) return;
@@ -208,9 +209,9 @@ class _AdminUploadGambarSanggarScreenState
       }
 
       final files = await picker.pickMultiImage(
-        imageQuality: 78,
-        maxWidth: 1600,
-        maxHeight: 1600,
+        imageQuality: 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
       );
 
       if (files.isEmpty) return;
@@ -239,6 +240,9 @@ class _AdminUploadGambarSanggarScreenState
   }
 
   Future<String> _uploadBytes(Uint8List bytes, String folder) async {
+    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+
     final path =
         'sanggar/${widget.sanggarId}/$folder-${DateTime.now().microsecondsSinceEpoch}.jpg';
 
@@ -246,7 +250,7 @@ class _AdminUploadGambarSanggarScreenState
         .from(bucketName)
         .uploadBinary(
           path,
-          bytes,
+          compressedBytes,
           fileOptions: const FileOptions(
             contentType: 'image/jpeg',
             upsert: false,
@@ -257,6 +261,9 @@ class _AdminUploadGambarSanggarScreenState
   }
 
   Future<String> _uploadTarian(Uint8List bytes, String karyaId) async {
+    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+
     final path =
         'sanggar/${widget.sanggarId}/tarian/$karyaId-${DateTime.now().microsecondsSinceEpoch}.jpg';
 
@@ -264,7 +271,7 @@ class _AdminUploadGambarSanggarScreenState
         .from(bucketName)
         .uploadBinary(
           path,
-          bytes,
+          compressedBytes,
           fileOptions: const FileOptions(
             contentType: 'image/jpeg',
             upsert: false,

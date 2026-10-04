@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
@@ -92,6 +93,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
   }
 
   Future<String> _upload(Uint8List bytes, String karyaId) async {
+    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+
     final path =
         'sanggar/${widget.sanggarId}/tarian/$karyaId/${DateTime.now().microsecondsSinceEpoch}.jpg';
 
@@ -99,7 +103,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
         .from('galeri_sanggar')
         .uploadBinary(
           path,
-          bytes,
+          compressedBytes,
           fileOptions: const FileOptions(
             contentType: 'image/jpeg',
             upsert: false,

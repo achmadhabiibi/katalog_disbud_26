@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
 
 class AdminUploadGambarPemusikScreen extends StatefulWidget {
@@ -84,14 +85,17 @@ class _AdminUploadGambarPemusikScreenState
   }
 
   Future<String> _uploadBinary(Uint8List bytes, String folder) async {
+    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+
     final fileName =
-        'pemusik/${widget.pemusikId}/$folder/${DateTime.now().millisecondsSinceEpoch}_${bytes.lengthInBytes}.jpg';
+        'pemusik/${widget.pemusikId}/$folder/${DateTime.now().millisecondsSinceEpoch}_${compressedBytes.lengthInBytes}.jpg';
 
     await supabase.storage
         .from(bucketName)
         .uploadBinary(
           fileName,
-          bytes,
+          compressedBytes,
           fileOptions: const FileOptions(
             contentType: 'image/jpeg',
             upsert: true,

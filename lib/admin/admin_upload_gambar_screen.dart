@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:katalog_disbud/utils/image_compress_helper.dart';
 
 class AdminUploadGambarScreen extends StatefulWidget {
   final String? pemusikId;
@@ -31,8 +32,9 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
 
       final file = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1600,
+        imageQuality: 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
       );
 
       if (file == null) return;
@@ -67,6 +69,10 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
     try {
       final id = widget.pemusikId!.trim();
 
+      // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+      final compressedBytes =
+          await ImageCompressHelper.compressImage(imageBytes!);
+
       final filePath =
           'pemusik/$id/${DateTime.now().millisecondsSinceEpoch}.jpg';
 
@@ -74,7 +80,7 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
           .from(bucket)
           .uploadBinary(
             filePath,
-            imageBytes!,
+            compressedBytes,
             fileOptions: const FileOptions(
               contentType: 'image/jpeg',
               upsert: true,

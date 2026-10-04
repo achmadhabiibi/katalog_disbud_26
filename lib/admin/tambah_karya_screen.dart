@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
 
 class TambahKaryaScreen extends StatefulWidget {
@@ -104,6 +105,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       // UPLOAD FOTO
       // ========================================================
 
+      // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+      final compressedBytes =
+          await ImageCompressHelper.compressImage(fotoBytes!);
+
       final filePath =
           'tari/${widget.sanggarId}_${DateTime.now().microsecondsSinceEpoch}.jpg';
 
@@ -111,7 +116,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
           .from('galeri_sanggar')
           .uploadBinary(
             filePath,
-            fotoBytes!,
+            compressedBytes,
             fileOptions: const FileOptions(
               contentType: 'image/jpeg',
               upsert: false,

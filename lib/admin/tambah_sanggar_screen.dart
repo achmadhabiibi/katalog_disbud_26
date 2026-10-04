@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
 
 class TambahSanggarScreen extends StatefulWidget {
@@ -58,8 +59,9 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
       final picker = ImagePicker();
       final file = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1600,
+        imageQuality: 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
@@ -81,8 +83,9 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
       final picker = ImagePicker();
       final file = await picker.pickImage(
         source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1200,
+        imageQuality: 80,
+        maxWidth: 1080,
+        maxHeight: 1080,
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
@@ -101,13 +104,16 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
 
   Future<String?> _uploadImage(Uint8List bytes, String folder, String prefix) async {
     try {
+      // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+      final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+
       final ext = 'jpg';
       final fileName = '$prefix-${DateTime.now().microsecondsSinceEpoch}.$ext';
       final path = 'sanggar_assets/$folder/$fileName';
 
       await supabase.storage.from(bucketName).uploadBinary(
             path,
-            bytes,
+            compressedBytes,
             fileOptions: const FileOptions(
               contentType: 'image/jpeg',
               upsert: true,
