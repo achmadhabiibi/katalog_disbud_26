@@ -79,9 +79,23 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     _deskripsiController = TextEditingController(
       text: data['deskripsi']?.toString() ?? '',
     );
-    _layananController = TextEditingController(
-      text: data['layanan']?.toString() ?? '',
-    );
+    final rawLayanan = data['layanan'] ?? data['jasa_seni'];
+    String initialLayanan = '';
+    if (rawLayanan is List) {
+      initialLayanan = rawLayanan
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .join(', ');
+    } else if (rawLayanan != null) {
+      String str = rawLayanan.toString().trim();
+      if (str.startsWith('{') && str.endsWith('}')) {
+        str = str.substring(1, str.length - 1);
+      } else if (str.startsWith('[') && str.endsWith(']')) {
+        str = str.substring(1, str.length - 1);
+      }
+      initialLayanan = str;
+    }
+    _layananController = TextEditingController(text: initialLayanan);
 
     final grade = data['grade']?.toString().toUpperCase() ?? 'A';
     _selectedGrade = (grade == 'A' || grade == 'B' || grade == 'C') ? grade : 'A';
@@ -207,6 +221,12 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         if (uploaded != null) fotoKetuaUrl = uploaded;
       }
 
+      final layananList = _layananController.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+
       final payload = <String, dynamic>{
         'nama_sanggar': _namaController.text.trim(),
         'tagline': _taglineController.text.trim(),
@@ -216,7 +236,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         'nama_pic': _namaPicController.text.trim(),
         'nomor_pic': _nomorPicController.text.trim(),
         'deskripsi': _deskripsiController.text.trim(),
-        'layanan': _layananController.text.trim(),
+        'layanan': layananList,
       };
 
       if (widget.bolehUbahGrade) {

@@ -151,6 +151,12 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
         );
       }
 
+      final layananList = _layananController.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+
       final payload = <String, dynamic>{
         'nama_sanggar': _namaController.text.trim(),
         'grade': _selectedGrade,
@@ -161,7 +167,7 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
         'nama_pic': _namaPicController.text.trim(),
         'nomor_pic': _nomorPicController.text.trim(),
         'deskripsi': _deskripsiController.text.trim(),
-        'layanan': _layananController.text.trim(),
+        'layanan': layananList,
       };
 
       if (fotoUtamaUrl != null && fotoUtamaUrl.isNotEmpty) {
