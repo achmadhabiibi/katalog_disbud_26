@@ -542,7 +542,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       },
     );
 
-    if (confirm != true) {
+    if (confirm != true || !mounted) {
       return;
     }
 
@@ -2299,8 +2299,8 @@ class _CalendarHeader extends StatelessWidget {
     return Center(
       child: Text(
         text,
-        style: TextStyle(
-          color: const Color(0xFF757575),
+        style: const TextStyle(
+          color: Color(0xFF757575),
           fontWeight: FontWeight.w700,
         ),
       ),

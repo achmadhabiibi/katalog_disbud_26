@@ -57,6 +57,7 @@ class _AdminKonfirmasiPembayaranScreenState
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => loading = true);
 
     try {

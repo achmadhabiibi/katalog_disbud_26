@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/gambar_jaringan.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 
 class KelolaProdukPemusikScreen extends StatefulWidget {
@@ -35,6 +37,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   }
 
   Future<void> loadData() async {
+    if (!mounted) return;
     setState(() => loading = true);
     try {
       final results = await Future.wait([
@@ -65,6 +68,11 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   }
 
   Future<void> showForm({Map<String, dynamic>? existing}) async {
+    if (alatMusik.isEmpty) {
+      _snack('Data alat musik pemusik belum tersedia.', error: true);
+      return;
+    }
+
     final title = TextEditingController(
       text: existing?['judul_karya']?.toString() ?? '',
     );
@@ -91,173 +99,175 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
 
     String selectedInstrument = _arrayToList(existing?['instrumen']).isNotEmpty
         ? _arrayToList(existing?['instrumen']).first
-        : (alatMusik.isNotEmpty ? alatMusik.first : '');
-
-    if (alatMusik.isEmpty) {
-      _snack('Data alat musik pemusik belum tersedia.', error: true);
-      title.dispose();
-      price.dispose();
-      description.dispose();
-      photo.dispose();
-      return;
-    }
+        : alatMusik.first;
 
     final result = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(
-                existing == null ? 'Tambah Jasa Musik' : 'Edit Jasa Musik',
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    DropdownButtonFormField<String>(
-                      initialValue: selectedInstrument,
-                      decoration: const InputDecoration(
-                        labelText: 'Alat musik',
-                        prefixIcon: Icon(Icons.music_note_outlined),
-                      ),
-                      items: alatMusik
-                          .map(
-                            (alat) => DropdownMenuItem(
-                              value: alat,
-                              child: Text(alat),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          setDialogState(() => selectedInstrument = value);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: title,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama jasa',
-                        hintText: 'Contoh: Jasa Pemusik - Gambang',
-                        prefixIcon: Icon(Icons.title_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: price,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Harga',
-                        hintText: 'Contoh: 750000',
-                        prefixText: 'Rp ',
-                        prefixIcon: Icon(Icons.payments_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: description,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Deskripsi jasa',
-                        prefixIcon: Icon(Icons.description_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: titleEn,
-                      decoration: const InputDecoration(
-                        labelText: 'Service Name (English)',
-                        prefixIcon: Icon(Icons.translate_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: instrumentEn,
-                      decoration: const InputDecoration(
-                        labelText: 'Instrument (English)',
-                        prefixIcon: Icon(Icons.translate_outlined),
-                        hintText: 'Example: Gambang, Kromong',
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: descriptionEn,
-                      maxLines: 3,
-                      decoration: const InputDecoration(
-                        labelText: 'Service Description (English)',
-                        prefixIcon: Icon(Icons.translate_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: photo,
-                      decoration: const InputDecoration(
-                        labelText: 'URL foto (opsional)',
-                        prefixIcon: Icon(Icons.image_outlined),
-                      ),
-                    ),
-                  ],
+        return PemilikController(
+          controllers: [
+            title,
+            price,
+            description,
+            titleEn,
+            instrumentEn,
+            descriptionEn,
+            photo,
+          ],
+          child: StatefulBuilder(
+            builder: (context, setDialogState) {
+              return AlertDialog(
+                title: Text(
+                  existing == null ? 'Tambah Jasa Musik' : 'Edit Jasa Musik',
                 ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Batal'),
-                ),
-                TombolGradien(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  onPressed: () async {
-                    final nama = title.text.trim();
-                    final harga = double.tryParse(
-                      price.text.trim().replaceAll('.', '').replaceAll(',', ''),
-                    );
-                    if (nama.isEmpty || harga == null || harga <= 0) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Nama jasa dan harga harus diisi dengan benar.',
-                          ),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: selectedInstrument,
+                        decoration: const InputDecoration(
+                          labelText: 'Alat musik',
+                          prefixIcon: Icon(Icons.music_note_outlined),
                         ),
-                      );
-                      return;
-                    }
-
-                    Navigator.pop(dialogContext, true);
-                    await saveProduct(
-                      existing: existing,
-                      nama: nama,
-                      instrument: selectedInstrument,
-                      harga: harga,
-                      deskripsi: description.text.trim(),
-                      judulEn: titleEn.text.trim(),
-                      instrumenEn: _splitCsv(instrumentEn.text),
-                      deskripsiEn: descriptionEn.text.trim(),
-                      fotoUrl: photo.text.trim(),
-                    );
-                  },
-                  child: const Text('Simpan'),
+                        items: alatMusik
+                            .map(
+                              (alat) => DropdownMenuItem(
+                                value: alat,
+                                child: Text(alat),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => selectedInstrument = value);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: title,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama jasa',
+                          hintText: 'Contoh: Jasa Pemusik - Gambang',
+                          prefixIcon: Icon(Icons.title_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: price,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Harga',
+                          hintText: 'Contoh: 750000',
+                          prefixText: 'Rp ',
+                          prefixIcon: Icon(Icons.payments_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: description,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Deskripsi jasa',
+                          prefixIcon: Icon(Icons.description_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: titleEn,
+                        decoration: const InputDecoration(
+                          labelText: 'Service Name (English)',
+                          prefixIcon: Icon(Icons.translate_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: instrumentEn,
+                        decoration: const InputDecoration(
+                          labelText: 'Instrument (English)',
+                          prefixIcon: Icon(Icons.translate_outlined),
+                          hintText: 'Example: Gambang, Kromong',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: descriptionEn,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Service Description (English)',
+                          prefixIcon: Icon(Icons.translate_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: photo,
+                        decoration: const InputDecoration(
+                          labelText: 'URL foto (opsional)',
+                          prefixIcon: Icon(Icons.image_outlined),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            );
-          },
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Batal'),
+                  ),
+                  TombolGradien(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    onPressed: () {
+                      if (title.text.trim().isEmpty ||
+                          _parseHarga(price.text) == null) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Nama jasa dan harga harus diisi dengan benar.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+
+                      Navigator.pop(dialogContext, true);
+                    },
+                    child: const Text('Simpan'),
+                  ),
+                ],
+              );
+            },
+          ),
         );
       },
     );
 
-    title.dispose();
-    price.dispose();
-    description.dispose();
-    titleEn.dispose();
-    instrumentEn.dispose();
-    descriptionEn.dispose();
-    photo.dispose();
+    if (result != true || !mounted) return;
 
-    if (result == true && mounted) {
-      await loadData();
-    }
+    // Ambil nilai sekarang: controller di-dispose saat dialog selesai
+    // animasi tutup (lihat PemilikController). Simpan dulu sampai
+    // selesai, baru muat ulang, supaya daftar memuat data terbaru.
+    await saveProduct(
+      existing: existing,
+      nama: title.text.trim(),
+      instrument: selectedInstrument,
+      harga: _parseHarga(price.text)!,
+      deskripsi: description.text.trim(),
+      judulEn: titleEn.text.trim(),
+      instrumenEn: _splitCsv(instrumentEn.text),
+      deskripsiEn: descriptionEn.text.trim(),
+      fotoUrl: photo.text.trim(),
+    );
+
+    await loadData();
+  }
+
+  double? _parseHarga(String text) {
+    final harga = double.tryParse(
+      text.trim().replaceAll('.', '').replaceAll(',', ''),
+    );
+    return harga == null || harga <= 0 ? null : harga;
   }
 
   Future<void> saveProduct({
@@ -378,27 +388,42 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
           ? const Center(child: CircularProgressIndicator(color: orange))
           : RefreshIndicator(
               onRefresh: loadData,
-              child: ListView(
+              // Item 0 = judul halaman; sisanya kartu jasa dibangun
+              // lazily (atau satu kartu kosong bila belum ada jasa).
+              child: ListView.builder(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-                children: [
-                  Text(
-                    widget.namaPemusik,
-                    style: const TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                      color: textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'Atur alat musik yang dapat dipesan, harga, deskripsi, dan foto etalase.',
-                    style: TextStyle(color: Colors.grey.shade600),
-                  ),
-                  const SizedBox(height: 18),
-                  if (produk.isEmpty) _empty() else ...produk.map(_productCard),
-                ],
+                itemCount: 1 + (produk.isEmpty ? 1 : produk.length),
+                itemBuilder: (context, index) {
+                  if (index == 0) return _header();
+                  if (produk.isEmpty) return _empty();
+                  return _productCard(produk[index - 1]);
+                },
               ),
             ),
+    );
+  }
+
+  Widget _header() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.namaPemusik,
+            style: const TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w900,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Atur alat musik yang dapat dipesan, harga, deskripsi, dan foto etalase.',
+            style: TextStyle(color: Colors.grey.shade600),
+          ),
+        ],
+      ),
     );
   }
 
@@ -426,11 +451,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                 width: 82,
                 height: 82,
                 child: foto.isNotEmpty
-                    ? Image.network(
+                    ? GambarJaringan(
                         foto,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            _imagePlaceholder(instrument),
+                        saatGagal: _imagePlaceholder(instrument),
                       )
                     : _imagePlaceholder(instrument),
               ),

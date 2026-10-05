@@ -70,8 +70,9 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
       final id = widget.pemusikId!.trim();
 
       // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
-      final compressedBytes =
-          await ImageCompressHelper.compressImage(imageBytes!);
+      final compressedBytes = await ImageCompressHelper.compressImage(
+        imageBytes!,
+      );
 
       final filePath =
           'pemusik/$id/${DateTime.now().millisecondsSinceEpoch}.jpg';

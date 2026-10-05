@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 
 // ============================================================
@@ -40,6 +41,7 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => loading = true);
 
     try {
@@ -82,69 +84,86 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(existing == null ? 'Tambah Prestasi' : 'Edit Prestasi'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: judulController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Judul Prestasi',
-                  hintText: 'Contoh: Juara 1 Asia Arts Festival 2024',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: deskripsiController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Deskripsi (opsional)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: judulEnController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Achievement Title (English)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: deskripsiEnController,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Description (English)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
-          ),
-          TombolGradien(
-            onPressed: () => Navigator.pop(context, true),
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: const Text('Simpan'),
-          ),
+      builder: (context) => PemilikController(
+        controllers: [
+          judulController,
+          deskripsiController,
+          judulEnController,
+          deskripsiEnController,
         ],
+        child: AlertDialog(
+          title: Text(existing == null ? 'Tambah Prestasi' : 'Edit Prestasi'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: judulController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Judul Prestasi',
+                    hintText: 'Contoh: Juara 1 Asia Arts Festival 2024',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: deskripsiController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Deskripsi (opsional)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: judulEnController,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Achievement Title (English)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: deskripsiEnController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Description (English)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            TombolGradien(
+              onPressed: () => Navigator.pop(context, true),
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
       ),
     );
 
+    // Ambil nilai sekarang: controller di-dispose saat dialog selesai
+    // animasi tutup (lihat PemilikController).
+    final payload = {
+      'judul': judulController.text.trim(),
+      'judul_en': judulEnController.text.trim(),
+      'deskripsi': deskripsiController.text.trim(),
+      'deskripsi_en': deskripsiEnController.text.trim(),
+    };
+
     if (saved != true) return;
 
-    if (judulController.text.trim().isEmpty) {
+    if (payload['judul']!.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Judul prestasi wajib diisi')),
@@ -156,21 +175,13 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
       if (existing == null) {
         await supabase.from('sanggar_prestasi').insert({
           'sanggar_id': widget.sanggarId,
-          'judul': judulController.text.trim(),
-          'judul_en': judulEnController.text.trim(),
-          'deskripsi': deskripsiController.text.trim(),
-          'deskripsi_en': deskripsiEnController.text.trim(),
+          ...payload,
           'urutan': prestasiList.length + 1,
         });
       } else {
         await supabase
             .from('sanggar_prestasi')
-            .update({
-              'judul': judulController.text.trim(),
-              'judul_en': judulEnController.text.trim(),
-              'deskripsi': deskripsiController.text.trim(),
-              'deskripsi_en': deskripsiEnController.text.trim(),
-            })
+            .update(payload)
             .eq('id', existing['id']);
       }
 

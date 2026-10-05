@@ -25,6 +25,7 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
   }
 
   Future<void> loadBookings() async {
+    if (!mounted) return;
     setState(() => loading = true);
     try {
       final data = await supabase

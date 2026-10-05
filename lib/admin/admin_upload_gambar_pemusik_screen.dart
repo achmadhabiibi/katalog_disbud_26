@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
+import '../widgets/gambar_jaringan.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 
 class AdminUploadGambarPemusikScreen extends StatefulWidget {
@@ -190,7 +192,7 @@ class _AdminUploadGambarPemusikScreenState
       if (!mounted) return;
 
       final alatData = await _dialogInputAlatMusik();
-      if (alatData == null) return;
+      if (alatData == null || !mounted) return;
 
       setState(() {
         isUploading = true;
@@ -255,125 +257,129 @@ class _AdminUploadGambarPemusikScreenState
     return showDialog<Map<String, String>>(
       context: context,
       builder: (ctx) {
-        return StatefulBuilder(
-          builder: (dialogCtx, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: const Text(
-                'Detail Alat Musik',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Nama Instrumen / Alat Musik:',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: namaController,
-                      decoration: InputDecoration(
-                        hintText: 'Contoh: Tehyan, Gambang, Gitar',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+        return PemilikController(
+          controllers: [namaController, ketController],
+          child: StatefulBuilder(
+            builder: (dialogCtx, setDialogState) {
+              return AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                title: const Text(
+                  'Detail Alat Musik',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                ),
+                content: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Nama Instrumen / Alat Musik:',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Pilih Cepat:',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.grey,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: instrumenPilihan.map((item) {
-                        return ActionChip(
-                          label: Text(
-                            item,
-                            style: const TextStyle(fontSize: 11),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: namaController,
+                        decoration: InputDecoration(
+                          hintText: 'Contoh: Tehyan, Gambang, Gitar',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          onPressed: () {
-                            setDialogState(() {
-                              namaController.text = item;
-                            });
-                          },
-                          backgroundColor: Colors.orange.shade50,
-                          side: BorderSide(color: Colors.orange.shade200),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Pilih Cepat:',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: instrumenPilihan.map((item) {
+                          return ActionChip(
+                            label: Text(
+                              item,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            onPressed: () {
+                              setDialogState(() {
+                                namaController.text = item;
+                              });
+                            },
+                            backgroundColor: Colors.orange.shade50,
+                            side: BorderSide(color: Colors.orange.shade200),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Keterangan (Opsional):',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: ketController,
+                        maxLines: 2,
+                        decoration: InputDecoration(
+                          hintText:
+                              'Contoh: Tehyan kayu jati buatan tahun 2018',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, null),
+                    child: const Text('Batal'),
+                  ),
+                  TombolGradien(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    onPressed: () {
+                      final nama = namaController.text.trim();
+                      if (nama.isEmpty) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(
+                            content: Text('Nama alat musik wajib diisi.'),
+                          ),
                         );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Keterangan (Opsional):',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextField(
-                      controller: ketController,
-                      maxLines: 2,
-                      decoration: InputDecoration(
-                        hintText: 'Contoh: Tehyan kayu jati buatan tahun 2018',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, null),
-                  child: const Text('Batal'),
-                ),
-                TombolGradien(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  onPressed: () {
-                    final nama = namaController.text.trim();
-                    if (nama.isEmpty) {
-                      ScaffoldMessenger.of(ctx).showSnackBar(
-                        const SnackBar(
-                          content: Text('Nama alat musik wajib diisi.'),
-                        ),
-                      );
-                      return;
-                    }
-                    Navigator.pop(ctx, {
-                      'nama': nama,
-                      'keterangan': ketController.text.trim(),
-                    });
-                  },
-                  child: const Text('Simpan'),
-                ),
-              ],
-            );
-          },
+                        return;
+                      }
+                      Navigator.pop(ctx, {
+                        'nama': nama,
+                        'keterangan': ketController.text.trim(),
+                      });
+                    },
+                    child: const Text('Simpan'),
+                  ),
+                ],
+              );
+            },
+          ),
         );
       },
     );
@@ -411,7 +417,7 @@ class _AdminUploadGambarPemusikScreenState
         imageQuality: 85,
         maxWidth: 1600,
       );
-      if (files.isEmpty) return;
+      if (files.isEmpty || !mounted) return;
 
       setState(() {
         isUploading = true;
@@ -704,22 +710,27 @@ class _AdminUploadGambarPemusikScreenState
     );
   }
 
+  Widget _fotoRusak() {
+    return ColoredBox(
+      color: Colors.grey.shade200,
+      child: const Center(child: Icon(Icons.broken_image, color: Colors.grey)),
+    );
+  }
+
   Widget _buildFotoUtamaContent() {
     if (fotoUtamaUrl != null && fotoUtamaUrl!.isNotEmpty) {
       return Row(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              fotoUtamaUrl!,
+            child: SizedBox(
               width: 110,
               height: 110,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                width: 110,
-                height: 110,
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.broken_image, color: Colors.grey),
+              child: GambarJaringan(
+                fotoUtamaUrl!,
+                lebarTampil: 110,
+                tinggiTampil: 110,
+                saatGagal: _fotoRusak(),
               ),
             ),
           ),
@@ -821,17 +832,7 @@ class _AdminUploadGambarPemusikScreenState
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => Container(
-                        color: Colors.grey.shade200,
-                        child: const Icon(
-                          Icons.broken_image,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ),
+                    GambarJaringan(url, saatGagal: _fotoRusak()),
                     Positioned(
                       top: 4,
                       right: 4,
@@ -928,14 +929,7 @@ class _AdminUploadGambarPemusikScreenState
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
-                  color: Colors.grey.shade200,
-                  child: const Icon(Icons.broken_image, color: Colors.grey),
-                ),
-              ),
+              child: GambarJaringan(url, saatGagal: _fotoRusak()),
             ),
             Positioned(
               top: 4,

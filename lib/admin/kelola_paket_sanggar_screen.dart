@@ -77,6 +77,7 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => loading = true);
 
     try {

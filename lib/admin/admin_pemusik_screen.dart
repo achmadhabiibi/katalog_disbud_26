@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/detail_pemusik_screen.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../screens/tambah_pemusik_screen.dart';
 import 'admin_upload_gambar_pemusik_screen.dart';
 
@@ -156,7 +157,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleSpacing: 20,
-        title: Column(
+        title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -461,13 +462,10 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         color: orange.withValues(alpha: 0.08),
 
         child: url.isNotEmpty
-            ? Image.network(
+            ? GambarJaringan(
                 url,
-                fit: BoxFit.cover,
-
-                errorBuilder: (_, _, _) {
-                  return _photoPlaceholder();
-                },
+                latar: orange.withValues(alpha: 0.08),
+                saatGagal: _photoPlaceholder(),
               )
             : _photoPlaceholder(),
       ),

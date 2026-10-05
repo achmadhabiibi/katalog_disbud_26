@@ -24,8 +24,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _taglineController = TextEditingController();
   final TextEditingController _ketuaController = TextEditingController();
-  final TextEditingController _alamatSanggarController = TextEditingController();
-  final TextEditingController _alamatLatihanController = TextEditingController();
+  final TextEditingController _alamatSanggarController =
+      TextEditingController();
+  final TextEditingController _alamatLatihanController =
+      TextEditingController();
   final TextEditingController _namaPicController = TextEditingController();
   final TextEditingController _nomorPicController = TextEditingController();
   final TextEditingController _deskripsiController = TextEditingController();
@@ -72,9 +74,9 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih foto: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
     }
   }
 
@@ -102,29 +104,32 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
     }
   }
 
-  Future<String?> _uploadImage(Uint8List bytes, String folder, String prefix) async {
-    try {
-      // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
-      final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+  Future<String> _uploadImage(
+    Uint8List bytes,
+    String folder,
+    String prefix,
+  ) async {
+    // Error sengaja diteruskan ke _simpan agar admin melihat pesan gagal,
+    // bukan data tersimpan diam-diam tanpa foto.
+    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
 
-      final ext = 'jpg';
-      final fileName = '$prefix-${DateTime.now().microsecondsSinceEpoch}.$ext';
-      final path = 'sanggar_assets/$folder/$fileName';
+    const ext = 'jpg';
+    final fileName = '$prefix-${DateTime.now().microsecondsSinceEpoch}.$ext';
+    final path = 'sanggar_assets/$folder/$fileName';
 
-      await supabase.storage.from(bucketName).uploadBinary(
-            path,
-            compressedBytes,
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              upsert: true,
-            ),
-          );
+    await supabase.storage
+        .from(bucketName)
+        .uploadBinary(
+          path,
+          compressedBytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: true,
+          ),
+        );
 
-      return supabase.storage.from(bucketName).getPublicUrl(path);
-    } catch (e) {
-      debugPrint('[Upload Image Error]: $e');
-      return null;
-    }
+    return supabase.storage.from(bucketName).getPublicUrl(path);
   }
 
   Future<void> _simpan() async {
@@ -135,20 +140,12 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
     try {
       String? fotoUtamaUrl;
       if (_fotoUtamaBytes != null) {
-        fotoUtamaUrl = await _uploadImage(
-          _fotoUtamaBytes!,
-          'utama',
-          'utama',
-        );
+        fotoUtamaUrl = await _uploadImage(_fotoUtamaBytes!, 'utama', 'utama');
       }
 
       String? fotoKetuaUrl;
       if (_fotoKetuaBytes != null) {
-        fotoKetuaUrl = await _uploadImage(
-          _fotoKetuaBytes!,
-          'ketua',
-          'ketua',
-        );
+        fotoKetuaUrl = await _uploadImage(_fotoKetuaBytes!, 'ketua', 'ketua');
       }
 
       final layananList = _layananController.text
@@ -225,8 +222,9 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                   controller: _namaController,
                   label: 'Nama Sanggar *',
                   hintText: 'Contoh: Sanggar Ayodya Pala',
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Nama sanggar wajib diisi' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Nama sanggar wajib diisi'
+                      : null,
                 ),
                 const SizedBox(height: 14),
                 _buildGradeDropdown(),
@@ -234,7 +232,8 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                 _buildTextField(
                   controller: _taglineController,
                   label: 'Tagline / Slogan',
-                  hintText: 'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                  hintText:
+                      'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
                 ),
               ],
             ),
@@ -295,7 +294,8 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                 _buildTextField(
                   controller: _layananController,
                   label: 'Daftar Layanan / Jasa Seni',
-                  hintText: 'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
+                  hintText:
+                      'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
                   maxLines: 2,
                 ),
               ],
@@ -402,11 +402,16 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
           validator: validator,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFFA39A92)),
+            hintStyle: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFFA39A92),
+            ),
             filled: true,
             fillColor: const Color(0xFFFAF8F6),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
@@ -443,8 +448,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
           decoration: InputDecoration(
             filled: true,
             fillColor: const Color(0xFFFAF8F6),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
@@ -459,9 +466,18 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
             ),
           ),
           items: const [
-            DropdownMenuItem(value: 'A', child: Text('Grade A (Tingkat Utama)')),
-            DropdownMenuItem(value: 'B', child: Text('Grade B (Tingkat Menengah)')),
-            DropdownMenuItem(value: 'C', child: Text('Grade C (Tingkat Dasar)')),
+            DropdownMenuItem(
+              value: 'A',
+              child: Text('Grade A (Tingkat Utama)'),
+            ),
+            DropdownMenuItem(
+              value: 'B',
+              child: Text('Grade B (Tingkat Menengah)'),
+            ),
+            DropdownMenuItem(
+              value: 'C',
+              child: Text('Grade C (Tingkat Dasar)'),
+            ),
           ],
           onChanged: (val) {
             if (val != null) setState(() => _selectedGrade = val);
@@ -487,7 +503,11 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
             color: const Color(0xFFF3ECE6),
             child: bytes != null
                 ? Image.memory(bytes, fit: BoxFit.cover)
-                : const Icon(Icons.image_outlined, color: Color(0xFFA39A92), size: 30),
+                : const Icon(
+                    Icons.image_outlined,
+                    color: Color(0xFFA39A92),
+                    size: 30,
+                  ),
           ),
         ),
         const SizedBox(width: 14),
@@ -518,7 +538,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: orange,
                   side: const BorderSide(color: orange),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),

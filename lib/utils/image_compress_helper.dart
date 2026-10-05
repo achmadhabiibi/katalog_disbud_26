@@ -15,6 +15,11 @@ class ImageCompressHelper {
     int initialQuality = 80,
     int maxSizeBytes = 1024 * 1024, // 1 MB
   }) async {
+    if (rawBytes.isEmpty) {
+      // Jangan unggah file 0 byte; pemanggil menampilkan pesan ini.
+      throw const GambarTidakValid('File gambar kosong atau tidak terbaca.');
+    }
+
     return compute(
       _compressSync,
       _CompressParams(
@@ -52,9 +57,7 @@ class ImageCompressHelper {
     // 3. Jika masih > 1 MB, turunkan kualitas secara bertahap
     while (encoded.lengthInBytes > params.maxSizeBytes && quality > 25) {
       quality -= 15;
-      encoded = Uint8List.fromList(
-        img.encodeJpg(processed, quality: quality),
-      );
+      encoded = Uint8List.fromList(img.encodeJpg(processed, quality: quality));
     }
 
     // 4. Jika masih > 1 MB, perkecil resolusi lebih lanjut (scale down 75%)
@@ -63,13 +66,22 @@ class ImageCompressHelper {
         processed,
         width: (processed.width * 0.75).round(),
       );
-      encoded = Uint8List.fromList(
-        img.encodeJpg(smaller, quality: 65),
-      );
+      encoded = Uint8List.fromList(img.encodeJpg(smaller, quality: 65));
     }
 
     return encoded;
   }
+}
+
+/// Dilempar bila bytes gambar tidak bisa diproses. [toString] berisi
+/// pesan saja agar rapi saat ditampilkan di SnackBar (`'Gagal ...: $e'`).
+class GambarTidakValid implements Exception {
+  const GambarTidakValid(this.pesan);
+
+  final String pesan;
+
+  @override
+  String toString() => pesan;
 }
 
 class _CompressParams {

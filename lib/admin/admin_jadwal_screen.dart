@@ -428,9 +428,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                     'Jam selesai',
                                     Icons.access_time_filled_outlined,
                                   ),
-                                  child: Text(
-                                    formatJamWib(selectedJamSelesai),
-                                  ),
+                                  child: Text(formatJamWib(selectedJamSelesai)),
                                 ),
                               ),
                             ),
@@ -574,7 +572,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       if (result == true && mounted) {
         await loadJadwal();
 
-        setState(() {});
+        if (mounted) setState(() {});
       }
     } finally {
       paketController.dispose();
@@ -934,7 +932,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
       await loadJadwal();
 
-      setState(() {});
+      if (mounted) setState(() {});
     } on PostgrestException catch (e) {
       if (!mounted) return;
 
@@ -971,7 +969,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
       await loadJadwal();
 
-      setState(() {});
+      if (mounted) setState(() {});
     } on PostgrestException catch (e) {
       if (!mounted) return;
 

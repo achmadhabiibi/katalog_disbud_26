@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 
 class AdminUploadGambarSanggarScreen extends StatefulWidget {
@@ -391,6 +392,10 @@ class _AdminUploadGambarSanggarScreenState
         }
       }
 
+      logoBytes = null;
+      fotoUtamaBytes = null;
+      ketuaBytes = null;
+      grupBytes = null;
       berandaBytes.clear();
       pendingTarianPhotos.clear();
 
@@ -852,16 +857,20 @@ class _AdminUploadGambarSanggarScreenState
         height: size,
         color: const Color(0xFFF0F0F0),
         child: pending != null
-            ? Image.memory(pending, fit: BoxFit.cover)
-            : url != null && url.trim().isNotEmpty
-            ? Image.network(
-                url,
+            ? Image.memory(
+                pending,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Center(
-                    child: Text('Gagal', style: TextStyle(fontSize: 11)),
-                  );
-                },
+                // Decode seukuran kotak pratinjau, bukan 1080 px penuh.
+                cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
+                    .ceil(),
+              )
+            : url != null && url.trim().isNotEmpty
+            ? GambarJaringan(
+                url,
+                latar: const Color(0xFFF0F0F0),
+                saatGagal: const Center(
+                  child: Text('Gagal', style: TextStyle(fontSize: 11)),
+                ),
               )
             : const Center(
                 child: Text('Belum ada', style: TextStyle(fontSize: 11)),

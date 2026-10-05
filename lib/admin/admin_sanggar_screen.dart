@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../widgets/gambar_jaringan.dart';
 import 'tambah_sanggar_screen.dart';
 import 'edit_sanggar_screen.dart';
 import 'kelola_prestasi_screen.dart';
@@ -477,10 +478,10 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       ),
 
       child: foto.trim().isNotEmpty
-          ? Image.network(
+          ? GambarJaringan(
               foto,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => placeholder,
+              latar: const Color(0xFFF1F1EF),
+              saatGagal: placeholder,
             )
           : placeholder,
     );

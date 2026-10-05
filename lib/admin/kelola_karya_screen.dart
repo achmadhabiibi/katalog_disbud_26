@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import 'package:katalog_disbud/utils/youtube_link.dart';
+import '../widgets/gambar_jaringan.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
@@ -135,186 +137,198 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final existingPhotos = existing == null
-              ? <Map<String, dynamic>>[]
-              : (photosByKarya[existing['id'].toString()] ?? []);
-          final total = existingPhotos.length + newPhotos.length;
+      builder: (dialogContext) => PemilikController(
+        controllers: [nama, deskripsi, namaEn, deskripsiEn, youtube],
+        child: StatefulBuilder(
+          builder: (context, setDialogState) {
+            final existingPhotos = existing == null
+                ? <Map<String, dynamic>>[]
+                : (photosByKarya[existing['id'].toString()] ?? []);
+            final total = existingPhotos.length + newPhotos.length;
 
-          return AlertDialog(
-            title: Text(existing == null ? 'Tambah Tarian' : 'Edit Tarian'),
-            content: SizedBox(
-              width: 520,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      controller: nama,
-                      decoration: const InputDecoration(
-                        labelText: 'Nama Tarian',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: deskripsi,
-                      maxLines: 5,
-                      decoration: const InputDecoration(
-                        labelText: 'Deskripsi Tarian',
-                        alignLabelWithHint: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: namaEn,
-                      decoration: const InputDecoration(
-                        labelText: 'Dance Name (English)',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: deskripsiEn,
-                      maxLines: 5,
-                      decoration: const InputDecoration(
-                        labelText: 'Description (English)',
-                        alignLabelWithHint: true,
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: youtube,
-                      keyboardType: TextInputType.url,
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Tautan Video YouTube (opsional)',
-                        hintText: 'https://youtu.be/xxxxxxx',
-                        prefixIcon: Icon(
-                          Icons.video_library_outlined,
-                          color: orange,
+            return AlertDialog(
+              title: Text(existing == null ? 'Tambah Tarian' : 'Edit Tarian'),
+              content: SizedBox(
+                width: 520,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextField(
+                        controller: nama,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Tarian',
+                          border: OutlineInputBorder(),
                         ),
-                        border: OutlineInputBorder(),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      value: unggulan,
-                      onChanged: (value) =>
-                          setDialogState(() => unggulan = value),
-                      activeThumbColor: orange,
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Tarian Unggulan'),
-                      subtitle: const Text(
-                        'Tampil sebagai tarian unggulan di halaman sanggar.',
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: deskripsi,
+                        maxLines: 5,
+                        decoration: const InputDecoration(
+                          labelText: 'Deskripsi Tarian',
+                          alignLabelWithHint: true,
+                          border: OutlineInputBorder(),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Foto Tarian',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Maksimal 10 foto per tarian. Foto diperkecil otomatis saat dipilih.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: namaEn,
+                        decoration: const InputDecoration(
+                          labelText: 'Dance Name (English)',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (existingPhotos.isNotEmpty)
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: existingPhotos
-                            .map(
-                              (photo) => _dialogPhoto(
-                                photo['foto_url']?.toString(),
-                                onDelete: () async {
-                                  await _deletePhoto(photo);
-                                  setDialogState(() {});
-                                },
-                              ),
-                            )
-                            .toList(),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: deskripsiEn,
+                        maxLines: 5,
+                        decoration: const InputDecoration(
+                          labelText: 'Description (English)',
+                          alignLabelWithHint: true,
+                          border: OutlineInputBorder(),
+                        ),
                       ),
-                    if (newPhotos.isNotEmpty) ...[
-                      if (existingPhotos.isNotEmpty) const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: newPhotos
-                            .map(
-                              (bytes) => ClipRRect(
-                                borderRadius: BorderRadius.circular(5),
-                                child: Image.memory(
-                                  bytes,
-                                  width: 72,
-                                  height: 72,
-                                  fit: BoxFit.cover,
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: youtube,
+                        keyboardType: TextInputType.url,
+                        autocorrect: false,
+                        decoration: const InputDecoration(
+                          labelText: 'Tautan Video YouTube (opsional)',
+                          hintText: 'https://youtu.be/xxxxxxx',
+                          prefixIcon: Icon(
+                            Icons.video_library_outlined,
+                            color: orange,
+                          ),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SwitchListTile(
+                        value: unggulan,
+                        onChanged: (value) =>
+                            setDialogState(() => unggulan = value),
+                        activeThumbColor: orange,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Tarian Unggulan'),
+                        subtitle: const Text(
+                          'Tampil sebagai tarian unggulan di halaman sanggar.',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Foto Tarian',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Maksimal 10 foto per tarian. Foto diperkecil otomatis saat dipilih.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (existingPhotos.isNotEmpty)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: existingPhotos
+                              .map(
+                                (photo) => _dialogPhoto(
+                                  photo['foto_url']?.toString(),
+                                  onDelete: () async {
+                                    await _deletePhoto(photo);
+                                    if (!context.mounted) return;
+                                    setDialogState(() {});
+                                  },
                                 ),
-                              ),
-                            )
-                            .toList(),
+                              )
+                              .toList(),
+                        ),
+                      if (newPhotos.isNotEmpty) ...[
+                        if (existingPhotos.isNotEmpty)
+                          const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: newPhotos
+                              .map(
+                                (bytes) => ClipRRect(
+                                  borderRadius: BorderRadius.circular(5),
+                                  child: Image.memory(
+                                    bytes,
+                                    width: 72,
+                                    height: 72,
+                                    cacheWidth:
+                                        (72 *
+                                                MediaQuery.devicePixelRatioOf(
+                                                  context,
+                                                ))
+                                            .ceil(),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      OutlinedButton(
+                        onPressed: total >= 10
+                            ? null
+                            : () async {
+                                final selected = await _pickPhotos(
+                                  max: 10 - total,
+                                );
+                                if (selected.isEmpty || !context.mounted) {
+                                  return;
+                                }
+                                setDialogState(
+                                  () => newPhotos.addAll(selected),
+                                );
+                              },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: orange,
+                          side: const BorderSide(color: orange),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: const RoundedRectangleBorder(),
+                        ),
+                        child: Text(
+                          total >= 10 ? 'Maksimal 10 Foto' : 'Tambah Foto',
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: total >= 10
-                          ? null
-                          : () async {
-                              final selected = await _pickPhotos(
-                                max: 10 - total,
-                              );
-                              if (selected.isEmpty) return;
-                              setDialogState(() => newPhotos.addAll(selected));
-                            },
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: orange,
-                        side: const BorderSide(color: orange),
-                        minimumSize: const Size.fromHeight(44),
-                        shape: const RoundedRectangleBorder(),
-                      ),
-                      child: Text(
-                        total >= 10 ? 'Maksimal 10 Foto' : 'Tambah Foto',
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Batal'),
-              ),
-              TombolGradien(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                height: 40,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: const Text('Simpan'),
-              ),
-            ],
-          );
-        },
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Batal'),
+                ),
+                TombolGradien(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
 
+    // Ambil nilai sekarang: controller di-dispose saat dialog selesai
+    // animasi tutup (lihat PemilikController).
     final namaValue = nama.text.trim();
     final deskripsiValue = deskripsi.text.trim();
     final namaEnValue = namaEn.text.trim();
     final deskripsiEnValue = deskripsiEn.text.trim();
     final youtubeText = youtube.text;
-    nama.dispose();
-    deskripsi.dispose();
-    namaEn.dispose();
-    deskripsiEn.dispose();
-    youtube.dispose();
     if (saved != true) return;
     if (!mounted) return;
 
@@ -492,7 +506,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                               height: 82,
                               color: const Color(0xFFF0F0F0),
                               child: cover != null && cover.isNotEmpty
-                                  ? Image.network(cover, fit: BoxFit.cover)
+                                  ? GambarJaringan(
+                                      cover,
+                                      latar: const Color(0xFFF0F0F0),
+                                    )
                                   : const Center(
                                       child: Text(
                                         'Foto',
@@ -595,7 +612,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
             height: 72,
             color: const Color(0xFFF0F0F0),
             child: url != null && url.isNotEmpty
-                ? Image.network(url, fit: BoxFit.cover)
+                ? GambarJaringan(url, latar: const Color(0xFFF0F0F0))
                 : const SizedBox.shrink(),
           ),
         ),

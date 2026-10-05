@@ -68,13 +68,17 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       text: (data['alamat_sanggar'] ?? data['alamat'])?.toString() ?? '',
     );
     _alamatLatihanController = TextEditingController(
-      text: (data['alamat_latihan'] ?? data['tempat_latihan'])?.toString() ?? '',
+      text:
+          (data['alamat_latihan'] ?? data['tempat_latihan'])?.toString() ?? '',
     );
     _namaPicController = TextEditingController(
       text: data['nama_pic']?.toString() ?? '',
     );
     _nomorPicController = TextEditingController(
-      text: (data['nomor_pic'] ?? data['whatsapp'] ?? data['no_telepon'])?.toString() ?? '',
+      text:
+          (data['nomor_pic'] ?? data['whatsapp'] ?? data['no_telepon'])
+              ?.toString() ??
+          '',
     );
     _deskripsiController = TextEditingController(
       text: data['deskripsi']?.toString() ?? '',
@@ -98,7 +102,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     _layananController = TextEditingController(text: initialLayanan);
 
     final grade = data['grade']?.toString().toUpperCase() ?? 'A';
-    _selectedGrade = (grade == 'A' || grade == 'B' || grade == 'C') ? grade : 'A';
+    _selectedGrade = (grade == 'A' || grade == 'B' || grade == 'C')
+        ? grade
+        : 'A';
 
     _existingFotoUtamaUrl = data['foto_url']?.toString();
     _existingFotoKetuaUrl = data['foto_ketua_url']?.toString();
@@ -136,9 +142,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih foto: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
     }
   }
 
@@ -166,30 +172,33 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     }
   }
 
-  Future<String?> _uploadImage(Uint8List bytes, String folder, String prefix) async {
-    try {
-      // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
-      final compressedBytes = await ImageCompressHelper.compressImage(bytes);
+  Future<String> _uploadImage(
+    Uint8List bytes,
+    String folder,
+    String prefix,
+  ) async {
+    // Error sengaja diteruskan ke _simpan agar admin melihat pesan gagal,
+    // bukan data tersimpan diam-diam tanpa foto.
+    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
+    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
 
-      final ext = 'jpg';
-      final sanggarId = widget.sanggar['id']?.toString() ?? 'unknown';
-      final fileName = '$prefix-${DateTime.now().microsecondsSinceEpoch}.$ext';
-      final path = 'sanggar/$sanggarId/$folder/$fileName';
+    const ext = 'jpg';
+    final sanggarId = widget.sanggar['id']?.toString() ?? 'unknown';
+    final fileName = '$prefix-${DateTime.now().microsecondsSinceEpoch}.$ext';
+    final path = 'sanggar/$sanggarId/$folder/$fileName';
 
-      await supabase.storage.from(bucketName).uploadBinary(
-            path,
-            compressedBytes,
-            fileOptions: const FileOptions(
-              contentType: 'image/jpeg',
-              upsert: true,
-            ),
-          );
+    await supabase.storage
+        .from(bucketName)
+        .uploadBinary(
+          path,
+          compressedBytes,
+          fileOptions: const FileOptions(
+            contentType: 'image/jpeg',
+            upsert: true,
+          ),
+        );
 
-      return supabase.storage.from(bucketName).getPublicUrl(path);
-    } catch (e) {
-      debugPrint('[Upload Image Error]: $e');
-      return null;
-    }
+    return supabase.storage.from(bucketName).getPublicUrl(path);
   }
 
   Future<void> _simpan() async {
@@ -203,22 +212,12 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
       String? fotoUtamaUrl = _existingFotoUtamaUrl;
       if (_fotoUtamaBytes != null) {
-        final uploaded = await _uploadImage(
-          _fotoUtamaBytes!,
-          'utama',
-          'utama',
-        );
-        if (uploaded != null) fotoUtamaUrl = uploaded;
+        fotoUtamaUrl = await _uploadImage(_fotoUtamaBytes!, 'utama', 'utama');
       }
 
       String? fotoKetuaUrl = _existingFotoKetuaUrl;
       if (_fotoKetuaBytes != null) {
-        final uploaded = await _uploadImage(
-          _fotoKetuaBytes!,
-          'ketua',
-          'ketua',
-        );
-        if (uploaded != null) fotoKetuaUrl = uploaded;
+        fotoKetuaUrl = await _uploadImage(_fotoKetuaBytes!, 'ketua', 'ketua');
       }
 
       final layananList = _layananController.text
@@ -298,8 +297,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                   controller: _namaController,
                   label: 'Nama Sanggar *',
                   hintText: 'Contoh: Sanggar Ayodya Pala',
-                  validator: (v) =>
-                      v == null || v.trim().isEmpty ? 'Nama sanggar wajib diisi' : null,
+                  validator: (v) => v == null || v.trim().isEmpty
+                      ? 'Nama sanggar wajib diisi'
+                      : null,
                 ),
                 const SizedBox(height: 14),
                 if (widget.bolehUbahGrade)
@@ -310,7 +310,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 _buildTextField(
                   controller: _taglineController,
                   label: 'Tagline / Slogan',
-                  hintText: 'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                  hintText:
+                      'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
                 ),
               ],
             ),
@@ -371,7 +372,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 _buildTextField(
                   controller: _layananController,
                   label: 'Daftar Layanan / Jasa Seni',
-                  hintText: 'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
+                  hintText:
+                      'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
                   maxLines: 2,
                 ),
               ],
@@ -480,11 +482,16 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
           validator: validator,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFFA39A92)),
+            hintStyle: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFFA39A92),
+            ),
             filled: true,
             fillColor: const Color(0xFFFAF8F6),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
@@ -571,8 +578,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
           decoration: InputDecoration(
             filled: true,
             fillColor: const Color(0xFFFAF8F6),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: Color(0xFFEAD7C2)),
@@ -587,9 +596,18 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             ),
           ),
           items: const [
-            DropdownMenuItem(value: 'A', child: Text('Grade A (Tingkat Utama)')),
-            DropdownMenuItem(value: 'B', child: Text('Grade B (Tingkat Menengah)')),
-            DropdownMenuItem(value: 'C', child: Text('Grade C (Tingkat Dasar)')),
+            DropdownMenuItem(
+              value: 'A',
+              child: Text('Grade A (Tingkat Utama)'),
+            ),
+            DropdownMenuItem(
+              value: 'B',
+              child: Text('Grade B (Tingkat Menengah)'),
+            ),
+            DropdownMenuItem(
+              value: 'C',
+              child: Text('Grade C (Tingkat Dasar)'),
+            ),
           ],
           onChanged: (val) {
             if (val != null) setState(() => _selectedGrade = val);
@@ -613,10 +631,18 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       imagePreview = GambarJaringan(
         existingUrl,
         fit: BoxFit.cover,
-        saatGagal: const Icon(Icons.broken_image_outlined, color: Color(0xFFA39A92), size: 30),
+        saatGagal: const Icon(
+          Icons.broken_image_outlined,
+          color: Color(0xFFA39A92),
+          size: 30,
+        ),
       );
     } else {
-      imagePreview = const Icon(Icons.image_outlined, color: Color(0xFFA39A92), size: 30);
+      imagePreview = const Icon(
+        Icons.image_outlined,
+        color: Color(0xFFA39A92),
+        size: 30,
+      );
     }
 
     return Row(
@@ -645,7 +671,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                fileName ?? (existingUrl != null && existingUrl.isNotEmpty ? 'Foto saat ini tersimpan' : 'Belum ada foto'),
+                fileName ??
+                    (existingUrl != null && existingUrl.isNotEmpty
+                        ? 'Foto saat ini tersimpan'
+                        : 'Belum ada foto'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: Color(0xFFA39A92)),
@@ -661,7 +690,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: orange,
                   side: const BorderSide(color: orange),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),

@@ -50,6 +50,7 @@ class _AdminPaketScreenState extends State<AdminPaketScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => loading = true);
 
     try {
@@ -211,7 +212,7 @@ class _AdminPaketScreenState extends State<AdminPaketScreen> {
                       Expanded(
                         child: Text(
                           l10n.translate('manageDancePackages'),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
@@ -286,10 +287,10 @@ class _AdminPaketScreenState extends State<AdminPaketScreen> {
   Widget _buildKosong() {
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Text(
           AppLocalizations.of(context).translate('noResultsSanggar'),
-          style: TextStyle(color: Colors.grey),
+          style: const TextStyle(color: Colors.grey),
         ),
       ),
     );
