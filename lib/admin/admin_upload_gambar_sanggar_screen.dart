@@ -287,44 +287,53 @@ class _AdminUploadGambarSanggarScreenState
     setState(() => saving = true);
 
     try {
-      // Logo hanya memperbarui logo_url.
+      // Foto profil utama disimpan ke kolom tabel sanggar:
+      // logo -> logo_url, foto utama -> foto_url,
+      // ketua -> foto_ketua_url, grup -> foto_grup_url.
+      final payload = <String, dynamic>{};
+
       if (logoBytes != null) {
-        final url = await _uploadBytes(logoBytes!, 'logo');
-
-        await supabase
-            .from('sanggar')
-            .update({'logo_url': url})
-            .eq('id', widget.sanggarId);
+        payload['logo_url'] = await _uploadBytes(logoBytes!, 'logo');
       }
-
-      // Foto utama hanya memperbarui foto_url.
       if (fotoUtamaBytes != null) {
-        final url = await _uploadBytes(fotoUtamaBytes!, 'foto-utama');
-
-        await supabase
-            .from('sanggar')
-            .update({'foto_url': url})
-            .eq('id', widget.sanggarId);
+        payload['foto_url'] = await _uploadBytes(fotoUtamaBytes!, 'foto-utama');
       }
-
-      // Foto ketua hanya memperbarui foto_ketua_url.
       if (ketuaBytes != null) {
-        final url = await _uploadBytes(ketuaBytes!, 'ketua');
-
-        await supabase
-            .from('sanggar')
-            .update({'foto_ketua_url': url})
-            .eq('id', widget.sanggarId);
+        payload['foto_ketua_url'] = await _uploadBytes(ketuaBytes!, 'ketua');
+      }
+      if (grupBytes != null) {
+        payload['foto_grup_url'] = await _uploadBytes(grupBytes!, 'grup');
       }
 
-      // Foto grup tidak lagi otomatis menjadi foto_url.
-      if (grupBytes != null) {
-        final url = await _uploadBytes(grupBytes!, 'grup');
-
-        await supabase
+      if (payload.isNotEmpty) {
+        // select() agar update yang diblokir RLS (0 baris) tidak lolos diam-diam.
+        final updated = await supabase
             .from('sanggar')
-            .update({'foto_grup_url': url})
-            .eq('id', widget.sanggarId);
+            .update(payload)
+            .eq('id', widget.sanggarId)
+            .select('logo_url, foto_url, foto_ketua_url, foto_grup_url');
+
+        if (updated.isEmpty) {
+          throw Exception(
+            'Data sanggar tidak berubah. Periksa izin akun untuk mengubah sanggar ini.',
+          );
+        }
+
+        final row = updated.first;
+
+        if (!mounted) return;
+
+        setState(() {
+          logoUrl = _cleanUrl(row['logo_url']);
+          fotoUtamaUrl = _cleanUrl(row['foto_url']);
+          ketuaUrl = _cleanUrl(row['foto_ketua_url']);
+          grupUrl = _cleanUrl(row['foto_grup_url']);
+
+          logoBytes = null;
+          fotoUtamaBytes = null;
+          ketuaBytes = null;
+          grupBytes = null;
+        });
       }
 
       // Galeri halaman utama/detail sanggar.
@@ -382,10 +391,6 @@ class _AdminUploadGambarSanggarScreenState
         }
       }
 
-      logoBytes = null;
-      fotoUtamaBytes = null;
-      ketuaBytes = null;
-      grupBytes = null;
       berandaBytes.clear();
       pendingTarianPhotos.clear();
 
