@@ -4,6 +4,7 @@ import '../chat/chat_room_screen.dart';
 import '../services/chat_service.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
@@ -787,8 +788,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   sanggarId: widget.sanggarId,
                   namaItem: namaSanggar,
                   onUlasanBerubah: () async {
-                    final dataBaru =
-                        await UlasanPublikService.sanggar(widget.sanggarId);
+                    final dataBaru = await UlasanPublikService.sanggar(
+                      widget.sanggarId,
+                    );
                     if (mounted) {
                       setState(() => ulasan = dataBaru);
                     }
@@ -1477,6 +1479,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   );
 
                   final fotoUrl = item['foto_url']?.toString();
+                  final youtubeUrl =
+                      item['youtube_url']?.toString().trim() ?? '';
                   final harga = hargaSatuTarian;
 
                   return InkWell(
@@ -1499,18 +1503,31 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Product Image
+                          // Product Image (+ tombol putar bila ada video)
                           AspectRatio(
                             aspectRatio: 1.25,
-                            child: Container(
-                              color: const Color(0xFFF3F4F6),
-                              child:
-                                  fotoUrl != null && fotoUrl.trim().isNotEmpty
-                                  ? GambarJaringan(
-                                      fotoUrl,
-                                      saatGagal: _karyaPlaceholder(),
-                                    )
-                                  : _karyaPlaceholder(),
+                            child: GestureDetector(
+                              onTap: youtubeUrl.isEmpty
+                                  ? null
+                                  : () => _bukaVideoYoutube(youtubeUrl),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Container(
+                                    color: const Color(0xFFF3F4F6),
+                                    child:
+                                        fotoUrl != null &&
+                                            fotoUrl.trim().isNotEmpty
+                                        ? GambarJaringan(
+                                            fotoUrl,
+                                            saatGagal: _karyaPlaceholder(),
+                                          )
+                                        : _karyaPlaceholder(),
+                                  ),
+                                  if (youtubeUrl.isNotEmpty)
+                                    Center(child: _tombolPutarVideo()),
+                                ],
+                              ),
                             ),
                           ),
 
@@ -1647,6 +1664,48 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   Widget _karyaPlaceholder() {
     return const Center(
       child: Icon(Icons.theater_comedy, color: Color(0xFFD1D5DB), size: 36),
+    );
+  }
+
+  Widget _tombolPutarVideo() {
+    return Container(
+      width: 54,
+      height: 54,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black54,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.85),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: const Icon(
+        Icons.play_arrow_rounded,
+        color: Colors.white,
+        size: 36,
+      ),
+    );
+  }
+
+  Future<void> _bukaVideoYoutube(String link) async {
+    final text = link.trim();
+    final url = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+
+    if (url != null && await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+      return;
+    }
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Video YouTube tidak dapat dibuka.')),
     );
   }
 

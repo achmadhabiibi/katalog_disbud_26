@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
+import 'package:katalog_disbud/utils/youtube_link.dart';
 import '../widgets/tombol_gradien.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
@@ -126,6 +127,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     final deskripsiEn = TextEditingController(
       text: existing?['deskripsi_en']?.toString() ?? '',
     );
+    final youtube = TextEditingController(
+      text: existing?['youtube_url']?.toString() ?? '',
+    );
     bool unggulan = existing?['is_unggulan'] == true;
     List<Uint8List> newPhotos = [];
 
@@ -179,6 +183,21 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Description (English)',
                         alignLabelWithHint: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: youtube,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        labelText: 'Tautan Video YouTube (opsional)',
+                        hintText: 'https://youtu.be/xxxxxxx',
+                        prefixIcon: Icon(
+                          Icons.video_library_outlined,
+                          color: orange,
+                        ),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -290,15 +309,25 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     final deskripsiValue = deskripsi.text.trim();
     final namaEnValue = namaEn.text.trim();
     final deskripsiEnValue = deskripsiEn.text.trim();
+    final youtubeText = youtube.text;
     nama.dispose();
     deskripsi.dispose();
     namaEn.dispose();
     deskripsiEn.dispose();
+    youtube.dispose();
     if (saved != true) return;
     if (!mounted) return;
 
     if (namaValue.isEmpty) {
       _message('Nama tarian wajib diisi.', error: true);
+      return;
+    }
+
+    final String? youtubeValue;
+    try {
+      youtubeValue = normalizeYoutubeUrl(youtubeText);
+    } on FormatException catch (e) {
+      _message(e.message, error: true);
       return;
     }
 
@@ -315,6 +344,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
               'deskripsi_en': deskripsiEnValue,
               'urutan': karyaList.length + 1,
               'is_unggulan': unggulan,
+              'youtube_url': youtubeValue,
             })
             .select('id')
             .single();
@@ -329,6 +359,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
               'deskripsi': deskripsiValue,
               'deskripsi_en': deskripsiEnValue,
               'is_unggulan': unggulan,
+              'youtube_url': youtubeValue,
             })
             .eq('id', karyaId);
       }

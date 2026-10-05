@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
+import 'package:katalog_disbud/utils/youtube_link.dart';
 import '../widgets/tombol_gradien.dart';
 
 class TambahKaryaScreen extends StatefulWidget {
@@ -25,6 +26,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
   final TextEditingController deskripsiController = TextEditingController();
   final TextEditingController namaEnController = TextEditingController();
   final TextEditingController deskripsiEnController = TextEditingController();
+  final TextEditingController youtubeController = TextEditingController();
 
   Uint8List? fotoBytes;
   String? namaFile;
@@ -38,6 +40,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     deskripsiController.dispose();
     namaEnController.dispose();
     deskripsiEnController.dispose();
+    youtubeController.dispose();
     super.dispose();
   }
 
@@ -96,6 +99,16 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       return;
     }
 
+    final String? youtubeUrl;
+    try {
+      youtubeUrl = normalizeYoutubeUrl(youtubeController.text);
+    } on FormatException catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+
     setState(() {
       isLoading = true;
     });
@@ -106,8 +119,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       // ========================================================
 
       // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
-      final compressedBytes =
-          await ImageCompressHelper.compressImage(fotoBytes!);
+      final compressedBytes = await ImageCompressHelper.compressImage(
+        fotoBytes!,
+      );
 
       final filePath =
           'tari/${widget.sanggarId}_${DateTime.now().microsecondsSinceEpoch}.jpg';
@@ -163,6 +177,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
         'urutan': urutan,
         'is_unggulan': isUnggulan,
         'foto_url': fotoUrl,
+        'youtube_url': youtubeUrl,
       });
 
       if (!mounted) return;
@@ -373,6 +388,45 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             const SizedBox(height: 18),
 
             // ======================================================
+            // VIDEO YOUTUBE
+            // ======================================================
+            const Text(
+              'Tautan Video YouTube',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+
+            const SizedBox(height: 8),
+
+            TextField(
+              controller: youtubeController,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: InputDecoration(
+                hintText: 'Opsional, contoh: https://youtu.be/xxxxxxx',
+                prefixIcon: const Icon(
+                  Icons.video_library_outlined,
+                  color: orange,
+                ),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: orange, width: 1.5),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // ======================================================
             // TARI UNGGULAN
             // ======================================================
             Container(
@@ -417,7 +471,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                 memuat: isLoading,
                 height: 52,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('Simpan Tari', style: TextStyle(fontSize: 15)),
+                label: const Text(
+                  'Simpan Tari',
+                  style: TextStyle(fontSize: 15),
+                ),
               ),
             ),
           ],
