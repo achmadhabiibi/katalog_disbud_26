@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 
 class EditPemusikScreen extends StatefulWidget {
@@ -352,13 +353,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               child: fotoUrl != null
-                  ? Image.network(
-                      fotoUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return _fotoPlaceholder();
-                      },
-                    )
+                  ? GambarJaringan(fotoUrl!, saatGagal: _fotoPlaceholder())
                   : _fotoPlaceholder(),
             ),
 
@@ -735,7 +730,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               color: orange.withValues(alpha: 0.65),
             ),
             const SizedBox(height: 8),
-            Text(
+            const Text(
               'Belum ada foto',
               style: TextStyle(
                 color: textGrey,

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../services/booking_payment_service.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../services/whatsapp_helper.dart';
 
 // ============================================================
@@ -44,6 +45,7 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => isLoading = true);
 
     try {
@@ -194,25 +196,18 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
                 const SizedBox(height: 12),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    fotoSanggar,
+                  child: SizedBox(
                     height: 130,
                     width: double.infinity,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return Container(
-                        height: 130,
+                    child: GambarJaringan(
+                      fotoSanggar,
+                      latar: Colors.grey.shade100,
+                      saatGagal: ColoredBox(
                         color: Colors.grey.shade100,
-                        alignment: Alignment.center,
-                        child: const CircularProgressIndicator(color: _orange),
-                      );
-                    },
-                    errorBuilder: (_, _, _) => Container(
-                      height: 130,
-                      color: Colors.grey.shade100,
-                      alignment: Alignment.center,
-                      child: const Icon(Icons.broken_image_outlined),
+                        child: const Center(
+                          child: Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -327,14 +322,18 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: Image.network(
-              buktiUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(
-                height: 180,
-                color: Colors.grey.shade100,
-                alignment: Alignment.center,
-                child: const Text('Bukti transfer tidak dapat ditampilkan'),
+            // Tinggi minimum menahan tata letak selama foto dimuat.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 180),
+              child: GambarJaringan(
+                buktiUrl,
+                latar: Colors.grey.shade100,
+                saatGagal: Container(
+                  height: 180,
+                  color: Colors.grey.shade100,
+                  alignment: Alignment.center,
+                  child: const Text('Bukti transfer tidak dapat ditampilkan'),
+                ),
               ),
             ),
           ),

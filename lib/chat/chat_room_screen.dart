@@ -178,6 +178,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   // ------------------------------------------------------------
 
   Future<void> _muat() async {
+    if (!mounted) return;
     setState(() {
       _memuat = true;
       _error = null;
@@ -1203,9 +1204,13 @@ class _Meta extends StatelessWidget {
 
 /// Foto dari memori (baru dikirim) atau dari storage lewat signed URL.
 class _GambarPesan extends StatefulWidget {
-  const _GambarPesan({required this.pesan});
+  const _GambarPesan({required this.pesan, this.layarPenuh = false});
 
   final _Pesan pesan;
+
+  /// true di penampil layar penuh (bisa di-zoom): decode resolusi asli.
+  /// false di gelembung chat: decode seukuran gelembung saja.
+  final bool layarPenuh;
 
   @override
   State<_GambarPesan> createState() => _GambarPesanState();
@@ -1229,10 +1234,29 @@ class _GambarPesanState extends State<_GambarPesan> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.layarPenuh) return _gambar(null);
+
+    // Foto chat bisa resolusi kamera penuh; di gelembung cukup di-decode
+    // selebar gelembung agar hemat RAM saat menggulir riwayat chat.
+    return LayoutBuilder(
+      builder: (context, c) => _gambar(
+        c.hasBoundedWidth
+            ? (c.maxWidth * MediaQuery.devicePixelRatioOf(context)).ceil()
+            : null,
+      ),
+    );
+  }
+
+  Widget _gambar(int? lebarDecode) {
     const latar = ColoredBox(color: AppColors.creamDeep);
     final bytes = widget.pesan.bytesLokal;
     if (bytes != null) {
-      return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+      return Image.memory(
+        bytes,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        cacheWidth: lebarDecode,
+      );
     }
     if (_url == null) return latar;
 
@@ -1257,6 +1281,7 @@ class _GambarPesanState extends State<_GambarPesan> {
         return Image.network(
           snap.data!,
           fit: BoxFit.cover,
+          cacheWidth: lebarDecode,
           frameBuilder: (context, child, frame, sinkron) {
             if (sinkron) return child;
             return AnimatedOpacity(
@@ -1743,7 +1768,7 @@ class _PenampilFoto extends StatelessWidget {
               child: Center(
                 child: Hero(
                   tag: 'chat-foto-${pesan.id}',
-                  child: _GambarPesan(pesan: pesan),
+                  child: _GambarPesan(pesan: pesan, layarPenuh: true),
                 ),
               ),
             ),

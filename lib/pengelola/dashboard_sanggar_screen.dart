@@ -207,6 +207,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
       : e.toString();
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
       _muatKe++;
       loading = sanggar == null;
@@ -741,6 +742,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
   }
 
   Future<void> _load({bool awal = false}) async {
+    if (!mounted) return;
     setState(() {
       loading = pesanan.isEmpty && awal;
       errorMessage = null;

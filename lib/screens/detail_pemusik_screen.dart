@@ -806,8 +806,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   onUlasanBerubah: () async {
                     final id = item['id']?.toString().trim() ?? '';
                     if (id.isEmpty) return;
-                    final baru =
-                        await UlasanPublikService.pemusikAtauKomunitas(id);
+                    final baru = await UlasanPublikService.pemusikAtauKomunitas(
+                      id,
+                    );
                     if (mounted) setState(() => _ulasan = baru);
                   },
                   teksKosong: t(
@@ -2313,28 +2314,28 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: _borderColor, width: 0.8),
                           ),
-                          child: Row(
+                          child: const Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.verified_rounded,
                                 size: 20,
                                 color: orange,
                               ),
-                              const SizedBox(width: 10),
+                              SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       'Pemusik Terverifikasi DisBud Depok',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: textDark,
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
-                                    const Text(
+                                    SizedBox(height: 2),
+                                    Text(
                                       'Pemesanan resmi langsung terhubung dengan pemusik',
                                       style: TextStyle(
                                         fontSize: 11,

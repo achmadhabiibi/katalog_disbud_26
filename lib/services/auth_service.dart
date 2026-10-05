@@ -107,7 +107,7 @@ class AuthService {
   }
 
   Future<bool> _loginGoogleBrowser() async {
-    final redirectUrl = kIsWeb ? null : mobileAuthRedirect;
+    const redirectUrl = kIsWeb ? null : mobileAuthRedirect;
 
     return await supabase.auth.signInWithOAuth(
       OAuthProvider.google,

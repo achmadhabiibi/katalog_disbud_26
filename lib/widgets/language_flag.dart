@@ -50,12 +50,20 @@ class _FlagPainter extends CustomPainter {
       paint.color = Colors.white;
       paint.strokeWidth = size.height * 0.38;
       paint.strokeCap = StrokeCap.square;
-      canvas.drawLine(Offset(0, 0), Offset(size.width, size.height), paint);
+      canvas.drawLine(
+        const Offset(0, 0),
+        Offset(size.width, size.height),
+        paint,
+      );
       canvas.drawLine(Offset(size.width, 0), Offset(0, size.height), paint);
 
       paint.color = const Color(0xFFE53935);
       paint.strokeWidth = size.height * 0.18;
-      canvas.drawLine(Offset(0, 0), Offset(size.width, size.height), paint);
+      canvas.drawLine(
+        const Offset(0, 0),
+        Offset(size.width, size.height),
+        paint,
+      );
       canvas.drawLine(Offset(size.width, 0), Offset(0, size.height), paint);
 
       paint.color = Colors.white;

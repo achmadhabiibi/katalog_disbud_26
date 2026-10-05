@@ -43,6 +43,7 @@ class _SanggarScreenState extends State<SanggarScreen> {
   }
 
   Future<void> loadSanggar() async {
+    if (!mounted) return;
     setState(() => loading = sanggarList.isEmpty || loading);
 
     try {

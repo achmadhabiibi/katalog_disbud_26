@@ -78,7 +78,7 @@ class KomunitasCard extends StatelessWidget {
                     ),
                     child: Text(
                       l10n.translate('featured'),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w800,
                         color: Colors.orange,

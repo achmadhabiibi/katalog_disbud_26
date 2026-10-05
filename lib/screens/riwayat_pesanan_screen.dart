@@ -477,7 +477,7 @@ Future<bool> _konfirmasiSelesai(BuildContext context) async {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
         tr('Selesaikan Pesanan?', 'Complete Order?'),
-        style: TextStyle(
+        style: const TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w700,
           color: _Ui.ink,
@@ -488,7 +488,7 @@ Future<bool> _konfirmasiSelesai(BuildContext context) async {
           'Apakah penampilan dari sanggar telah selesai dilaksanakan? Setelah diselesaikan, status pesanan tidak dapat diubah lagi.',
           'Has the studio finished its performance? Once completed, the order status can no longer be changed.',
         ),
-        style: TextStyle(fontSize: 13.5, color: _Ui.inkSoft, height: 1.5),
+        style: const TextStyle(fontSize: 13.5, color: _Ui.inkSoft, height: 1.5),
       ),
       actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
       actions: [
@@ -579,6 +579,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
       loading = pesananList.isEmpty;
       errorMessage = null;
@@ -811,7 +812,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         foregroundColor: _Ui.ink,
         title: Text(
           tr('Riwayat Pesanan', 'Order History'),
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             letterSpacing: -0.2,
@@ -962,7 +963,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                       const SizedBox(width: 10),
                       Text(
                         tr('BARU', 'NEW'),
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.2,
@@ -1294,6 +1295,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() {
       loading = group == null;
       errorMessage = null;
@@ -1460,7 +1462,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
         foregroundColor: _Ui.ink,
         title: Text(
           tr('Detail Pesanan', 'Order Details'),
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
       ),
       body: loading
@@ -1587,7 +1589,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                         'Dapat diselesaikan setelah acara dimulai',
                         'Can be completed after the event starts',
                       ),
-                      style: TextStyle(fontSize: 12.5, color: _Ui.muted),
+                      style: const TextStyle(fontSize: 12.5, color: _Ui.muted),
                     ),
                   ),
                 ],
@@ -1674,7 +1676,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                           'Bukti transfer tidak dapat ditampilkan',
                           'Transfer receipt cannot be displayed',
                         ),
-                        style: TextStyle(color: _Ui.muted),
+                        style: const TextStyle(color: _Ui.muted),
                       ),
                     ),
                   ),
@@ -1817,7 +1819,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
           const SizedBox(height: 18),
           Text(
             tr('INFO ACARA', 'EVENT INFO'),
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.2,
@@ -1901,19 +1903,19 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                           'Pilih foto bukti transfer',
                           'Choose a transfer receipt photo',
                         ),
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: _Ui.orangeDeep,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
                         tr(
                           'Ketuk untuk memilih dari galeri',
                           'Tap to choose from gallery',
                         ),
-                        style: TextStyle(fontSize: 12, color: _Ui.muted),
+                        style: const TextStyle(fontSize: 12, color: _Ui.muted),
                       ),
                     ],
                   )
@@ -1934,7 +1936,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
               'Ketuk gambar untuk mengganti foto',
               'Tap the image to change the photo',
             ),
-            style: TextStyle(fontSize: 12, color: _Ui.muted),
+            style: const TextStyle(fontSize: 12, color: _Ui.muted),
           ),
         ],
         const SizedBox(height: 12),
@@ -2023,7 +2025,7 @@ class _UlasanSheetState extends State<_UlasanSheet> {
         maxHeight: 1600,
         limit: sisa,
       );
-      if (files.isEmpty) return;
+      if (files.isEmpty || !mounted) return;
       setState(() {
         _memprosesMedia = true;
         _errorMedia = null;
@@ -2225,7 +2227,7 @@ class _UlasanSheetState extends State<_UlasanSheet> {
                       Center(
                         child: Text(
                           tr('Bagaimana kepuasanmu?', 'How satisfied are you?'),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color: _Ui.ink,
@@ -2323,7 +2325,7 @@ class _UlasanSheetState extends State<_UlasanSheet> {
                           'Opsional, maksimal 3 foto atau video (1 video, maks. 15 detik & 15 MB). Ketuk untuk melihat pratinjau.',
                           'Optional, up to 3 photos or videos (1 video, max 15 seconds & 15 MB). Tap to preview.',
                         ),
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
                           color: _Ui.inkSoft,
                           height: 1.45,
@@ -2839,19 +2841,23 @@ class _TautanDetail extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(4, 6, 0, 6),
+        padding: const EdgeInsets.fromLTRB(4, 6, 0, 6),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               tr('Detail', 'Details'),
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: _Ui.orange,
               ),
             ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: _Ui.orange),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: _Ui.orange,
+            ),
           ],
         ),
       ),
@@ -3163,7 +3169,7 @@ class _UlasanRingkas extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               tr('Lihat', 'View'),
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: _Ui.orange,

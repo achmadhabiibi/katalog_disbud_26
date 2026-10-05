@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/gambar_jaringan.dart';
 
 // ============================================================
 // KOMPONEN BERSAMA CHAT
@@ -58,12 +59,14 @@ class ChatAvatar extends StatelessWidget {
     if (url.isEmpty) return inisial;
 
     return ClipOval(
-      child: Image.network(
-        url,
-        width: ukuran,
-        height: ukuran,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => inisial,
+      child: SizedBox.square(
+        dimension: ukuran,
+        child: GambarJaringan(
+          url,
+          lebarTampil: ukuran,
+          tinggiTampil: ukuran,
+          saatGagal: inisial,
+        ),
       ),
     );
   }

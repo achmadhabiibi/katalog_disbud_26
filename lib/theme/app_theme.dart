@@ -338,26 +338,26 @@ class AppTheme {
     ),
 
     // ── Pilihan & tab ──
-    chipTheme: ChipThemeData(
+    chipTheme: const ChipThemeData(
       backgroundColor: Colors.white,
       selectedColor: AppColors.orangeTint,
       disabledColor: AppColors.line,
-      side: const BorderSide(color: AppColors.greyLight),
-      shape: const StadiumBorder(),
+      side: BorderSide(color: AppColors.greyLight),
+      shape: StadiumBorder(),
       showCheckmark: false,
-      labelStyle: const TextStyle(
+      labelStyle: TextStyle(
         fontFamily: _fontFamily,
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.ink,
       ),
-      secondaryLabelStyle: const TextStyle(
+      secondaryLabelStyle: TextStyle(
         fontFamily: _fontFamily,
         fontSize: 13,
         fontWeight: FontWeight.w700,
         color: AppColors.orangeDeep,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(

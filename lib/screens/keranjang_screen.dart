@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/gambar_jaringan.dart';
@@ -59,11 +61,13 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  /// [diam]: muat ulang di latar tanpa mengganti daftar dengan spinner
+  /// (mis. sekembali dari checkout), supaya layar tidak berkedip.
+  Future<void> _load({bool diam = false}) async {
     // Bisa terpanggil setelah checkout menghapus layar ini dari stack
     // (redirect ke Riwayat Pesanan).
     if (!mounted) return;
-    setState(() => isLoading = true);
+    if (!diam) setState(() => isLoading = true);
 
     try {
       final data = await _service.getKeranjang();
@@ -165,13 +169,30 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       ),
     );
 
-    if (konfirmasi != true) return;
+    if (konfirmasi != true || !mounted) return;
+
+    // Optimistis: kartu langsung hilang, badge langsung turun; server
+    // menyusul. Bila gagal, item dikembalikan ke posisinya.
+    final posisi = items.indexWhere((i) => i.id == item.id);
+    if (posisi < 0) return;
+    final masihDipilih = _dipilih.contains(item.id);
+    setState(() {
+      items = List.of(items)..removeAt(posisi);
+      _dipilih.remove(item.id);
+    });
+    if (KeranjangService.jumlahItem.value > 0) {
+      KeranjangService.jumlahItem.value--;
+    }
 
     try {
       await _service.hapusDariKeranjang(item.id);
-      await _load();
     } catch (e) {
       if (!mounted) return;
+      setState(() {
+        items = List.of(items)..insert(posisi.clamp(0, items.length), item);
+        if (masihDipilih) _dipilih.add(item.id);
+      });
+      unawaited(KeranjangService.segarkanJumlahKeranjang());
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -188,7 +209,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     Navigator.push(
       context,
       ruteRingan((_) => CheckoutScreen(itemIds: Set.of(_dipilih))),
-    ).then((_) => _load());
+    ).then((_) => _load(diam: true));
   }
 
   // ============================================================
@@ -209,6 +230,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           item.namaSanggar;
       groups.putIfAbsent(kunci, () => []).add(item);
     }
+    final kunciGrup = groups.keys.toList();
 
     return Scaffold(
       backgroundColor: _background,
@@ -237,15 +259,27 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
           ? _buildKosong()
           : RefreshIndicator(
               color: _orange,
-              onRefresh: _load,
+              onRefresh: () => _load(diam: true),
               child: KembaliKeAtas(
-                child: ListView(
+                // Item 0 = "Pilih semua"; sisanya satu kartu per penyedia,
+                // dibangun saat tampil. Key per penyedia menjaga state kartu
+                // tetap di tempatnya saat item dihapus.
+                child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  children: [
-                    _buildPilihSemua(),
-                    const SizedBox(height: 12),
-                    for (final grup in groups.values) _buildGrup(grup),
-                  ],
+                  itemCount: 1 + kunciGrup.length,
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _buildPilihSemua(),
+                      );
+                    }
+                    final kunci = kunciGrup[index - 1];
+                    return KeyedSubtree(
+                      key: ValueKey(kunci),
+                      child: _buildGrup(groups[kunci]!),
+                    );
+                  },
                 ),
               ),
             ),

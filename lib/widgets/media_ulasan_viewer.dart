@@ -3,6 +3,7 @@ import 'package:video_player/video_player.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/media_ulasan.dart';
+import 'gambar_jaringan.dart';
 
 // ============================================================
 // PENAMPIL MEDIA ULASAN (FOTO & VIDEO)
@@ -39,7 +40,7 @@ Future<void> lihatFotoLayarPenuh(BuildContext context, ImageProvider image) {
                       'Foto tidak dapat ditampilkan',
                       'Photo cannot be displayed',
                     ),
-                    style: TextStyle(color: Colors.white),
+                    style: const TextStyle(color: Colors.white),
                   ),
                 ),
               ),
@@ -94,11 +95,7 @@ void bukaMediaUlasan(BuildContext context, MediaUlasan media) {
 
 Widget mediaUlasanJaringan(MediaUlasan media, {required Widget onError}) {
   if (media.isVideo) return const GambarMiniVideo();
-  return Image.network(
-    media.url,
-    fit: BoxFit.cover,
-    errorBuilder: (_, _, _) => onError,
-  );
+  return GambarJaringan(media.url, saatGagal: onError);
 }
 
 // ============================================================

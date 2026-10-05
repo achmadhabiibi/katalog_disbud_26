@@ -423,7 +423,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       helpText: 'Jam Mulai (WIB)',
     );
 
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
     final pickedMinutes = _timeToMinutes(picked);
     final batasAwalMinutes = _timeToMinutes(jadwalJamMulai!);
@@ -467,7 +467,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       helpText: 'Jam Selesai (WIB)',
     );
 
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
     final pickedMinutes = _timeToMinutes(picked);
     final mulaiMinutes = selectedJamMulai != null

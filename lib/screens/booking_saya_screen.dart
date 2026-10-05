@@ -83,6 +83,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
       if (!mounted) return;
 
       await _loadReviewedBookingIds(List<Map<String, dynamic>>.from(data));
+      if (!mounted) return;
 
       setState(() {
         bookings = List<Map<String, dynamic>>.from(data);
@@ -110,6 +111,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
       if (!mounted) return;
 
       await _loadReviewedBookingIds(List<Map<String, dynamic>>.from(data));
+      if (!mounted) return;
 
       setState(() {
         bookings = List<Map<String, dynamic>>.from(data);
@@ -1256,13 +1258,13 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     );
 
     if (paymentStatus == 'paid') {
-      return Padding(
-        padding: const EdgeInsets.only(top: 14),
+      return const Padding(
+        padding: EdgeInsets.only(top: 14),
         child: Row(
           children: [
-            const Icon(Icons.check_circle, color: Colors.green, size: 18),
-            const SizedBox(width: 6),
-            const Text(
+            Icon(Icons.check_circle, color: Colors.green, size: 18),
+            SizedBox(width: 6),
+            Text(
               'Sudah dibayar',
               style: TextStyle(
                 color: Colors.green,
@@ -1276,13 +1278,13 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     }
 
     if (paymentStatus == 'pending') {
-      return Padding(
-        padding: const EdgeInsets.only(top: 14),
+      return const Padding(
+        padding: EdgeInsets.only(top: 14),
         child: Row(
           children: [
-            const Icon(Icons.pending_outlined, color: Colors.orange, size: 18),
-            const SizedBox(width: 6),
-            const Text(
+            Icon(Icons.pending_outlined, color: Colors.orange, size: 18),
+            SizedBox(width: 6),
+            Text(
               'Bukti transfer terkirim - menunggu konfirmasi admin',
               style: TextStyle(
                 color: Colors.orange,

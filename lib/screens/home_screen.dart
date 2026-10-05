@@ -269,7 +269,7 @@ class _LogoBadge extends StatelessWidget {
       cacheHeight: (_LogoCluster._height * dpr).ceil(),
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) {
-        return Icon(
+        return const Icon(
           Icons.account_balance_rounded,
           color: _T.orange,
           size: _LogoCluster._height * 0.7,
@@ -492,7 +492,7 @@ class _SearchBoxState extends State<_SearchBox> {
                   ),
                   decoration: InputDecoration(
                     hintText: l10n.translate('homeSearchPlaceholder'),
-                    hintStyle: TextStyle(color: _T.muted, fontSize: 13.5),
+                    hintStyle: const TextStyle(color: _T.muted, fontSize: 13.5),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
@@ -599,20 +599,23 @@ class _PromoBannerState extends State<_PromoBanner> {
       _BannerData(
         tag: 'ETALASE BUDAYA JAKARTA',
         title: 'Lestarikan Seni,\nSemarakkan Acaramu!',
-        subtitle: 'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
+        subtitle:
+            'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
         imagePath: _gambar[0],
         fokus: const Alignment(-0.2, -0.45),
       ),
       _BannerData(
         tag: 'MUSIK TRADISIONAL BETAWI',
         title: 'Meriahkan Momen Spesial\ndengan Gambang Kromong!',
-        subtitle: 'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
+        subtitle:
+            'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
         imagePath: _gambar[1],
       ),
       _BannerData(
         tag: 'BOOKING PRAKTIS & AMAN',
         title: 'Pesan Jasa Seni Kapan Saja\n& Transparan',
-        subtitle: 'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
+        subtitle:
+            'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
         imagePath: _gambar[2],
       ),
     ];
@@ -971,8 +974,11 @@ class _CategoryList extends StatelessWidget {
           fit: BoxFit.cover,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Sanggar: $error');
-            return const Icon(Icons.theater_comedy_rounded,
-                size: 30, color: _T.orangeDeep);
+            return const Icon(
+              Icons.theater_comedy_rounded,
+              size: 30,
+              color: _T.orangeDeep,
+            );
           },
         ),
         backgroundColor: const Color(0xFFFFE7CF),
@@ -993,8 +999,11 @@ class _CategoryList extends StatelessWidget {
           fit: BoxFit.cover,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Pemusik: $error');
-            return const Icon(Icons.music_note_rounded,
-                size: 30, color: Colors.deepPurple);
+            return const Icon(
+              Icons.music_note_rounded,
+              size: 30,
+              color: Colors.deepPurple,
+            );
           },
         ),
         backgroundColor: const Color(0xFFE9DEFF),
@@ -1015,8 +1024,11 @@ class _CategoryList extends StatelessWidget {
           fit: BoxFit.cover,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Komunitas: $error');
-            return const Icon(Icons.groups_rounded,
-                size: 30, color: Color(0xFF1B8755));
+            return const Icon(
+              Icons.groups_rounded,
+              size: 30,
+              color: Color(0xFF1B8755),
+            );
           },
         ),
         backgroundColor: const Color(0xFFDDF5E9),
@@ -1039,8 +1051,11 @@ class _CategoryList extends StatelessWidget {
           fit: BoxFit.cover,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Booking: $error');
-            return const Icon(Icons.confirmation_number_rounded,
-                size: 30, color: _T.orangeDeep);
+            return const Icon(
+              Icons.confirmation_number_rounded,
+              size: 30,
+              color: _T.orangeDeep,
+            );
           },
         ),
         backgroundColor: const Color(0xFFFFE9CF),
@@ -1150,18 +1165,6 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
 
         final data = snapshot.data ?? [];
 
-        // Debug log print returned image URLs from Supabase
-        for (final item in data) {
-          debugPrint(
-            '[HomeScreen DEBUG SANGGAR] ID: ${item['id']} | '
-            'Nama: "${item['nama_sanggar']}" | '
-            'foto_url: "${item['foto_url']}" | '
-            'foto_grup_url: "${item['foto_grup_url']}" | '
-            'image_url: "${item['image_url']}" | '
-            'logo_url: "${item['logo_url']}"',
-          );
-        }
-
         if (data.isEmpty) {
           return _emptyBox(l10n.translate('emptyStudio'));
         }
@@ -1223,22 +1226,23 @@ class _SanggarHomeCard extends StatelessWidget {
       'photo',
     ]) {
       final v = sanggar[key]?.toString().trim() ?? '';
-      if (v.isNotEmpty && (v.startsWith('http://') || v.startsWith('https://'))) {
+      if (v.isNotEmpty &&
+          (v.startsWith('http://') || v.startsWith('https://'))) {
         foto = v;
         break;
       }
     }
 
     final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultSanggarPhoto;
-    debugPrint(
-      '[HomeScreen DEBUG SANGGAR CARD] "$nama" -> Resolved Image: "${foto.isNotEmpty ? foto : 'NULL/EMPTY -> using fallback: $_kDefaultSanggarPhoto'}"',
-    );
 
     // Lokasi
     String lokasi = '';
     for (final key in ['lokasi', 'kecamatan', 'alamat', 'wilayah']) {
       final v = sanggar[key]?.toString() ?? '';
-      if (v.trim().isNotEmpty) { lokasi = v; break; }
+      if (v.trim().isNotEmpty) {
+        lokasi = v;
+        break;
+      }
     }
 
     // Rating
@@ -1249,9 +1253,14 @@ class _SanggarHomeCard extends StatelessWidget {
     // Grade color
     Color gradeColor;
     switch (grade.toUpperCase()) {
-      case 'A': gradeColor = const Color(0xFF16A34A); break;
-      case 'B': gradeColor = const Color(0xFF2563EB); break;
-      default:  gradeColor = _T.orangeDeep;
+      case 'A':
+        gradeColor = const Color(0xFF16A34A);
+        break;
+      case 'B':
+        gradeColor = const Color(0xFF2563EB);
+        break;
+      default:
+        gradeColor = _T.orangeDeep;
     }
 
     return SizedBox(
@@ -1308,7 +1317,9 @@ class _SanggarHomeCard extends StatelessWidget {
                         right: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 4),
+                            horizontal: 7,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(8),
@@ -1316,8 +1327,11 @@ class _SanggarHomeCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star_rounded,
-                                  size: 11, color: Color(0xFFFBBF24)),
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 11,
+                                color: Color(0xFFFBBF24),
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 ratingAvg.toStringAsFixed(1),
@@ -1356,8 +1370,11 @@ class _SanggarHomeCard extends StatelessWidget {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(Icons.location_on_rounded,
-                                size: 11, color: _T.muted),
+                            const Icon(
+                              Icons.location_on_rounded,
+                              size: 11,
+                              color: _T.muted,
+                            ),
                             const SizedBox(width: 3),
                             Expanded(
                               child: Text(
@@ -1365,7 +1382,9 @@ class _SanggarHomeCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                    fontSize: 10.5, color: _T.muted),
+                                  fontSize: 10.5,
+                                  color: _T.muted,
+                                ),
                               ),
                             ),
                           ],
@@ -1378,11 +1397,12 @@ class _SanggarHomeCard extends StatelessWidget {
                       if (grade.isNotEmpty)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 4),
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: gradeColor.withValues(alpha: 0.10),
-                            borderRadius:
-                                BorderRadius.circular(_T.chipRadius),
+                            borderRadius: BorderRadius.circular(_T.chipRadius),
                           ),
                           child: Text(
                             '${l10n.translate('gradeLabel')} $grade',
@@ -1409,13 +1429,11 @@ class _SanggarHomeCard extends StatelessWidget {
     return Container(
       color: const Color(0xFFF5EBDC),
       child: const Center(
-        child: Icon(Icons.theater_comedy_rounded,
-            color: _T.orange, size: 40),
+        child: Icon(Icons.theater_comedy_rounded, color: _T.orange, size: 40),
       ),
     );
   }
 }
-
 
 // ============================================================================
 // PEMUSIK
@@ -1453,17 +1471,6 @@ class _PemusikHorizontalState extends State<_PemusikHorizontal> {
         }
 
         final data = snapshot.data ?? [];
-
-        // Debug log print returned image URLs from Supabase
-        for (final item in data) {
-          debugPrint(
-            '[HomeScreen DEBUG PEMUSIK] ID: ${item['id']} | '
-            'Nama: "${item['nama_musisi'] ?? item['nama_pemusik']}" | '
-            'foto_url: "${item['foto_url']}" | '
-            'image_url: "${item['image_url']}" | '
-            'foto: "${item['foto']}"',
-          );
-        }
 
         if (data.isEmpty) {
           return _emptyBox(l10n.translate('emptyMusician'));
@@ -1526,24 +1533,16 @@ class _PemusikHomeCard extends StatelessWidget {
     final jenis = _value(['jenis_pemusik']);
 
     String foto = '';
-    for (final key in [
-      'foto_url',
-      'image_url',
-      'foto',
-      'photo_url',
-      'photo',
-    ]) {
+    for (final key in ['foto_url', 'image_url', 'foto', 'photo_url', 'photo']) {
       final v = pemusik[key]?.toString().trim() ?? '';
-      if (v.isNotEmpty && (v.startsWith('http://') || v.startsWith('https://'))) {
+      if (v.isNotEmpty &&
+          (v.startsWith('http://') || v.startsWith('https://'))) {
         foto = v;
         break;
       }
     }
 
     final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultPemusikPhoto;
-    debugPrint(
-      '[HomeScreen DEBUG PEMUSIK CARD] "$nama" -> Resolved Image: "${foto.isNotEmpty ? foto : 'NULL/EMPTY -> using fallback: $_kDefaultPemusikPhoto'}"',
-    );
 
     final genreValue = pemusik['genre_musik'];
 
@@ -1603,7 +1602,9 @@ class _PemusikHomeCard extends StatelessWidget {
                         right: 8,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 4),
+                            horizontal: 7,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(8),
@@ -1611,8 +1612,11 @@ class _PemusikHomeCard extends StatelessWidget {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star_rounded,
-                                  size: 11, color: Color(0xFFFBBF24)),
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 11,
+                                color: Color(0xFFFBBF24),
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 ratingAvg.toStringAsFixed(1),
@@ -1672,8 +1676,7 @@ class _PemusikHomeCard extends StatelessWidget {
                           genre,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 10, color: _T.muted),
+                          style: const TextStyle(fontSize: 10, color: _T.muted),
                         ),
                       ],
                     ],
@@ -1688,8 +1691,9 @@ class _PemusikHomeCard extends StatelessWidget {
   }
 
   Widget _foto(String url) {
-    final effectiveUrl =
-        url.trim().isNotEmpty ? url.trim() : _kDefaultPemusikPhoto;
+    final effectiveUrl = url.trim().isNotEmpty
+        ? url.trim()
+        : _kDefaultPemusikPhoto;
 
     return GambarJaringan(
       effectiveUrl,

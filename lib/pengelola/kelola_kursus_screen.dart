@@ -10,6 +10,7 @@ import '../screens/detail_sanggar_screen.dart';
 import '../services/kursus_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pilih_jam_dialog.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 
 // ============================================================
@@ -89,6 +90,7 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => errorMessage = null);
     try {
       final data = await KursusSanggarService.muat(widget.sanggarId);
@@ -680,11 +682,7 @@ class _Sampul extends StatelessWidget {
   Widget build(BuildContext context) {
     if (bytes != null) return Image.memory(bytes!, fit: BoxFit.cover);
     if (url == null) return kosong();
-    return Image.network(
-      url!,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => kosong(),
-    );
+    return GambarJaringan(url!, saatGagal: kosong());
   }
 }
 

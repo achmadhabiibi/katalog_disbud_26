@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -122,7 +123,11 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
               ),
               title: Row(
                 children: [
-                  const Icon(Icons.rate_review_outlined, color: _primary, size: 22),
+                  const Icon(
+                    Icons.rate_review_outlined,
+                    color: _primary,
+                    size: 22,
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     t(context, 'Tulis Ulasan', 'Write a Review'),
@@ -139,7 +144,8 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (widget.namaItem != null && widget.namaItem!.isNotEmpty) ...[
+                    if (widget.namaItem != null &&
+                        widget.namaItem!.isNotEmpty) ...[
                       Text(
                         widget.namaItem!,
                         style: const TextStyle(
@@ -183,7 +189,10 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                           'Ceritakan pengalamanmu (kualitas tarian, kostum, ketepatan waktu)...',
                           'Share your experience (performance quality, costumes, punctuality)...',
                         ),
-                        hintStyle: const TextStyle(color: _muted, fontSize: 12.5),
+                        hintStyle: const TextStyle(
+                          color: _muted,
+                          fontSize: 12.5,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                           borderSide: const BorderSide(color: _garis),
@@ -199,7 +208,9 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
               ),
               actions: [
                 TextButton(
-                  onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
+                  onPressed: isSaving
+                      ? null
+                      : () => Navigator.pop(dialogContext),
                   child: Text(
                     t(context, 'Batal', 'Cancel'),
                     style: const TextStyle(color: _muted),
@@ -325,12 +336,18 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                 icon: const Icon(Icons.edit_outlined, size: 14),
                 label: Text(
                   t(context, 'Tulis Ulasan', 'Write Review'),
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _primary,
                   side: const BorderSide(color: _primary, width: 1),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   visualDensity: VisualDensity.compact,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -348,7 +365,10 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
               child: Center(
                 child: SizedBox.square(
                   dimension: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: _primary),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: _primary,
+                  ),
                 ),
               ),
             )
@@ -363,7 +383,11 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.rate_review_outlined, color: _muted, size: 32),
+                  const Icon(
+                    Icons.rate_review_outlined,
+                    color: _muted,
+                    size: 32,
+                  ),
                   const SizedBox(height: 8),
                   Text(
                     widget.teksKosong,
@@ -479,7 +503,11 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                     padding: const EdgeInsets.symmetric(vertical: 1.5),
                     child: Row(
                       children: [
-                        const Icon(Icons.star_rounded, size: 13, color: _bintang),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 13,
+                          color: _bintang,
+                        ),
                         const SizedBox(width: 2),
                         Text(
                           '$star',
@@ -568,7 +596,8 @@ class _KartuUlasan extends StatelessWidget {
   }
 
   String _namaPengguna(BuildContext context) {
-    final raw = ulasan['user_name']?.toString().trim() ??
+    final raw =
+        ulasan['user_name']?.toString().trim() ??
         ulasan['nama_user']?.toString().trim();
     if (raw != null && raw.isNotEmpty) return raw;
     return t(context, 'Pembeli Terverifikasi', 'Verified Customer');
@@ -611,7 +640,14 @@ class _KartuUlasan extends StatelessWidget {
               CircleAvatar(
                 radius: 15,
                 backgroundColor: const Color(0xFFFFF1E8),
-                backgroundImage: avatar != null ? NetworkImage(avatar) : null,
+                // Avatar 30 dp: cache disk + decode kecil.
+                backgroundImage: avatar != null
+                    ? ResizeImage(
+                        CachedNetworkImageProvider(avatar),
+                        width: (30 * MediaQuery.devicePixelRatioOf(context))
+                            .ceil(),
+                      )
+                    : null,
                 child: avatar == null
                     ? Text(
                         nama.isNotEmpty ? nama[0].toUpperCase() : 'U',
@@ -718,4 +754,3 @@ class _KartuUlasan extends StatelessWidget {
     );
   }
 }
-

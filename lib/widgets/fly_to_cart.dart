@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../l10n/localized_text.dart';
+import 'gambar_jaringan.dart';
 import '../screens/keranjang_screen.dart';
 import '../services/keranjang_service.dart';
 
@@ -85,12 +86,10 @@ class FlyToCart {
           ),
         ],
       ),
+      // Foto produk yang sama sudah ada di cache disk dari kartunya,
+      // jadi animasi tidak mengunduh ulang.
       child: ClipOval(
-        child: Image.network(
-          bersih,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _GambarBawaan(),
-        ),
+        child: GambarJaringan(bersih, saatGagal: const _GambarBawaan()),
       ),
     );
   }

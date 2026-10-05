@@ -378,7 +378,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         titleSpacing: 0,
         title: Text(
           t(context, 'Pembayaran', 'Checkout'),
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.3,

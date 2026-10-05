@@ -417,7 +417,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 18),
           Text(
             t(context, 'Nomor WhatsApp', 'WhatsApp number'),
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -440,7 +440,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 18),
           Text(
             t(context, 'Email', 'Email'),
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Container(
@@ -454,13 +454,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(height: 18),
           Text(
             t(context, 'Lokasi Default', 'Default Location'),
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
             '${t(context, 'Alamat ini disimpan sebagai alamat default di Profile. ', 'This address is saved as your default profile address. ')}'
             '${t(context, 'Lokasi acara dipilih nanti saat checkout dan bisa berbeda.', 'The event location is selected later at checkout and may be different.')}',
-            style: TextStyle(fontSize: 12, height: 1.45, color: Colors.black54),
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.45,
+              color: Colors.black54,
+            ),
           ),
           const SizedBox(height: 8),
           InkWell(
@@ -581,7 +585,7 @@ class SettingsScreen extends StatelessWidget {
         elevation: 0,
         title: Text(
           t(context, 'Pengaturan', 'Settings'),
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -589,7 +593,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Text(
             t(context, 'Akun', 'Account'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           _settingsCard(
@@ -656,7 +660,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 20),
           Text(
             t(context, 'Preferensi', 'Preferences'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           _settingsCard(
@@ -722,7 +726,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 20),
           Text(
             t(context, 'Bantuan & Informasi', 'Help & Information'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           _settingsCard(
@@ -784,7 +788,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               child: Text(
                 t(context, 'Keluar Akun', 'Log Out'),
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -876,7 +880,7 @@ class KeamananAkunScreen extends StatelessWidget {
         elevation: 0,
         title: Text(
           t(context, 'Keamanan Akun', 'Account Security'),
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -890,8 +894,12 @@ class KeamananAkunScreen extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.verified_user_outlined, color: kOrange, size: 26),
-                SizedBox(width: 12),
+                const Icon(
+                  Icons.verified_user_outlined,
+                  color: kOrange,
+                  size: 26,
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     t(
@@ -899,7 +907,7 @@ class KeamananAkunScreen extends StatelessWidget {
                       'Jaga keamanan akun dengan kata sandi yang kuat dan jangan bagikan kode verifikasi kepada orang lain.',
                       'Keep your account secure with a strong password and never share verification codes with others.',
                     ),
-                    style: TextStyle(fontSize: 12, height: 1.45),
+                    style: const TextStyle(fontSize: 12, height: 1.45),
                   ),
                 ),
               ],
@@ -908,7 +916,7 @@ class KeamananAkunScreen extends StatelessWidget {
           const SizedBox(height: 18),
           Text(
             t(context, 'Keamanan', 'Security'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Container(
@@ -922,7 +930,7 @@ class KeamananAkunScreen extends StatelessWidget {
                   leading: const Icon(Icons.lock_outline, color: kOrange),
                   title: Text(
                     t(context, 'Ubah Kata Sandi', 'Change Password'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     t(
@@ -930,7 +938,7 @@ class KeamananAkunScreen extends StatelessWidget {
                       'Perbarui kata sandi akun secara berkala',
                       'Update your account password regularly',
                     ),
-                    style: TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
@@ -947,7 +955,7 @@ class KeamananAkunScreen extends StatelessWidget {
                   leading: const Icon(Icons.email_outlined, color: kOrange),
                   title: Text(
                     t(context, 'Email Akun', 'Account Email'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     Supabase.instance.client.auth.currentUser?.email ?? '-',
@@ -956,10 +964,13 @@ class KeamananAkunScreen extends StatelessWidget {
                 ),
                 Divider(height: 1, color: Colors.grey.shade200),
                 ListTile(
-                  leading: Icon(Icons.phonelink_lock_outlined, color: kOrange),
+                  leading: const Icon(
+                    Icons.phonelink_lock_outlined,
+                    color: kOrange,
+                  ),
                   title: Text(
                     t(context, 'Verifikasi Akun', 'Account Verification'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     t(
@@ -967,7 +978,7 @@ class KeamananAkunScreen extends StatelessWidget {
                       'Gunakan email dan nomor yang aktif untuk pemulihan akun',
                       'Use an active email and phone number for account recovery',
                     ),
-                    style: TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 ),
               ],
@@ -1074,7 +1085,7 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
         elevation: 0,
         title: Text(
           t(context, 'Ubah Kata Sandi', 'Change Password'),
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -1082,7 +1093,7 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
         children: [
           Text(
             t(context, 'Buat kata sandi baru', 'Create a new password'),
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
@@ -1129,7 +1140,7 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
                     )
                   : Text(
                       t(context, 'Simpan Kata Sandi', 'Save Password'),
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
             ),
           ),
@@ -1208,7 +1219,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
         elevation: 0,
         title: Text(
           t(context, 'Pengaturan Aplikasi', 'App Settings'),
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(
@@ -1216,7 +1227,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
         children: [
           Text(
             t(context, 'Tampilan', 'Appearance'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Container(
@@ -1233,7 +1244,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                   ),
                   title: Text(
                     t(context, 'Mode Tampilan', 'Display Mode'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     modeTampilan,
@@ -1250,7 +1261,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                   ),
                   title: Text(
                     t(context, 'Animasi', 'Animations'),
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     t(
@@ -1258,7 +1269,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                       'Gunakan animasi saat berpindah halaman',
                       'Use animations when changing pages',
                     ),
-                    style: TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 11),
                   ),
                   value: animasi,
                   activeThumbColor: kOrange,
@@ -1270,7 +1281,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
           const SizedBox(height: 18),
           Text(
             t(context, 'Penyimpanan', 'Storage'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Container(
@@ -1285,7 +1296,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
               ),
               title: Text(
                 t(context, 'Bersihkan Cache', 'Clear Cache'),
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
                 t(
@@ -1293,7 +1304,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                   'Hapus cache gambar yang tersimpan di memori aplikasi',
                   'Clear image cache stored in app memory',
                 ),
-                style: TextStyle(fontSize: 11),
+                style: const TextStyle(fontSize: 11),
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _clearCache,
@@ -1330,7 +1341,10 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   t(context, 'Mode Tampilan', 'Display Mode'),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

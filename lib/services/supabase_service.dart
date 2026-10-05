@@ -40,7 +40,7 @@ class SupabaseService {
 
   static Future<bool> loginWithGoogle() async {
     try {
-      final redirectUrl = kIsWeb ? null : 'katalogdisbud://login-callback/';
+      const redirectUrl = kIsWeb ? null : 'katalogdisbud://login-callback/';
 
       return await client.auth.signInWithOAuth(
         OAuthProvider.google,
@@ -208,7 +208,10 @@ class SupabaseService {
         for (final review in reviews) {
           final rating = (review['rating'] as num?)?.toDouble();
           final musicianId = review['pemusik_id']?.toString();
-          if (rating == null || musicianId == null || rating < 1 || rating > 5) {
+          if (rating == null ||
+              musicianId == null ||
+              rating < 1 ||
+              rating > 5) {
             continue;
           }
           ratingsByMusician.putIfAbsent(musicianId, () => []).add(rating);

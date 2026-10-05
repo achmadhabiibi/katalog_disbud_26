@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/kursus_sanggar.dart';
 import '../services/kursus_sanggar_service.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 
 // ============================================================
@@ -360,10 +361,11 @@ class _Sampul extends StatelessWidget {
         dimension: ukuran,
         child: url == null
             ? kosong
-            : Image.network(
+            : GambarJaringan(
                 url!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => kosong,
+                lebarTampil: ukuran,
+                tinggiTampil: ukuran,
+                saatGagal: kosong,
               ),
       ),
     );
@@ -900,11 +902,7 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
     final Widget gambar = _fotoBaru != null
         ? Image.memory(_fotoBaru!, fit: BoxFit.cover)
         : _fotoUrl != null
-        ? Image.network(
-            _fotoUrl!,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          )
+        ? GambarJaringan(_fotoUrl!, saatGagal: const SizedBox.shrink())
         : const SizedBox.shrink();
 
     return InkWell(

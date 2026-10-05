@@ -353,7 +353,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       lastDate: now.add(const Duration(days: 365)),
     );
 
-    if (result != null) {
+    if (result != null && mounted) {
       setState(() => tanggalAcara = result);
     }
   }
@@ -366,7 +366,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           : const TimeOfDay(hour: 19, minute: 0),
     );
 
-    if (result != null) {
+    if (result != null && mounted) {
       setState(() {
         if (waktuTarian.length > index) {
           waktuTarian[index] = result;
@@ -665,11 +665,11 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   Widget _buildKosong() {
     return Center(
       child: Padding(
-        padding: EdgeInsets.all(24),
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(height: 12),
+            const SizedBox(height: 12),
             Text(
               t(
                 context,
@@ -692,7 +692,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         children: [
           Text(
             t(context, 'Pilih Paket', 'Choose a Package'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
@@ -701,7 +701,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
               'Harga sudah ditentukan sanggar, tidak bisa dinego di aplikasi.',
               'Prices are set by the studio and cannot be negotiated in the app.',
             ),
-            style: TextStyle(fontSize: 12, color: Colors.grey),
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 10),
 
@@ -734,7 +734,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           const SizedBox(height: 20),
           Text(
             t(context, 'Detail Acara', 'Event Details'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
 
@@ -807,7 +807,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: t(context, 'Tanggal Acara', 'Event Date'),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               child: Text(
                 tanggalAcara == null
@@ -829,7 +829,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
               child: InputDecorator(
                 decoration: InputDecoration(
                   labelText: t(context, 'Jam Acara', 'Event Time'),
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 child: Text(
                   waktuTarian.isEmpty || waktuTarian[0] == null
@@ -848,7 +848,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
                     decoration: InputDecoration(
                       labelText:
                           '${t(context, 'Jam Tarian', 'Dance Time')} ${index + 1}',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                     child: Text(
                       waktuTarian.length > index && waktuTarian[index] != null
@@ -873,7 +873,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             maxLines: 3,
             decoration: InputDecoration(
               labelText: t(context, 'Catatan (opsional)', 'Notes (optional)'),
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
 
@@ -1012,7 +1012,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         children: [
           Text(
             t(context, 'Lokasi Acara', 'Event Location'),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 6),
           Text(
@@ -1177,7 +1177,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         children: [
           Text(
             t(context, 'Ringkasan Harga', 'Price Summary'),
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Row(
@@ -1201,7 +1201,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
               'Harga tetap, sudah termasuk pilihan tarian di atas.',
               'Fixed price, including the dance selection above.',
             ),
-            style: TextStyle(fontSize: 11, color: Colors.grey),
+            style: const TextStyle(fontSize: 11, color: Colors.grey),
           ),
         ],
       ),

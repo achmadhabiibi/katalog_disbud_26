@@ -45,7 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     if (result == true && mounted) {
       await Supabase.instance.client.auth.refreshSession();
-      setState(() {});
+      if (mounted) setState(() {});
     }
   }
 
@@ -248,7 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         title: Text(
           t(context, 'Pengaturan', 'Settings'),
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
             color: _ink,
@@ -494,7 +494,7 @@ class _LanguageSettingsScreenState extends State<_LanguageSettingsScreen> {
         elevation: 0,
         title: Text(
           t(context, 'Bahasa', 'Language'),
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: ListView(

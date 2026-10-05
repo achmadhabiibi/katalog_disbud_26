@@ -640,33 +640,33 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
           focusedDay = focused;
         },
 
-        calendarStyle: CalendarStyle(
+        calendarStyle: const CalendarStyle(
           outsideDaysVisible: false,
 
-          todayDecoration: const BoxDecoration(
+          todayDecoration: BoxDecoration(
             color: Color(0x2EFF9800), // oranye 18%
             shape: BoxShape.circle,
           ),
 
-          todayTextStyle: const TextStyle(
+          todayTextStyle: TextStyle(
             color: Colors.deepOrange,
             fontWeight: FontWeight.bold,
           ),
 
-          selectedDecoration: const BoxDecoration(
+          selectedDecoration: BoxDecoration(
             color: Colors.orange,
             shape: BoxShape.circle,
           ),
 
           // Marker hijau = ADA SLOT YANG TERSEDIA
-          markerDecoration: const BoxDecoration(
+          markerDecoration: BoxDecoration(
             color: Colors.green,
             shape: BoxShape.circle,
           ),
 
           markersMaxCount: 1,
 
-          weekendTextStyle: const TextStyle(color: Colors.redAccent),
+          weekendTextStyle: TextStyle(color: Colors.redAccent),
         ),
 
         headerStyle: const HeaderStyle(
