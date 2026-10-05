@@ -1,9 +1,78 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'google_auth_service.dart';
 
 export 'google_auth_service.dart' show HasilLoginGoogle, LoginGoogleGagal;
+
+// ============================================================
+// PESAN GAGAL AUTH (untuk SnackBar)
+// ============================================================
+//
+// Supabase melempar pesan teknis berbahasa Inggris (mis. "ClientException:
+// Failed host lookup", "For security purposes, you can only request this
+// after 52 seconds"). Layar auth memakai fungsi ini supaya pengguna selalu
+// melihat kalimat yang jelas; detail teknis cukup di debugPrint.
+// ============================================================
+
+/// Kalimat ramah untuk kegagalan auth [e]; [umum] bila tidak dikenali.
+String pesanGagalAuth(
+  Object e, {
+  String umum = 'Terjadi kesalahan. Silakan coba beberapa saat lagi.',
+}) {
+  if (_masalahKoneksi(e)) {
+    return 'Koneksi internet bermasalah. Periksa jaringan Anda, '
+        'lalu coba lagi.';
+  }
+  if (e is! AuthException) return umum;
+
+  final kode = e.code ?? '';
+  final pesan = e.message.toLowerCase();
+
+  if (kode == 'invalid_credentials' || pesan.contains('invalid login')) {
+    return 'Email atau kata sandi tidak sesuai.';
+  }
+  if (kode == 'email_not_confirmed' || pesan.contains('email not confirmed')) {
+    return 'Email belum diverifikasi. Silakan cek kotak masuk email Anda.';
+  }
+  if (kode.startsWith('over_') ||
+      e.statusCode == '429' ||
+      pesan.contains('for security purposes')) {
+    return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.';
+  }
+  if (kode == 'user_already_exists' ||
+      kode == 'email_exists' ||
+      pesan.contains('already registered')) {
+    return 'Email ini sudah terdaftar. Silakan masuk.';
+  }
+  if (kode == 'weak_password') {
+    return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter '
+        'dengan kombinasi huruf dan angka.';
+  }
+  if (kode == 'same_password') {
+    return 'Kata sandi baru harus berbeda dari kata sandi lama.';
+  }
+  // Pengguna menolak/membatalkan di halaman izin Google (alur browser).
+  if (kode == 'access_denied' || pesan.contains('access_denied')) {
+    return 'Masuk dengan Google dibatalkan.';
+  }
+  if (kode == 'otp_expired' || pesan.contains('has expired')) {
+    return 'Tautan sudah kedaluwarsa. Silakan minta tautan baru.';
+  }
+  // Pesan validasi buatan aplikasi sendiri (tanpa status HTTP) sudah ramah.
+  if (e.statusCode == null && e.code == null) return e.message;
+
+  return umum;
+}
+
+bool _masalahKoneksi(Object e) =>
+    e is AuthRetryableFetchException ||
+    e is ClientException ||
+    e is TimeoutException ||
+    e.toString().contains('SocketException');
 
 class AuthService {
   final SupabaseClient supabase = Supabase.instance.client;
@@ -21,6 +90,17 @@ class AuthService {
   static const String mobileAuthRedirect = 'katalogdisbud://login-callback/';
 
   static const String mobileResetRedirect = 'katalogdisbud://reset-password/';
+
+  /// Web: kembali ke alamat aplikasi yang sedang dibuka (localhost saat
+  /// pengembangan, domain produksi saat rilis), bukan selalu ke Site URL
+  /// Supabase. Alamat ini harus ada di Authentication > URL Configuration
+  /// > Redirect URLs; bila tidak, Supabase memakai Site URL seperti dulu.
+  static String get _webRedirect => '${Uri.base.origin}${Uri.base.path}';
+
+  static String get _authRedirect => kIsWeb ? _webRedirect : mobileAuthRedirect;
+
+  static String get _resetRedirect =>
+      kIsWeb ? _webRedirect : mobileResetRedirect;
 
   // =========================================================
   // LOGIN EMAIL + PASSWORD
@@ -87,7 +167,7 @@ class AuthService {
       email: cleanEmail,
       password: password,
       data: {'nama': cleanNama},
-      emailRedirectTo: kIsWeb ? null : mobileAuthRedirect,
+      emailRedirectTo: _authRedirect,
     );
   }
 
@@ -106,16 +186,23 @@ class AuthService {
     return HasilLoginGoogle.dialihkanKeBrowser;
   }
 
-  Future<bool> _loginGoogleBrowser() async {
-    const redirectUrl = kIsWeb ? null : mobileAuthRedirect;
-
-    return await supabase.auth.signInWithOAuth(
+  /// Web: tab ini pindah ke Google lalu kembali ke [_webRedirect];
+  /// Supabase.initialize menukar kode di URL menjadi sesi sebelum app
+  /// berjalan, jadi Splash langsung melihat sesi. Mobile: browser luar,
+  /// lalu kembali lewat deep link (sesi tiba di onAuthStateChange).
+  Future<void> _loginGoogleBrowser() async {
+    final dibuka = await supabase.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: redirectUrl,
+      redirectTo: _authRedirect,
       authScreenLaunchMode: kIsWeb
           ? LaunchMode.platformDefault
           : LaunchMode.externalApplication,
     );
+    if (!dibuka) {
+      throw const LoginGoogleGagal(
+        'Halaman masuk Google tidak dapat dibuka. Silakan coba lagi.',
+      );
+    }
   }
 
   // =========================================================
@@ -131,7 +218,7 @@ class AuthService {
 
     await supabase.auth.resetPasswordForEmail(
       cleanEmail,
-      redirectTo: kIsWeb ? null : mobileResetRedirect,
+      redirectTo: _resetRedirect,
     );
   }
 

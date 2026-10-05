@@ -225,13 +225,18 @@ class _MainScreenState extends State<MainScreen> {
     // Badge keranjang juga: kosong saat keluar, dimuat ulang saat login.
     ChatService.pantauBelumDibaca();
     KeranjangService.segarkanJumlahKeranjang();
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-      ChatService.pantauBelumDibaca();
-      if (data.event == AuthChangeEvent.signedIn ||
-          data.event == AuthChangeEvent.signedOut) {
-        KeranjangService.segarkanJumlahKeranjang();
-      }
-    });
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (data) {
+        ChatService.pantauBelumDibaca();
+        if (data.event == AuthChangeEvent.signedIn ||
+            data.event == AuthChangeEvent.signedOut) {
+          KeranjangService.segarkanJumlahKeranjang();
+        }
+      },
+      // Galat sesi (mis. refresh token saat offline) cukup dicatat; sesi
+      // dicoba diperbarui lagi otomatis saat koneksi kembali.
+      onError: (Object e) => debugPrint('[MainScreen] auth error: $e'),
+    );
   }
 
   @override

@@ -55,9 +55,13 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
 
     // Tab pelanggan tetap hidup di IndexedStack: ikuti login/logout.
     if (!_modePengelola) {
-      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-        if (mounted) _siapkan();
-      });
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+        (_) {
+          if (mounted) _siapkan();
+        },
+        // Galat sesi (mis. refresh token saat offline) cukup dicatat.
+        onError: (Object e) => debugPrint('[ChatInbox] auth error: $e'),
+      );
       ChatService.kotakMasukBerubah.addListener(_muatNanti);
     }
   }

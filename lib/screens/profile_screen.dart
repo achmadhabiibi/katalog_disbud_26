@@ -75,11 +75,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
     // tamu login/daftar dari mana pun, atau saat keluar.
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-      if (!mounted) return;
-      setState(() {});
-      _loadStatistics();
-    });
+    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (_) {
+        if (!mounted) return;
+        setState(() {});
+        _loadStatistics();
+      },
+      // Galat sesi (mis. refresh token saat offline) cukup dicatat.
+      onError: (Object e) => debugPrint('[Profil] auth error: $e'),
+    );
   }
 
   @override

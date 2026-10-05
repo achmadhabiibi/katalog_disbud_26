@@ -62,25 +62,51 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _sudahNavigasiDariAuthState = false;
   StreamSubscription<AuthState>? _authStateSub;
 
+  // true selama Portal Pengelola (dibuka dari layar ini) masih terbuka:
+  // portal menavigasi sendiri setelah login dan menolak akun pelanggan
+  // (lalu logout), jadi layar ini tidak boleh ikut bernavigasi.
+  bool _portalTerbuka = false;
+
   @override
   void initState() {
     super.initState();
 
     // ---------------------------------------------------------
-    // DENGARKAN PERUBAHAN SESI (KHUSUS UNTUK LOGIN GOOGLE)
+    // DENGARKAN PERUBAHAN SESI (LOGIN GOOGLE VIA BROWSER & DAFTAR)
     // ---------------------------------------------------------
-    _authStateSub = Supabase.instance.client.auth.onAuthStateChange.listen((
-      data,
-    ) {
-      if (data.event == AuthChangeEvent.signedIn) {
-        _lanjutkanSetelahLogin();
-      }
-    });
+    _authStateSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (data) {
+        if (data.event == AuthChangeEvent.signedIn && !_portalTerbuka) {
+          _lanjutkanSetelahLogin();
+        }
+      },
+      // Kegagalan dari luar pemanggilan langsung, mis. pengguna menolak di
+      // halaman izin Google lalu kembali lewat deep link. Tanpa onError ini
+      // menjadi exception tak tertangani dan pengguna tidak diberi tahu.
+      onError: (Object e) {
+        debugPrint('[Login] onAuthStateChange error: $e');
+        if (!mounted || _portalTerbuka) return;
+        if (ModalRoute.of(context)?.isCurrent != true) return;
+        _showError(pesanGagalAuth(e));
+      },
+    );
 
     if (widget.mulaiDariDaftar) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _bukaDaftar();
       });
+    }
+  }
+
+  Future<void> _bukaPortalPengelola() async {
+    _portalTerbuka = true;
+    try {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+      );
+    } finally {
+      _portalTerbuka = false;
     }
   }
 
@@ -166,26 +192,15 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       await _lanjutkanSetelahLogin();
-    } on AuthException catch (e) {
-      if (!mounted) return;
-
-      String message = e.message;
-      final lowerMessage = message.toLowerCase();
-
-      if (lowerMessage.contains('email not confirmed')) {
-        message =
-            'Email belum diverifikasi. Silakan cek kotak masuk email Anda.';
-      } else if (lowerMessage.contains('invalid login credentials') ||
-          lowerMessage.contains('invalid login')) {
-        message = 'Email atau password yang Anda masukkan tidak sesuai.';
-      }
-
-      _showError(message);
     } catch (e) {
       debugPrint('[Login] Error saat login: $e');
       if (!mounted) return;
       _showError(
-        'Terjadi kesalahan saat login. Silakan coba beberapa saat lagi.',
+        pesanGagalAuth(
+          e,
+          umum:
+              'Terjadi kesalahan saat login. Silakan coba beberapa saat lagi.',
+        ),
       );
     } finally {
       if (mounted) _memuatEmail.value = false;
@@ -503,10 +518,7 @@ class _LoginScreenState extends State<LoginScreen> {
     const SizedBox(height: 18),
     Center(
       child: TextButton(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
-        ),
+        onPressed: _bukaPortalPengelola,
         style: TextButton.styleFrom(
           foregroundColor: AppColors.muted,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

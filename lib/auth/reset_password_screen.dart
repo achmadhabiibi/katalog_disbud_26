@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
 
@@ -23,22 +22,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool obscureConfirm = true;
 
   @override
-  void initState() {
-    super.initState();
-    // Refresh indikator kekuatan password tiap kali user ngetik.
-    passwordController.addListener(_onPasswordChanged);
-  }
-
-  @override
   void dispose() {
-    passwordController.removeListener(_onPasswordChanged);
     passwordController.dispose();
     confirmController.dispose();
     super.dispose();
-  }
-
-  void _onPasswordChanged() {
-    setState(() {});
   }
 
   // =========================================================
@@ -170,14 +157,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
 
       Navigator.popUntil(context, (route) => route.isFirst);
-    } on AuthException catch (e) {
-      if (!mounted) return;
-
-      _showError(e.message);
     } catch (e) {
+      debugPrint('[ResetSandi] Gagal: $e');
       if (!mounted) return;
 
-      _showError('Gagal mengubah password.');
+      _showError(pesanGagalAuth(e, umum: 'Gagal mengubah password.'));
     } finally {
       if (mounted) {
         setState(() {
@@ -317,33 +301,43 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 // =================================================
                 // INDIKATOR KEKUATAN
                 // =================================================
-                if (passwordController.text.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: _passwordScore / 4,
-                            minHeight: 5,
-                            backgroundColor: Colors.grey.shade200,
-                            valueColor: AlwaysStoppedAnimation(_passwordColor),
+                // Hanya indikator ini yang dibangun ulang tiap ketikan,
+                // bukan seluruh layar.
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: passwordController,
+                  builder: (context, nilai, _) {
+                    if (nilai.text.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: _passwordScore / 4,
+                                minHeight: 5,
+                                backgroundColor: Colors.grey.shade200,
+                                valueColor: AlwaysStoppedAnimation(
+                                  _passwordColor,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          Text(
+                            _passwordLabel,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _passwordColor,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Text(
-                        _passwordLabel,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: _passwordColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    );
+                  },
+                ),
 
                 const SizedBox(height: 18),
 

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
 
@@ -95,14 +94,13 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
       });
 
       _startCooldown();
-    } on AuthException catch (e) {
-      if (!mounted) return;
-
-      _showError(e.message);
     } catch (e) {
+      debugPrint('[LupaSandi] Gagal: $e');
       if (!mounted) return;
 
-      _showError('Gagal mengirim email reset password.');
+      _showError(
+        pesanGagalAuth(e, umum: 'Gagal mengirim email reset password.'),
+      );
     }
 
     if (!mounted) return;

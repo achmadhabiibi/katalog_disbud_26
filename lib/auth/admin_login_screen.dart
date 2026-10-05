@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
@@ -55,6 +54,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       if (cek.sanggar == null) {
         debugPrint('[PortalPengelola] Ditolak: ${cek.alasan}');
         await authService.logout();
+        if (!mounted) return;
         showMessage(
           kDebugMode
               ? 'Akun ini tidak memiliki akses pengelola. ${cek.alasan}'
@@ -69,19 +69,17 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       );
       if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/sanggar', (r) => false);
-    } on AuthException catch (e) {
-      debugPrint('[PortalPengelola] AuthException: ${e.message}');
-      final pesan = e.message.toLowerCase();
-      showMessage(
-        pesan.contains('invalid login')
-            ? 'Email atau kata sandi tidak sesuai.'
-            : pesan.contains('email not confirmed')
-            ? 'Email akun belum dikonfirmasi di Supabase.'
-            : 'Gagal masuk: ${e.message}',
-      );
     } catch (e, st) {
       debugPrint('[PortalPengelola] Error: $e\n$st');
-      showMessage('Gagal masuk: ${e.toString()}');
+      if (!mounted) return;
+      showMessage(
+        pesanGagalAuth(
+          e,
+          umum: kDebugMode
+              ? 'Gagal masuk: $e'
+              : 'Gagal masuk. Silakan coba beberapa saat lagi.',
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -92,6 +90,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   void showMessage(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -150,9 +149,13 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                         children: [
                           // ── Kepala: logo melayang tanpa kotak ──
                           Center(
+                            // Aset 981 px: decode seukuran tampilan (150 dp).
                             child: Image.asset(
                               'assets/images/logo.png',
                               width: 150,
+                              cacheWidth:
+                                  (150 * MediaQuery.devicePixelRatioOf(context))
+                                      .ceil(),
                               fit: BoxFit.contain,
                               errorBuilder: (_, _, _) => const SizedBox(
                                 height: 60,

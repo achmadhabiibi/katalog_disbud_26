@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/auth_service.dart';
 
@@ -99,14 +98,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       Navigator.pop(context);
-    } on AuthException catch (e) {
-      if (!mounted) return;
-
-      _showError(e.message);
     } catch (e) {
+      debugPrint('[Daftar] Gagal: $e');
       if (!mounted) return;
 
-      _showError('Pendaftaran gagal. Silakan coba lagi.');
+      _showError(
+        pesanGagalAuth(e, umum: 'Pendaftaran gagal. Silakan coba lagi.'),
+      );
     } finally {
       if (mounted) {
         setState(() {
