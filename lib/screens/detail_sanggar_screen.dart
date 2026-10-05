@@ -4,7 +4,6 @@ import '../chat/chat_room_screen.dart';
 import '../services/chat_service.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
@@ -12,6 +11,7 @@ import '../widgets/cart_icon_button.dart';
 import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/in_app_youtube_player.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/ulasan_publik_section.dart';
 import '../services/ulasan_publik_service.dart';
@@ -1509,7 +1509,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                             child: GestureDetector(
                               onTap: youtubeUrl.isEmpty
                                   ? null
-                                  : () => _bukaVideoYoutube(youtubeUrl),
+                                  : () => bukaVideoYoutube(
+                                      context,
+                                      youtubeUrl,
+                                      title: nama.toString(),
+                                    ),
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
@@ -1522,6 +1526,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                             fotoUrl,
                                             saatGagal: _karyaPlaceholder(),
                                           )
+                                        : youtubeUrl.isNotEmpty
+                                        ? null
                                         : _karyaPlaceholder(),
                                   ),
                                   if (youtubeUrl.isNotEmpty)
@@ -1691,21 +1697,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         color: Colors.white,
         size: 36,
       ),
-    );
-  }
-
-  Future<void> _bukaVideoYoutube(String link) async {
-    final text = link.trim();
-    final url = Uri.tryParse(text.contains('://') ? text : 'https://$text');
-
-    if (url != null && await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-      return;
-    }
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Video YouTube tidak dapat dibuka.')),
     );
   }
 
@@ -2618,6 +2609,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       tarianPhotos.insert(0, cover);
     }
 
+    final youtubeUrl = item['youtube_url']?.toString().trim() ?? '';
     final isUnggulan = item['is_unggulan'] == true;
     final harga = hargaSatuTarian;
     final namaSanggar = localizedDataValue(
@@ -2684,19 +2676,59 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                             },
                                             itemBuilder: (context, idx) {
                                               final url = tarianPhotos[idx];
+                                              // Foto pertama memutar video
+                                              // bila tarian punya tautan.
+                                              final putarVideo =
+                                                  idx == 0 &&
+                                                  youtubeUrl.isNotEmpty;
                                               return GestureDetector(
-                                                onTap: () => _showFullGallery(
-                                                  tarianPhotos,
-                                                  nama,
-                                                  idx,
-                                                ),
-                                                child: GambarJaringan(
-                                                  url,
-                                                  saatGagal:
-                                                      _karyaPlaceholder(),
+                                                onTap: putarVideo
+                                                    ? () => bukaVideoYoutube(
+                                                        context,
+                                                        youtubeUrl,
+                                                        title: nama,
+                                                      )
+                                                    : () => _showFullGallery(
+                                                        tarianPhotos,
+                                                        nama,
+                                                        idx,
+                                                      ),
+                                                child: Stack(
+                                                  fit: StackFit.expand,
+                                                  children: [
+                                                    GambarJaringan(
+                                                      url,
+                                                      saatGagal:
+                                                          _karyaPlaceholder(),
+                                                    ),
+                                                    if (putarVideo)
+                                                      Center(
+                                                        child:
+                                                            _tombolPutarVideo(),
+                                                      ),
+                                                  ],
                                                 ),
                                               );
                                             },
+                                          )
+                                        : youtubeUrl.isNotEmpty
+                                        ? GestureDetector(
+                                            onTap: () => bukaVideoYoutube(
+                                              context,
+                                              youtubeUrl,
+                                              title: nama,
+                                            ),
+                                            child: Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                const ColoredBox(
+                                                  color: Color(0xFFF3F4F6),
+                                                ),
+                                                Center(
+                                                  child: _tombolPutarVideo(),
+                                                ),
+                                              ],
+                                            ),
                                           )
                                         : _karyaPlaceholder(),
                                   ),
