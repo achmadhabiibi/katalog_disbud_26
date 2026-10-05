@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
+import '../admin/admin_dashboard_screen.dart';
+import '../pengelola/dashboard_sanggar_screen.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
@@ -19,10 +21,16 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   final authService = AuthService();
 
-  bool loading = false;
-  bool obscurePassword = true;
+  // Sama seperti LoginScreen: status memuat dan tampil/sembunyi sandi
+  // hanya didengarkan tombol Masuk & isian sandi (ValueListenableBuilder),
+  // jadi tidak membangun ulang logo, ornamen, dan teks di sekitarnya.
+  final ValueNotifier<bool> _memuat = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> _sandiTersembunyi = ValueNotifier<bool>(true);
 
   Future<void> loginAdmin() async {
+    // Tombol nonaktif saat memuat, tapi "Selesai" di keyboard tidak.
+    if (_memuat.value) return;
+
     final email = emailController.text.trim();
     final password = passwordController.text;
 
@@ -33,9 +41,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
     FocusScope.of(context).unfocus();
 
-    setState(() {
-      loading = true;
-    });
+    _memuat.value = true;
 
     try {
       await authService.login(email: email, password: password);
@@ -45,7 +51,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       if (await authService.isAdmin()) {
         debugPrint('[PortalPengelola] Admin -> /admin');
         if (!mounted) return;
-        Navigator.of(context).pushNamedAndRemoveUntil('/admin', (r) => false);
+        _masukKe('/admin', const AdminDashboardScreen());
         return;
       }
 
@@ -68,7 +74,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         '-> /sanggar',
       );
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/sanggar', (r) => false);
+      _masukKe('/sanggar', const DashboardSanggarScreen());
     } catch (e, st) {
       debugPrint('[PortalPengelola] Error: $e\n$st');
       if (!mounted) return;
@@ -81,12 +87,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         ),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
-      }
+      if (mounted) _memuat.value = false;
     }
+  }
+
+  /// Ganti seluruh tumpukan dengan dashboard lewat fade 150 ms: lebih
+  /// sedikit frame transisi daripada geser 300 ms, dan dashboard baru
+  /// membangun datanya setelah transisi selesai (lihat _tungguTransisiMasuk).
+  void _masukKe(String nama, Widget dashboard) {
+    Navigator.of(context).pushAndRemoveUntil(
+      PageRouteBuilder<void>(
+        settings: RouteSettings(name: nama),
+        transitionDuration: const Duration(milliseconds: 150),
+        reverseTransitionDuration: const Duration(milliseconds: 150),
+        pageBuilder: (_, _, _) => dashboard,
+        transitionsBuilder: (_, animasi, _, child) =>
+            FadeTransition(opacity: animasi, child: child),
+      ),
+      (r) => false,
+    );
   }
 
   void showMessage(String message) {
@@ -109,13 +128,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   void dispose() {
     emailController.dispose();
     passwordController.dispose();
+    _memuat.dispose();
+    _sandiTersembunyi.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    // Saat keyboard naik, body hanya di-layout ulang (layar ini tidak
+    // di-build ulang). Tiap kelompok punya RepaintBoundary sendiri, jadi
+    // per frame animasi keyboard layer-nya cukup digeser, bukan dilukis
+    // ulang (logo, ornamen, bayangan tombol, pita bawah).
     return Scaffold(
       backgroundColor: AppColors.cream,
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -147,138 +173,147 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // ── Kepala: logo melayang tanpa kotak ──
-                          Center(
-                            // Aset 981 px: decode seukuran tampilan (150 dp).
-                            child: Image.asset(
-                              'assets/images/logo.png',
-                              width: 150,
-                              cacheWidth:
-                                  (150 * MediaQuery.devicePixelRatioOf(context))
-                                      .ceil(),
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const SizedBox(
-                                height: 60,
-                                child: Icon(
-                                  Icons.account_balance_rounded,
-                                  size: 40,
-                                  color: AppColors.orangeDeep,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 26),
-                          const Center(child: GarisOrnamen(lebar: 112)),
-                          const SizedBox(height: 22),
-                          const Text(
-                            'PORTAL PENGELOLA',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 3,
-                              color: AppColors.orangeDeep,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Masuk ke Panel',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.ink,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Khusus admin Dinas dan pengelola sanggar mitra '
-                            'untuk mengelola katalog, jadwal, dan pesanan.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              height: 1.55,
-                              color: AppColors.inkSoft,
-                            ),
-                          ),
-
+                          _lapisan(_buildKepala()),
                           const SizedBox(height: 40),
-
-                          // ── Formulir: langsung di atas latar ──
-                          const LabelIsian('Email'),
-                          TextField(
-                            controller: emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.email],
-                            style: gayaIsian,
-                            decoration: dekorasiIsian(hint: 'nama@email.com'),
-                          ),
-                          const SizedBox(height: 20),
-                          const LabelIsian('Kata Sandi'),
-                          TextField(
-                            controller: passwordController,
-                            obscureText: obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            onSubmitted: (_) => loginAdmin(),
-                            style: gayaIsian,
-                            decoration:
-                                dekorasiIsian(
-                                  hint: 'Masukkan kata sandi',
-                                ).copyWith(
-                                  suffixIcon: IconButton(
-                                    tooltip: obscurePassword
-                                        ? 'Perlihatkan kata sandi'
-                                        : 'Sembunyikan kata sandi',
-                                    onPressed: () => setState(
-                                      () => obscurePassword = !obscurePassword,
-                                    ),
-                                    icon: Icon(
-                                      obscurePassword
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                      color: AppColors.muted,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                          ),
-
+                          _lapisan(_buildIsian()),
                           const SizedBox(height: 32),
-                          TombolGradasi(
-                            label: 'Masuk',
-                            memuat: loading,
-                            onTap: loginAdmin,
-                          ),
-                          const SizedBox(height: 18),
-                          Center(
-                            child: TextButton(
-                              onPressed: () => Navigator.pop(context),
-                              style: TextButton.styleFrom(
-                                foregroundColor: AppColors.orangeDeep,
-                              ),
-                              child: const Text(
-                                'Kembali ke halaman masuk pengguna',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _lapisan(_buildTombol()),
                         ],
                       ),
                     ),
                   ),
                 ),
               ),
-              const PitaGigiBalang(opasitas: 0.22),
+              const RepaintBoundary(child: PitaGigiBalang(opasitas: 0.22)),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Satu kelompok tampilan di layer sendiri (RepaintBoundary).
+  Widget _lapisan(List<Widget> isi) => RepaintBoundary(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: isi,
+    ),
+  );
+
+  // ── Kepala: logo melayang tanpa kotak ──
+  List<Widget> _buildKepala() => [
+    Center(
+      // Aset 981 px: decode seukuran tampilan (150 dp).
+      child: Image.asset(
+        'assets/images/logo.png',
+        width: 150,
+        cacheWidth: (150 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => const SizedBox(
+          height: 60,
+          child: Icon(
+            Icons.account_balance_rounded,
+            size: 40,
+            color: AppColors.orangeDeep,
+          ),
+        ),
+      ),
+    ),
+    const SizedBox(height: 26),
+    const Center(child: GarisOrnamen(lebar: 112)),
+    const SizedBox(height: 22),
+    const Text(
+      'PORTAL PENGELOLA',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 3,
+        color: AppColors.orangeDeep,
+      ),
+    ),
+    const SizedBox(height: 10),
+    const Text(
+      'Masuk ke Panel',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 26,
+        fontWeight: FontWeight.w800,
+        color: AppColors.ink,
+        letterSpacing: -0.5,
+      ),
+    ),
+    const SizedBox(height: 8),
+    const Text(
+      'Khusus admin Dinas dan pengelola sanggar mitra '
+      'untuk mengelola katalog, jadwal, dan pesanan.',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 13.5, height: 1.55, color: AppColors.inkSoft),
+    ),
+  ];
+
+  // ── Formulir: langsung di atas latar ──
+  // Mengetik tidak memanggil setState: TextField mengelola teksnya lewat
+  // controller, tanpa listener di layar ini.
+  List<Widget> _buildIsian() => [
+    const LabelIsian('Email'),
+    TextField(
+      controller: emailController,
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.next,
+      autofillHints: const [AutofillHints.email],
+      style: gayaIsian,
+      decoration: dekorasiIsian(hint: 'nama@email.com'),
+    ),
+    const SizedBox(height: 20),
+    const LabelIsian('Kata Sandi'),
+    // Tampil/sembunyikan sandi: hanya isian ini yang dibangun ulang.
+    ValueListenableBuilder<bool>(
+      valueListenable: _sandiTersembunyi,
+      builder: (_, tersembunyi, _) => TextField(
+        controller: passwordController,
+        obscureText: tersembunyi,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.password],
+        onSubmitted: (_) => loginAdmin(),
+        style: gayaIsian,
+        decoration: dekorasiIsian(hint: 'Masukkan kata sandi').copyWith(
+          suffixIcon: IconButton(
+            tooltip: tersembunyi
+                ? 'Perlihatkan kata sandi'
+                : 'Sembunyikan kata sandi',
+            onPressed: () => _sandiTersembunyi.value = !tersembunyi,
+            icon: Icon(
+              tersembunyi
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              color: AppColors.muted,
+              size: 20,
+            ),
+          ),
+        ),
+      ),
+    ),
+  ];
+
+  // ── Tombol (layer sendiri: bayangan tombol tidak dilukis ulang saat
+  //    isian berubah fokus/teks) ──
+  List<Widget> _buildTombol() => [
+    ValueListenableBuilder<bool>(
+      valueListenable: _memuat,
+      builder: (_, memuat, _) =>
+          TombolGradasi(label: 'Masuk', memuat: memuat, onTap: loginAdmin),
+    ),
+    const SizedBox(height: 18),
+    Center(
+      child: TextButton(
+        onPressed: () => Navigator.pop(context),
+        style: TextButton.styleFrom(foregroundColor: AppColors.orangeDeep),
+        child: const Text(
+          'Kembali ke halaman masuk pengguna',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ),
+  ];
 }

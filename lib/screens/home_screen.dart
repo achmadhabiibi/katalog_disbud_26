@@ -530,6 +530,38 @@ class _SearchBoxState extends State<_SearchBox> {
 // PROMO
 // ============================================================================
 
+/// Decode lebih dulu gambar yang tampil di frame pertama Beranda (banner
+/// pertama, logo header, ikon kategori) dengan provider yang SAMA persis
+/// dengan widget-nya, jadi kena entri cache yang sama. Dipanggil SplashPage
+/// selama animasinya: peralihan ke Beranda tidak lagi ikut men-decode
+/// gambar di tengah transisi.
+Future<void> precacheAsetBeranda(BuildContext context) {
+  final mq = MediaQuery.of(context);
+  final dpr = mq.devicePixelRatio;
+  final lebarBanner = _BannerCard.hitungLebarDecode(
+    mq.size.width - mq.padding.horizontal - _PromoBannerState._jarakTepi * 2,
+    _PromoBannerState._tinggi,
+    dpr,
+  );
+  final tinggiLogo = (_LogoCluster._height * dpr).ceil();
+
+  return Future.wait([
+    precacheImage(
+      _BannerCard.gambar(_PromoBannerState._gambar.first, lebarBanner),
+      context,
+    ),
+    for (final logo in _LogoCluster._logos)
+      precacheImage(ResizeImage(AssetImage(logo), height: tinggiLogo), context),
+    for (final ikon in const [
+      'assets/icons/icon_sanggar.png',
+      'assets/icons/icon_pemusik.png',
+      'assets/icons/icon_komunitas.png',
+      'assets/icons/icon_booking.png',
+    ])
+      precacheImage(ResizeImage(AssetImage(ikon), width: 120), context),
+  ]);
+}
+
 class _PromoBanner extends StatefulWidget {
   const _PromoBanner();
 

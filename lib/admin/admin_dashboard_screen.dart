@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -56,9 +57,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   bool _isLoggingOut = false;
   bool _isExporting = false;
 
+  /// Booking terbaru (maks [_jumlahTerbaru]) untuk daftar "Booking Terbaru".
   List<Map<String, dynamic>> bookings = [];
-  List<Map<String, dynamic>> pesanan = [];
-  List<Map<String, dynamic>> jadwalList = [];
 
   // Indeks per hari, disusun SEKALI setiap data dimuat. Sebelumnya
   // kalender (~30 sel) dan grafik 7 hari memindai & mem-parse seluruh
@@ -132,6 +132,220 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  // ============================================================
+  // DATA BOOKING: hanya yang tampil
+  // ============================================================
+  //
+  // Sebelumnya SELURUH tabel booking_sanggar diambil setiap dashboard
+  // dibuka (dan setiap refresh realtime), di-parse di UI thread, lalu
+  // semua jadwal_id-nya dikirim dalam satu URL inFilter yang terus
+  // memanjang. Sekarang yang dimuat hanya yang tampil:
+  //   - jumlah booking: count di server
+  //   - booking terbaru: 15 baris
+  //   - kalender: per bulan, dimuat saat bulan itu dibuka
+  //   - export CSV: semua booking, diambil per halaman saat tombol diketuk
+
+  static const _jumlahTerbaru = 10;
+  static const _potonganId = 100;
+
+  static const _kolomBooking = '''
+    id,
+    nama_pemesan,
+    nomor_telepon,
+    jadwal_id,
+    status,
+    admin_status,
+    sanggar_status,
+    total_harga,
+    created_at
+  ''';
+
+  static const _kolomJadwal = '''
+    id,
+    sanggar_id,
+    tanggal,
+    jam_mulai,
+    jam_selesai,
+    nama_paket,
+    harga,
+    status
+  ''';
+
+  static int _kunciBulan(DateTime d) => d.year * 100 + d.month;
+
+  static String _tanggalIso(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static List<Map<String, dynamic>> _sebagaiPeta(List<dynamic> rows) => rows
+      .map<Map<String, dynamic>>(
+        (item) => Map<String, dynamic>.from(item as Map),
+      )
+      .toList();
+
+  /// Jadwal untuk [ids], dipecah per [_potonganId] supaya URL GET tetap
+  /// pendek berapa pun jumlah booking-nya.
+  Future<Map<String, Map<String, dynamic>>> _jadwalUntuk(
+    Iterable<String> ids,
+  ) async {
+    final unik = ids.toSet().toList();
+    final hasil = <String, Map<String, dynamic>>{};
+    for (var i = 0; i < unik.length; i += _potonganId) {
+      final rows = await supabase
+          .from('jadwal_sanggar')
+          .select(_kolomJadwal)
+          .inFilter('id', unik.sublist(i, min(i + _potonganId, unik.length)));
+      for (final jadwal in _sebagaiPeta(rows)) {
+        hasil[jadwal['id'].toString()] = jadwal;
+      }
+    }
+    return hasil;
+  }
+
+  /// Tempel data jadwal ke tiap booking (kunci 'jadwal').
+  Future<List<Map<String, dynamic>>> _denganJadwal(
+    List<Map<String, dynamic>> bookingRows,
+  ) async {
+    final jadwalMap = await _jadwalUntuk(
+      bookingRows
+          .map((b) => b['jadwal_id'])
+          .where((id) => id != null)
+          .map((id) => id.toString()),
+    );
+    return [
+      for (final booking in bookingRows)
+        {
+          ...booking,
+          if (booking['jadwal_id'] != null)
+            'jadwal': jadwalMap[booking['jadwal_id'].toString()],
+        },
+    ];
+  }
+
+  /// Booking yang tampil di kalender pada [bulan]: booking yang jadwalnya
+  /// jatuh di bulan itu, ditambah booking tanpa jadwal yang dibuat di bulan
+  /// itu (lihat _bookingDate).
+  Future<List<Map<String, dynamic>>> _bookingBulan(DateTime bulan) async {
+    final awal = DateTime(bulan.year, bulan.month, 1);
+    final akhir = DateTime(bulan.year, bulan.month + 1, 1);
+
+    final results = await Future.wait<List<dynamic>>([
+      supabase
+          .from('jadwal_sanggar')
+          .select(_kolomJadwal)
+          .gte('tanggal', _tanggalIso(awal))
+          .lt('tanggal', _tanggalIso(akhir)),
+      supabase
+          .from('booking_sanggar')
+          .select(_kolomBooking)
+          .isFilter('jadwal_id', null)
+          .gte('created_at', awal.toUtc().toIso8601String())
+          .lt('created_at', akhir.toUtc().toIso8601String()),
+    ]);
+
+    final jadwalMap = {
+      for (final jadwal in _sebagaiPeta(results[0]))
+        jadwal['id'].toString(): jadwal,
+    };
+    final hasil = _sebagaiPeta(results[1]);
+
+    final ids = jadwalMap.keys.toList();
+    for (var i = 0; i < ids.length; i += _potonganId) {
+      final rows = await supabase
+          .from('booking_sanggar')
+          .select(_kolomBooking)
+          .inFilter(
+            'jadwal_id',
+            ids.sublist(i, min(i + _potonganId, ids.length)),
+          );
+      for (final booking in _sebagaiPeta(rows)) {
+        booking['jadwal'] = jadwalMap[booking['jadwal_id'].toString()];
+        hasil.add(booking);
+      }
+    }
+    return hasil;
+  }
+
+  Map<int, List<Map<String, dynamic>>> _indeksPerHari(
+    Map<int, List<Map<String, dynamic>>> perBulan,
+  ) {
+    final perHari = <int, List<Map<String, dynamic>>>{};
+    for (final daftar in perBulan.values) {
+      for (final booking in daftar) {
+        final tanggal = _bookingDate(booking);
+        if (tanggal == null) continue;
+        perHari.putIfAbsent(_kunciHari(tanggal), () => []).add(booking);
+      }
+    }
+    return perHari;
+  }
+
+  /// Bulan kalender yang booking-nya sudah dimuat.
+  Map<int, List<Map<String, dynamic>>> _bookingPerBulan = const {};
+  final Set<int> _bulanSedangDimuat = {};
+
+  void _pindahBulan(int arah) {
+    final bulan = DateTime(
+      selectedCalendarDate.year,
+      selectedCalendarDate.month + arah,
+      1,
+    );
+    setState(() => selectedCalendarDate = bulan);
+    unawaited(_pastikanBulanDimuat(bulan));
+  }
+
+  Future<void> _pastikanBulanDimuat(DateTime bulan) async {
+    final kunci = _kunciBulan(bulan);
+    if (_bookingPerBulan.containsKey(kunci) ||
+        _bulanSedangDimuat.contains(kunci)) {
+      return;
+    }
+    setState(() => _bulanSedangDimuat.add(kunci));
+    try {
+      final data = await _bookingBulan(bulan);
+      if (!mounted) return;
+      setState(() {
+        _bookingPerBulan = {..._bookingPerBulan, kunci: data};
+        _bookingPerHari = _indeksPerHari(_bookingPerBulan);
+      });
+    } catch (e) {
+      debugPrint('LOAD BOOKING BULAN ERROR: $e');
+      if (mounted) {
+        _showSnackBar('Booking bulan ini belum dapat dimuat.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _bulanSedangDimuat.remove(kunci));
+    }
+  }
+
+  /// Saat dashboard baru dibuka, data diterapkan setelah transisi masuk
+  /// selesai: membangun seluruh dashboard di tengah animasi geser membuat
+  /// frame transisi tersendat. Jaringan tetap berjalan sejak awal.
+  Future<void> _tungguTransisiMasuk() async {
+    final animasi = ModalRoute.of(context)?.animation;
+    if (animasi == null || animasi.isCompleted) return;
+    final selesai = Completer<void>();
+    void dengar(AnimationStatus status) {
+      if (status != AnimationStatus.forward && !selesai.isCompleted) {
+        selesai.complete();
+      }
+    }
+
+    animasi.addStatusListener(dengar);
+    try {
+      await selesai.future.timeout(const Duration(seconds: 1));
+    } on TimeoutException {
+      // Transisi tidak selesai wajar (mis. rute dibuang): lanjutkan saja.
+    } finally {
+      animasi.removeStatusListener(dengar);
+    }
+    // Rute lama (layar login & halaman di bawahnya) dibuang pada frame
+    // saat transisi selesai. Dashboard dibangun di frame berikutnya supaya
+    // kedua pekerjaan berat itu tidak menumpuk dalam satu frame.
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
   Future<void> _muatDashboard({required bool diam}) async {
     if (mounted && !diam) {
       setState(() {
@@ -140,28 +354,30 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
 
     try {
-      final awal7Hari = DateTime.now().subtract(const Duration(days: 7));
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final tomorrow = today.add(const Duration(days: 1));
+      final awal7Hari = now.subtract(const Duration(days: 7));
+
+      // Bulan kalender yang langsung terlihat: bulan ini, bulan besok
+      // (kartu "besok" di akhir bulan), dan bulan yang sedang dibuka.
+      final bulanTampil = <int, DateTime>{
+        for (final d in [today, tomorrow, selectedCalendarDate])
+          _kunciBulan(d): DateTime(d.year, d.month, 1),
+      };
+
       final results = await Future.wait<Object>([
         // Jumlah saja (head/count), bukan seluruh baris tabel.
         supabase.from('sanggar').count(),
         supabase.from('pemusik').count(),
         supabase.from('pesanan_group').count(),
-        // Booking tetap lengkap: dipakai kalender (bulan mana pun),
-        // booking terbaru, dan export CSV.
+        supabase.from('booking_sanggar').count(),
+        // Booking terbaru (daftar "Booking Terbaru").
         supabase
             .from('booking_sanggar')
-            .select('''
-              id,
-              nama_pemesan,
-              nomor_telepon,
-              jadwal_id,
-              status,
-              admin_status,
-              sanggar_status,
-              total_harga,
-              created_at
-              ''')
-            .order('created_at', ascending: false),
+            .select(_kolomBooking)
+            .order('created_at', ascending: false)
+            .limit(_jumlahTerbaru),
         // Pesanan cukup 7 hari terakhir (grafik traffic & "hari ini");
         // totalnya dari count di atas.
         supabase
@@ -169,111 +385,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             .select('id, order_code, status, total_harga, created_at')
             .gte('created_at', awal7Hari.toUtc().toIso8601String())
             .order('created_at', ascending: false),
+        for (final bulan in bulanTampil.values) _bookingBulan(bulan),
       ]);
 
       final totalSanggar = results[0] as int;
       final totalPemusik = results[1] as int;
       final totalPesanan = results[2] as int;
-      final bookingData = List<dynamic>.from(results[3] as List);
-      final pesananData = List<dynamic>.from(results[4] as List);
+      final totalBooking = results[3] as int;
+      final terbaru = await _denganJadwal(
+        _sebagaiPeta(results[4] as List<dynamic>),
+      );
+      final loadedPesanan = _sebagaiPeta(results[5] as List<dynamic>);
 
-      final loadedBookings = bookingData
-          .map<Map<String, dynamic>>(
-            (item) => Map<String, dynamic>.from(item as Map),
-          )
-          .toList();
-
-      final loadedPesanan = pesananData
-          .map<Map<String, dynamic>>(
-            (item) => Map<String, dynamic>.from(item as Map),
-          )
-          .toList();
-
-      // ==========================================================
-      // AMBIL ID JADWAL
-      // ==========================================================
-
-      final jadwalIds = <dynamic>[];
-
-      for (final booking in loadedBookings) {
-        final jadwalId = booking['jadwal_id'];
-
-        if (jadwalId != null) {
-          jadwalIds.add(jadwalId);
-        }
+      final bookingPerBulan = <int, List<Map<String, dynamic>>>{};
+      var i = 6;
+      for (final kunci in bulanTampil.keys) {
+        bookingPerBulan[kunci] = results[i++] as List<Map<String, dynamic>>;
       }
-
-      List<Map<String, dynamic>> loadedJadwal = [];
-
-      if (jadwalIds.isNotEmpty) {
-        try {
-          final jadwalData = await supabase
-              .from('jadwal_sanggar')
-              .select('''
-                id,
-                sanggar_id,
-                tanggal,
-                jam_mulai,
-                jam_selesai,
-                nama_paket,
-                harga,
-                status
-                ''')
-              .inFilter('id', jadwalIds);
-
-          loadedJadwal = List<dynamic>.from(jadwalData)
-              .map<Map<String, dynamic>>(
-                (item) => Map<String, dynamic>.from(item as Map),
-              )
-              .toList();
-        } catch (e) {
-          debugPrint('LOAD JADWAL DASHBOARD ERROR: $e');
-        }
-      }
-
-      // ==========================================================
-      // HUBUNGKAN BOOKING DENGAN JADWAL
-      // ==========================================================
-
-      final jadwalMap = <String, Map<String, dynamic>>{};
-
-      for (final jadwal in loadedJadwal) {
-        jadwalMap[jadwal['id'].toString()] = jadwal;
-      }
-
-      final enrichedBookings = <Map<String, dynamic>>[];
-
-      for (final booking in loadedBookings) {
-        final copy = Map<String, dynamic>.from(booking);
-
-        final jadwalId = booking['jadwal_id'];
-
-        if (jadwalId != null) {
-          copy['jadwal'] = jadwalMap[jadwalId.toString()];
-        }
-
-        enrichedBookings.add(copy);
-      }
-
-      // ==========================================================
-      // HITUNG BOOKING HARI INI & BESOK
-      // ==========================================================
-
-      final now = DateTime.now();
-
-      final today = DateTime(now.year, now.month, now.day);
-
-      final tomorrow = today.add(const Duration(days: 1));
-
-      // Indeks per hari: setiap tanggal di-parse sekali di sini.
-      final bookingPerHari = <int, List<Map<String, dynamic>>>{};
-      for (final booking in enrichedBookings) {
-        final bookingDate = _bookingDate(booking);
-        if (bookingDate == null) continue;
-        bookingPerHari
-            .putIfAbsent(_kunciHari(bookingDate), () => [])
-            .add(booking);
-      }
+      final bookingPerHari = _indeksPerHari(bookingPerBulan);
 
       final pesananPerHari = <int, int>{};
       for (final order in loadedPesanan) {
@@ -285,10 +414,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         pesananPerHari[kunci] = (pesananPerHari[kunci] ?? 0) + 1;
       }
 
-      final todayCount = bookingPerHari[_kunciHari(today)]?.length ?? 0;
-      final tomorrowCount = bookingPerHari[_kunciHari(tomorrow)]?.length ?? 0;
-      final ordersTodayCount = pesananPerHari[_kunciHari(today)] ?? 0;
-
+      if (!mounted) {
+        return;
+      }
+      if (!diam) await _tungguTransisiMasuk();
       if (!mounted) {
         return;
       }
@@ -296,19 +425,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         jumlahSanggar = totalSanggar;
         jumlahPemusik = totalPemusik;
-        jumlahBooking = enrichedBookings.length;
+        jumlahBooking = totalBooking;
         jumlahPesanan = totalPesanan;
 
+        _bookingPerBulan = bookingPerBulan;
         _bookingPerHari = bookingPerHari;
         _pesananPerHari = pesananPerHari;
 
-        bookingHariIni = todayCount;
-        bookingBesok = tomorrowCount;
-        pesananHariIni = ordersTodayCount;
+        bookingHariIni = bookingPerHari[_kunciHari(today)]?.length ?? 0;
+        bookingBesok = bookingPerHari[_kunciHari(tomorrow)]?.length ?? 0;
+        pesananHariIni = pesananPerHari[_kunciHari(today)] ?? 0;
 
-        bookings = enrichedBookings;
-        pesanan = loadedPesanan;
-        jadwalList = loadedJadwal;
+        bookings = terbaru;
 
         isLoading = false;
       });
@@ -429,8 +557,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // EXPORT BOOKING
   // ============================================================
 
+  /// Semua booking untuk export, diambil per halaman (bukan satu payload
+  /// raksasa) hanya saat tombol export diketuk.
+  Future<List<Map<String, dynamic>>> _semuaBooking() async {
+    const halaman = 500;
+    final semua = <Map<String, dynamic>>[];
+    for (var dari = 0; ; dari += halaman) {
+      final rows = await supabase
+          .from('booking_sanggar')
+          .select(_kolomBooking)
+          .order('created_at', ascending: false)
+          .range(dari, dari + halaman - 1);
+      semua.addAll(_sebagaiPeta(rows));
+      if (rows.length < halaman) break;
+    }
+    return _denganJadwal(semua);
+  }
+
   Future<void> _exportBookings() async {
-    if (bookings.isEmpty) {
+    if (jumlahBooking == 0) {
       _showSnackBar('Belum ada data booking untuk diexport.', error: true);
       return;
     }
@@ -440,13 +585,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     });
 
     try {
+      final semuaBooking = await _semuaBooking();
+
       final buffer = StringBuffer();
 
       buffer.writeln(
         'ID,Nama Pemesan,Nomor Telepon,Tanggal,Jam Mulai,Jam Selesai,Status,Total Harga',
       );
 
-      for (final booking in bookings) {
+      for (final booking in semuaBooking) {
         final jadwal = booking['jadwal'];
 
         String tanggal = '-';
@@ -1426,39 +1573,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Row(
             children: [
               IconButton(
-                onPressed: () {
-                  setState(() {
-                    selectedCalendarDate = DateTime(
-                      selectedCalendarDate.year,
-                      selectedCalendarDate.month - 1,
-                      1,
-                    );
-                  });
-                },
+                onPressed: () => _pindahBulan(-1),
                 icon: const Icon(Icons.chevron_left_rounded, color: textDark),
               ),
               Expanded(
-                child: Center(
-                  child: Text(
-                    _monthYear(selectedCalendarDate),
-                    style: const TextStyle(
-                      color: textDark,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 15,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _monthYear(selectedCalendarDate),
+                      style: const TextStyle(
+                        color: textDark,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
                     ),
-                  ),
+                    // Booking bulan ini sedang dimuat (bulan baru dibuka).
+                    if (_bulanSedangDimuat.contains(
+                      _kunciBulan(selectedCalendarDate),
+                    )) ...[
+                      const SizedBox(width: 8),
+                      const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.6,
+                          color: orange,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               IconButton(
-                onPressed: () {
-                  setState(() {
-                    selectedCalendarDate = DateTime(
-                      selectedCalendarDate.year,
-                      selectedCalendarDate.month + 1,
-                      1,
-                    );
-                  });
-                },
+                onPressed: () => _pindahBulan(1),
                 icon: const Icon(Icons.chevron_right_rounded, color: textDark),
               ),
             ],

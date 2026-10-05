@@ -280,7 +280,7 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
                     )
                   : ClipRRect(
                       borderRadius: BorderRadius.circular(14),
-                      child: Image.memory(buktiBytes!, fit: BoxFit.cover),
+                      child: GambarMemori(buktiBytes!),
                     ),
             ),
           ),

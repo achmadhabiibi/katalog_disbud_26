@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'chat_ui.dart';
 
 // ============================================================
@@ -136,16 +138,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Timer? _tandaiTimer;
   int _lokalBerikut = 0;
 
-  bool _lawanMengetik = false;
+  // Status kecil yang sering berubah (lawan mengetik, tombol ke pesan
+  // terbaru) memakai ValueNotifier: hanya widget yang mendengarkannya
+  // dibangun ulang, bukan seluruh layar beserta daftar pesannya.
+  final _lawanMengetik = ValueNotifier<bool>(false);
   Timer? _mengetikTimer;
   DateTime _terakhirKirimMengetik = DateTime(2000);
 
-  bool _tampilkanTurun = false;
-  int _baruTakTerlihat = 0;
+  /// Tombol "ke pesan terbaru": tampil, dan jumlah pesan baru tak terlihat.
+  final _tombolTurun = ValueNotifier<({bool tampil, int baru})>((
+    tampil: false,
+    baru: 0,
+  ));
 
   String get _peranSaya => widget.peran.nilai;
-  bool get _bisaKirim =>
-      _controller.text.trim().isNotEmpty || _lampiran.isNotEmpty;
 
   @override
   void initState() {
@@ -170,6 +176,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     _controller.dispose();
     _focus.dispose();
     _scroll.dispose();
+    _lawanMengetik.dispose();
+    _tombolTurun.dispose();
     super.dispose();
   }
 
@@ -208,12 +216,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     if (!_scroll.hasClients) return;
     final posisi = _scroll.position;
 
+    // Hanya tombol "terbaru" yang ikut berubah saat menggulir.
     final turun = posisi.pixels > 320;
-    if (turun != _tampilkanTurun || (!turun && _baruTakTerlihat > 0)) {
-      setState(() {
-        _tampilkanTurun = turun;
-        if (!turun) _baruTakTerlihat = 0;
-      });
+    final tombol = _tombolTurun.value;
+    if (turun != tombol.tampil || (!turun && tombol.baru > 0)) {
+      _tombolTurun.value = (tampil: turun, baru: turun ? tombol.baru : 0);
     }
 
     if (!_memuatLama &&
@@ -270,8 +277,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         );
         if (lokal != -1) _pesan.removeAt(lokal);
       } else {
-        _lawanMengetik = false;
-        if (_tampilkanTurun) _baruTakTerlihat++;
+        _lawanMengetik.value = false;
+        final tombol = _tombolTurun.value;
+        if (tombol.tampil) {
+          _tombolTurun.value = (tampil: true, baru: tombol.baru + 1);
+        }
       }
       _pesan.add(pesan);
       _urutkan();
@@ -296,15 +306,16 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
 
   void _onLawanMengetik(String peran) {
     if (!mounted || peran == _peranSaya) return;
-    setState(() => _lawanMengetik = true);
+    _lawanMengetik.value = true;
     _mengetikTimer?.cancel();
     _mengetikTimer = Timer(const Duration(milliseconds: 3500), () {
-      if (mounted) setState(() => _lawanMengetik = false);
+      if (mounted) _lawanMengetik.value = false;
     });
   }
 
+  // Tanpa setState: tombol Kirim mendengarkan controller sendiri
+  // (lihat _buildComposer), jadi mengetik tidak membangun ulang layar.
   void _onKetik() {
-    setState(() {});
     if (_controller.text.trim().isEmpty) return;
     final sekarang = DateTime.now();
     if (sekarang.difference(_terakhirKirimMengetik).inMilliseconds < 2500) {
@@ -562,19 +573,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     ),
                   ),
                   const SizedBox(height: 1),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Text(
-                      _lawanMengetik ? 'sedang mengetik…' : subjudul,
-                      key: ValueKey(_lawanMengetik),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: _lawanMengetik
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                        color: _lawanMengetik
-                            ? AppColors.orangeDeep
-                            : AppColors.muted,
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _lawanMengetik,
+                    builder: (context, mengetik, _) => AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      child: Text(
+                        mengetik ? 'sedang mengetik…' : subjudul,
+                        key: ValueKey(mengetik),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: mengetik
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: mengetik
+                              ? AppColors.orangeDeep
+                              : AppColors.muted,
+                        ),
                       ),
                     ),
                   ),
@@ -614,22 +628,35 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   colors: [Color(0xFFFBF8F4), Color(0xFFF5EEE5)],
                 ),
               ),
-              child: CustomPaint(
-                painter: const _PolaHalus(),
-                child: Stack(
-                  children: [
-                    Positioned.fill(child: _buildIsi()),
-                    Positioned(
-                      right: 16,
-                      bottom: 14,
-                      child: _TombolTerbaru(
-                        tampil: _tampilkanTurun,
-                        baru: _baruTakTerlihat,
+              child: Stack(
+                children: [
+                  // Pola titik (~600 lingkaran) di layer sendiri dengan
+                  // tinggi tetap setinggi layar: tidak dilukis ulang saat
+                  // daftar digulir atau saat keyboard naik-turun mengubah
+                  // tinggi area ini (Stack memotong kelebihannya).
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: MediaQuery.sizeOf(context).height,
+                    child: const RepaintBoundary(
+                      child: CustomPaint(painter: _PolaHalus()),
+                    ),
+                  ),
+                  Positioned.fill(child: RepaintBoundary(child: _buildIsi())),
+                  Positioned(
+                    right: 16,
+                    bottom: 14,
+                    child: ValueListenableBuilder<({bool tampil, int baru})>(
+                      valueListenable: _tombolTurun,
+                      builder: (context, tombol, _) => _TombolTerbaru(
+                        tampil: tombol.tampil,
+                        baru: tombol.baru,
                         onTap: _keTerbaru,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -660,10 +687,23 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       );
     }
 
-    if (_pesan.isEmpty && !_lawanMengetik) return _buildKosong();
+    if (_pesan.isEmpty) {
+      // Belum ada pesan: sapaan, kecuali lawan sedang mengetik.
+      return ValueListenableBuilder<bool>(
+        valueListenable: _lawanMengetik,
+        builder: (context, mengetik, _) =>
+            mengetik ? _buildDaftar() : _buildKosong(),
+      );
+    }
+    return _buildDaftar();
+  }
 
-    final geser = _lawanMengetik ? 1 : 0;
-
+  /// Indeks 0 selalu slot "sedang mengetik" (kosong bila tidak), jadi
+  /// status mengetik hanya membangun ulang slot itu, bukan seluruh daftar.
+  /// Tiap pesan ber-key id-nya: pesan baru disisipkan di indeks 0 (daftar
+  /// dibalik), dan tanpa key semua gelembung yang tampil ikut dibangun
+  /// ulang karena bergeser satu indeks.
+  Widget _buildDaftar() {
     return GestureDetector(
       onTap: () => _focus.unfocus(),
       child: ListView.builder(
@@ -671,12 +711,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         reverse: true,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-        itemCount: _pesan.length + geser + (_memuatLama ? 1 : 0),
+        itemCount: _pesan.length + 1 + (_memuatLama ? 1 : 0),
+        findChildIndexCallback: (key) {
+          if (key is! ValueKey<String>) return null;
+          final j = _pesan.indexWhere((p) => p.id == key.value);
+          return j == -1 ? null : j + 1;
+        },
         itemBuilder: (context, i) {
-          if (geser == 1 && i == 0) {
-            return _SedangMengetik(nama: widget.judul, fotoUrl: widget.fotoUrl);
+          if (i == 0) {
+            return ValueListenableBuilder<bool>(
+              valueListenable: _lawanMengetik,
+              builder: (context, mengetik, _) => mengetik
+                  ? _SedangMengetik(nama: widget.judul, fotoUrl: widget.fotoUrl)
+                  : const SizedBox.shrink(),
+            );
           }
-          final j = i - geser;
+          final j = i - 1;
           if (j == _pesan.length) {
             return const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
@@ -712,6 +762,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         lebihBaru.waktu.difference(p.waktu).inMinutes >= 5;
 
     return Column(
+      key: ValueKey(p.id),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (hariBaru) _PemisahHari(label: labelHariChat(p.waktu)),
@@ -808,8 +859,6 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Widget _buildComposer() {
-    final bisaKirim = _bisaKirim;
-
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -889,12 +938,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _TombolBulat(
-                    tooltip: 'Kirim',
-                    icon: Icons.arrow_upward_rounded,
-                    latar: bisaKirim ? AppColors.orange : AppColors.line,
-                    warnaIkon: bisaKirim ? Colors.white : AppColors.muted,
-                    onTap: bisaKirim ? _kirim : null,
+                  // Hanya tombol ini yang dibangun ulang tiap ketikan.
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _controller,
+                    builder: (context, nilai, _) {
+                      final bisaKirim =
+                          nilai.text.trim().isNotEmpty || _lampiran.isNotEmpty;
+                      return _TombolBulat(
+                        tooltip: 'Kirim',
+                        icon: Icons.arrow_upward_rounded,
+                        latar: bisaKirim ? AppColors.orange : AppColors.line,
+                        warnaIkon: bisaKirim ? Colors.white : AppColors.muted,
+                        onTap: bisaKirim ? _kirim : null,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -1232,6 +1289,20 @@ class _GambarPesanState extends State<_GambarPesan> {
     }
   }
 
+  // Bila elemen ini dipakai ulang untuk pesan lain, siapkan URL foto
+  // pesan tersebut; tanpa ini foto pesan sebelumnya yang tampil.
+  @override
+  void didUpdateWidget(covariant _GambarPesan oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final lama = oldWidget.pesan;
+    final baru = widget.pesan;
+    if (lama.gambarPath != baru.gambarPath ||
+        lama.bytesLokal != baru.bytesLokal) {
+      _url = null;
+      _siapkan();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.layarPenuh) return _gambar(null);
@@ -1278,19 +1349,18 @@ class _GambarPesanState extends State<_GambarPesan> {
           );
         }
         if (!snap.hasData) return latar;
-        return Image.network(
-          snap.data!,
+        // Signed URL berganti tiap kali dibuat; cache disk memakai path
+        // storage (tetap) sebagai kunci, jadi foto yang sama tidak
+        // diunduh ulang saat chat dibuka lagi atau digulir kembali.
+        return CachedNetworkImage(
+          imageUrl: snap.data!,
+          cacheKey: widget.pesan.gambarPath,
           fit: BoxFit.cover,
-          cacheWidth: lebarDecode,
-          frameBuilder: (context, child, frame, sinkron) {
-            if (sinkron) return child;
-            return AnimatedOpacity(
-              opacity: frame == null ? 0 : 1,
-              duration: const Duration(milliseconds: 300),
-              child: child,
-            );
-          },
-          errorBuilder: (_, _, _) => latar,
+          memCacheWidth: lebarDecode,
+          fadeInDuration: const Duration(milliseconds: 250),
+          fadeOutDuration: Duration.zero,
+          placeholder: (_, _) => latar,
+          errorWidget: (_, _, _) => latar,
         );
       },
     );
@@ -1523,7 +1593,7 @@ class _ThumbLampiran extends StatelessWidget {
           Positioned.fill(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: Image.memory(bytes, fit: BoxFit.cover),
+              child: GambarMemori(bytes, lebarTampil: 72, tinggiTampil: 72),
             ),
           ),
           Positioned(

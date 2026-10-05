@@ -62,10 +62,16 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
     }
 
     try {
-      final data = await supabase.from('sanggar').select().inFilter('grade', [
-        'A',
-        'B',
-      ]);
+      // Hanya kolom yang tampil di daftar (~85 KB -> beberapa KB untuk 69
+      // sanggar): JSON di-parse di UI thread. Baris lengkap diambil saat
+      // Edit dibuka.
+      final data = await supabase
+          .from('sanggar')
+          .select(
+            'id, nama_sanggar, alamat_sanggar, grade, foto_url, '
+            'foto_grup_url',
+          )
+          .inFilter('grade', ['A', 'B']);
 
       final rows = List<Map<String, dynamic>>.from(data);
 
@@ -526,9 +532,26 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
 
       onSelected: (value) async {
         if (value == 'edit') {
+          // Daftar hanya memuat kolom ringkas; formulir edit butuh
+          // baris lengkap sanggar ini.
+          final Map<String, dynamic> lengkap;
+          try {
+            lengkap = await supabase
+                .from('sanggar')
+                .select()
+                .eq('id', item['id'])
+                .single();
+          } catch (e) {
+            _message('Gagal membuka data sanggar: $e', error: true);
+            return;
+          }
+          if (!mounted) return;
+
           await Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => EditSanggarScreen(sanggar: item)),
+            MaterialPageRoute(
+              builder: (_) => EditSanggarScreen(sanggar: lengkap),
+            ),
           );
 
           if (mounted) {

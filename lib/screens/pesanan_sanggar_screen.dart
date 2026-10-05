@@ -691,7 +691,7 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        SizedBox(height: MediaQuery.of(context).size.height * 0.3),
+        SizedBox(height: MediaQuery.sizeOf(context).height * 0.3),
 
         Icon(
           Icons.receipt_long_outlined,

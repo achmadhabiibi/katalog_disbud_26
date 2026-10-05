@@ -12,6 +12,7 @@ import '../widgets/ornamen_budaya.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../main.dart'; // Untuk MainScreen
+import 'home_screen.dart' show precacheAsetBeranda;
 
 /// ============================================================================
 /// SPLASH PAGE
@@ -119,6 +120,11 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     if (!mounted) return;
 
     final intro = _intro.forward();
+    // Selama intro (1,7 detik) gambar frame pertama Beranda di-decode di
+    // latar, jadi transisi ke Beranda tidak ikut men-decode gambar.
+    final asetBeranda = precacheAsetBeranda(
+      context,
+    ).timeout(const Duration(seconds: 2), onTimeout: () => const <void>[]);
     final tujuan = await _tujuan;
     try {
       // Pindah begitu intro selesai DAN tujuan sudah diketahui.
@@ -126,6 +132,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     } on TickerCanceled {
       return; // Layar sudah dibuang.
     }
+    if (tujuan is MainScreen) await asetBeranda;
     if (!mounted) return;
     _pindahKe(tujuan);
   }
@@ -148,28 +155,21 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   }
 
   void _pindahKe(Widget halaman) {
-    // Transisi keluar yang halus: Fade + Subtle Scale (bukan cut instan)
+    // Fade singkat saja. Sebelumnya fade + scale 650 ms: layer opacity
+    // seluas layar yang juga di-skala, digambar ulang tiap frame tepat
+    // saat Beranda membangun frame pertamanya.
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => halaman,
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final curveAnimation = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeInOutCubic,
-          );
-
-          return FadeTransition(
-            opacity: curveAnimation,
-            child: ScaleTransition(
-              scale: Tween<double>(
-                begin: 0.96,
-                end: 1.0,
-              ).animate(curveAnimation),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+            FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOut,
+              ),
               child: child,
             ),
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 650),
+        transitionDuration: const Duration(milliseconds: 320),
       ),
     );
   }
@@ -210,15 +210,22 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
             children: [
               // Dua Expanded sama besar: logo selalu tepat di tengah.
               const Expanded(child: SizedBox.shrink()),
-              FadeTransition(
-                opacity: _logo,
-                child: ScaleTransition(
-                  scale: _skalaLogo,
-                  child: Image(
-                    image: _gambarLogo(context),
-                    width: _lebarLogo(context),
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
+              // Layer luar: animasi skala hanya melukis ulang layer ini,
+              // bukan gradien seluas layar. Layer dalam: gambar logo
+              // direkam sekali, lalu cukup dikomposit ulang tiap frame.
+              RepaintBoundary(
+                child: FadeTransition(
+                  opacity: _logo,
+                  child: ScaleTransition(
+                    scale: _skalaLogo,
+                    child: RepaintBoundary(
+                      child: Image(
+                        image: _gambarLogo(context),
+                        width: _lebarLogo(context),
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -228,50 +235,60 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                   child: Column(
                     children: [
                       const SizedBox(height: 30),
-                      AnimatedBuilder(
-                        animation: _ornamen,
-                        builder: (_, _) =>
-                            GarisOrnamen(lebar: 132, progres: _ornamen.value),
+                      RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: _ornamen,
+                          builder: (_, _) =>
+                              GarisOrnamen(lebar: 132, progres: _ornamen.value),
+                        ),
                       ),
                       const SizedBox(height: 20),
-                      AnimatedBuilder(
-                        animation: _teks,
-                        builder: (_, child) => Transform.translate(
-                          offset: Offset(0, 8 * (1 - _teks.value)),
-                          child: child,
-                        ),
-                        child: FadeTransition(
-                          opacity: _teks,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 40),
-                            child: Column(
-                              children: [
-                                Text(
-                                  l10n.translate('appTitle').toUpperCase(),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 4,
-                                    color: AppColors.ink,
-                                  ),
+                      RepaintBoundary(
+                        child: AnimatedBuilder(
+                          animation: _teks,
+                          builder: (_, child) => Transform.translate(
+                            offset: Offset(0, 8 * (1 - _teks.value)),
+                            child: child,
+                          ),
+                          child: FadeTransition(
+                            opacity: _teks,
+                            // Teks direkam sekali; animasi hanya menggeser
+                            // dan memudarkan layer-nya.
+                            child: RepaintBoundary(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 40,
                                 ),
-                                const SizedBox(height: 10),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 280,
-                                  ),
-                                  child: Text(
-                                    l10n.translate('heroDesc'),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      height: 1.55,
-                                      color: AppColors.inkSoft,
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      l10n.translate('appTitle').toUpperCase(),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 4,
+                                        color: AppColors.ink,
+                                      ),
                                     ),
-                                  ),
+                                    const SizedBox(height: 10),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 280,
+                                      ),
+                                      child: Text(
+                                        l10n.translate('heroDesc'),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          height: 1.55,
+                                          color: AppColors.inkSoft,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),

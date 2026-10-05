@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/ornamen_budaya.dart';
+import '../widgets/rute_ringan.dart';
 import '../widgets/tombol_google.dart';
 import 'register_screen.dart';
 import 'lupa_password_screen.dart';
@@ -103,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => const AdminLoginScreen()),
+        ruteRingan((_) => const AdminLoginScreen()),
       );
     } finally {
       _portalTerbuka = false;
@@ -111,10 +112,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _bukaDaftar() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const RegisterScreen()),
-    );
+    Navigator.push(context, ruteRingan((_) => const RegisterScreen()));
   }
 
   /// Tutup layar login (dan layar daftar di atasnya, bila ada) lalu
@@ -402,7 +400,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ukuran: 12,
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const LupaPasswordScreen()),
+          ruteRingan((_) => const LupaPasswordScreen()),
         ),
       ),
     ),

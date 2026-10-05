@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -103,6 +104,71 @@ class GambarJaringan extends StatelessWidget {
           lebar: lebar,
           tinggi: tinggi,
           lebarDecode: _lebarDecode(lebar, tinggi, dpr),
+        );
+      },
+    );
+  }
+}
+
+// ============================================================
+// GAMBAR MEMORI (foto pilihan pengguna, belum diunggah)
+// ============================================================
+//
+// Pengganti Image.memory untuk pratinjau foto dari galeri/kamera, yang
+// bisa beresolusi kamera penuh (4000 px = ~48 MB RGBA). Di-decode
+// seukuran kotak tampilnya dengan aturan yang sama seperti
+// GambarJaringan, jadi tetap tajam pada BoxFit.cover.
+// ============================================================
+
+class GambarMemori extends StatelessWidget {
+  const GambarMemori(
+    this.bytes, {
+    super.key,
+    this.fit = BoxFit.cover,
+    this.lebarTampil,
+    this.tinggiTampil,
+  });
+
+  final Uint8List bytes;
+  final BoxFit fit;
+
+  /// Ukuran tampil (dp) bila sudah diketahui; tanpa ini diukur lewat
+  /// LayoutBuilder.
+  final double? lebarTampil;
+  final double? tinggiTampil;
+
+  int? _lebarDecode(double? lebar, double? tinggi, double dpr) {
+    final logis = fit == BoxFit.cover && tinggi != null
+        ? math.max(lebar ?? 0, tinggi * GambarJaringan._rasioLebarMaks)
+        : lebar;
+    if (logis == null || logis <= 0) return null;
+    return (logis * dpr).ceil();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+
+    if (lebarTampil != null) {
+      return Image.memory(
+        bytes,
+        fit: fit,
+        gaplessPlayback: true,
+        cacheWidth: _lebarDecode(lebarTampil, tinggiTampil, dpr),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final lebar = c.hasBoundedWidth ? c.maxWidth : null;
+        final tinggi = c.hasBoundedHeight ? c.maxHeight : null;
+        return Image.memory(
+          bytes,
+          fit: fit,
+          width: lebar,
+          height: tinggi,
+          gaplessPlayback: true,
+          cacheWidth: _lebarDecode(lebar, tinggi, dpr),
         );
       },
     );

@@ -1921,11 +1921,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
                   )
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(15),
-                    child: Image.memory(
-                      buktiBytes!,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                    ),
+                    child: GambarMemori(buktiBytes!),
                   ),
           ),
         ),
@@ -2513,7 +2509,7 @@ class _UlasanSheetState extends State<_UlasanSheet> {
                 borderRadius: BorderRadius.circular(14),
                 child: lampiran.media.isVideo
                     ? GambarMiniVideo(controller: lampiran.video)
-                    : Image.memory(lampiran.media.bytes, fit: BoxFit.cover),
+                    : GambarMemori(lampiran.media.bytes),
               ),
             ),
           ),

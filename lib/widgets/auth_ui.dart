@@ -137,8 +137,7 @@ class TombolGradasi extends StatelessWidget {
       button: true,
       enabled: !memuat,
       label: label,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+      child: Container(
         height: 52,
         decoration: BoxDecoration(
           borderRadius: radius,
