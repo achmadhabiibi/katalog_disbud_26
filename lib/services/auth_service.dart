@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' show ClientException;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'google_auth_service.dart';
@@ -417,15 +418,61 @@ class AuthService {
       (await cekPengelolaSanggar()).sanggar;
 
   /// Rute awal sesuai peran akun: '/admin', '/sanggar', atau '/home'.
+  /// Hasilnya diingat per akun untuk [ruteAwalCepat].
   Future<String> ruteAwal() async {
+    final String rute;
     if (await isAdmin()) {
+      rute = '/admin';
       _log('Rute: /admin');
-      return '/admin';
+    } else {
+      final cek = await cekPengelolaSanggar();
+      rute = cek.sanggar != null ? '/sanggar' : '/home';
+      _log('Rute: $rute${cek.alasan != null ? ' (${cek.alasan})' : ''}');
     }
-    final cek = await cekPengelolaSanggar();
-    final rute = cek.sanggar != null ? '/sanggar' : '/home';
-    _log('Rute: $rute${cek.alasan != null ? ' (${cek.alasan})' : ''}');
+    unawaited(_ingatRute(rute));
     return rute;
+  }
+
+  static const _kunciRute = 'rute_awal_terakhir';
+
+  Future<void> _ingatRute(String rute) async {
+    final uid = currentUser?.id;
+    if (uid == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kunciRute, '$uid|$rute');
+    } catch (e) {
+      _log('Gagal mengingat rute: $e');
+    }
+  }
+
+  Future<String?> _ruteTersimpan() async {
+    final uid = currentUser?.id;
+    if (uid == null) return null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final nilai = prefs.getString(_kunciRute);
+      if (nilai == null || !nilai.startsWith('$uid|')) return null;
+      return nilai.substring(uid.length + 1);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [ruteAwal] dengan batas waktu, untuk Splash: pengecekan peran butuh
+  /// 2-3 query, dan di jaringan lemah request bisa menggantung lama.
+  /// Lewat [batas] (atau galat), pakai rute terakhir akun ini yang
+  /// tersimpan di perangkat, atau '/home'. Tidak pernah melempar.
+  Future<String> ruteAwalCepat({
+    Duration batas = const Duration(seconds: 6),
+  }) async {
+    try {
+      return await ruteAwal().timeout(batas);
+    } catch (e) {
+      final cadangan = await _ruteTersimpan() ?? '/home';
+      _log('Rute awal tidak terjangkau ($e); pakai cadangan: $cadangan');
+      return cadangan;
+    }
   }
 
   // =========================================================

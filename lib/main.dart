@@ -36,12 +36,17 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Supabase.initialize(
-    url: 'https://ywvhubrzcnwsrdbgozaq.supabase.co',
-    publishableKey: 'sb_publishable_f3gb7iUdHiiP81-WO4Hyyg_d_t9U6vt',
-  );
-
-  final prefs = await SharedPreferences.getInstance();
+  // Berjalan paralel selama layar peluncuran native (krem, sama dengan
+  // SplashPage) masih tampil. Keduanya lokal: sesi dibaca dari penyimpanan
+  // perangkat, tanpa menunggu jaringan; pengecekan peran akun dilakukan
+  // SplashPage bersamaan dengan animasinya.
+  final (_, prefs) = await (
+    Supabase.initialize(
+      url: 'https://ywvhubrzcnwsrdbgozaq.supabase.co',
+      publishableKey: 'sb_publishable_f3gb7iUdHiiP81-WO4Hyyg_d_t9U6vt',
+    ),
+    SharedPreferences.getInstance(),
+  ).wait;
 
   final savedLanguage = prefs.getString('language_code') ?? 'id';
 

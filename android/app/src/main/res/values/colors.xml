@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sama dengan AppColors.cream (latar SplashPage Flutter): layar
+         peluncuran native menyatu dengan splash Flutter tanpa kilatan putih. -->
+    <color name="latar_splash">#FFF8F1</color>
+</resources>
