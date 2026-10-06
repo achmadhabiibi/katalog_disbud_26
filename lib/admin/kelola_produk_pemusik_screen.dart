@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/harga.dart';
+import '../utils/image_compress_helper.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
@@ -98,6 +102,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     final photo = TextEditingController(
       text: existing?['foto_url']?.toString() ?? '',
     );
+
+    // Foto sampul jasa: foto baru dipilih di dialog, diunggah saat Simpan.
+    Uint8List? fotoBaru;
+    var hapusFoto = false;
 
     String selectedInstrument = _arrayToList(existing?['instrumen']).isNotEmpty
         ? _arrayToList(existing?['instrumen']).first
@@ -203,13 +211,23 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                           prefixIcon: Icon(Icons.translate_outlined),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: photo,
-                        decoration: const InputDecoration(
-                          labelText: 'URL foto (opsional)',
-                          prefixIcon: Icon(Icons.image_outlined),
-                        ),
+                      const SizedBox(height: 16),
+                      _FotoJasaPicker(
+                        fotoUrl: hapusFoto ? '' : photo.text.trim(),
+                        fotoBaru: fotoBaru,
+                        alat: selectedInstrument,
+                        onPilih: () async {
+                          final bytes = await _pilihFoto();
+                          if (bytes == null) return;
+                          setDialogState(() {
+                            fotoBaru = bytes;
+                            hapusFoto = false;
+                          });
+                        },
+                        onHapus: () => setDialogState(() {
+                          fotoBaru = null;
+                          hapusFoto = true;
+                        }),
                       ),
                     ],
                   ),
@@ -262,7 +280,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       judulEn: titleEn.text.trim(),
       instrumenEn: _splitCsv(instrumentEn.text),
       deskripsiEn: descriptionEn.text.trim(),
-      fotoUrl: photo.text.trim(),
+      fotoUrl: hapusFoto ? '' : photo.text.trim(),
+      fotoBaru: fotoBaru,
     );
 
     await loadData();
@@ -290,9 +309,12 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     required List<String> instrumenEn,
     required String deskripsiEn,
     required String fotoUrl,
+    Uint8List? fotoBaru,
   }) async {
     setState(() => saving = true);
     try {
+      if (fotoBaru != null) fotoUrl = await _unggahFoto(fotoBaru);
+
       final payload = <String, dynamic>{
         'pemusik_id': widget.pemusikId,
         'judul_karya': nama,
@@ -334,6 +356,40 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     } finally {
       if (mounted) setState(() => saving = false);
     }
+  }
+
+  Future<Uint8List?> _pilihFoto() async {
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      return await file?.readAsBytes();
+    } catch (e) {
+      _snack('Gagal memilih foto: $e', error: true);
+      return null;
+    }
+  }
+
+  /// Kompres (maks. 1080 px, < 1 MB) lalu unggah ke bucket yang sama dengan
+  /// foto pemusik lain (lihat admin_upload_gambar_pemusik_screen.dart).
+  /// Path unik per unggahan, jadi upsert tidak diperlukan.
+  Future<String> _unggahFoto(Uint8List bytes) async {
+    const bucket = 'galeri_sanggar';
+    final terkompres = await ImageCompressHelper.compressImage(bytes);
+    final path =
+        'pemusik/${widget.pemusikId}/jasa/'
+        '${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await supabase.storage
+        .from(bucket)
+        .uploadBinary(
+          path,
+          terkompres,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+    return supabase.storage.from(bucket).getPublicUrl(path);
   }
 
   int _nextUrutan() {
@@ -565,16 +621,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     ),
   );
 
-  Widget _imagePlaceholder(String text) => Container(
-    color: const Color(0xFFF2F2F2),
-    alignment: Alignment.center,
-    padding: const EdgeInsets.all(8),
-    child: Text(
-      text.isEmpty ? 'Alat musik' : text,
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-    ),
-  );
+  Widget _imagePlaceholder(String alat) => _PlaceholderJasa(alat: alat);
 
   List<String> _splitCsv(String text) {
     return text
@@ -626,6 +673,129 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
         content: Text(message),
         backgroundColor: error ? Colors.red : null,
       ),
+    );
+  }
+}
+
+/// Tempat foto kosong: ikon alat musik + nama alatnya (bukan kotak teks).
+class _PlaceholderJasa extends StatelessWidget {
+  const _PlaceholderJasa({required this.alat});
+
+  final String alat;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFFFFF3E8),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.music_note_rounded, color: Color(0xFFFF7A00)),
+          if (alat.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              alat,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFFB94B0A),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Pratinjau & pemilih foto sampul jasa di dialog tambah/edit jasa.
+class _FotoJasaPicker extends StatelessWidget {
+  const _FotoJasaPicker({
+    required this.fotoUrl,
+    required this.fotoBaru,
+    required this.alat,
+    required this.onPilih,
+    required this.onHapus,
+  });
+
+  /// Foto tersimpan ('' bila belum ada / akan dihapus).
+  final String fotoUrl;
+
+  /// Foto baru yang dipilih, belum diunggah.
+  final Uint8List? fotoBaru;
+  final String alat;
+  final VoidCallback onPilih;
+  final VoidCallback onHapus;
+
+  @override
+  Widget build(BuildContext context) {
+    final adaFoto = fotoBaru != null || fotoUrl.isNotEmpty;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Foto Jasa Pemusik',
+          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(
+            height: 150,
+            width: double.infinity,
+            child: fotoBaru != null
+                ? GambarMemori(fotoBaru!)
+                : fotoUrl.isNotEmpty
+                ? GambarJaringan(
+                    fotoUrl,
+                    saatGagal: _PlaceholderJasa(alat: alat),
+                  )
+                : _PlaceholderJasa(alat: alat),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onPilih,
+                icon: const Icon(Icons.upload_rounded, size: 18),
+                label: Text(
+                  adaFoto ? 'Ganti Foto' : 'Unggah Foto Jasa Pemusik',
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFFF7A00),
+                  side: const BorderSide(color: Color(0xFFFF7A00)),
+                ),
+              ),
+            ),
+            if (adaFoto) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Hapus foto',
+                onPressed: onHapus,
+                icon: const Icon(Icons.delete_outline_rounded),
+                color: Colors.red.shade700,
+              ),
+            ],
+          ],
+        ),
+        if (fotoBaru != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Foto diunggah saat Simpan ditekan.',
+              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            ),
+          ),
+      ],
     );
   }
 }

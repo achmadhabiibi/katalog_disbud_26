@@ -1599,9 +1599,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                                   fotoUrl != null && fotoUrl.trim().isNotEmpty
                                   ? GambarJaringan(
                                       fotoUrl,
-                                      saatGagal: _karyaPlaceholder(),
+                                      saatGagal: _karyaPlaceholder(instrumen),
                                     )
-                                  : _karyaPlaceholder(),
+                                  : _karyaPlaceholder(instrumen),
                             ),
                           ),
 
@@ -1725,12 +1725,34 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     );
   }
 
-  Widget _karyaPlaceholder() {
-    return const Center(
-      child: Icon(
-        Icons.music_note_outlined,
-        color: Color(0xFFD1D5DB),
-        size: 36,
+  /// Jasa tanpa foto: ikon alat musik + nama alatnya sebagai label.
+  Widget _karyaPlaceholder([String alat = '']) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.music_note_rounded, color: orange, size: 32),
+          if (alat.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: orange.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                alat,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: _primaryDark,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -2114,9 +2136,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                               child: foto.isNotEmpty
                                   ? GambarJaringan(
                                       foto,
-                                      saatGagal: _karyaPlaceholder(),
+                                      saatGagal: _karyaPlaceholder(instrumen),
                                     )
-                                  : _karyaPlaceholder(),
+                                  : _karyaPlaceholder(instrumen),
                             ),
                           ),
                         ),
