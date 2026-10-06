@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_guard.dart';
 import '../theme/app_theme.dart';
+import '../services/auth_service.dart' show perubahanAkun;
 import '../services/booking_events.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
@@ -75,7 +76,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
     // tamu login/daftar dari mana pun, atau saat keluar.
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+    // Hanya saat akun berganti atau datanya diperbarui; tokenRefreshed
+    // (tiap ~1 jam) tidak lagi membangun ulang tab & memuat statistik.
+    _authSub = perubahanAkun().listen(
       (_) {
         if (!mounted) return;
         setState(() {});

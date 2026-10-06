@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -463,9 +464,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       for (final f in berkas.take(sisa)) {
         final bytes = await f.readAsBytes();
         if (bytes.isEmpty) continue;
-        final gambar = await decodeImageFromList(bytes);
-        baru.add(_Lampiran(bytes, gambar.width, gambar.height));
-        gambar.dispose();
+        final (lebar, tinggi) = await _ukuranGambar(bytes);
+        baru.add(_Lampiran(bytes, lebar, tinggi));
       }
       if (!mounted || baru.isEmpty) return;
       setState(() => _lampiran.addAll(baru));
@@ -474,6 +474,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       debugPrint('[Chat] Gagal membuka foto: $e');
       _info('Foto tidak dapat dibuka.');
     }
+  }
+
+  /// Lebar & tinggi foto dari header berkasnya saja. decodeImageFromList
+  /// men-decode seluruh piksel (foto 1600 px = ~10 MB per foto) hanya
+  /// untuk membaca ukuran, yang memicu jank saat melampirkan 5 foto.
+  static Future<(int, int)> _ukuranGambar(Uint8List bytes) async {
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    final deskripsi = await ui.ImageDescriptor.encoded(buffer);
+    final ukuran = (deskripsi.width, deskripsi.height);
+    deskripsi.dispose();
+    buffer.dispose();
+    return ukuran;
   }
 
   void _info(String pesan) {
@@ -711,6 +723,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         reverse: true,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        // Gelembung tidak meminta keep-alive; tanpa pembungkus
+        // AutomaticKeepAlive per item. Batas repaint tetap per item.
+        addAutomaticKeepAlives: false,
         itemCount: _pesan.length + 1 + (_memuatLama ? 1 : 0),
         findChildIndexCallback: (key) {
           if (key is! ValueKey<String>) return null;

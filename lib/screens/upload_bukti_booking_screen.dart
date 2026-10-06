@@ -322,14 +322,15 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            // Tinggi minimum menahan tata letak selama foto dimuat.
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 180),
+            // Tinggi tetap: kotak tidak melompat saat foto selesai dimuat
+            // (sama dengan pratinjau bukti di riwayat pesanan).
+            child: SizedBox(
+              height: 200,
+              width: double.infinity,
               child: GambarJaringan(
                 buktiUrl,
                 latar: Colors.grey.shade100,
                 saatGagal: Container(
-                  height: 180,
                   color: Colors.grey.shade100,
                   alignment: Alignment.center,
                   child: const Text('Bukti transfer tidak dapat ditampilkan'),

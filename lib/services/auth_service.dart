@@ -76,6 +76,24 @@ bool masalahKoneksi(Object e) =>
     e is TimeoutException ||
     e.toString().contains('SocketException');
 
+/// Event auth yang benar-benar mengubah akun yang tampil: masuk, keluar,
+/// ganti akun, atau data akun diperbarui (userUpdated).
+///
+/// onAuthStateChange juga mengirim initialSession dan tokenRefreshed
+/// (kira-kira tiap jam) untuk pengguna yang SAMA. Tab yang tetap hidup di
+/// IndexedStack (profil, chat) dulu membangun ulang & memuat ulang data
+/// pada setiap event itu; aliran ini menyaringnya. Setiap pemanggilan
+/// punya pembanding sendiri, dimulai dari pengguna saat ini.
+Stream<AuthState> perubahanAkun() {
+  String? terakhir = Supabase.instance.client.auth.currentUser?.id;
+  return Supabase.instance.client.auth.onAuthStateChange.where((data) {
+    final id = data.session?.user.id;
+    final berganti = id != terakhir;
+    terakhir = id;
+    return berganti || data.event == AuthChangeEvent.userUpdated;
+  });
+}
+
 class AuthService {
   final SupabaseClient supabase = Supabase.instance.client;
 
@@ -421,12 +439,14 @@ class AuthService {
   /// Rute awal sesuai peran akun: '/admin', '/sanggar', atau '/home'.
   /// Hasilnya diingat per akun untuk [ruteAwalCepat].
   Future<String> ruteAwal() async {
+    // Kedua cek berjalan bersamaan: waktu tunggu setelah login (layar
+    // masih memutar) = satu putaran jaringan, bukan dua berurutan.
+    final (admin, cek) = await (isAdmin(), cekPengelolaSanggar()).wait;
     final String rute;
-    if (await isAdmin()) {
+    if (admin) {
       rute = '/admin';
       _log('Rute: /admin');
     } else {
-      final cek = await cekPengelolaSanggar();
       rute = cek.sanggar != null ? '/sanggar' : '/home';
       _log('Rute: $rute${cek.alasan != null ? ' (${cek.alasan})' : ''}');
     }

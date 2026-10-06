@@ -12,6 +12,7 @@ import 'l10n/localized_text.dart';
 import 'admin/admin_dashboard_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
 import 'chat/chat_inbox_screen.dart';
+import 'services/auth_service.dart' show perubahanAkun;
 import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
@@ -234,13 +235,11 @@ class _MainScreenState extends State<MainScreen> {
     // Badge keranjang juga: kosong saat keluar, dimuat ulang saat login.
     ChatService.pantauBelumDibaca();
     KeranjangService.segarkanJumlahKeranjang();
-    _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
-      (data) {
+    // Hanya saat akun berganti (masuk/keluar), bukan tiap tokenRefreshed.
+    _authSub = perubahanAkun().listen(
+      (_) {
         ChatService.pantauBelumDibaca();
-        if (data.event == AuthChangeEvent.signedIn ||
-            data.event == AuthChangeEvent.signedOut) {
-          KeranjangService.segarkanJumlahKeranjang();
-        }
+        KeranjangService.segarkanJumlahKeranjang();
       },
       // Galat sesi (mis. refresh token saat offline) cukup dicatat; sesi
       // dicoba diperbarui lagi otomatis saat koneksi kembali.

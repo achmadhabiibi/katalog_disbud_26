@@ -58,6 +58,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final ValueNotifier<bool> _memuatEmail = ValueNotifier<bool>(false);
   // Tampil/sembunyikan sandi: hanya isian sandi yang mendengarkan.
   final ValueNotifier<bool> _sandiTersembunyi = ValueNotifier<bool>(true);
+  // Sesi Google sudah aktif dan rute (admin/pengelola/pelanggan) sedang
+  // ditentukan: tombol Google tetap memutar, bukan tampak diam. Penting
+  // pada alur browser, saat aplikasi kembali dari halaman Google.
+  final ValueNotifier<bool> _menavigasi = ValueNotifier<bool>(false);
 
   // Dipakai supaya navigasi setelah login Google tidak dobel dijalankan
   bool _sudahNavigasiDariAuthState = false;
@@ -132,6 +136,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (_sudahNavigasiDariAuthState || !mounted) return;
 
     _sudahNavigasiDariAuthState = true;
+    // Login email sudah menampilkan spinner di tombol Masuk.
+    if (!_memuatEmail.value) _menavigasi.value = true;
 
     try {
       final rute = await _authService.ruteAwal();
@@ -165,6 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
     passwordController.dispose();
     _memuatEmail.dispose();
     _sandiTersembunyi.dispose();
+    _menavigasi.dispose();
     super.dispose();
   }
 
@@ -468,10 +475,11 @@ class _LoginScreenState extends State<LoginScreen> {
     const SizedBox(height: 22),
     // Status memuat Google ada di dalam TombolMasukGoogle sendiri, jadi
     // ketukan Google tidak membangun ulang LoginScreen.
-    ValueListenableBuilder<bool>(
-      valueListenable: _memuatEmail,
-      builder: (_, memuat, _) => TombolMasukGoogle(
-        aktif: !memuat,
+    ListenableBuilder(
+      listenable: Listenable.merge([_memuatEmail, _menavigasi]),
+      builder: (_, _) => TombolMasukGoogle(
+        aktif: !_memuatEmail.value,
+        memuat: _menavigasi.value,
         onBerhasil: _lanjutkanSetelahLogin,
         onGagal: _showError,
       ),

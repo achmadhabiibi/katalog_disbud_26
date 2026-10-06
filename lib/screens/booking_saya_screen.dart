@@ -291,6 +291,11 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                           height: 120,
                           width: double.infinity,
                           fit: BoxFit.cover,
+                          // Decode selebar layar, bukan resolusi kamera.
+                          cacheWidth:
+                              (MediaQuery.sizeOf(context).width *
+                                      MediaQuery.devicePixelRatioOf(context))
+                                  .ceil(),
                           errorBuilder: (_, error, _) => const SizedBox(
                             height: 120,
                             child: Center(

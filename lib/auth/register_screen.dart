@@ -19,9 +19,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final passwordController = TextEditingController();
   final confirmController = TextEditingController();
 
-  bool isLoading = false;
-  bool obscurePassword = true;
-  bool obscureConfirm = true;
+  // Status kecil yang berubah saat dipakai (memuat, tampil/sembunyikan
+  // sandi) memakai ValueNotifier, sama seperti layar login: hanya tombol
+  // atau isian yang bersangkutan yang dibangun ulang, bukan seluruh form.
+  final _memuat = ValueNotifier<bool>(false);
+  final _sandiTersembunyi = ValueNotifier<bool>(true);
+  final _konfirmasiTersembunyi = ValueNotifier<bool>(true);
+
+  /// Berhasil dengan sesi: tombol tetap memutar sampai LoginScreen
+  /// menavigasi (lihat register()).
+  bool _tungguNavigasi = false;
 
   @override
   void dispose() {
@@ -29,19 +36,49 @@ class _RegisterScreenState extends State<RegisterScreen> {
     emailController.dispose();
     passwordController.dispose();
     confirmController.dispose();
+    _memuat.dispose();
+    _sandiTersembunyi.dispose();
+    _konfirmasiTersembunyi.dispose();
     super.dispose();
   }
 
+  // ---------------------------------------------------------
+  // Validasi (dijalankan Form saat "Daftar" ditekan, bukan per ketikan)
+  // ---------------------------------------------------------
+
+  static String? _validasiNama(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Nama wajib diisi';
+    return null;
+  }
+
+  static String? _validasiEmail(String? value) {
+    if (value == null || value.trim().isEmpty) return 'Email wajib diisi';
+    if (!value.contains('@')) return 'Format email tidak valid';
+    return null;
+  }
+
+  static String? _validasiSandi(String? value) {
+    if (value == null || value.isEmpty) return 'Password wajib diisi';
+    if (value.length < 6) return 'Minimal 6 karakter';
+    return null;
+  }
+
+  String? _validasiKonfirmasi(String? value) {
+    if (value == null || value.isEmpty) {
+      return 'Konfirmasi password wajib diisi';
+    }
+    if (value != passwordController.text) return 'Password tidak sama';
+    return null;
+  }
+
   Future<void> register() async {
-    if (!formKey.currentState!.validate()) {
+    if (_memuat.value || !formKey.currentState!.validate()) {
       return;
     }
 
     FocusScope.of(context).unfocus();
 
-    setState(() {
-      isLoading = true;
-    });
+    _memuat.value = true;
 
     try {
       final response = await _authService.register(
@@ -59,12 +96,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (response.session != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Pendaftaran berhasil. Kamu sudah bisa masuk.'),
+            content: Text('Pendaftaran berhasil. Selamat datang!'),
             backgroundColor: Colors.green,
           ),
         );
 
-        Navigator.pop(context);
+        // Sesi baru memicu signedIn; LoginScreen di bawah layar ini yang
+        // bernavigasi (sekali, ke beranda/dashboard atau kembali ke
+        // halaman asal) dan ikut menutup layar ini. Bila layar ini juga
+        // pop sendiri, terjadi dua transisi beruntun dengan beranda
+        // dibangun ulang di tengahnya — sumber jank setelah mendaftar.
+        // Tombol tetap memutar sampai navigasi itu terjadi.
+        _tungguNavigasi = true;
+        Future<void>.delayed(const Duration(seconds: 8), () {
+          // Cadangan bila tidak ada yang bernavigasi (mis. jaringan
+          // putus saat menentukan rute): jangan biarkan layar menggantung.
+          if (mounted) Navigator.pop(context);
+        });
         return;
       }
 
@@ -106,11 +154,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         pesanGagalAuth(e, umum: 'Pendaftaran gagal. Silakan coba lagi.'),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted && !_tungguNavigasi) _memuat.value = false;
     }
   }
 
@@ -163,7 +207,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 30),
 
-                _label('Nama'),
+                const _Label('Nama'),
 
                 TextFormField(
                   controller: namaController,
@@ -172,18 +216,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     'Masukkan nama lengkap',
                     Icons.person_outline,
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Nama wajib diisi';
-                    }
-
-                    return null;
-                  },
+                  validator: _validasiNama,
                 ),
 
                 const SizedBox(height: 16),
 
-                _label('Email'),
+                const _Label('Email'),
 
                 TextFormField(
                   controller: emailController,
@@ -193,126 +231,79 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     'Masukkan email',
                     Icons.email_outlined,
                   ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Email wajib diisi';
-                    }
-
-                    if (!value.contains('@')) {
-                      return 'Format email tidak valid';
-                    }
-
-                    return null;
-                  },
+                  validator: _validasiEmail,
                 ),
 
                 const SizedBox(height: 16),
 
-                _label('Password'),
+                const _Label('Password'),
 
-                TextFormField(
+                _IsianSandi(
                   controller: passwordController,
-                  obscureText: obscurePassword,
-                  decoration:
-                      _decoration(
-                        'Minimal 6 karakter',
-                        Icons.lock_outline,
-                      ).copyWith(
-                        suffixIcon: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              obscurePassword = !obscurePassword;
-                            });
-                          },
-                          icon: Icon(
-                            obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Password wajib diisi';
-                    }
-
-                    if (value.length < 6) {
-                      return 'Minimal 6 karakter';
-                    }
-
-                    return null;
-                  },
+                  tersembunyi: _sandiTersembunyi,
+                  decoration: _decoration(
+                    'Minimal 6 karakter',
+                    Icons.lock_outline,
+                  ),
+                  validator: _validasiSandi,
                 ),
 
                 const SizedBox(height: 16),
 
-                _label('Konfirmasi Password'),
+                const _Label('Konfirmasi Password'),
 
-                TextFormField(
+                _IsianSandi(
                   controller: confirmController,
-                  obscureText: obscureConfirm,
-                  decoration:
-                      _decoration(
-                        'Masukkan kembali password',
-                        Icons.lock_reset_outlined,
-                      ).copyWith(
-                        suffixIcon: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              obscureConfirm = !obscureConfirm;
-                            });
-                          },
-                          icon: Icon(
-                            obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                      ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Konfirmasi password wajib diisi';
-                    }
-
-                    if (value != passwordController.text) {
-                      return 'Password tidak sama';
-                    }
-
-                    return null;
-                  },
+                  tersembunyi: _konfirmasiTersembunyi,
+                  decoration: _decoration(
+                    'Masukkan kembali password',
+                    Icons.lock_reset_outlined,
+                  ),
+                  validator: _validasiKonfirmasi,
                 ),
 
                 const SizedBox(height: 30),
 
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton(
-                    onPressed: isLoading ? null : register,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: orange,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                // Hanya tombol ini yang dibangun ulang saat mulai/selesai
+                // memuat; RepaintBoundary memisahkan lapisan spinner yang
+                // beranimasi dari form di sekitarnya.
+                RepaintBoundary(
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: _memuat,
+                      builder: (context, memuat, _) => ElevatedButton(
+                        onPressed: memuat ? null : register,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: orange,
+                          foregroundColor: Colors.white,
+                          // Saat memuat tetap oranye (bukan abu-abu nonaktif).
+                          disabledBackgroundColor: orange,
+                          disabledForegroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: memuat
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : const Text(
+                                'Daftar',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                     ),
-                    child: isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
-                            ),
-                          )
-                        : const Text(
-                            'Daftar',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
                   ),
                 ),
 
@@ -340,13 +331,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _label(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
-    );
-  }
-
   InputDecoration _decoration(String hint, IconData icon) {
     return InputDecoration(
       hintText: hint,
@@ -364,6 +348,59 @@ class _RegisterScreenState extends State<RegisterScreen> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: Color(0xFFFF7A00), width: 2),
+      ),
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Isian sandi dengan tombol tampil/sembunyikan. Hanya isian ini yang
+/// dibangun ulang saat tombol mata ditekan.
+class _IsianSandi extends StatelessWidget {
+  const _IsianSandi({
+    required this.controller,
+    required this.tersembunyi,
+    required this.decoration,
+    required this.validator,
+  });
+
+  final TextEditingController controller;
+  final ValueNotifier<bool> tersembunyi;
+  final InputDecoration decoration;
+  final FormFieldValidator<String> validator;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: tersembunyi,
+      builder: (context, sembunyi, _) => TextFormField(
+        controller: controller,
+        obscureText: sembunyi,
+        decoration: decoration.copyWith(
+          suffixIcon: IconButton(
+            tooltip: sembunyi ? 'Tampilkan password' : 'Sembunyikan password',
+            onPressed: () => tersembunyi.value = !sembunyi,
+            icon: Icon(
+              sembunyi
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+            ),
+          ),
+        ),
+        validator: validator,
       ),
     );
   }

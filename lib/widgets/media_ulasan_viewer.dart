@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -19,6 +20,18 @@ import 'gambar_jaringan.dart';
 
 const _gelap = Color(0xFF1F1A16);
 const _oranye = Color(0xFFE87519);
+
+/// Foto URL untuk [lihatFotoLayarPenuh]: cache disk (tidak diunduh ulang)
+/// dan di-decode 2x lebar layar — tetap tajam saat diperbesar, tanpa
+/// men-decode foto kamera resolusi penuh (mis. bukti transfer 4000 px).
+ImageProvider fotoLayarPenuh(BuildContext context, String url) {
+  final lebar =
+      (MediaQuery.sizeOf(context).width *
+              MediaQuery.devicePixelRatioOf(context) *
+              2)
+          .ceil();
+  return ResizeImage(CachedNetworkImageProvider(url), width: lebar);
+}
 
 Future<void> lihatFotoLayarPenuh(BuildContext context, ImageProvider image) {
   return showDialog<void>(
@@ -89,7 +102,7 @@ void bukaMediaUlasan(BuildContext context, MediaUlasan media) {
       () => VideoPlayerController.networkUrl(Uri.parse(media.url)),
     );
   } else {
-    lihatFotoLayarPenuh(context, NetworkImage(media.url));
+    lihatFotoLayarPenuh(context, fotoLayarPenuh(context, media.url));
   }
 }
 

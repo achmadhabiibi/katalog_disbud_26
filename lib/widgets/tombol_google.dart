@@ -26,6 +26,7 @@ class TombolMasukGoogle extends StatefulWidget {
     this.onDibatalkan,
     this.label = 'Lanjutkan dengan Google',
     this.aktif = true,
+    this.memuat = false,
   });
 
   final Future<void> Function() onBerhasil;
@@ -35,6 +36,10 @@ class TombolMasukGoogle extends StatefulWidget {
 
   /// false saat proses lain (mis. login email) sedang berjalan.
   final bool aktif;
+
+  /// Tampilkan spinner dari luar: sesi dari browser sudah tiba dan layar
+  /// pemakai sedang menentukan rute, jadi tombol tidak tampak diam.
+  final bool memuat;
 
   @override
   State<TombolMasukGoogle> createState() => _TombolMasukGoogleState();
@@ -86,10 +91,11 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
 
   @override
   Widget build(BuildContext context) {
+    final sibuk = _memuat || widget.memuat;
     return SizedBox(
       height: 52,
       child: OutlinedButton(
-        onPressed: widget.aktif && !_memuat ? _masuk : null,
+        onPressed: widget.aktif && !sibuk ? _masuk : null,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
           disabledBackgroundColor: Colors.white,
@@ -103,7 +109,7 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
           duration: const Duration(milliseconds: 180),
           // RepaintBoundary: putaran spinner (60 fps) hanya melukis ulang
           // layer kecilnya sendiri, bukan seluruh formulir di belakangnya.
-          child: _memuat
+          child: sibuk
               ? const RepaintBoundary(
                   key: ValueKey('memuat'),
                   child: SizedBox(

@@ -1654,10 +1654,16 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
             judul: tr('Bukti Transfer', 'Transfer Receipt'),
             aksi: _AksiTeks(
               label: tr('Perbesar', 'Enlarge'),
-              onTap: () => lihatFotoLayarPenuh(context, NetworkImage(buktiUrl)),
+              onTap: () => lihatFotoLayarPenuh(
+                context,
+                fotoLayarPenuh(context, buktiUrl),
+              ),
             ),
             child: GestureDetector(
-              onTap: () => lihatFotoLayarPenuh(context, NetworkImage(buktiUrl)),
+              onTap: () => lihatFotoLayarPenuh(
+                context,
+                fotoLayarPenuh(context, buktiUrl),
+              ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 // Pratinjau di-decode seukuran kotak 200 dp; layar penuh

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_guard.dart';
+import '../services/auth_service.dart' show perubahanAkun;
 import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
 import 'chat_room_screen.dart';
@@ -55,7 +56,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
 
     // Tab pelanggan tetap hidup di IndexedStack: ikuti login/logout.
     if (!_modePengelola) {
-      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen(
+      // Muat ulang hanya saat akun berganti, bukan tiap tokenRefreshed.
+      _authSub = perubahanAkun().listen(
         (_) {
           if (mounted) _siapkan();
         },
