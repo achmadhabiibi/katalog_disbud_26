@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import '../chat/chat_inbox_screen.dart';
@@ -427,11 +429,95 @@ class _SearchBoxState extends State<_SearchBox> {
   final TextEditingController controller = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
+  // Saran langsung tampil di bawah kotak cari (OverlayPortal), mengikuti
+  // posisi kotak lewat LayerLink.
+  final OverlayPortalController _overlay = OverlayPortalController();
+  final LayerLink _link = LayerLink();
+  final GlobalKey _kotakKey = GlobalKey();
+
+  // Query saran baru dikirim 300 ms setelah berhenti mengetik. Hasil
+  // disimpan per kata kunci: menghapus huruf kembali ke kata sebelumnya
+  // langsung tampil tanpa query ulang.
+  static const _jedaKetik = Duration(milliseconds: 300);
+  final Map<String, Map<String, List<Map<String, dynamic>>>> _cacheSaran = {};
+  Timer? _debounce;
+
+  /// Kata kunci yang sedang diketik (sudah di-trim).
+  String _kata = '';
+
+  /// Saran yang tampil dan kata kunci miliknya (untuk huruf tebal).
+  Map<String, List<Map<String, dynamic>>>? _saran;
+  String _kataSaran = '';
+  bool _memuat = false;
+  bool _gagal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_sinkronOverlay);
+  }
+
   @override
   void dispose() {
+    _debounce?.cancel();
     controller.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  void _sinkronOverlay() {
+    final tampil = _focusNode.hasFocus && _kata.isNotEmpty;
+    if (tampil == _overlay.isShowing) return;
+    if (tampil) {
+      _overlay.show();
+    } else {
+      _overlay.hide();
+    }
+  }
+
+  void _saatMengetik(String teks) {
+    final kata = teks.trim();
+    if (kata == _kata) return;
+    _kata = kata;
+    _debounce?.cancel();
+
+    final tersimpan = _cacheSaran[kata.toLowerCase()];
+    if (kata.isEmpty || tersimpan != null) {
+      setState(() {
+        _saran = tersimpan;
+        _kataSaran = kata;
+        _memuat = false;
+        _gagal = false;
+      });
+    } else {
+      if (!_memuat) setState(() => _memuat = true);
+      _debounce = Timer(_jedaKetik, () => _muatSaran(kata));
+    }
+    _sinkronOverlay();
+  }
+
+  Future<void> _muatSaran(String kata) async {
+    try {
+      final hasil = await SupabaseService.saranPencarian(kata);
+      if (_cacheSaran.length >= 50) _cacheSaran.remove(_cacheSaran.keys.first);
+      _cacheSaran[kata.toLowerCase()] = hasil;
+
+      // Jawaban untuk kata kunci yang sudah diganti diabaikan.
+      if (!mounted || kata != _kata) return;
+      setState(() {
+        _saran = hasil;
+        _kataSaran = kata;
+        _memuat = false;
+        _gagal = false;
+      });
+    } catch (e) {
+      debugPrint('SARAN PENCARIAN ERROR: $e');
+      if (!mounted || kata != _kata) return;
+      setState(() {
+        _memuat = false;
+        _gagal = true;
+      });
+    }
   }
 
   void search() {
@@ -442,9 +528,54 @@ class _SearchBoxState extends State<_SearchBox> {
       return;
     }
 
+    // Lepas fokus dulu: saran tertutup, dan kembali dari hasil tidak
+    // membuka keyboard lagi.
+    _focusNode.unfocus();
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => SearchResultScreen(query: query)),
+    );
+  }
+
+  void _pilihSaran(_JenisKatalog jenis, Map<String, dynamic> item) {
+    _focusNode.unfocus();
+    jenis.buka(context, item);
+  }
+
+  Widget _bangunSaran(BuildContext context) {
+    final kotak = _kotakKey.currentContext?.findRenderObject() as RenderBox?;
+    if (kotak == null || !kotak.hasSize) return const SizedBox.shrink();
+
+    // Tinggi maksimal = sisa layar di bawah kotak cari, di atas keyboard.
+    final tinggiLayar = MediaQuery.sizeOf(context).height;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bawahKotak = kotak.localToGlobal(Offset(0, kotak.size.height)).dy;
+    final sisa = tinggiLayar - keyboard - bawahKotak - 24;
+
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: kotak.size.width,
+      child: CompositedTransformFollower(
+        link: _link,
+        showWhenUnlinked: false,
+        targetAnchor: Alignment.bottomLeft,
+        offset: const Offset(0, 8),
+        // Ketukan di daftar saran tidak dihitung "di luar" TextField,
+        // jadi onTapOutside tidak menutupnya sebelum saran terpilih.
+        child: TextFieldTapRegion(
+          child: _SaranPencarian(
+            kata: _kata,
+            kataSaran: _kataSaran,
+            saran: _saran,
+            memuat: _memuat,
+            gagal: _gagal,
+            tinggiMaks: sisa.clamp(140.0, 420.0),
+            onPilih: _pilihSaran,
+            onCariSemua: search,
+          ),
+        ),
+      ),
     );
   }
 
@@ -453,76 +584,378 @@ class _SearchBoxState extends State<_SearchBox> {
     final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: InkWell(
-        onTap: () => _focusNode.requestFocus(),
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          height: 58,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xFFFFFFFF), Color(0xFFFFF5EE)],
-            ),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFEAD8C7), width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF111827).withValues(alpha: 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
+      child: OverlayPortal(
+        controller: _overlay,
+        overlayChildBuilder: _bangunSaran,
+        child: CompositedTransformTarget(
+          link: _link,
+          // Seluruh kotak (ikon, tombol Cari) satu wilayah dengan TextField:
+          // mengetuknya tidak melepas fokus dan tidak menutup saran.
+          child: TextFieldTapRegion(child: _kotakCari(l10n)),
+        ),
+      ),
+    );
+  }
+
+  Widget _kotakCari(AppLocalizations l10n) {
+    return InkWell(
+      key: _kotakKey,
+      onTap: () => _focusNode.requestFocus(),
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        height: 58,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Color(0xFFFFFFFF), Color(0xFFFFF5EE)],
           ),
-          child: Row(
-            children: [
-              const SizedBox(width: 12),
-              const Icon(Icons.search_rounded, color: _T.orange, size: 21),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextField(
-                  focusNode: _focusNode,
-                  controller: controller,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (_) => search(),
-                  onTapOutside: (_) => _focusNode.unfocus(),
-                  style: const TextStyle(
-                    color: _T.ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: l10n.translate('homeSearchPlaceholder'),
-                    hintStyle: const TextStyle(color: _T.muted, fontSize: 13.5),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color(0xFFEAD8C7), width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF111827).withValues(alpha: 0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const SizedBox(width: 12),
+            const Icon(Icons.search_rounded, color: _T.orange, size: 21),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                focusNode: _focusNode,
+                controller: controller,
+                textInputAction: TextInputAction.search,
+                onChanged: _saatMengetik,
+                onSubmitted: (_) => search(),
+                onTapOutside: (_) => _focusNode.unfocus(),
+                style: const TextStyle(
+                  color: _T.ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+                decoration: InputDecoration(
+                  hintText: l10n.translate('homeSearchPlaceholder'),
+                  hintStyle: const TextStyle(color: _T.muted, fontSize: 13.5),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: IconButton(
-                  onPressed: search,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 28,
-                    minHeight: 28,
+            ),
+            // Tombol "Cari" ala Tokopedia: radius dalam = radius kotak
+            // (22) dikurangi jarak tepinya (8).
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(
+                onPressed: search,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _T.orange,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  splashRadius: 20,
-                  tooltip: 'Search',
-                  icon: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: _T.orangeDeep,
-                    size: 22,
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                   ),
+                ),
+                child: Text(l10n.translate('searchButton')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Jenis katalog di pencarian: ikon, label, nama tampil, dan halaman detail.
+// Dipakai saran langsung dan halaman hasil supaya keduanya selalu sama.
+// ----------------------------------------------------------------------------
+
+enum _JenisKatalog {
+  sanggar(Icons.theater_comedy_rounded, _T.orange, 'sanggarLabel'),
+  pemusik(Icons.music_note_rounded, Colors.deepPurple, 'pemusikLabel'),
+  komunitas(Icons.groups_rounded, Color(0xFF2E6FE0), 'categoryCommunity');
+
+  const _JenisKatalog(this.ikon, this.warna, this.labelKey);
+
+  final IconData ikon;
+  final Color warna;
+  final String labelKey;
+
+  String nama(BuildContext context, Map<String, dynamic> item) {
+    final l10n = AppLocalizations.of(context);
+    return switch (this) {
+      _JenisKatalog.sanggar => _localizedValue(
+        context,
+        item,
+        idKeys: const ['nama_sanggar', 'nama_studio'],
+        enKeys: const ['nama_sanggar_en', 'nama_studio_en', 'english_name'],
+        fallback: l10n.translate('defaultStudioName'),
+      ),
+      _JenisKatalog.pemusik => _localizedValue(
+        context,
+        item,
+        idKeys: const ['nama_musisi', 'nama_pemusik', 'nama', 'nama_lengkap'],
+        enKeys: const [
+          'nama_musisi_en',
+          'nama_pemusik_en',
+          'nama_en',
+          'nama_lengkap_en',
+        ],
+        fallback: l10n.translate('defaultMusicianName'),
+      ),
+      _JenisKatalog.komunitas => _localizedValue(
+        context,
+        item,
+        idKeys: const ['nama_komunitas', 'nama_community'],
+        enKeys: const [
+          'nama_komunitas_en',
+          'nama_community_en',
+          'english_name',
+        ],
+        fallback: l10n.translate('defaultCommunityName'),
+      ),
+    };
+  }
+
+  void buka(BuildContext context, Map<String, dynamic> item) {
+    Navigator.push(context, switch (this) {
+      _JenisKatalog.sanggar => MaterialPageRoute<void>(
+        builder: (_) => DetailSanggarScreen(sanggarId: item['id'].toString()),
+      ),
+      _JenisKatalog.pemusik || _JenisKatalog.komunitas => ruteRingan<void>(
+        (_) => DetailPemusikScreen(data: item),
+      ),
+    });
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Daftar saran langsung di bawah kotak cari: maks. 3 per jenis, dikelompokkan
+// dengan ikon; ketuk saran -> detail, baris terakhir -> halaman hasil lengkap.
+// ----------------------------------------------------------------------------
+
+class _SaranPencarian extends StatelessWidget {
+  const _SaranPencarian({
+    required this.kata,
+    required this.kataSaran,
+    required this.saran,
+    required this.memuat,
+    required this.gagal,
+    required this.tinggiMaks,
+    required this.onPilih,
+    required this.onCariSemua,
+  });
+
+  final String kata;
+  final String kataSaran;
+  final Map<String, List<Map<String, dynamic>>>? saran;
+  final bool memuat;
+  final bool gagal;
+  final double tinggiMaks;
+  final void Function(_JenisKatalog jenis, Map<String, dynamic> item) onPilih;
+  final VoidCallback onCariSemua;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final saran = this.saran;
+    final kelompok = [
+      for (final jenis in _JenisKatalog.values)
+        if (saran?[jenis.name]?.isNotEmpty ?? false) jenis,
+    ];
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: _T.ink.withValues(alpha: 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: _T.border),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: tinggiMaks),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Slot tetap 2 px supaya daftar tidak bergeser saat memuat.
+              SizedBox(
+                height: 2,
+                child: memuat
+                    ? const LinearProgressIndicator(
+                        color: _T.orange,
+                        backgroundColor: Colors.transparent,
+                      )
+                    : null,
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(top: 4),
+                  children: [
+                    if (gagal)
+                      _info(l10n.translate('searchSuggestFail'))
+                    else if (saran != null && kelompok.isEmpty && !memuat)
+                      _info(
+                        l10n.translate(
+                          'searchNoSuggestions',
+                          args: {'query': kataSaran},
+                        ),
+                      ),
+                    for (final jenis in kelompok) ...[
+                      _judul(l10n.translate(jenis.labelKey)),
+                      for (final item in saran![jenis.name]!)
+                        _baris(context, jenis, item),
+                    ],
+                    const Divider(height: 1, color: _T.border),
+                    InkWell(
+                      onTap: onCariSemua,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                              color: _T.orangeDeep,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                l10n.translate(
+                                  'searchSeeAll',
+                                  args: {'query': kata},
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _T.orangeDeep,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _info(String teks) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Text(teks, style: const TextStyle(fontSize: 13, color: _T.muted)),
+    );
+  }
+
+  Widget _judul(String teks) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+      child: Text(
+        teks.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+          color: _T.muted,
+        ),
+      ),
+    );
+  }
+
+  Widget _baris(
+    BuildContext context,
+    _JenisKatalog jenis,
+    Map<String, dynamic> item,
+  ) {
+    return InkWell(
+      onTap: () => onPilih(jenis, item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: jenis.warna.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: SizedBox.square(
+                dimension: 34,
+                child: Icon(jenis.ikon, size: 18, color: jenis.warna),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text.rich(
+                _sorot(jenis.nama(context, item), kataSaran),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 20, color: _T.muted),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Bagian nama yang cocok dengan kata kunci ditebalkan.
+  static TextSpan _sorot(String nama, String kata) {
+    const biasa = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w500,
+      color: _T.ink,
+    );
+    final i = kata.isEmpty
+        ? -1
+        : nama.toLowerCase().indexOf(kata.toLowerCase());
+    if (i < 0 || i + kata.length > nama.length) {
+      return TextSpan(text: nama, style: biasa);
+    }
+    return TextSpan(
+      style: biasa,
+      children: [
+        TextSpan(text: nama.substring(0, i)),
+        TextSpan(
+          text: nama.substring(i, i + kata.length),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        TextSpan(text: nama.substring(i + kata.length)),
+      ],
     );
   }
 }
@@ -2210,21 +2643,30 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
                       l10n.translate('sanggarLabel'),
                       l10n.translate('noResultsSanggar'),
                       sanggar,
-                      (item) => _SearchSanggarCard(sanggar: item),
+                      (item) => _SearchResultCard(
+                        jenis: _JenisKatalog.sanggar,
+                        item: item,
+                      ),
                     ),
                     jarakKelompok,
                     kelompok(
                       l10n.translate('pemusikLabel'),
                       l10n.translate('noResultsPemusik'),
                       pemusik,
-                      (item) => _SearchPemusikCard(pemusik: item),
+                      (item) => _SearchResultCard(
+                        jenis: _JenisKatalog.pemusik,
+                        item: item,
+                      ),
                     ),
                     jarakKelompok,
                     kelompok(
                       l10n.translate('categoryCommunity'),
                       l10n.translate('noResultsCommunity'),
                       komunitas,
-                      (item) => _SearchKomunitasCard(komunitas: item),
+                      (item) => _SearchResultCard(
+                        jenis: _JenisKatalog.komunitas,
+                        item: item,
+                      ),
                     ),
                   ],
                 ),
@@ -2248,23 +2690,16 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
   }
 }
 
-class _SearchSanggarCard extends StatelessWidget {
-  final Map<String, dynamic> sanggar;
+class _SearchResultCard extends StatelessWidget {
+  final _JenisKatalog jenis;
+  final Map<String, dynamic> item;
 
-  const _SearchSanggarCard({required this.sanggar});
+  const _SearchResultCard({required this.jenis, required this.item});
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
     return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) =>
-              DetailSanggarScreen(sanggarId: sanggar['id'].toString()),
-        ),
-      ),
+      onTap: () => jenis.buka(context, item),
       borderRadius: BorderRadius.circular(15),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
@@ -2276,133 +2711,11 @@ class _SearchSanggarCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.theater_comedy_rounded, color: _T.orange),
+            Icon(jenis.ikon, color: jenis.warna),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                _localizedValue(
-                  context,
-                  sanggar,
-                  idKeys: const ['nama_sanggar', 'nama_studio'],
-                  enKeys: const [
-                    'nama_sanggar_en',
-                    'nama_studio_en',
-                    'english_name',
-                  ],
-                  fallback: l10n.translate('defaultStudioName'),
-                ),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _T.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SearchPemusikCard extends StatelessWidget {
-  final Map<String, dynamic> pemusik;
-
-  const _SearchPemusikCard({required this.pemusik});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        ruteRingan((_) => DetailPemusikScreen(data: pemusik)),
-      ),
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: _T.border),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.music_note_rounded, color: Colors.deepPurple),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                _localizedValue(
-                  context,
-                  pemusik,
-                  idKeys: const [
-                    'nama_musisi',
-                    'nama_pemusik',
-                    'nama',
-                    'nama_lengkap',
-                  ],
-                  enKeys: const [
-                    'nama_musisi_en',
-                    'nama_pemusik_en',
-                    'nama_en',
-                    'nama_lengkap_en',
-                  ],
-                  fallback: l10n.translate('defaultMusicianName'),
-                ),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: _T.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SearchKomunitasCard extends StatelessWidget {
-  final Map<String, dynamic> komunitas;
-
-  const _SearchKomunitasCard({required this.komunitas});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        ruteRingan((_) => DetailPemusikScreen(data: komunitas)),
-      ),
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: _T.border),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.groups_rounded, color: Color(0xFF2E6FE0)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                _localizedValue(
-                  context,
-                  komunitas,
-                  idKeys: const ['nama_komunitas', 'nama_community'],
-                  enKeys: const [
-                    'nama_komunitas_en',
-                    'nama_community_en',
-                    'english_name',
-                  ],
-                  fallback: l10n.translate('defaultCommunityName'),
-                ),
+                jenis.nama(context, item),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: _T.ink,

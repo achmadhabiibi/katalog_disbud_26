@@ -292,11 +292,12 @@ class SupabaseService {
       return {'pemusik': [], 'komunitas': [], 'sanggar': []};
     }
 
-    final pemusik = await getPemusik(search: keyword);
-
-    final komunitas = await getKomunitas(search: keyword);
-
-    final sanggar = await getSanggar(search: keyword);
+    // Ketiganya paralel: waktu tunggu = query terlama, bukan jumlahnya.
+    final [pemusik, komunitas, sanggar] = await Future.wait([
+      getPemusik(search: keyword),
+      getKomunitas(search: keyword),
+      getSanggar(search: keyword),
+    ]);
 
     return {
       'pemusik': _sortByNameRelevance(pemusik, keyword, const [
@@ -310,6 +311,67 @@ class SupabaseService {
         'nama_sanggar',
         'nama_studio',
       ]),
+    };
+  }
+
+  // ============================================================
+  // SARAN PENCARIAN (live, saat mengetik di Beranda)
+  // ============================================================
+  //
+  // Ringan untuk dipanggil setiap jeda ketik: hanya mencocokkan nama,
+  // tiga jenis diambil paralel, dan hasilnya [batas] teratas per jenis.
+  // Sedikit lebih banyak baris diambil lalu diurutkan dengan aturan
+  // yang sama seperti searchAll, supaya nama yang DIAWALI kata kunci
+  // tetap jadi saran teratas. Kunci hasil sama dengan searchAll.
+  // ------------------------------------------------------------
+
+  static Future<Map<String, List<Map<String, dynamic>>>> saranPencarian(
+    String query, {
+    int batas = 3,
+  }) async {
+    // , ( ) " memecah sintaks filter PostgREST; % _ * adalah wildcard.
+    final keyword = query.replaceAll(RegExp(r'[,()"\\%_*]'), '').trim();
+
+    if (keyword.isEmpty) {
+      return {'sanggar': [], 'pemusik': [], 'komunitas': []};
+    }
+
+    final pola = '%$keyword%';
+    final ambil = batas * 4;
+
+    final [sanggar, pemusik, komunitas] = await Future.wait([
+      // Detail sanggar cukup id; pemusik & komunitas butuh baris lengkap
+      // (DetailPemusikScreen menampilkan data yang dikirim).
+      client
+          .from('sanggar')
+          .select('id, nama_sanggar, nama_sanggar_en')
+          .ilike('nama_sanggar', pola)
+          .inFilter('grade', ['A', 'B'])
+          .order('nama_sanggar', ascending: true)
+          .limit(ambil),
+      client
+          .from('pemusik')
+          .select()
+          .or('nama_musisi.ilike.$pola,nama_panggung.ilike.$pola')
+          .order('nama_musisi', ascending: true)
+          .limit(ambil),
+      client
+          .from('komunitas_pemusik')
+          .select()
+          .ilike('nama_komunitas', pola)
+          .order('nama_komunitas', ascending: true)
+          .limit(ambil),
+    ]);
+
+    List<Map<String, dynamic>> teratas(
+      List<Map<String, dynamic>> data,
+      List<String> kolom,
+    ) => _sortByNameRelevance(data, keyword, kolom).take(batas).toList();
+
+    return {
+      'sanggar': teratas(sanggar, const ['nama_sanggar']),
+      'pemusik': teratas(pemusik, const ['nama_musisi', 'nama_panggung']),
+      'komunitas': teratas(komunitas, const ['nama_komunitas']),
     };
   }
 

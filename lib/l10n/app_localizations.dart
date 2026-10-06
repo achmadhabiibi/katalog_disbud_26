@@ -83,6 +83,14 @@ class AppLocalizations {
 
       'searchFail': 'Gagal mengambil hasil pencarian',
 
+      'searchButton': 'Cari',
+
+      'searchSeeAll': 'Lihat semua hasil untuk "{query}"',
+
+      'searchNoSuggestions': 'Tidak ada saran untuk "{query}"',
+
+      'searchSuggestFail': 'Saran tidak dapat dimuat',
+
       'failedLoadPemusik': 'Gagal mengambil data pemusik',
 
       'searchNoQuery': 'Silakan ketik kata kunci pencarian',
@@ -432,6 +440,14 @@ class AppLocalizations {
       'noDataPemusik': 'No musician data yet',
 
       'searchFail': 'Failed to fetch search results',
+
+      'searchButton': 'Search',
+
+      'searchSeeAll': 'See all results for "{query}"',
+
+      'searchNoSuggestions': 'No suggestions for "{query}"',
+
+      'searchSuggestFail': 'Suggestions could not be loaded',
 
       'failedLoadPemusik': 'Failed to load musicians',
 
