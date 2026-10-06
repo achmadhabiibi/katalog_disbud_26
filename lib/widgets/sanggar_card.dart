@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
+import '../utils/foto_sanggar.dart';
 import '../utils/localized_data.dart';
 import 'gambar_jaringan.dart';
 
@@ -38,7 +39,9 @@ class SanggarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final fotoUrl = sanggar['foto_url']?.toString() ?? '';
+    // Bukan URL http(s) (kosong, "null", path lokal) → kotak latar polos,
+    // tanpa mencoba memuat lewat jaringan.
+    final fotoUrl = urlFotoValid(sanggar['foto_url']);
     final nama = localizedDataValue(
       context,
       sanggar,

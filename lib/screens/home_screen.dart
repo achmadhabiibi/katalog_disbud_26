@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/foto_sanggar.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/language_flag.dart';
@@ -1172,8 +1173,10 @@ class _SanggarHorizontal extends StatefulWidget {
 }
 
 class _SanggarHorizontalState extends State<_SanggarHorizontal> {
+  // Sanggar berfoto didahulukan (lihat urutkanSanggarUnggulan); getSanggar
+  // sendiri tetap urut nama karena dipakai juga oleh katalog & pencarian.
   late final Future<List<Map<String, dynamic>>> _data =
-      SupabaseService.getSanggar();
+      SupabaseService.getSanggar().then(urutkanSanggarUnggulan);
 
   @override
   Widget build(BuildContext context) {
@@ -1201,16 +1204,14 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
           return _emptyBox(l10n.translate('emptyStudio'));
         }
 
-        final featured = data.length > 6 ? data.sublist(0, 6) : data;
-
         return SizedBox(
           height: 248,
           child: ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             scrollDirection: Axis.horizontal,
-            itemCount: featured.length,
+            itemCount: data.length,
             itemBuilder: (_, index) {
-              return _SanggarHomeCard(sanggar: featured[index]);
+              return _SanggarHomeCard(sanggar: data[index]);
             },
           ),
         );
@@ -1245,26 +1246,7 @@ class _SanggarHomeCard extends StatelessWidget {
     final grade = sanggar['grade']?.toString() ?? '';
     final id = sanggar['id'];
 
-    // Foto: coba beberapa key umum
-    String foto = '';
-    for (final key in [
-      'foto_url',
-      'foto_grup_url',
-      'image_url',
-      'logo_url',
-      'foto_ketua_url',
-      'foto',
-      'photo_url',
-      'photo',
-    ]) {
-      final v = sanggar[key]?.toString().trim() ?? '';
-      if (v.isNotEmpty &&
-          (v.startsWith('http://') || v.startsWith('https://'))) {
-        foto = v;
-        break;
-      }
-    }
-
+    final foto = fotoSanggar(sanggar);
     final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultSanggarPhoto;
 
     // Lokasi

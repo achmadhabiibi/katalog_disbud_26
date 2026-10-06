@@ -40,7 +40,7 @@ class SupabaseService {
 
   static Future<bool> loginWithGoogle() async {
     try {
-      const redirectUrl = kIsWeb ? null : 'katalogdisbud://login-callback/';
+      final redirectUrl = kIsWeb ? null : 'katalogdisbud://login-callback/';
 
       return await client.auth.signInWithOAuth(
         OAuthProvider.google,

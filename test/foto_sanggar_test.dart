@@ -1,0 +1,67 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:katalog_disbud/utils/foto_sanggar.dart';
+
+Map<String, dynamic> _sanggar(String nama, String grade, [String? foto]) => {
+  'nama_sanggar': nama,
+  'grade': grade,
+  'foto_url': foto,
+};
+
+List<String> _nama(List<Map<String, dynamic>> data) =>
+    data.map((s) => s['nama_sanggar'] as String).toList();
+
+void main() {
+  group('urlFotoValid', () {
+    test('hanya URL http(s) yang dianggap foto', () {
+      expect(urlFotoValid(' https://x.co/a.jpg '), 'https://x.co/a.jpg');
+      expect(urlFotoValid('http://x.co/a.jpg'), 'http://x.co/a.jpg');
+      expect(urlFotoValid(null), '');
+      expect(urlFotoValid(''), '');
+      expect(urlFotoValid('null'), '');
+      expect(urlFotoValid('sanggar/1/logo.jpg'), '');
+    });
+  });
+
+  group('urutkanSanggarUnggulan', () {
+    // Urutan nama dari server (getSanggar), seperti di Beranda.
+    final data = [
+      _sanggar('AE Production', 'B', 'https://x.co/ae.jpg'),
+      _sanggar('Akusara Dance Art', 'B'),
+      _sanggar('Ayodya Pala', 'A', 'https://x.co/ayodya.jpg'),
+      _sanggar('Citra Art Studio', 'A'),
+      _sanggar('Daya Presta', 'A', 'https://x.co/daya.jpg'),
+      _sanggar('Gandrung Dance Studio', 'A', 'https://x.co/gandrung.jpg'),
+      _sanggar('Wijaya Jakarta', 'B', ''),
+    ];
+
+    test('sanggar berfoto di depan, grade A lebih dulu', () {
+      expect(_nama(urutkanSanggarUnggulan(data)), [
+        'Ayodya Pala',
+        'Daya Presta',
+        'Gandrung Dance Studio',
+        'AE Production',
+        'Citra Art Studio',
+        'Akusara Dance Art',
+        'Wijaya Jakarta',
+      ]);
+    });
+
+    test('dibatasi [batas]; sisa tempat diisi sanggar tanpa foto', () {
+      expect(_nama(urutkanSanggarUnggulan(data, batas: 5)), [
+        'Ayodya Pala',
+        'Daya Presta',
+        'Gandrung Dance Studio',
+        'AE Production',
+        'Citra Art Studio',
+      ]);
+    });
+
+    test('foto lain (mis. logo) juga dihitung berfoto', () {
+      final hasil = urutkanSanggarUnggulan([
+        _sanggar('Tanpa Foto', 'A'),
+        {..._sanggar('Hanya Logo', 'A'), 'logo_url': 'https://x.co/l.png'},
+      ]);
+      expect(_nama(hasil), ['Hanya Logo', 'Tanpa Foto']);
+    });
+  });
+}
