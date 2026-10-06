@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/harga.dart';
+import '../widgets/daftar_fasilitas.dart';
 import '../widgets/harga_teks.dart';
 
 import 'edit_pemusik_screen.dart';
@@ -1826,6 +1827,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           ),
           child: Text(
             value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: textDark,
               fontSize: 12,
@@ -1856,41 +1859,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: layanan.map<Widget>((item) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: orange.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: orange.withValues(alpha: 0.25),
-                    width: 0.8,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.check, size: 14, color: orange),
-                    const SizedBox(width: 6),
-                    Text(
-                      item,
-                      style: const TextStyle(
-                        color: textDark,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
-          ),
+          DaftarFasilitas(items: layanan, warna: orange, warnaTeks: textDark),
         ],
       ),
     );

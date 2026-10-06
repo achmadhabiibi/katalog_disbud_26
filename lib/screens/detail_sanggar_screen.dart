@@ -5,6 +5,7 @@ import '../services/chat_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/harga.dart';
+import '../widgets/daftar_fasilitas.dart';
 import '../widgets/harga_teks.dart';
 import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
@@ -2141,40 +2142,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           ),
           const SizedBox(height: 10),
           if (layanan.isNotEmpty)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: layanan.map<Widget>((item) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: _primary.withValues(alpha: 0.25),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.check, size: 14, color: _primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        item.toString(),
-                        style: const TextStyle(
-                          color: _textDark,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+            DaftarFasilitas(
+              items: [for (final item in layanan) item.toString()],
+              warna: _primary,
+              warnaTeks: _textDark,
             )
           else
             const Text(
