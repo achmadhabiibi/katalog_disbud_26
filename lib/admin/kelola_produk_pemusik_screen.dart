@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utils/harga.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
@@ -77,7 +78,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       text: existing?['judul_karya']?.toString() ?? '',
     );
     final price = TextEditingController(
-      text: existing == null
+      // Harga 0 = belum diisi: tampil kosong, bukan "0".
+      text: existing == null || _toDouble(existing['harga']) <= 0
           ? ''
           : _toDouble(existing['harga']).round().toString(),
     );
@@ -158,8 +160,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                         controller: price,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Harga',
+                          labelText: 'Harga (Rp)',
                           hintText: 'Contoh: 750000',
+                          helperText:
+                              'Kosongkan untuk tampil "Mulai dari Rp 1.200.000"',
                           prefixText: 'Rp ',
                           prefixIcon: Icon(Icons.payments_outlined),
                         ),
@@ -220,11 +224,12 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     onPressed: () {
                       if (title.text.trim().isEmpty ||
-                          _parseHarga(price.text) == null) {
+                          _hargaForm(price.text) == null) {
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
                           const SnackBar(
                             content: Text(
-                              'Nama jasa dan harga harus diisi dengan benar.',
+                              'Nama jasa wajib diisi; harga berupa angka '
+                              'atau dikosongkan.',
                             ),
                           ),
                         );
@@ -252,7 +257,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       existing: existing,
       nama: title.text.trim(),
       instrument: selectedInstrument,
-      harga: _parseHarga(price.text)!,
+      harga: _hargaForm(price.text)!,
       deskripsi: description.text.trim(),
       judulEn: titleEn.text.trim(),
       instrumenEn: _splitCsv(instrumentEn.text),
@@ -269,6 +274,11 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     );
     return harga == null || harga <= 0 ? null : harga;
   }
+
+  /// Harga dari form: kosong -> 0 (katalog menampilkan harga awal bawaan,
+  /// pesanan "menunggu konfirmasi"); bukan angka/<= 0 -> null (ditolak).
+  double? _hargaForm(String text) =>
+      text.trim().isEmpty ? 0 : _parseHarga(text);
 
   Future<void> saveProduct({
     required Map<String, dynamic>? existing,
@@ -489,7 +499,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                   ],
                   const SizedBox(height: 6),
                   Text(
-                    _formatRupiah(harga),
+                    harga > 0
+                        ? _formatRupiah(harga)
+                        : 'Harga bawaan: ${labelHargaAwalPemusik()}',
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
@@ -606,15 +618,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0;
   }
 
-  String _formatRupiah(num value) {
-    final chars = value.round().toString().split('').reversed.toList();
-    final out = <String>[];
-    for (var i = 0; i < chars.length; i++) {
-      if (i > 0 && i % 3 == 0) out.add('.');
-      out.add(chars[i]);
-    }
-    return 'Rp ${out.reversed.join()}';
-  }
+  String _formatRupiah(num value) => IndonesianCurrencyFormatter.format(value);
 
   void _snack(String message, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(

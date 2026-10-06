@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import '../chat/chat_room_screen.dart';
 import '../services/chat_service.dart';
-import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/harga.dart';
+import '../widgets/harga_badge.dart';
 import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
@@ -186,7 +187,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         paketData = List<Map<String, dynamic>>.from(result);
 
         for (final p in paketData) {
-          final harga = (p['harga'] as num?)?.toDouble();
+          // Harga 0/kosong dianggap belum ada harga (badge harga bawaan).
+          final harga = hargaValid(p['harga']);
           if (harga != null) {
             if (minP == null || harga < minP) minP = harga;
             if (maxP == null || harga > maxP) maxP = harga;
@@ -340,15 +342,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // HELPERS
   // ============================================================
 
-  static final _rupiah = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
+  String formatRupiah(num value) => IndonesianCurrencyFormatter.format(value);
 
-  String formatRupiah(num value) => _rupiah.format(value);
-
-  String _formatPriceDisplay() {
+  /// Harga paket asli; null bila sanggar belum punya paket berharga
+  /// (tampil sebagai badge "Mulai dari" harga bawaan).
+  String? _formatPriceDisplay() {
     if (minHargaPaket != null && maxHargaPaket != null) {
       if (minHargaPaket == maxHargaPaket) {
         return formatRupiah(minHargaPaket!);
@@ -358,7 +356,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     if (hargaSatuTarian != null) {
       return 'Mulai dari ${formatRupiah(hargaSatuTarian!)}';
     }
-    return 'Harga Menyesuaikan Paket';
+    return null;
   }
 
   Future<void> _bukaPaketTari(
@@ -1087,29 +1085,32 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Price Highlight (Tokopedia Style Bold Pricing)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                _formatPriceDisplay(),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: _primaryDark,
-                  letterSpacing: -0.3,
+          if (_formatPriceDisplay() case final hargaPaket?)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  hargaPaket,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: _primaryDark,
+                    letterSpacing: -0.3,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                '/ paket',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _textMuted,
-                  fontWeight: FontWeight.w500,
+                const SizedBox(width: 6),
+                const Text(
+                  '/ paket',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _textMuted,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            )
+          else
+            HargaBadge(labelHargaAwalTarian(), satuan: '/ paket', besar: true),
           const SizedBox(height: 8),
 
           // Studio Name
@@ -1627,18 +1628,19 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                   const Spacer(),
 
                                   // Price
-                                  Text(
-                                    harga != null
-                                        ? formatRupiah(harga)
-                                        : 'Sesuai Paket',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: _primaryDark,
-                                    ),
-                                  ),
+                                  if (harga != null)
+                                    Text(
+                                      formatRupiah(harga),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: _primaryDark,
+                                      ),
+                                    )
+                                  else
+                                    HargaBadge(labelHargaAwalTarian()),
                                   const SizedBox(height: 6),
 
                                   // Order Buttons (Tokopedia "Detail" & "Pesan")
@@ -2885,17 +2887,22 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                             ),
                             const SizedBox(height: 8),
 
-                            // Harga Patokan / Sesuai Paket
-                            Text(
-                              harga != null
-                                  ? formatRupiah(harga)
-                                  : 'Sesuai Paket Sanggar',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: _primaryDark,
+                            // Harga Patokan / harga awal bawaan
+                            if (harga != null)
+                              Text(
+                                formatRupiah(harga),
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                  color: _primaryDark,
+                                ),
+                              )
+                            else
+                              HargaBadge(
+                                labelHargaAwalTarian(),
+                                satuan: '/ paket',
+                                besar: true,
                               ),
-                            ),
                             const SizedBox(height: 14),
 
                             // Deskripsi / Sinopsis Tarian dengan ExpandableReadMoreText
@@ -2955,9 +2962,13 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                           ),
                                         ),
                                         const SizedBox(height: 2),
-                                        const Text(
-                                          'Harga terkunci & dijamin resmi oleh DisBud Depok',
-                                          style: TextStyle(
+                                        // Jaminan harga hanya untuk harga paket
+                                        // asli, bukan harga awal bawaan.
+                                        Text(
+                                          harga != null
+                                              ? 'Harga terkunci & dijamin resmi oleh DisBud Depok'
+                                              : 'Harga perkiraan, dikonfirmasi saat pemesanan',
+                                          style: const TextStyle(
                                             fontSize: 11,
                                             color: _textMuted,
                                           ),

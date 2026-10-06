@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
-import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utils/harga.dart';
+import '../widgets/harga_badge.dart';
 
 import 'edit_pemusik_screen.dart';
 import 'booking_pemusik_screen.dart';
@@ -591,22 +592,18 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // HELPERS
   // ============================================================
 
-  static final _rupiah = NumberFormat.currency(
-    locale: 'id_ID',
-    symbol: 'Rp ',
-    decimalDigits: 0,
-  );
+  String _formatRupiah(num value) => IndonesianCurrencyFormatter.format(value);
 
-  String _formatRupiah(num value) => _rupiah.format(value);
-
-  String _formatPriceDisplay() {
+  /// Harga produk asli; null bila belum ada produk berharga (tampil
+  /// sebagai badge "Mulai dari" harga bawaan).
+  String? _formatPriceDisplay() {
     if (minHargaProduk != null && maxHargaProduk != null) {
       if (minHargaProduk == maxHargaProduk) {
         return _formatRupiah(minHargaProduk!);
       }
       return '${_formatRupiah(minHargaProduk!)} - ${_formatRupiah(maxHargaProduk!)}';
     }
-    return 'Harga Menyesuaikan Layanan';
+    return null;
   }
 
   double _toDouble(dynamic value) {
@@ -1085,19 +1082,19 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Price Highlight (Tokopedia Style Bold Pricing)
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                _formatPriceDisplay(),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: _primaryDark,
-                  letterSpacing: -0.3,
+          if (_formatPriceDisplay() case final hargaProduk?)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  hargaProduk,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: _primaryDark,
+                    letterSpacing: -0.3,
+                  ),
                 ),
-              ),
-              if (minHargaProduk != null) ...[
                 const SizedBox(width: 6),
                 const Text(
                   '/ paket',
@@ -1108,8 +1105,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   ),
                 ),
               ],
-            ],
-          ),
+            )
+          else
+            HargaBadge(labelHargaAwalPemusik(), satuan: '/ acara', besar: true),
           const SizedBox(height: 8),
 
           // Musician Name
@@ -1667,18 +1665,19 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                                   const Spacer(),
 
                                   // Price
-                                  Text(
-                                    harga > 0
-                                        ? _formatRupiah(harga)
-                                        : 'Sesuai Layanan',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: _primaryDark,
-                                    ),
-                                  ),
+                                  if (harga > 0)
+                                    Text(
+                                      _formatRupiah(harga),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: _primaryDark,
+                                      ),
+                                    )
+                                  else
+                                    HargaBadge(labelHargaAwalPemusik()),
                                   const SizedBox(height: 6),
 
                                   // Order Buttons (+ Keranjang & Pesan)
@@ -2249,14 +2248,21 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                         const SizedBox(height: 8),
 
                         // Harga
-                        Text(
-                          harga > 0 ? _formatRupiah(harga) : 'Sesuai Layanan',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: orange,
+                        if (harga > 0)
+                          Text(
+                            _formatRupiah(harga),
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: orange,
+                            ),
+                          )
+                        else
+                          HargaBadge(
+                            labelHargaAwalPemusik(),
+                            satuan: '/ acara',
+                            besar: true,
                           ),
-                        ),
 
                         // Durasi
                         if (durasi.isNotEmpty) ...[

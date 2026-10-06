@@ -278,6 +278,11 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: 'Harga (Rp)',
+              hintText: 'Contoh: 2000000',
+              helperText:
+                  'Kosongkan bila belum ada paket ini. Tanpa paket berharga, '
+                  'katalog menampilkan "Mulai dari Rp 1.500.000".',
+              helperMaxLines: 2,
               border: OutlineInputBorder(),
             ),
           ),
