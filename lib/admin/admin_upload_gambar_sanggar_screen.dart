@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
+import '../services/auth_service.dart' show masalahKoneksi;
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 
@@ -247,40 +248,29 @@ class _AdminUploadGambarSanggarScreenState
     final path =
         'sanggar/${widget.sanggarId}/$folder-${DateTime.now().microsecondsSinceEpoch}.jpg';
 
-    await supabase.storage
-        .from(bucketName)
-        .uploadBinary(
-          path,
-          compressedBytes,
-          fileOptions: const FileOptions(
-            contentType: 'image/jpeg',
-            upsert: false,
-          ),
-        );
+    try {
+      // upsert tetap false: bucket galeri_sanggar tidak punya policy UPDATE.
+      await supabase.storage
+          .from(bucketName)
+          .uploadBinary(
+            path,
+            compressedBytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: false,
+            ),
+          );
+    } on StorageException catch (e) {
+      // Path ini unik per unggahan, jadi 409 berarti percobaan sebelumnya
+      // (yang balasannya hilang lalu diulang storage_client) sudah masuk.
+      if (e.statusCode != '409') rethrow;
+    }
 
     return supabase.storage.from(bucketName).getPublicUrl(path);
   }
 
-  Future<String> _uploadTarian(Uint8List bytes, String karyaId) async {
-    // Kompresi ke max 1080px, quality 80%, memastikan < 1MB untuk mencegah HTTP 413
-    final compressedBytes = await ImageCompressHelper.compressImage(bytes);
-
-    final path =
-        'sanggar/${widget.sanggarId}/tarian/$karyaId-${DateTime.now().microsecondsSinceEpoch}.jpg';
-
-    await supabase.storage
-        .from(bucketName)
-        .uploadBinary(
-          path,
-          compressedBytes,
-          fileOptions: const FileOptions(
-            contentType: 'image/jpeg',
-            upsert: false,
-          ),
-        );
-
-    return supabase.storage.from(bucketName).getPublicUrl(path);
-  }
+  Future<String> _uploadTarian(Uint8List bytes, String karyaId) =>
+      _uploadBytes(bytes, 'tarian/$karyaId');
 
   Future<void> _save() async {
     if (saving) return;
@@ -337,40 +327,52 @@ class _AdminUploadGambarSanggarScreenState
         });
       }
 
+      // Setiap foto yang sudah tersimpan langsung keluar dari antrean dan
+      // masuk ke daftar yang ada, supaya bila unggahan berikutnya gagal,
+      // menekan Simpan lagi tidak mengunggah (menggandakan) foto yang sama.
+
       // Galeri halaman utama/detail sanggar.
-      for (var i = 0; i < berandaBytes.length; i++) {
-        final url = await _uploadBytes(berandaBytes[i], 'beranda');
+      while (berandaBytes.isNotEmpty) {
+        final url = await _uploadBytes(berandaBytes.first, 'beranda');
 
-        final alreadyExists = beranda.any(
-          (item) => _cleanUrl(item['foto_url']) == url,
-        );
+        final row = await supabase
+            .from('sanggar_foto')
+            .insert({
+              'sanggar_id': widget.sanggarId,
+              'jenis_foto': 'beranda',
+              'foto_url': url,
+              'keterangan': 'Foto Halaman Utama',
+              'urutan': beranda.length + 1,
+            })
+            .select('id, foto_url, keterangan, urutan')
+            .single();
 
-        if (alreadyExists) continue;
-
-        await supabase.from('sanggar_foto').insert({
-          'sanggar_id': widget.sanggarId,
-          'jenis_foto': 'beranda',
-          'foto_url': url,
-          'keterangan': 'Foto Halaman Utama',
-          'urutan': beranda.length + i + 1,
-        });
+        berandaBytes.removeAt(0);
+        beranda.add(row);
+        if (mounted) setState(() {});
       }
 
       // Galeri foto setiap tarian.
-      for (final entry in pendingTarianPhotos.entries) {
-        final karyaId = entry.key;
-        final currentPhotos = fotoTarian[karyaId] ?? [];
-        final currentCount = currentPhotos.length;
-        final photos = entry.value;
+      for (final karyaId in pendingTarianPhotos.keys.toList()) {
+        final photos = pendingTarianPhotos[karyaId]!;
+        final currentPhotos = fotoTarian.putIfAbsent(karyaId, () => []);
 
-        for (var i = 0; i < photos.length; i++) {
-          final url = await _uploadTarian(photos[i], karyaId);
+        while (photos.isNotEmpty) {
+          final url = await _uploadTarian(photos.first, karyaId);
 
-          await supabase.from('sanggar_karya_foto').insert({
-            'sanggar_karya_id': karyaId,
-            'foto_url': url,
-            'urutan': currentCount + i + 1,
-          });
+          final row = await supabase
+              .from('sanggar_karya_foto')
+              .insert({
+                'sanggar_karya_id': karyaId,
+                'foto_url': url,
+                'urutan': currentPhotos.length + 1,
+              })
+              .select('id, sanggar_karya_id, foto_url, urutan')
+              .single();
+
+          photos.removeAt(0);
+          currentPhotos.add(row);
+          if (mounted) setState(() {});
         }
 
         final after = await supabase
@@ -390,6 +392,8 @@ class _AdminUploadGambarSanggarScreenState
               .update({'foto_url': null})
               .eq('id', karyaId);
         }
+
+        pendingTarianPhotos.remove(karyaId);
       }
 
       logoBytes = null;
@@ -405,7 +409,13 @@ class _AdminUploadGambarSanggarScreenState
       _message('Semua foto berhasil disimpan.');
     } catch (e) {
       if (!mounted) return;
-      _message('Gagal menyimpan foto: $e', error: true);
+      _message(
+        masalahKoneksi(e)
+            ? 'Koneksi terputus saat mengunggah foto. Foto yang sudah '
+                  'tersimpan tidak akan diunggah ulang; tekan Simpan lagi.'
+            : 'Gagal menyimpan foto: $e',
+        error: true,
+      );
     } finally {
       if (mounted) {
         setState(() => saving = false);

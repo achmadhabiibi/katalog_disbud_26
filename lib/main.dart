@@ -44,6 +44,10 @@ Future<void> main() async {
     Supabase.initialize(
       url: 'https://ywvhubrzcnwsrdbgozaq.supabase.co',
       publishableKey: 'sb_publishable_f3gb7iUdHiiP81-WO4Hyyg_d_t9U6vt',
+      // Bawaannya 0: satu putus koneksi sesaat ("ClientException: Failed
+      // to fetch" di web) langsung menggagalkan unggahan. Dengan ini
+      // storage_client mengulang upload otomatis saat ClientException.
+      storageOptions: const StorageClientOptions(retryAttempts: 3),
     ),
     SharedPreferences.getInstance(),
   ).wait;

@@ -24,7 +24,7 @@ String pesanGagalAuth(
   Object e, {
   String umum = 'Terjadi kesalahan. Silakan coba beberapa saat lagi.',
 }) {
-  if (_masalahKoneksi(e)) {
+  if (masalahKoneksi(e)) {
     return 'Koneksi internet bermasalah. Periksa jaringan Anda, '
         'lalu coba lagi.';
   }
@@ -69,7 +69,8 @@ String pesanGagalAuth(
   return umum;
 }
 
-bool _masalahKoneksi(Object e) =>
+/// True bila [e] berasal dari jaringan (putus, timeout), bukan dari server.
+bool masalahKoneksi(Object e) =>
     e is AuthRetryableFetchException ||
     e is ClientException ||
     e is TimeoutException ||
