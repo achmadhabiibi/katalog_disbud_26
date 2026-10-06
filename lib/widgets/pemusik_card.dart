@@ -1,24 +1,41 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
+import '../utils/foto_sanggar.dart';
+import '../utils/harga.dart';
 import '../utils/localized_data.dart';
-import 'gambar_jaringan.dart';
+import '../utils/lokasi.dart';
+import 'katalog_card.dart';
+
+// ============================================================
+// PEMUSIK CARD
+// ============================================================
+//
+// Kartu katalog pemusik gaya Tokopedia (lihat KatalogCard), dipakai di
+// Beranda, katalog pemusik, dan favorit. Tinggi kartu untuk grid:
+// [PemusikCard.gridExtent].
+// ============================================================
 
 class PemusikCard extends StatelessWidget {
   final Map<String, dynamic> pemusik;
   final VoidCallback? onTap;
-  final bool showFavorite;
+  final double rasioFoto;
 
   const PemusikCard({
     super.key,
     required this.pemusik,
     this.onTap,
-    this.showFavorite = false,
+    this.rasioFoto = 1,
   });
+
+  static double gridExtent(
+    BuildContext context,
+    double lebar, {
+    double rasioFoto = 1,
+  }) => KatalogCard.tinggi(context, lebar, rasio: rasioFoto);
 
   @override
   Widget build(BuildContext context) {
-    final fotoUrl = pemusik['foto_url'];
-
     // Kolom asli di Supabase adalah nama_musisi, bukan nama_pemusik.
     final l10n = AppLocalizations.of(context);
     final nama = localizedDataValue(
@@ -29,8 +46,7 @@ class PemusikCard extends StatelessWidget {
       fallback: l10n.translate('defaultMusicianName'),
     );
 
-    // Tidak ada kolom 'tagline'. Kita pakai nama_panggung sebagai subjudul,
-    // atau kalau kosong, ambil genre_musik pertama sebagai gantinya.
+    // Tidak ada kolom 'tagline': nama panggung, lalu genre pertama.
     final namaPanggung = localizedDataValue(
       context,
       pemusik,
@@ -44,134 +60,29 @@ class PemusikCard extends StatelessWidget {
       idKeys: const ['genre_musik'],
       enKeys: const ['genre_musik_en'],
     );
-    final subtitle = namaPanggung.isNotEmpty
+    final jenis = pemusik['jenis_pemusik'] == 'komunitas'
+        ? l10n.translate('community')
+        : l10n.translate('solo');
+    final deskripsi = namaPanggung.isNotEmpty && namaPanggung != nama
         ? namaPanggung
-        : (genre.isNotEmpty ? genre.first : '');
+        : (genre.isNotEmpty ? genre.join(', ') : 'Pemusik $jenis');
 
-    return InkWell(
+    return KatalogCard(
+      fotoUrl: urlFotoValid(pemusik['foto_url']),
+      judul: nama,
+      deskripsi: deskripsi,
+      harga: teksHarga(
+        min: hargaValid(pemusik['harga_min']),
+        max: hargaValid(pemusik['harga_max']),
+        label: [pemusik['harga_label']],
+      ),
+      rating: (pemusik['rating_average'] as num?)?.toDouble() ?? 0,
+      jumlahUlasan: (pemusik['rating_count'] as num?)?.toInt() ?? 0,
+      lokasi: lokasiSingkat(pemusik['alamat_lengkap']),
+      labelFoto: jenis,
+      rasioFoto: rasioFoto,
+      ikonCadangan: Icons.music_note_rounded,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        margin: EdgeInsets.zero,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Tinggi gambar dikecilkan supaya konten teks di bawahnya
-            // tidak overflow saat card ditempatkan dalam ruang terbatas
-            // (mis. SizedBox height: 200 di HomeScreen).
-            AspectRatio(
-              aspectRatio: 1.35,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  fotoUrl != null && fotoUrl.toString().trim().isNotEmpty
-                      // Cache disk + decode seukuran kartu (bukan
-                      // resolusi asli kamera).
-                      ? GambarJaringan(
-                          fotoUrl.toString(),
-                          saatGagal: _placeholder(),
-                        )
-                      : _placeholder(),
-                  if (showFavorite)
-                    const Positioned(
-                      top: 6,
-                      right: 6,
-                      child: _FavoriteButton(),
-                    ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          nama.isEmpty ? '-' : nama,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-
-                        if (subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.black54,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(width: 6),
-
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: .12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      pemusik['jenis_pemusik'] == 'komunitas'
-                          ? l10n.translate('community')
-                          : l10n.translate('solo'),
-                      style: const TextStyle(
-                        color: Colors.orange,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 9.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _placeholder() {
-    return Container(color: const Color(0xFFF2E8DA));
-  }
-}
-
-class _FavoriteButton extends StatelessWidget {
-  const _FavoriteButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: .9),
-      shape: const CircleBorder(),
-      child: IconButton(
-        tooltip: 'Tambah ke favorit',
-        onPressed: () {},
-        icon: const Icon(Icons.favorite_border_rounded, color: Colors.black54),
-        iconSize: 20,
-        padding: const EdgeInsets.all(7),
-        constraints: const BoxConstraints(),
-      ),
     );
   }
 }

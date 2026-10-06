@@ -175,13 +175,20 @@ class _PemusikFavoritScreenState extends State<PemusikFavoritScreen> {
                   );
                 }
 
+                // Kartu pemusik (KatalogCard) bertinggi pasti; kartu
+                // komunitas tetap memakai rasio.
+                final lebarKartu =
+                    (MediaQuery.sizeOf(context).width - 18 * 2 - 12) / 2;
                 return GridView.builder(
                   padding: const EdgeInsets.all(18),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 14,
                     childAspectRatio: 0.66,
+                    mainAxisExtent: selectedTab == 0
+                        ? PemusikCard.gridExtent(context, lebarKartu)
+                        : null,
                   ),
                   itemCount: items.length,
                   itemBuilder: (context, index) {

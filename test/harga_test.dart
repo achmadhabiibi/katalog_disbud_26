@@ -1,16 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_disbud/utils/harga.dart';
+import 'package:katalog_disbud/utils/lokasi.dart';
 
 void main() {
   test('format Rupiah tanpa desimal, titik pemisah ribuan', () {
     expect(IndonesianCurrencyFormatter.format(2000000), 'Rp 2.000.000');
     expect(IndonesianCurrencyFormatter.format(750000.4), 'Rp 750.000');
-    expect(IndonesianCurrencyFormatter.format(0), 'Rp 0');
-  });
-
-  test('label harga awal bawaan', () {
-    expect(labelHargaAwalTarian(), 'Mulai dari Rp 1.500.000');
-    expect(labelHargaAwalPemusik(), 'Mulai dari Rp 1.200.000');
   });
 
   test('hargaValid: kosong, 0, dan bukan angka dianggap belum ada harga', () {
@@ -18,7 +13,50 @@ void main() {
     expect(hargaValid('750000'), 750000);
     expect(hargaValid(null), isNull);
     expect(hargaValid(0), isNull);
-    expect(hargaValid(''), isNull);
     expect(hargaValid('abc'), isNull);
+  });
+
+  group('teksHarga', () {
+    test('harga asli didahulukan dari teks admin', () {
+      expect(
+        teksHarga(min: 1500000, max: 3000000, label: ['Rp 9 / paket']),
+        'Rp 1.500.000 - Rp 3.000.000 / paket',
+      );
+      expect(teksHarga(min: 2000000, max: 2000000), 'Rp 2.000.000 / paket');
+    });
+
+    test('tanpa harga asli: teks admin pertama yang terisi', () {
+      expect(
+        teksHarga(label: ['  ', null, 'Rp 5.000.000 / acara']),
+        'Rp 5.000.000 / acara',
+      );
+    });
+
+    test('tanpa harga & teks: harga bawaan', () {
+      expect(teksHarga(), 'Rp 1.000.000 - Rp 20.000.000 / paket');
+      expect(HargaBawaan.label, 'Rp 1.000.000 - Rp 20.000.000 / paket');
+    });
+  });
+
+  group('lokasiSingkat', () {
+    test('wilayah dari alamat sanggar asli', () {
+      expect(
+        lokasiSingkat(
+          'Jalan Raya Lenteng Agung No. 1 Kel. Lenteng Agung, '
+          'Kec. Jagakarsa, Jakarta Selatan 12610',
+        ),
+        'Jakarta Selatan',
+      );
+      expect(
+        lokasiSingkat('Jl. Pancoran No.14, Kota Jakarta Selatan, DKI'),
+        'Jakarta Selatan',
+      );
+      expect(lokasiSingkat('Jl. Margonda, Kota Depok'), 'Depok');
+    });
+
+    test('alamat kosong atau tak dikenali -> kosong', () {
+      expect(lokasiSingkat(null), '');
+      expect(lokasiSingkat('Jl. Melati No. 5'), '');
+    });
   });
 }

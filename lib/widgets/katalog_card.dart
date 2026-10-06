@@ -1,0 +1,266 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+import 'gambar_jaringan.dart';
+import 'harga_teks.dart';
+
+// ============================================================
+// KATALOG CARD (gaya kartu produk Tokopedia)
+// ============================================================
+//
+// Satu kartu untuk sanggar & pemusik di Beranda dan katalog:
+//   foto sampul (sudut atas 12, gradasi halus) ->
+//   judul tebal -> deskripsi 1 baris -> harga tebal tanpa kotak ->
+//   "★ 4.8 | 12 ulasan • Jakarta Selatan".
+//
+// Tinggi bagian teks tetap (harga selalu dapat 2 baris) supaya kartu
+// dalam grid/baris sejajar; pakai [KatalogCard.tinggi] untuk ukuran
+// grid (mainAxisExtent) atau tinggi daftar horizontal.
+// ============================================================
+
+class KatalogCard extends StatelessWidget {
+  const KatalogCard({
+    super.key,
+    required this.fotoUrl,
+    required this.judul,
+    required this.harga,
+    this.deskripsi = '',
+    this.rating = 0,
+    this.jumlahUlasan = 0,
+    this.lokasi = '',
+    this.labelFoto,
+    this.rasioFoto = 1,
+    this.ikonCadangan = Icons.image_outlined,
+    this.onTap,
+  });
+
+  final String fotoUrl;
+  final String judul;
+  final String deskripsi;
+
+  /// Teks harga, mis. "Rp 1.000.000 - Rp 20.000.000 / paket".
+  final String harga;
+  final double rating;
+  final int jumlahUlasan;
+  final String lokasi;
+
+  /// Label kecil di pojok foto (mis. "Grade A"); null = tanpa label.
+  final String? labelFoto;
+  final double rasioFoto;
+  final IconData ikonCadangan;
+  final VoidCallback? onTap;
+
+  static const double _radius = 12;
+  static const double _ukuranHarga = 14;
+
+  // Tinggi baris teks (fontSize x height) sebelum skala teks.
+  static const double _tinggiJudul = 15 * 1.3;
+  static const double _tinggiDeskripsi = 12.5 * 1.3;
+  static const double _tinggiHarga = _ukuranHarga * 1.3 * 2;
+  static const double _tinggiUlasan = 11.5 * 1.3;
+
+  /// Tinggi bagian teks di bawah foto, mengikuti skala teks perangkat.
+  static double tinggiInfo(BuildContext context) {
+    final skala = MediaQuery.textScalerOf(context).scale(1);
+    const tetap = 10 + 12 + 3 + 6 + 6 + 2; // padding + jarak + border
+    return tetap +
+        (_tinggiJudul + _tinggiDeskripsi + _tinggiHarga + _tinggiUlasan) *
+            skala +
+        4; // cadangan pembulatan
+  }
+
+  /// Tinggi kartu utuh untuk lebar [lebar].
+  static double tinggi(
+    BuildContext context,
+    double lebar, {
+    double rasio = 1,
+  }) => lebar / rasio + tinggiInfo(context);
+
+  @override
+  Widget build(BuildContext context) {
+    final skala = MediaQuery.textScalerOf(context).scale(1);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(_radius),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_radius),
+          side: const BorderSide(color: AppColors.line),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AspectRatio(aspectRatio: rasioFoto, child: _sampul()),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      judul,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.ink,
+                        height: 1.3,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      deskripsi,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.grey[600],
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    // Ruang harga tetap 2 baris: rentang panjang tidak
+                    // menggeser baris ulasan antar-kartu.
+                    SizedBox(
+                      height: _tinggiHarga * skala,
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: HargaTeks(harga, ukuran: _ukuranHarga),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _BarisUlasan(
+                      rating: rating,
+                      jumlah: jumlahUlasan,
+                      lokasi: lokasi,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sampul() {
+    final cadangan = ColoredBox(
+      color: AppColors.creamDeep,
+      child: Center(
+        child: Icon(ikonCadangan, color: AppColors.orange, size: 36),
+      ),
+    );
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(_radius)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          fotoUrl.isEmpty
+              ? cadangan
+              : GambarJaringan(
+                  fotoUrl,
+                  latar: AppColors.creamDeep,
+                  saatGagal: cadangan,
+                ),
+          // Gradasi halus di bawah foto: kesan dalam, tanpa menutupi foto.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0.55, 1],
+                colors: [Color(0x00000000), Color(0x2E000000)],
+              ),
+            ),
+          ),
+          if (labelFoto != null)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  child: Text(
+                    labelFoto!,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.orangeDeep,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "★ 4.8 | 12 ulasan • Jakarta Selatan" (atau "Belum ada ulasan • ...").
+class _BarisUlasan extends StatelessWidget {
+  const _BarisUlasan({
+    required this.rating,
+    required this.jumlah,
+    required this.lokasi,
+  });
+
+  final double rating;
+  final int jumlah;
+  final String lokasi;
+
+  @override
+  Widget build(BuildContext context) {
+    final abu = Colors.grey[600];
+    final adaUlasan = jumlah > 0 && rating >= 1;
+
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (adaUlasan) ...[
+            const TextSpan(
+              text: '★ ',
+              style: TextStyle(color: Color(0xFFF5A524)),
+            ),
+            TextSpan(
+              text: rating.toStringAsFixed(1),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.ink,
+              ),
+            ),
+            TextSpan(text: ' | $jumlah ulasan'),
+          ] else
+            const TextSpan(text: 'Belum ada ulasan'),
+          if (lokasi.isNotEmpty) TextSpan(text: ' • $lokasi'),
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 11.5, color: abu, height: 1.3),
+    );
+  }
+}

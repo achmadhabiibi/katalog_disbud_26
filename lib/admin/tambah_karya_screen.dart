@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:katalog_disbud/utils/harga.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
@@ -27,6 +28,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
   final TextEditingController namaEnController = TextEditingController();
   final TextEditingController deskripsiEnController = TextEditingController();
   final TextEditingController youtubeController = TextEditingController();
+  // Tarian baru: teks harga diisi awal dengan harga bawaan, tetap bisa diubah.
+  final TextEditingController hargaLabelController = TextEditingController(
+    text: HargaBawaan.label,
+  );
 
   Uint8List? fotoBytes;
   String? namaFile;
@@ -41,6 +46,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     namaEnController.dispose();
     deskripsiEnController.dispose();
     youtubeController.dispose();
+    hargaLabelController.dispose();
     super.dispose();
   }
 
@@ -178,6 +184,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
         'is_unggulan': isUnggulan,
         'foto_url': fotoUrl,
         'youtube_url': youtubeUrl,
+        'harga_label': hargaLabelController.text.trim().isEmpty
+            ? null
+            : hargaLabelController.text.trim(),
       });
 
       if (!mounted) return;
@@ -407,6 +416,42 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                   Icons.video_library_outlined,
                   color: orange,
                 ),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: orange, width: 1.5),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // ======================================================
+            // HARGA (TEKS TAMPILAN)
+            // ======================================================
+            const Text(
+              'Harga (teks tampilan)',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: hargaLabelController,
+              decoration: InputDecoration(
+                hintText: HargaBawaan.label,
+                helperText:
+                    'Tampil di kartu & detail tarian bila sanggar belum '
+                    'punya harga paket. Bisa diubah bebas.',
+                helperMaxLines: 2,
+                prefixIcon: const Icon(Icons.payments_outlined, color: orange),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(

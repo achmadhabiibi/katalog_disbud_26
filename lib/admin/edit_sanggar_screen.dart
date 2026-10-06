@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:katalog_disbud/utils/harga.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
@@ -38,6 +39,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   late final TextEditingController _nomorPicController;
   late final TextEditingController _deskripsiController;
   late final TextEditingController _layananController;
+  late final TextEditingController _hargaLabelController;
 
   late String _selectedGrade;
   bool _isLoading = false;
@@ -60,6 +62,11 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     );
     _taglineController = TextEditingController(
       text: data['tagline']?.toString() ?? '',
+    );
+    // Kosong -> diisi awal harga bawaan; teks tersimpan tampil apa adanya.
+    final hargaLabel = data['harga_label']?.toString().trim() ?? '';
+    _hargaLabelController = TextEditingController(
+      text: hargaLabel.isEmpty ? HargaBawaan.label : hargaLabel,
     );
     _ketuaController = TextEditingController(
       text: data['ketua_sanggar']?.toString() ?? '',
@@ -114,6 +121,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   void dispose() {
     _namaController.dispose();
     _taglineController.dispose();
+    _hargaLabelController.dispose();
     _ketuaController.dispose();
     _alamatSanggarController.dispose();
     _alamatLatihanController.dispose();
@@ -229,6 +237,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       final payload = <String, dynamic>{
         'nama_sanggar': _namaController.text.trim(),
         'tagline': _taglineController.text.trim(),
+        'harga_label': _hargaLabelController.text.trim().isEmpty
+            ? null
+            : _hargaLabelController.text.trim(),
         'ketua_sanggar': _ketuaController.text.trim(),
         'alamat_sanggar': _alamatSanggarController.text.trim(),
         'alamat_latihan': _alamatLatihanController.text.trim(),
@@ -312,6 +323,12 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                   label: 'Tagline / Slogan',
                   hintText:
                       'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _hargaLabelController,
+                  label: 'Harga (teks tampilan)',
+                  hintText: HargaBawaan.label,
                 ),
               ],
             ),

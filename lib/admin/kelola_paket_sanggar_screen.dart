@@ -281,7 +281,7 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
               hintText: 'Contoh: 2000000',
               helperText:
                   'Kosongkan bila belum ada paket ini. Tanpa paket berharga, '
-                  'katalog menampilkan "Mulai dari Rp 1.500.000".',
+                  'katalog menampilkan teks harga sanggar.',
               helperMaxLines: 2,
               border: OutlineInputBorder(),
             ),

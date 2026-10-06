@@ -3,16 +3,19 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../utils/foto_sanggar.dart';
+import '../utils/harga.dart';
 import '../utils/localized_data.dart';
+import '../utils/lokasi.dart';
 import 'gambar_jaringan.dart';
+import 'harga_teks.dart';
+import 'katalog_card.dart';
 
 // ============================================================
 // SANGGAR CARD
 // ============================================================
 //
-// Kartu etalase sanggar: foto sebagai pusat perhatian, badge grade
-// di atas foto, lalu nama, tagline, dan rating dengan hierarki
-// tipografi yang jelas. Seluruh kartu adalah satu area ketuk.
+// Grid: kartu katalog gaya Tokopedia (lihat KatalogCard) — dipakai
+// juga di Beranda. Daftar: foto kecil di kiri dengan isi yang sama.
 // Tinggi kartu grid dihitung lewat [SanggarCard.gridExtent].
 // ============================================================
 
@@ -20,28 +23,26 @@ class SanggarCard extends StatelessWidget {
   final Map<String, dynamic> sanggar;
   final VoidCallback? onTap;
   final bool isGrid;
+  final double rasioFoto;
 
   const SanggarCard({
     super.key,
     required this.sanggar,
     this.onTap,
     this.isGrid = true,
+    this.rasioFoto = 1,
   });
 
-  static const _fotoRatio = 1.0;
-
   /// Tinggi kartu grid untuk lebar [lebar], mengikuti skala teks.
-  static double gridExtent(BuildContext context, double lebar) {
-    final skala = MediaQuery.textScalerOf(context).scale(1);
-    return lebar / _fotoRatio + 88 * skala;
-  }
+  static double gridExtent(
+    BuildContext context,
+    double lebar, {
+    double rasioFoto = 1,
+  }) => KatalogCard.tinggi(context, lebar, rasio: rasioFoto);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // Bukan URL http(s) (kosong, "null", path lokal) → kotak latar polos,
-    // tanpa mencoba memuat lewat jaringan.
-    final fotoUrl = urlFotoValid(sanggar['foto_url']);
     final nama = localizedDataValue(
       context,
       sanggar,
@@ -62,240 +63,157 @@ class SanggarCard extends StatelessWidget {
       fallback: '',
     );
     final grade = sanggar['grade']?.toString() ?? '';
-    final rating = (sanggar['rating_average'] as num?)?.toDouble() ?? 0;
-    final ratingCount = (sanggar['rating_count'] as num?)?.toInt() ?? 0;
-    final gradeLabel = grade.isEmpty
-        ? null
-        : '${l10n.translate('gradeLabel')} $grade';
+    final harga = teksHarga(
+      min: hargaValid(sanggar['harga_min']),
+      max: hargaValid(sanggar['harga_max']),
+      label: [sanggar['harga_label']],
+    );
+    final lokasi = lokasiSingkat(
+      sanggar['alamat_sanggar'] ?? sanggar['alamat'],
+    );
+
+    final kartu = KatalogCard(
+      fotoUrl: fotoSanggar(sanggar),
+      judul: nama,
+      deskripsi: tagline.isNotEmpty ? tagline : 'Sanggar seni budaya',
+      harga: harga,
+      rating: (sanggar['rating_average'] as num?)?.toDouble() ?? 0,
+      jumlahUlasan: (sanggar['rating_count'] as num?)?.toInt() ?? 0,
+      lokasi: lokasi,
+      labelFoto: grade.isEmpty
+          ? null
+          : '${l10n.translate('gradeLabel')} $grade',
+      rasioFoto: rasioFoto,
+      ikonCadangan: Icons.theater_comedy_rounded,
+      onTap: onTap,
+    );
+    if (isGrid) return kartu;
+
+    return _SanggarListTile(
+      fotoUrl: fotoSanggar(sanggar),
+      nama: nama,
+      tagline: tagline,
+      harga: harga,
+      rating: kartu.rating,
+      jumlahUlasan: kartu.jumlahUlasan,
+      lokasi: lokasi,
+      onTap: onTap,
+    );
+  }
+}
+
+/// Mode daftar: foto 96 px di kiri, judul/tagline/harga/ulasan di kanan.
+class _SanggarListTile extends StatelessWidget {
+  const _SanggarListTile({
+    required this.fotoUrl,
+    required this.nama,
+    required this.tagline,
+    required this.harga,
+    required this.rating,
+    required this.jumlahUlasan,
+    required this.lokasi,
+    required this.onTap,
+  });
+
+  final String fotoUrl;
+  final String nama;
+  final String tagline;
+  final String harga;
+
+  final double rating;
+  final int jumlahUlasan;
+  final String lokasi;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final abu = Colors.grey[600];
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.line),
-        boxShadow: AppShadow.card,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.ink.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
+        color: Colors.white,
         clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.line),
+        ),
         child: InkWell(
           onTap: onTap,
-          child: isGrid
-              ? _grid(fotoUrl, nama, tagline, gradeLabel, rating, ratingCount)
-              : _list(fotoUrl, nama, tagline, gradeLabel, rating, ratingCount),
-        ),
-      ),
-    );
-  }
-
-  Widget _grid(
-    String fotoUrl,
-    String nama,
-    String tagline,
-    String? gradeLabel,
-    double rating,
-    int ratingCount,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AspectRatio(
-          aspectRatio: _fotoRatio,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _Foto(url: fotoUrl),
-              if (gradeLabel != null)
-                Positioned(
-                  top: 10,
-                  left: 10,
-                  child: _GradeBadge(label: gradeLabel),
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                nama,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.ink,
-                  letterSpacing: -0.2,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                tagline.isNotEmpty ? tagline : 'Sanggar seni budaya',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.inkSoft,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _Rating(rating: rating, count: ratingCount),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _list(
-    String fotoUrl,
-    String nama,
-    String tagline,
-    String? gradeLabel,
-    double rating,
-    int ratingCount,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: SizedBox(width: 96, height: 96, child: _Foto(url: fotoUrl)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
               children: [
-                if (gradeLabel != null) ...[
-                  Text(
-                    gradeLabel.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
-                      color: AppColors.orangeDeep,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                ],
-                Text(
-                  nama,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                    letterSpacing: -0.2,
-                    height: 1.3,
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox.square(
+                    dimension: 96,
+                    child: fotoUrl.isEmpty
+                        ? const ColoredBox(color: AppColors.creamDeep)
+                        : GambarJaringan(fotoUrl, latar: AppColors.creamDeep),
                   ),
                 ),
-                if (tagline.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    tagline,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkSoft,
-                    ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nama,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                      if (tagline.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          tagline,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: abu),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      HargaTeks(harga, maxLines: 1),
+                      const SizedBox(height: 6),
+                      _barisUlasan(abu),
+                    ],
                   ),
-                ],
-                const SizedBox(height: 8),
-                _Rating(rating: rating, count: ratingCount),
+                ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Foto extends StatelessWidget {
-  const _Foto({required this.url});
-
-  final String url;
-
-  @override
-  Widget build(BuildContext context) {
-    // Memudar masuk saat siap; di-decode seukuran kartu, bukan
-    // resolusi asli, dan disimpan di cache disk.
-    return GambarJaringan(
-      url,
-      latar: AppColors.creamDeep,
-      pudarMasuk: const Duration(milliseconds: 350),
-    );
-  }
-}
-
-class _GradeBadge extends StatelessWidget {
-  const _GradeBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.orangeDeep,
         ),
       ),
     );
   }
-}
 
-class _Rating extends StatelessWidget {
-  const _Rating({required this.rating, required this.count});
-
-  final double rating;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    if (count == 0) {
-      return const Text(
-        'Belum ada ulasan',
-        style: TextStyle(fontSize: 12, color: AppColors.muted),
-      );
-    }
-
-    return Text.rich(
-      TextSpan(
-        children: [
-          const TextSpan(
-            text: '★ ',
-            style: TextStyle(color: AppColors.orange),
-          ),
-          TextSpan(
-            text: rating.toStringAsFixed(1),
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              color: AppColors.ink,
-            ),
-          ),
-          TextSpan(
-            text: '  ·  $count ulasan',
-            style: const TextStyle(color: AppColors.muted),
-          ),
-        ],
-      ),
-      style: const TextStyle(fontSize: 12),
+  Widget _barisUlasan(Color? abu) {
+    final adaUlasan = jumlahUlasan > 0 && rating >= 1;
+    return Text(
+      [
+        adaUlasan
+            ? '★ ${rating.toStringAsFixed(1)} | '
+                  '$jumlahUlasan ulasan'
+            : 'Belum ada ulasan',
+        if (lokasi.isNotEmpty) lokasi,
+      ].join(' • '),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 11.5, color: abu),
     );
   }
 }

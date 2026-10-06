@@ -10,10 +10,12 @@ import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/foto_sanggar.dart';
 import '../widgets/cart_icon_button.dart';
-import '../widgets/gambar_jaringan.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/katalog_card.dart';
+import '../widgets/pemusik_card.dart';
+import '../widgets/sanggar_card.dart';
 
 import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
@@ -1589,10 +1591,35 @@ class _CategoryList extends StatelessWidget {
 // SANGGAR
 // ============================================================================
 
-const String _kDefaultSanggarPhoto =
-    'https://images.unsplash.com/photo-1546707012-0c9f63da0956?auto=format&fit=crop&w=600&q=80';
-const String _kDefaultPemusikPhoto =
-    'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=600&q=80';
+// Kartu sanggar & pemusik di Beranda = kartu katalog yang sama
+// (KatalogCard), selebar [_lebarKartuBeranda] dalam baris horizontal.
+const double _lebarKartuBeranda = 180;
+const double _rasioFotoBeranda = 1.25;
+
+/// Tinggi baris kartu horizontal, termasuk ruang bayangan kartu.
+double _tinggiBarisKartu(BuildContext context) =>
+    KatalogCard.tinggi(context, _lebarKartuBeranda, rasio: _rasioFotoBeranda) +
+    14;
+
+Widget _barisKartu(
+  BuildContext context, {
+  required int itemCount,
+  required IndexedWidgetBuilder itemBuilder,
+}) {
+  return SizedBox(
+    height: _tinggiBarisKartu(context),
+    child: ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      scrollDirection: Axis.horizontal,
+      itemCount: itemCount,
+      separatorBuilder: (_, _) => const SizedBox(width: 12),
+      itemBuilder: (context, index) => SizedBox(
+        width: _lebarKartuBeranda,
+        child: itemBuilder(context, index),
+      ),
+    ),
+  );
+}
 
 // Bagian horizontal di bawah menyimpan Future-nya di State: query
 // berjalan sekali saat bagian dibuat, bukan di setiap build (ganti
@@ -1619,9 +1646,11 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-            height: 225,
-            child: Center(child: CircularProgressIndicator(color: _T.orange)),
+          return SizedBox(
+            height: _tinggiBarisKartu(context),
+            child: const Center(
+              child: CircularProgressIndicator(color: _T.orange),
+            ),
           );
         }
 
@@ -1637,247 +1666,16 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
           return _emptyBox(l10n.translate('emptyStudio'));
         }
 
-        return SizedBox(
-          height: 248,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
-            itemCount: data.length,
-            itemBuilder: (_, index) {
-              return _SanggarHomeCard(sanggar: data[index]);
-            },
+        return _barisKartu(
+          context,
+          itemCount: data.length,
+          itemBuilder: (context, index) => SanggarCard(
+            sanggar: data[index],
+            rasioFoto: _rasioFotoBeranda,
+            onTap: () => _JenisKatalog.sanggar.buka(context, data[index]),
           ),
         );
       },
-    );
-  }
-}
-
-class _SanggarHomeCard extends StatelessWidget {
-  final Map<String, dynamic> sanggar;
-
-  const _SanggarHomeCard({required this.sanggar});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    final nama = _localizedValue(
-      context,
-      sanggar,
-      idKeys: const ['nama_sanggar', 'nama_studio'],
-      enKeys: const [
-        'nama_sanggar_en',
-        'nama_sanggar_english',
-        'nama_sanggar_inggris',
-        'nama_studio_en',
-        'english_name',
-      ],
-      fallback: l10n.translate('defaultStudioName'),
-    );
-
-    final grade = sanggar['grade']?.toString() ?? '';
-    final id = sanggar['id'];
-
-    final foto = fotoSanggar(sanggar);
-    final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultSanggarPhoto;
-
-    // Lokasi
-    String lokasi = '';
-    for (final key in ['lokasi', 'kecamatan', 'alamat', 'wilayah']) {
-      final v = sanggar[key]?.toString() ?? '';
-      if (v.trim().isNotEmpty) {
-        lokasi = v;
-        break;
-      }
-    }
-
-    // Rating
-    final ratingAvg = (sanggar['rating_average'] as num?)?.toDouble() ?? 0.0;
-    final ratingCount = (sanggar['rating_count'] as num?)?.toInt() ?? 0;
-    final hasRating = ratingAvg >= 1.0 && ratingCount > 0;
-
-    // Grade color
-    Color gradeColor;
-    switch (grade.toUpperCase()) {
-      case 'A':
-        gradeColor = const Color(0xFF16A34A);
-        break;
-      case 'B':
-        gradeColor = const Color(0xFF2563EB);
-        break;
-      default:
-        gradeColor = _T.orangeDeep;
-    }
-
-    return SizedBox(
-      width: 196,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 13),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(_T.cardRadius),
-          onTap: id == null
-              ? null
-              : () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => DetailSanggarScreen(sanggarId: id),
-                    ),
-                  );
-                },
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(_T.cardRadius),
-              border: Border.all(color: _T.border),
-              boxShadow: [
-                BoxShadow(
-                  color: _T.ink.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Foto ──────────────────────────────────────────
-                Stack(
-                  children: [
-                    SizedBox(
-                      height: 128,
-                      width: double.infinity,
-                      child: GambarJaringan(
-                        effectiveFoto,
-                        latar: const Color(0xFFF5EBDC),
-                        lebarTampil: 196,
-                        tinggiTampil: 128,
-                        saatGagal: _photoPlaceholder(),
-                      ),
-                    ),
-                    // Rating badge top-right
-                    if (hasRating)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 11,
-                                color: Color(0xFFFBBF24),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                ratingAvg.toStringAsFixed(1),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-
-                // ── Info ──────────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nama,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: _T.ink,
-                          height: 1.25,
-                        ),
-                      ),
-
-                      if (lokasi.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_rounded,
-                              size: 11,
-                              color: _T.muted,
-                            ),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                lokasi,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  color: _T.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-
-                      const SizedBox(height: 8),
-
-                      // Grade badge
-                      if (grade.isNotEmpty)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: gradeColor.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(_T.chipRadius),
-                          ),
-                          child: Text(
-                            '${l10n.translate('gradeLabel')} $grade',
-                            style: TextStyle(
-                              color: gradeColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _photoPlaceholder() {
-    return Container(
-      color: const Color(0xFFF5EBDC),
-      child: const Center(
-        child: Icon(Icons.theater_comedy_rounded, color: _T.orange, size: 40),
-      ),
     );
   }
 }
@@ -1905,9 +1703,11 @@ class _PemusikHorizontalState extends State<_PemusikHorizontal> {
       future: _data,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-            height: 224,
-            child: Center(child: CircularProgressIndicator(color: _T.orange)),
+          return SizedBox(
+            height: _tinggiBarisKartu(context),
+            child: const Center(
+              child: CircularProgressIndicator(color: _T.orange),
+            ),
           );
         }
 
@@ -1925,262 +1725,16 @@ class _PemusikHorizontalState extends State<_PemusikHorizontal> {
 
         final featured = data.length > 6 ? data.sublist(0, 6) : data;
 
-        return SizedBox(
-          height: 236,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
-            itemCount: featured.length,
-            itemBuilder: (_, index) {
-              return _PemusikHomeCard(pemusik: featured[index]);
-            },
+        return _barisKartu(
+          context,
+          itemCount: featured.length,
+          itemBuilder: (context, index) => PemusikCard(
+            pemusik: featured[index],
+            rasioFoto: _rasioFotoBeranda,
+            onTap: () => _JenisKatalog.pemusik.buka(context, featured[index]),
           ),
         );
       },
-    );
-  }
-}
-
-class _PemusikHomeCard extends StatelessWidget {
-  final Map<String, dynamic> pemusik;
-
-  const _PemusikHomeCard({required this.pemusik});
-
-  String _value(List<String> keys) {
-    for (final key in keys) {
-      final value = pemusik[key];
-
-      if (value != null && value.toString().trim().isNotEmpty) {
-        return value.toString();
-      }
-    }
-
-    return '';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    final nama = _localizedValue(
-      context,
-      pemusik,
-      idKeys: const ['nama_musisi', 'nama_pemusik', 'nama', 'nama_lengkap'],
-      enKeys: const [
-        'nama_musisi_en',
-        'nama_pemusik_en',
-        'nama_en',
-        'nama_lengkap_en',
-      ],
-      fallback: l10n.translate('defaultMusicianName'),
-    );
-
-    final panggung = _value(['nama_panggung']);
-
-    final jenis = _value(['jenis_pemusik']);
-
-    String foto = '';
-    for (final key in ['foto_url', 'image_url', 'foto', 'photo_url', 'photo']) {
-      final v = pemusik[key]?.toString().trim() ?? '';
-      if (v.isNotEmpty &&
-          (v.startsWith('http://') || v.startsWith('https://'))) {
-        foto = v;
-        break;
-      }
-    }
-
-    final effectiveFoto = foto.isNotEmpty ? foto : _kDefaultPemusikPhoto;
-
-    final genreValue = pemusik['genre_musik'];
-
-    String genre = '';
-
-    if (genreValue is List && genreValue.isNotEmpty) {
-      genre = genreValue.map((e) => e.toString()).join(', ');
-    } else if (genreValue != null) {
-      genre = genreValue.toString();
-    }
-
-    final ratingAvg = (pemusik['rating_average'] as num?)?.toDouble() ?? 0.0;
-    final ratingCount = (pemusik['rating_count'] as num?)?.toInt() ?? 0;
-    final hasRating = ratingAvg >= 1.0 && ratingCount > 0;
-
-    return SizedBox(
-      width: 196,
-      height: 232,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 13),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(_T.cardRadius),
-          onTap: () {
-            Navigator.push(
-              context,
-              ruteRingan((_) => DetailPemusikScreen(data: pemusik)),
-            );
-          },
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(_T.cardRadius),
-              border: Border.all(color: _T.border),
-              boxShadow: [
-                BoxShadow(
-                  color: _T.ink.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── Foto ──────────────────────────────────────────
-                Stack(
-                  children: [
-                    SizedBox(
-                      height: 110,
-                      width: double.infinity,
-                      child: _foto(effectiveFoto),
-                    ),
-                    if (hasRating)
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 11,
-                                color: Color(0xFFFBBF24),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                ratingAvg.toStringAsFixed(1),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        nama.isEmpty
-                            ? l10n.translate('defaultMusicianName')
-                            : nama,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                          color: _T.ink,
-                        ),
-                      ),
-
-                      if (panggung.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          panggung,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            color: _T.muted,
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 7),
-
-                      if (jenis.isNotEmpty)
-                        _smallTag(jenis, Colors.deepPurple.shade400),
-
-                      if (genre.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(
-                          genre,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10, color: _T.muted),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _foto(String url) {
-    final effectiveUrl = url.trim().isNotEmpty
-        ? url.trim()
-        : _kDefaultPemusikPhoto;
-
-    return GambarJaringan(
-      effectiveUrl,
-      latar: const Color(0xFFF0EAFB),
-      lebarTampil: 196,
-      tinggiTampil: 110,
-      saatGagal: _placeholder(),
-    );
-  }
-
-  Widget _placeholder() {
-    return Container(
-      color: const Color(0xFFF0EAFB),
-      child: const Center(
-        child: Icon(
-          Icons.music_note_rounded,
-          size: 40,
-          color: Colors.deepPurple,
-        ),
-      ),
-    );
-  }
-
-  Widget _smallTag(String text, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(_T.chipRadius),
-      ),
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
     );
   }
 }

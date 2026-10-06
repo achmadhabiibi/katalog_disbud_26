@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:katalog_disbud/utils/harga.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
@@ -132,6 +133,11 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     final youtube = TextEditingController(
       text: existing?['youtube_url']?.toString() ?? '',
     );
+    // Kosong (tarian baru / belum diisi) -> diisi awal harga bawaan.
+    final hargaLabelAwal = existing?['harga_label']?.toString().trim() ?? '';
+    final hargaLabel = TextEditingController(
+      text: hargaLabelAwal.isEmpty ? HargaBawaan.label : hargaLabelAwal,
+    );
     bool unggulan = existing?['is_unggulan'] == true;
     List<Uint8List> newPhotos = [];
 
@@ -200,6 +206,22 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                           hintText: 'https://youtu.be/xxxxxxx',
                           prefixIcon: Icon(
                             Icons.video_library_outlined,
+                            color: orange,
+                          ),
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: hargaLabel,
+                        decoration: const InputDecoration(
+                          labelText: 'Harga (teks tampilan)',
+                          hintText: HargaBawaan.label,
+                          helperText:
+                              'Teks harga di kartu & detail bila belum ada harga paket. Bisa diubah bebas.',
+                          helperMaxLines: 2,
+                          prefixIcon: Icon(
+                            Icons.payments_outlined,
                             color: orange,
                           ),
                           border: OutlineInputBorder(),
@@ -326,6 +348,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     // animasi tutup (lihat PemilikController).
     final namaValue = nama.text.trim();
     final deskripsiValue = deskripsi.text.trim();
+    final hargaLabelValue = hargaLabel.text.trim();
     final namaEnValue = namaEn.text.trim();
     final deskripsiEnValue = deskripsiEn.text.trim();
     final youtubeText = youtube.text;
@@ -359,6 +382,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
               'urutan': karyaList.length + 1,
               'is_unggulan': unggulan,
               'youtube_url': youtubeValue,
+              'harga_label': hargaLabelValue.isEmpty ? null : hargaLabelValue,
             })
             .select('id')
             .single();
@@ -374,6 +398,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
               'deskripsi_en': deskripsiEnValue,
               'is_unggulan': unggulan,
               'youtube_url': youtubeValue,
+              'harga_label': hargaLabelValue.isEmpty ? null : hargaLabelValue,
             })
             .eq('id', karyaId);
       }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:katalog_disbud/utils/harga.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
@@ -22,6 +23,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
   late final TextEditingController namaController;
   late final TextEditingController panggungController;
+  late final TextEditingController hargaLabelController;
   late final TextEditingController namaEnController;
   late final TextEditingController panggungEnController;
   late final TextEditingController genreEnController;
@@ -63,6 +65,11 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
     panggungController = TextEditingController(
       text: _stringValue(data['nama_panggung']),
+    );
+    // Kosong -> diisi awal harga bawaan; teks tersimpan tampil apa adanya.
+    final hargaLabel = _stringValue(data['harga_label']).trim();
+    hargaLabelController = TextEditingController(
+      text: hargaLabel.isEmpty ? HargaBawaan.label : hargaLabel,
     );
     namaEnController = TextEditingController(
       text: _stringValue(data['nama_musisi_en']),
@@ -220,6 +227,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             'link_instagram': instagramController.text.trim(),
             'link_youtube': youtubeController.text.trim(),
             'link_tiktok': tiktokController.text.trim(),
+            'harga_label': hargaLabelController.text.trim().isEmpty
+                ? null
+                : hargaLabelController.text.trim(),
           })
           .eq('id', id);
 
@@ -280,6 +290,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   void dispose() {
     namaController.dispose();
     panggungController.dispose();
+    hargaLabelController.dispose();
     namaEnController.dispose();
     panggungEnController.dispose();
     genreEnController.dispose();
@@ -411,6 +422,15 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               label: 'Nama Panggung',
               icon: Icons.star_outline,
               hint: 'Opsional',
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              controller: hargaLabelController,
+              label: 'Harga (teks tampilan)',
+              icon: Icons.payments_outlined,
+              hint: HargaBawaan.label,
             ),
 
             const SizedBox(height: 10),

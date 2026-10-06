@@ -5,7 +5,7 @@ import '../services/chat_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/harga.dart';
-import '../widgets/harga_badge.dart';
+import '../widgets/harga_teks.dart';
 import '../models/kursus_sanggar.dart';
 import 'pilih_paket_screen.dart';
 import '../widgets/cart_icon_button.dart';
@@ -344,20 +344,21 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
   String formatRupiah(num value) => IndonesianCurrencyFormatter.format(value);
 
-  /// Harga paket asli; null bila sanggar belum punya paket berharga
-  /// (tampil sebagai badge "Mulai dari" harga bawaan).
-  String? _formatPriceDisplay() {
-    if (minHargaPaket != null && maxHargaPaket != null) {
-      if (minHargaPaket == maxHargaPaket) {
-        return formatRupiah(minHargaPaket!);
-      }
-      return '${formatRupiah(minHargaPaket!)} - ${formatRupiah(maxHargaPaket!)}';
-    }
-    if (hargaSatuTarian != null) {
-      return 'Mulai dari ${formatRupiah(hargaSatuTarian!)}';
-    }
-    return null;
-  }
+  /// Rentang harga paket asli; tanpa paket berharga -> harga_label
+  /// sanggar -> teks harga bawaan.
+  String _teksHargaSanggar() => teksHarga(
+    min: minHargaPaket,
+    max: maxHargaPaket,
+    label: [sanggar?['harga_label']],
+  );
+
+  /// Harga satu tarian: paket 1 tarian (asli); tanpa itu harga_label
+  /// tarian, lalu harga_label sanggar, lalu teks bawaan.
+  String _teksHargaTarian(Map<String, dynamic> tarian) => teksHarga(
+    min: hargaSatuTarian,
+    max: hargaSatuTarian,
+    label: [tarian['harga_label'], sanggar?['harga_label']],
+  );
 
   Future<void> _bukaPaketTari(
     Map<String, dynamic>? item, {
@@ -1085,32 +1086,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Price Highlight (Tokopedia Style Bold Pricing)
-          if (_formatPriceDisplay() case final hargaPaket?)
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  hargaPaket,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _primaryDark,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const Text(
-                  '/ paket',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: _textMuted,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            )
-          else
-            HargaBadge(labelHargaAwalTarian(), satuan: '/ paket', besar: true),
+          HargaTeks(_teksHargaSanggar(), ukuran: 20),
           const SizedBox(height: 8),
 
           // Studio Name
@@ -1535,7 +1511,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   final fotoUrl = item['foto_url']?.toString();
                   final youtubeUrl =
                       item['youtube_url']?.toString().trim() ?? '';
-                  final harga = hargaSatuTarian;
 
                   return InkWell(
                     onTap: () => _lihatDetailTarian(item),
@@ -1628,19 +1603,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                   const Spacer(),
 
                                   // Price
-                                  if (harga != null)
-                                    Text(
-                                      formatRupiah(harga),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w800,
-                                        color: _primaryDark,
-                                      ),
-                                    )
-                                  else
-                                    HargaBadge(labelHargaAwalTarian()),
+                                  HargaTeks(_teksHargaTarian(item), ukuran: 13),
                                   const SizedBox(height: 6),
 
                                   // Order Buttons (Tokopedia "Detail" & "Pesan")
@@ -2887,22 +2850,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                             ),
                             const SizedBox(height: 8),
 
-                            // Harga Patokan / harga awal bawaan
-                            if (harga != null)
-                              Text(
-                                formatRupiah(harga),
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                  color: _primaryDark,
-                                ),
-                              )
-                            else
-                              HargaBadge(
-                                labelHargaAwalTarian(),
-                                satuan: '/ paket',
-                                besar: true,
-                              ),
+                            // Harga patokan (asli) / teks harga
+                            HargaTeks(_teksHargaTarian(item), ukuran: 20),
                             const SizedBox(height: 14),
 
                             // Deskripsi / Sinopsis Tarian dengan ExpandableReadMoreText

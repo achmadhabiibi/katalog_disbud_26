@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:katalog_disbud/utils/harga.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
 
@@ -32,6 +33,8 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
   final instagramController = TextEditingController();
   final youtubeController = TextEditingController();
   final tiktokController = TextEditingController();
+  // Pemusik baru: teks harga diisi awal dengan harga bawaan, tetap bisa diubah.
+  final hargaLabelController = TextEditingController(text: HargaBawaan.label);
 
   bool loading = false;
 
@@ -77,6 +80,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
         'link_instagram': instagramController.text.trim(),
         'link_youtube': youtubeController.text.trim(),
         'link_tiktok': tiktokController.text.trim(),
+        'harga_label': hargaLabelController.text.trim().isEmpty
+            ? null
+            : hargaLabelController.text.trim(),
       });
 
       if (!mounted) return;
@@ -117,6 +123,7 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
   void dispose() {
     namaController.dispose();
     panggungController.dispose();
+    hargaLabelController.dispose();
     namaEnController.dispose();
     panggungEnController.dispose();
     genreEnController.dispose();
@@ -177,6 +184,20 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
               controller: panggungController,
               decoration: const InputDecoration(
                 labelText: 'Nama Panggung (opsional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            TextField(
+              controller: hargaLabelController,
+              decoration: const InputDecoration(
+                labelText: 'Harga (teks tampilan)',
+                hintText: HargaBawaan.label,
+                helperText:
+                    'Teks harga di kartu & detail bila belum ada harga paket. Bisa diubah bebas.',
+                helperMaxLines: 2,
                 border: OutlineInputBorder(),
               ),
             ),

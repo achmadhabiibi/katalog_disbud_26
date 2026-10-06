@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../utils/harga.dart';
+import '../widgets/harga_teks.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/pemusik_card.dart';
 import '../widgets/rute_ringan.dart';
 import 'detail_pemusik_screen.dart';
 
@@ -321,21 +324,27 @@ class _PemusikScreenState extends State<PemusikScreen> {
   // ============================================================
 
   Widget _buildPemusikGrid(List<Map<String, dynamic>> data) {
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 30),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 14,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const padding = 8.0;
+        const jarak = 12.0;
+        final lebar = (constraints.maxWidth - padding * 2 - jarak) / 2;
 
-        // Lebih tinggi supaya tidak overflow
-        childAspectRatio: 0.52,
-      ),
-      itemCount: data.length,
-      itemBuilder: (context, index) {
-        return _PemusikCard(
-          pemusik: data[index],
-          onTap: () => bukaDetail(data[index]),
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(padding, 0, padding, 30),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: jarak,
+            mainAxisSpacing: 14,
+            mainAxisExtent: PemusikCard.gridExtent(context, lebar),
+          ),
+          itemCount: data.length,
+          itemBuilder: (context, index) {
+            return PemusikCard(
+              pemusik: data[index],
+              onTap: () => bukaDetail(data[index]),
+            );
+          },
         );
       },
     );
@@ -372,7 +381,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 12,
         mainAxisSpacing: 14,
-        childAspectRatio: 0.48,
+        childAspectRatio: 0.44, // + ruang harga 2 baris
       ),
       itemCount: data.length,
       itemBuilder: (context, index) {
@@ -435,181 +444,6 @@ class _PemusikScreenState extends State<PemusikScreen> {
       ),
     );
   }
-}
-
-// ================================================================
-// PEMUSIK CARD GRID
-// ================================================================
-
-class _PemusikCard extends StatelessWidget {
-  final Map<String, dynamic> pemusik;
-  final VoidCallback onTap;
-
-  const _PemusikCard({required this.pemusik, required this.onTap});
-
-  String _value(List<String> keys) {
-    for (final key in keys) {
-      final value = pemusik[key];
-
-      if (value != null && value.toString().trim().isNotEmpty) {
-        return value.toString();
-      }
-    }
-
-    return '';
-  }
-
-  List<String> _arrayValue(String key) {
-    final value = pemusik[key];
-
-    if (value is List) {
-      return value.map((e) => e.toString()).toList();
-    }
-
-    return [];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final nama = _value([
-      'nama_musisi',
-      'nama_pemusik',
-      'nama_lengkap',
-      'nama',
-    ]);
-
-    final namaPanggung = _value(['nama_panggung']);
-
-    final fotoUrl = _value(['foto_url']);
-
-    final genre = _arrayValue('genre_musik');
-
-    final displayNama = nama.isEmpty ? 'Pemusik' : nama;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Card(
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // FOTO
-            AspectRatio(
-              aspectRatio: 1.05,
-              child: Stack(fit: StackFit.expand, children: [_foto(fotoUrl)]),
-            ),
-
-            // INFO
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    displayNama,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-
-                  if (namaPanggung.isNotEmpty &&
-                      namaPanggung != displayNama) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      namaPanggung,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.black54,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-
-                  const SizedBox(height: 6),
-                  Text(
-                    'Rp ${((displayNama.hashCode.abs() % 10) + 1) * 150}.000',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.star, color: Colors.orange, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        '4.${displayNama.hashCode.abs() % 9} | Terjual ${(displayNama.hashCode.abs() % 900) + 10}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.black54,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-
-                  if (genre.isNotEmpty)
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: genre
-                          .take(2)
-                          .map(
-                            (item) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.deepPurple.withValues(
-                                  alpha: 0.10,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                item,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.deepPurple,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _foto(String url) {
-    if (url.trim().isEmpty) {
-      return _placeholder();
-    }
-
-    return GambarJaringan(
-      url,
-      latar: const Color(0xFFF2E8DA),
-      saatGagal: _placeholder(),
-    );
-  }
-
-  Widget _placeholder() => Container(color: const Color(0xFFF2E8DA));
 }
 
 // ================================================================
@@ -694,31 +528,7 @@ class _PemusikListCard extends StatelessWidget {
                       ],
 
                       const SizedBox(height: 6),
-                      Text(
-                        'Rp ${((nama.hashCode.abs() % 10) + 1) * 150}.000',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            color: Colors.orange,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '4.${nama.hashCode.abs() % 9} | Terjual ${(nama.hashCode.abs() % 900) + 10}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Colors.black54,
-                            ),
-                          ),
-                        ],
-                      ),
+                      _HargaDanUlasan(data: pemusik),
 
                       if (genre.isNotEmpty) ...[
                         const SizedBox(height: 10),
@@ -880,27 +690,7 @@ class _KomunitasCard extends StatelessWidget {
                   ],
 
                   const SizedBox(height: 6),
-                  Text(
-                    'Rp ${((nama.hashCode.abs() % 10) + 5) * 100}.000',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.star, color: Colors.orange, size: 14),
-                      const SizedBox(width: 4),
-                      Text(
-                        '4.${nama.hashCode.abs() % 9} | Terjual ${(nama.hashCode.abs() % 500) + 10}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.black54,
-                        ),
-                      ),
-                    ],
-                  ),
+                  _HargaDanUlasan(data: komunitas),
                   const SizedBox(height: 6),
 
                   if (jenis.isNotEmpty)
@@ -1023,27 +813,7 @@ class _KomunitasListCard extends StatelessWidget {
                     ],
 
                     const SizedBox(height: 6),
-                    Text(
-                      'Rp ${((nama.hashCode.abs() % 10) + 5) * 100}.000',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(Icons.star, color: Colors.orange, size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          '4.${nama.hashCode.abs() % 9} | Terjual ${(nama.hashCode.abs() % 500) + 10}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
+                    _HargaDanUlasan(data: komunitas),
 
                     if (jenis.isNotEmpty) ...[
                       const SizedBox(height: 9),
@@ -1064,6 +834,43 @@ class _KomunitasListCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Harga (asli, harga_label, atau bawaan) dan ulasan asli untuk kartu
+/// daftar pemusik/komunitas. Pengganti angka karangan dari hashCode nama.
+class _HargaDanUlasan extends StatelessWidget {
+  const _HargaDanUlasan({required this.data});
+
+  final Map<String, dynamic> data;
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = (data['rating_average'] as num?)?.toDouble() ?? 0;
+    final jumlah = (data['rating_count'] as num?)?.toInt() ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        HargaTeks(
+          teksHarga(
+            min: hargaValid(data['harga_min']),
+            max: hargaValid(data['harga_max']),
+            label: [data['harga_label']],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          jumlah > 0 && rating >= 1
+              ? '★ ${rating.toStringAsFixed(1)} | $jumlah ulasan'
+              : 'Belum ada ulasan',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11.5, color: Colors.grey[600]),
+        ),
+      ],
     );
   }
 }

@@ -126,6 +126,15 @@ class SupabaseService {
         .toList();
     final ratingsByStudio = <String, List<double>>{};
 
+    // Rentang harga paket asli untuk kartu; berjalan bersamaan dengan
+    // query ulasan di bawah.
+    final hargaPaket = _rentangHarga(
+      tabel: 'paket_sanggar',
+      kolomId: 'sanggar_id',
+      ids: studioIds,
+      hanyaAktif: true,
+    );
+
     for (final table in ['ulasan_booking', 'ulasan_pesanan']) {
       try {
         final reviews = await client
@@ -145,15 +154,55 @@ class SupabaseService {
       }
     }
 
+    final rentang = await hargaPaket;
+
     for (final studio in studios) {
       final ratings = ratingsByStudio[studio['id']?.toString()] ?? [];
       studio['rating_count'] = ratings.length;
       studio['rating_average'] = ratings.isEmpty
           ? 0.0
           : ratings.reduce((a, b) => a + b) / ratings.length;
+      final harga = rentang[studio['id']?.toString()];
+      studio['harga_min'] = harga?.$1;
+      studio['harga_max'] = harga?.$2;
     }
 
     return studios;
+  }
+
+  /// Harga terendah & tertinggi (> 0) per pemilik di [tabel]. Gagal
+  /// dimuat -> peta kosong: kartu memakai teks harga cadangan.
+  static Future<Map<String, (double, double)>> _rentangHarga({
+    required String tabel,
+    required String kolomId,
+    required List<Object?> ids,
+    bool hanyaAktif = false,
+  }) async {
+    final hasil = <String, (double, double)>{};
+    if (ids.isEmpty) return hasil;
+    try {
+      var query = client
+          .from(tabel)
+          .select('$kolomId, harga')
+          .inFilter(kolomId, ids)
+          .gt('harga', 0);
+      if (hanyaAktif) query = query.eq('is_aktif', true);
+      for (final row in await query) {
+        final id = row[kolomId]?.toString();
+        final harga = (row['harga'] as num?)?.toDouble();
+        if (id == null || harga == null) continue;
+        final lama = hasil[id];
+        hasil[id] = lama == null
+            ? (harga, harga)
+            : (
+                harga < lama.$1 ? harga : lama.$1,
+                harga > lama.$2 ? harga : lama.$2,
+              );
+      }
+    } catch (e) {
+      debugPrint('LOAD HARGA ($tabel) ERROR: $e');
+    }
+    return hasil;
   }
 
   // ============================================================
@@ -199,6 +248,11 @@ class SupabaseService {
         .toList();
 
     if (musicianIds.isNotEmpty) {
+      final hargaProduk = _rentangHarga(
+        tabel: 'pemusik_karya',
+        kolomId: 'pemusik_id',
+        ids: musicianIds,
+      );
       final ratingsByMusician = <String, List<double>>{};
       try {
         final reviews = await client
@@ -220,12 +274,17 @@ class SupabaseService {
         debugPrint('LOAD RATINGS PEMUSIK ERROR: $e');
       }
 
+      final rentang = await hargaProduk;
+
       for (final musician in musicians) {
         final ratings = ratingsByMusician[musician['id']?.toString()] ?? [];
         musician['rating_count'] = ratings.length;
         musician['rating_average'] = ratings.isEmpty
             ? 0.0
             : ratings.reduce((a, b) => a + b) / ratings.length;
+        final harga = rentang[musician['id']?.toString()];
+        musician['harga_min'] = harga?.$1;
+        musician['harga_max'] = harga?.$2;
       }
     }
 

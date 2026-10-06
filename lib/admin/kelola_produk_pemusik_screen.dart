@@ -163,7 +163,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                           labelText: 'Harga (Rp)',
                           hintText: 'Contoh: 750000',
                           helperText:
-                              'Kosongkan untuk tampil "Mulai dari Rp 1.200.000"',
+                              'Kosongkan untuk memakai teks harga pemusik',
                           prefixText: 'Rp ',
                           prefixIcon: Icon(Icons.payments_outlined),
                         ),
@@ -501,7 +501,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                   Text(
                     harga > 0
                         ? _formatRupiah(harga)
-                        : 'Harga bawaan: ${labelHargaAwalPemusik()}',
+                        : 'Harga bawaan: ${HargaBawaan.label}',
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:katalog_disbud/utils/harga.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
@@ -23,6 +24,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
 
   final TextEditingController _namaController = TextEditingController();
   final TextEditingController _taglineController = TextEditingController();
+  // Sanggar baru: teks harga diisi awal dengan harga bawaan, tetap bisa diubah.
+  final TextEditingController _hargaLabelController = TextEditingController(
+    text: HargaBawaan.label,
+  );
   final TextEditingController _ketuaController = TextEditingController();
   final TextEditingController _alamatSanggarController =
       TextEditingController();
@@ -46,6 +51,7 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
   void dispose() {
     _namaController.dispose();
     _taglineController.dispose();
+    _hargaLabelController.dispose();
     _ketuaController.dispose();
     _alamatSanggarController.dispose();
     _alamatLatihanController.dispose();
@@ -158,6 +164,9 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
         'nama_sanggar': _namaController.text.trim(),
         'grade': _selectedGrade,
         'tagline': _taglineController.text.trim(),
+        'harga_label': _hargaLabelController.text.trim().isEmpty
+            ? null
+            : _hargaLabelController.text.trim(),
         'ketua_sanggar': _ketuaController.text.trim(),
         'alamat_sanggar': _alamatSanggarController.text.trim(),
         'alamat_latihan': _alamatLatihanController.text.trim(),
@@ -234,6 +243,12 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                   label: 'Tagline / Slogan',
                   hintText:
                       'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _hargaLabelController,
+                  label: 'Harga (teks tampilan)',
+                  hintText: HargaBawaan.label,
                 ),
               ],
             ),
