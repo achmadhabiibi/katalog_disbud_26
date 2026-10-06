@@ -403,7 +403,11 @@ class SupabaseService {
       // (DetailPemusikScreen menampilkan data yang dikirim).
       client
           .from('sanggar')
-          .select('id, nama_sanggar, nama_sanggar_en')
+          // + kolom gambar untuk avatar saran (logo, lalu foto).
+          .select(
+            'id, nama_sanggar, nama_sanggar_en, logo_url, foto_url, '
+            'foto_grup_url',
+          )
           .ilike('nama_sanggar', pola)
           .inFilter('grade', ['A', 'B'])
           .order('nama_sanggar', ascending: true)

@@ -9,6 +9,7 @@ import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/foto_sanggar.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/rute_ringan.dart';
@@ -745,6 +746,58 @@ enum _JenisKatalog {
   }
 }
 
+/// Avatar saran: logo sanggar (utuh, di atas putih), atau foto sampul
+/// (dipotong rapi); tanpa gambar / gagal dimuat -> ikon jenis.
+class _AvatarSaran extends StatelessWidget {
+  const _AvatarSaran({required this.jenis, required this.item});
+
+  final _JenisKatalog jenis;
+  final Map<String, dynamic> item;
+
+  static const double _ukuran = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = jenis == _JenisKatalog.sanggar
+        ? urlFotoValid(item['logo_url'])
+        : '';
+    final foto = logo.isNotEmpty
+        ? logo
+        : jenis == _JenisKatalog.sanggar
+        ? fotoSanggar(item)
+        : urlFotoValid(item['foto_url']);
+
+    final ikon = ColoredBox(
+      color: jenis.warna.withValues(alpha: 0.1),
+      child: Center(child: Icon(jenis.ikon, size: 20, color: jenis.warna)),
+    );
+
+    return Container(
+      width: _ukuran,
+      height: _ukuran,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: _T.border),
+      ),
+      child: foto.isEmpty
+          ? ikon
+          // Cache disk; decode seukuran avatar x kepadatan layar.
+          : GambarJaringan(
+              foto,
+              // Logo jangan terpotong; foto boleh dipotong mengisi kotak.
+              fit: logo.isNotEmpty ? BoxFit.contain : BoxFit.cover,
+              latar: Colors.white,
+              lebarTampil: _ukuran,
+              tinggiTampil: _ukuran,
+              pudarMasuk: const Duration(milliseconds: 150),
+              saatGagal: ikon,
+            ),
+    );
+  }
+}
+
 // ----------------------------------------------------------------------------
 // Daftar saran langsung di bawah kotak cari: maks. 3 per jenis, dikelompokkan
 // dengan ikon; ketuk saran -> detail, baris terakhir -> halaman hasil lengkap.
@@ -910,16 +963,7 @@ class _SaranPencarian extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: jenis.warna.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: SizedBox.square(
-                dimension: 34,
-                child: Icon(jenis.ikon, size: 18, color: jenis.warna),
-              ),
-            ),
+            _AvatarSaran(jenis: jenis, item: item),
             const SizedBox(width: 12),
             Expanded(
               child: Text.rich(
