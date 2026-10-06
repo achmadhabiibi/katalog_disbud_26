@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_disbud/utils/harga.dart';
 import 'package:katalog_disbud/utils/lokasi.dart';
+import 'package:katalog_disbud/widgets/wilayah_filter.dart';
 
 void main() {
   test('format Rupiah tanpa desimal, titik pemisah ribuan', () {
@@ -57,6 +58,28 @@ void main() {
     test('alamat kosong atau tak dikenali -> kosong', () {
       expect(lokasiSingkat(null), '');
       expect(lokasiSingkat('Jl. Melati No. 5'), '');
+    });
+  });
+
+  group('wilayahAwal (form admin)', () {
+    test('nilai tersimpan yang valid dipakai apa adanya', () {
+      expect(
+        wilayahAwal('Jakarta Timur', 'Jl. X, Jakarta Selatan'),
+        'Jakarta Timur',
+      );
+    });
+
+    test('tanpa nilai: ditebak dari alamat, termasuk Kota ...', () {
+      expect(
+        wilayahAwal(null, 'Jl. Pancoran, Kota Jakarta Selatan'),
+        'Jakarta Selatan',
+      );
+      expect(wilayahAwal('', 'Kec. Cipayung, Jakarta Timur'), 'Jakarta Timur');
+    });
+
+    test('bukan wilayah Jakarta / kosong -> null', () {
+      expect(wilayahAwal('Bandung', 'Jl. Margonda, Kota Depok'), isNull);
+      expect(wilayahAwal(null, null), isNull);
     });
   });
 }

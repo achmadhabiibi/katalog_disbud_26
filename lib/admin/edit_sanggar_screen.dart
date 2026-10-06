@@ -6,7 +6,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../pengelola/kelola_kursus_screen.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/wilayah_filter.dart';
 
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
@@ -42,6 +44,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   late final TextEditingController _hargaLabelController;
 
   late String _selectedGrade;
+  String? _wilayah;
   bool _isLoading = false;
 
   Uint8List? _fotoUtamaBytes;
@@ -112,6 +115,11 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     _selectedGrade = (grade == 'A' || grade == 'B' || grade == 'C')
         ? grade
         : 'A';
+
+    _wilayah = wilayahAwal(
+      data['wilayah'],
+      data['alamat_sanggar'] ?? data['alamat'],
+    );
 
     _existingFotoUtamaUrl = data['foto_url']?.toString();
     _existingFotoKetuaUrl = data['foto_ketua_url']?.toString();
@@ -242,6 +250,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             : _hargaLabelController.text.trim(),
         'ketua_sanggar': _ketuaController.text.trim(),
         'alamat_sanggar': _alamatSanggarController.text.trim(),
+        'wilayah': _wilayah,
         'alamat_latihan': _alamatLatihanController.text.trim(),
         'nama_pic': _namaPicController.text.trim(),
         'nomor_pic': _nomorPicController.text.trim(),
@@ -373,6 +382,11 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                   hintText: 'Alamat studio / gedung tempat latihan...',
                   maxLines: 2,
                 ),
+                const SizedBox(height: 14),
+                WilayahDropdownField(
+                  nilai: _wilayah,
+                  onChanged: (v) => setState(() => _wilayah = v),
+                ),
               ],
             ),
             const SizedBox(height: 16),
@@ -392,6 +406,19 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                   hintText:
                       'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
                   maxLines: 2,
+                ),
+                const SizedBox(height: 14),
+                // Kelas kursus = baris paket_kursus (jadwal, harga, kuota),
+                // dikelola di layar kursus yang sama dengan pengelola.
+                OutlinedButton.icon(
+                  onPressed: _bukaKelolaKursus,
+                  icon: const Icon(Icons.school_outlined),
+                  label: const Text('Kelola Daftar Kursus'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: orange,
+                    side: const BorderSide(color: orange),
+                    minimumSize: const Size.fromHeight(44),
+                  ),
                 ),
               ],
             ),
@@ -431,6 +458,20 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             ),
             const SizedBox(height: 20),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _bukaKelolaKursus() {
+    final id = widget.sanggar['id']?.toString();
+    if (id == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => KelolaKursusScreen(
+          sanggarId: id,
+          namaSanggar: _namaController.text.trim(),
         ),
       ),
     );

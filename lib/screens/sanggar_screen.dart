@@ -7,6 +7,7 @@ import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/sanggar_card.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/wilayah_filter.dart';
 import 'detail_sanggar_screen.dart';
 
 class SanggarScreen extends StatefulWidget {
@@ -25,9 +26,15 @@ class _SanggarScreenState extends State<SanggarScreen> {
   bool loading = true;
   bool isGridView = true;
   String? selectedGrade;
+  String? selectedWilayah;
+
+  /// Pemuatan terakhir gagal (jaringan/server), beda dengan hasil kosong.
+  bool gagal = false;
 
   bool get _adaFilter =>
-      selectedGrade != null || searchController.text.trim().isNotEmpty;
+      selectedGrade != null ||
+      selectedWilayah != null ||
+      searchController.text.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -50,17 +57,26 @@ class _SanggarScreenState extends State<SanggarScreen> {
       final data = await SupabaseService.getSanggar(
         search: searchController.text.trim(),
         grade: selectedGrade,
+        wilayah: selectedWilayah,
       );
 
       if (!mounted) return;
       setState(() {
         sanggarList = data;
+        gagal = false;
         loading = false;
       });
     } catch (e) {
+      // Pesan Supabase lengkap sudah dicetak di getSanggar.
       debugPrint('Error get sanggar: $e');
       if (!mounted) return;
-      setState(() => loading = false);
+      // Jangan tampilkan daftar lama di bawah filter baru: kosongkan dan
+      // beri tahu bahwa pemuatan gagal (bukan "tidak ditemukan").
+      setState(() {
+        sanggarList = [];
+        gagal = true;
+        loading = false;
+      });
     }
   }
 
@@ -79,6 +95,7 @@ class _SanggarScreenState extends State<SanggarScreen> {
     searchController.clear();
     setState(() {
       selectedGrade = null;
+      selectedWilayah = null;
       loading = true;
     });
     loadSanggar();
@@ -201,30 +218,44 @@ class _SanggarScreenState extends State<SanggarScreen> {
     );
   }
 
+  /// Satu baris geser: chip grade, pemisah, lalu chip wilayah Jakarta.
   Widget _gradeFilter() {
     const grades = <String?>[null, 'A', 'B'];
+
+    final chips = <Widget>[
+      for (final grade in grades)
+        ChoiceChip(
+          label: Text(grade == null ? 'Semua' : 'Grade $grade'),
+          selected: selectedGrade == grade,
+          onSelected: (_) {
+            setState(() {
+              selectedGrade = grade;
+              loading = true;
+            });
+            loadSanggar();
+          },
+        ),
+      const VerticalDivider(width: 9, indent: 8, endIndent: 8),
+      ...chipWilayah(
+        terpilih: selectedWilayah,
+        onPilih: (wilayah) {
+          setState(() {
+            selectedWilayah = wilayah;
+            loading = true;
+          });
+          loadSanggar();
+        },
+      ),
+    ];
 
     return SizedBox(
       height: 46,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
         scrollDirection: Axis.horizontal,
-        itemCount: grades.length,
+        itemCount: chips.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final grade = grades[index];
-          return ChoiceChip(
-            label: Text(grade == null ? 'Semua' : 'Grade $grade'),
-            selected: selectedGrade == grade,
-            onSelected: (_) {
-              setState(() {
-                selectedGrade = grade;
-                loading = true;
-              });
-              loadSanggar();
-            },
-          );
-        },
+        itemBuilder: (context, index) => chips[index],
       ),
     );
   }
@@ -241,6 +272,7 @@ class _SanggarScreenState extends State<SanggarScreen> {
     if (sanggarList.isEmpty) {
       return _Kosong(
         key: const ValueKey('kosong'),
+        gagal: gagal,
         adaFilter: _adaFilter,
         onReset: _resetFilter,
         onMuatUlang: () {
@@ -457,11 +489,13 @@ class _KerangkaState extends State<_Kerangka>
 class _Kosong extends StatelessWidget {
   const _Kosong({
     super.key,
+    required this.gagal,
     required this.adaFilter,
     required this.onReset,
     required this.onMuatUlang,
   });
 
+  final bool gagal;
   final bool adaFilter;
   final VoidCallback onReset;
   final VoidCallback onMuatUlang;
@@ -471,8 +505,8 @@ class _Kosong extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(40, 72, 40, 32),
       children: [
-        const Text(
-          'Sanggar tidak ditemukan',
+        Text(
+          gagal ? 'Gagal memuat sanggar' : 'Sanggar tidak ditemukan',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 18,
@@ -482,8 +516,10 @@ class _Kosong extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          adaFilter
-              ? 'Coba kata kunci lain atau tampilkan semua grade.'
+          gagal
+              ? 'Periksa koneksi internet, lalu coba lagi.'
+              : adaFilter
+              ? 'Coba kata kunci lain, wilayah lain, atau tampilkan semua.'
               : 'Katalog sanggar belum dapat dimuat.',
           textAlign: TextAlign.center,
           style: const TextStyle(
@@ -495,8 +531,8 @@ class _Kosong extends StatelessWidget {
         const SizedBox(height: 24),
         Center(
           child: OutlinedButton(
-            onPressed: adaFilter ? onReset : onMuatUlang,
-            child: Text(adaFilter ? 'Hapus Filter' : 'Muat Ulang'),
+            onPressed: adaFilter && !gagal ? onReset : onMuatUlang,
+            child: Text(adaFilter && !gagal ? 'Hapus Filter' : 'Muat Ulang'),
           ),
         ),
       ],

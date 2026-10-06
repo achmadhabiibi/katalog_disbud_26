@@ -102,22 +102,39 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> getSanggar({
     String? search,
     String? grade,
+    String? wilayah,
   }) async {
-    var query = client.from('sanggar').select();
+    Future<PostgrestList> jalankan(String? filterWilayah) {
+      var query = client.from('sanggar').select();
 
-    if (search != null && search.trim().isNotEmpty) {
-      query = query.ilike('nama_sanggar', '%${search.trim()}%');
+      if (filterWilayah != null) query = query.or(filterWilayah);
+
+      if (search != null && search.trim().isNotEmpty) {
+        query = query.ilike('nama_sanggar', '%${search.trim()}%');
+      }
+
+      if (grade != null && grade.isNotEmpty) {
+        query = query.eq('grade', grade);
+      } else {
+        query = query.inFilter('grade', ['A', 'B']);
+      }
+
+      return query
+          .order('nama_sanggar', ascending: true)
+          .order('grade', ascending: true);
     }
 
-    if (grade != null && grade.isNotEmpty) {
-      query = query.eq('grade', grade);
-    } else {
-      query = query.inFilter('grade', ['A', 'B']);
+    final PostgrestList response;
+    try {
+      response = await _denganWilayah(
+        wilayah: wilayah,
+        kolomAlamat: const ['alamat_sanggar', 'alamat'],
+        jalankan: jalankan,
+      );
+    } catch (e) {
+      debugPrint('Supabase Sanggar Error: $e');
+      rethrow;
     }
-
-    final response = await query
-        .order('nama_sanggar', ascending: true)
-        .order('grade', ascending: true);
 
     final studios = List<Map<String, dynamic>>.from(response);
     final studioIds = studios
@@ -205,6 +222,49 @@ class SupabaseService {
     return hasil;
   }
 
+  /// Filter PostgREST "wilayah = X atau alamat memuat X". Kolom wilayah
+  /// diisi admin (dan diisi otomatis dari alamat oleh migrasi
+  /// 20261006000100); alamat menangkap data yang wilayahnya belum diisi.
+  /// Nilai dikutip karena mengandung spasi ("Jakarta Selatan").
+  static String _filterWilayah(
+    String wilayah,
+    List<String> kolomAlamat, {
+    bool denganKolomWilayah = true,
+  }) {
+    final nilai = wilayah.replaceAll(RegExp(r'[,()"\\%_*]'), '').trim();
+    return [
+      if (denganKolomWilayah) 'wilayah.eq."$nilai"',
+      for (final kolom in kolomAlamat) '$kolom.ilike."%$nilai%"',
+    ].join(',');
+  }
+
+  /// Jalankan [jalankan] dengan filter wilayah (null = tanpa filter).
+  ///
+  /// Bila kolom `wilayah` belum ada (migrasi 20261006000100 belum
+  /// dijalankan, galat Postgres 42703), query diulang dengan filter
+  /// alamat saja: hasilnya tetap sanggar/pemusik di wilayah itu, bukan
+  /// seluruh data.
+  static Future<PostgrestList> _denganWilayah({
+    required String? wilayah,
+    required List<String> kolomAlamat,
+    required Future<PostgrestList> Function(String? filterWilayah) jalankan,
+  }) async {
+    if (wilayah == null || wilayah.trim().isEmpty) return jalankan(null);
+
+    try {
+      return await jalankan(_filterWilayah(wilayah, kolomAlamat));
+    } on PostgrestException catch (e) {
+      if (e.code != '42703') rethrow;
+      debugPrint(
+        'Supabase: kolom wilayah belum ada, filter alamat saja. '
+        'Jalankan migrasi 20261006000100. ($e)',
+      );
+      return jalankan(
+        _filterWilayah(wilayah, kolomAlamat, denganKolomWilayah: false),
+      );
+    }
+  }
+
   // ============================================================
   // PEMUSIK - SEMUA DATA
   // ============================================================
@@ -213,33 +273,50 @@ class SupabaseService {
     String? jenis,
     String? search,
     bool? unggulan,
+    String? wilayah,
   }) async {
-    var query = client.from('pemusik').select();
+    Future<PostgrestList> jalankan(String? filterWilayah) {
+      var query = client.from('pemusik').select();
 
-    // Filter jenis_pemusik
-    if (jenis != null && jenis.trim().isNotEmpty) {
-      query = query.eq('jenis_pemusik', jenis.trim());
+      if (filterWilayah != null) query = query.or(filterWilayah);
+
+      // Filter jenis_pemusik
+      if (jenis != null && jenis.trim().isNotEmpty) {
+        query = query.eq('jenis_pemusik', jenis.trim());
+      }
+
+      // Filter unggulan
+      if (unggulan != null) {
+        query = query.eq('is_unggulan', unggulan);
+      }
+
+      // Search
+      if (search != null && search.trim().isNotEmpty) {
+        final keyword = search.trim();
+
+        query = query.or(
+          'nama_musisi.ilike.%$keyword%,'
+          'nama_panggung.ilike.%$keyword%,'
+          'deskripsi.ilike.%$keyword%',
+        );
+      }
+
+      return query
+          .order('is_unggulan', ascending: false)
+          .order('nama_musisi', ascending: true);
     }
 
-    // Filter unggulan
-    if (unggulan != null) {
-      query = query.eq('is_unggulan', unggulan);
-    }
-
-    // Search
-    if (search != null && search.trim().isNotEmpty) {
-      final keyword = search.trim();
-
-      query = query.or(
-        'nama_musisi.ilike.%$keyword%,'
-        'nama_panggung.ilike.%$keyword%,'
-        'deskripsi.ilike.%$keyword%',
+    final PostgrestList response;
+    try {
+      response = await _denganWilayah(
+        wilayah: wilayah,
+        kolomAlamat: const ['alamat_lengkap'],
+        jalankan: jalankan,
       );
+    } catch (e) {
+      debugPrint('Supabase Pemusik Error: $e');
+      rethrow;
     }
-
-    final response = await query
-        .order('is_unggulan', ascending: false)
-        .order('nama_musisi', ascending: true);
 
     final musicians = List<Map<String, dynamic>>.from(response);
     final musicianIds = musicians
@@ -306,28 +383,44 @@ class SupabaseService {
   static Future<List<Map<String, dynamic>>> getKomunitas({
     String? search,
     bool? unggulan,
+    String? wilayah,
   }) async {
-    var query = client.from('komunitas_pemusik').select();
+    Future<PostgrestList> jalankan(String? filterWilayah) {
+      var query = client.from('komunitas_pemusik').select();
 
-    if (unggulan != null) {
-      query = query.eq('is_unggulan', unggulan);
+      if (filterWilayah != null) query = query.or(filterWilayah);
+
+      if (unggulan != null) {
+        query = query.eq('is_unggulan', unggulan);
+      }
+
+      if (search != null && search.trim().isNotEmpty) {
+        final keyword = search.trim();
+
+        query = query.or(
+          'nama_komunitas.ilike.%$keyword%,'
+          'deskripsi.ilike.%$keyword%,'
+          'ketua_komunitas.ilike.%$keyword%',
+        );
+      }
+
+      return query
+          .order('is_unggulan', ascending: false)
+          .order('nama_komunitas', ascending: true);
     }
 
-    if (search != null && search.trim().isNotEmpty) {
-      final keyword = search.trim();
-
-      query = query.or(
-        'nama_komunitas.ilike.%$keyword%,'
-        'deskripsi.ilike.%$keyword%,'
-        'ketua_komunitas.ilike.%$keyword%',
+    try {
+      return List<Map<String, dynamic>>.from(
+        await _denganWilayah(
+          wilayah: wilayah,
+          kolomAlamat: const ['alamat'],
+          jalankan: jalankan,
+        ),
       );
+    } catch (e) {
+      debugPrint('Supabase Komunitas Error: $e');
+      rethrow;
     }
-
-    final response = await query
-        .order('is_unggulan', ascending: false)
-        .order('nama_komunitas', ascending: true);
-
-    return List<Map<String, dynamic>>.from(response);
   }
 
   // ============================================================

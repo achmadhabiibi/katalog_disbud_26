@@ -3,6 +3,7 @@ import 'package:katalog_disbud/utils/harga.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/wilayah_filter.dart';
 
 class EditPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -48,6 +49,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   String? fotoUrl;
 
   bool loading = false;
+  String? wilayah;
 
   // ============================================================
   // INIT
@@ -58,6 +60,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     super.initState();
 
     final data = widget.pemusik;
+    wilayah = wilayahAwal(data['wilayah'], data['alamat_lengkap']);
 
     namaController = TextEditingController(
       text: _stringValue(data['nama_musisi']),
@@ -217,6 +220,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             'layanan': _splitCsv(layananController.text),
             'layanan_en': _splitCsv(layananEnController.text),
             'alamat_lengkap': alamatController.text.trim(),
+            'wilayah': wilayah,
             'alamat_lengkap_en': alamatEnController.text.trim(),
             'kontak_wa': kontakController.text.trim(),
             'email': emailController.text.trim(),
@@ -531,6 +535,11 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               label: 'Alamat Lengkap',
               icon: Icons.location_on_outlined,
               maxLines: 2,
+            ),
+            const SizedBox(height: 16),
+            WilayahDropdownField(
+              nilai: wilayah,
+              onChanged: (v) => setState(() => wilayah = v),
             ),
 
             const SizedBox(height: 10),

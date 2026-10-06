@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/wilayah_filter.dart';
 
 class TambahSanggarScreen extends StatefulWidget {
   const TambahSanggarScreen({super.key});
@@ -39,6 +40,7 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
   final TextEditingController _layananController = TextEditingController();
 
   String _selectedGrade = 'A';
+  String? _wilayah;
   bool _isLoading = false;
 
   Uint8List? _fotoUtamaBytes;
@@ -169,6 +171,8 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
             : _hargaLabelController.text.trim(),
         'ketua_sanggar': _ketuaController.text.trim(),
         'alamat_sanggar': _alamatSanggarController.text.trim(),
+        // Belum dipilih -> tebak dari alamat (null bila tak menyebut wilayah).
+        'wilayah': _wilayah ?? wilayahAwal(null, _alamatSanggarController.text),
         'alamat_latihan': _alamatLatihanController.text.trim(),
         'nama_pic': _namaPicController.text.trim(),
         'nomor_pic': _nomorPicController.text.trim(),
@@ -292,6 +296,11 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                   label: 'Alamat Tempat Latihan',
                   hintText: 'Alamat studio / gedung tempat latihan...',
                   maxLines: 2,
+                ),
+                const SizedBox(height: 14),
+                WilayahDropdownField(
+                  nilai: _wilayah,
+                  onChanged: (v) => setState(() => _wilayah = v),
                 ),
               ],
             ),

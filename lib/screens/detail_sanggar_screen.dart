@@ -224,8 +224,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         foto = fotoData;
         fotoTarian = fotoTarianData;
         paketSanggar = paketData;
-        // Hanya kelas sungguhan dari paket_kursus; tanpa kelas, bagian
-        // kursus (dan tombol "Daftar" di kartunya) disembunyikan.
+        // Kelas sungguhan dari paket_kursus (yang aktif). Tanpa kelas,
+        // bagian kursus menampilkan kelas umum + tanya lewat WhatsApp.
         paketKursus = kursusData;
         ulasan = ulasanData;
         hargaSatuTarian = hargaSatu ?? minP;
@@ -821,12 +821,13 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 (_) => _dividerSpacer(),
 
                 // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
-                if (paketKursus.isNotEmpty) ...[
-                  (_) => _buildKursusTariSection(),
+                //    Tanpa kelas di paket_kursus: kelas umum + tanya ke sanggar.
+                (_) => paketKursus.isNotEmpty
+                    ? _buildKursusTariSection()
+                    : _buildKursusUmumSection(),
 
-                  // Spacer
-                  (_) => _dividerSpacer(),
-                ],
+                // Spacer
+                (_) => _dividerSpacer(),
 
                 // ── 7. Fasilitas & Layanan ──
                 (_) => _buildLayananSection(),
@@ -1721,6 +1722,122 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
   // 6. KURSUS & LATIHAN TARI (Grid Etalase Paket Kursus)
   // ============================================================
+
+  /// Kelas umum yang ditawarkan saat sanggar belum mengisi paket_kursus.
+  static const _kursusUmum = [
+    (
+      nama: 'Tari Tradisional Betawi',
+      deskripsi: 'Gerak dasar & tarian khas Betawi untuk anak dan dewasa.',
+      ikon: Icons.accessibility_new_rounded,
+    ),
+    (
+      nama: 'Seni Musik Tradisional',
+      deskripsi: 'Latihan alat musik pengiring tari tradisional.',
+      ikon: Icons.music_note_rounded,
+    ),
+  ];
+
+  /// Bukan kelas terdaftar, jadi "Daftar Kursus" tidak membuat pesanan:
+  /// membuka WhatsApp sanggar dengan pesan berisi nama kelasnya.
+  Widget _buildKursusUmumSection() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Kursus & Latihan Tari',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _textDark,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Jadwal kelas belum dipasang. Tanyakan jadwal & biaya kelas '
+            'berikut langsung ke sanggar.',
+            style: TextStyle(fontSize: 12, color: _textMuted),
+          ),
+          const SizedBox(height: 12),
+          for (final kursus in _kursusUmum) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _borderColor, width: 0.8),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: _primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(kursus.ikon, color: _primary, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          kursus.nama,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: _textDark,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          kursus.deskripsi,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: _textMuted,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () => _hubungiWhatsApp(
+                      topik:
+                          'Saya ingin mendaftar kelas "${kursus.nama}". '
+                          'Mohon info jadwal dan biayanya.',
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _primary,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Text('Daftar Kursus'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      ),
+    );
+  }
 
   Widget _buildKursusTariSection() {
     return Container(

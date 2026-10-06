@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:katalog_disbud/utils/harga.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/wilayah_filter.dart';
 
 class TambahPemusikScreen extends StatefulWidget {
   const TambahPemusikScreen({super.key});
@@ -37,6 +38,7 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
   final hargaLabelController = TextEditingController(text: HargaBawaan.label);
 
   bool loading = false;
+  String? wilayah;
 
   List<String> _splitCsv(String text) {
     return text
@@ -70,6 +72,8 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
         'layanan': _splitCsv(layananController.text),
         'layanan_en': _splitCsv(layananEnController.text),
         'alamat_lengkap': alamatController.text.trim(),
+        // Belum dipilih -> tebak dari alamat (null bila tak menyebut wilayah).
+        'wilayah': wilayah ?? wilayahAwal(null, alamatController.text),
         'alamat_lengkap_en': alamatEnController.text.trim(),
         'kontak_wa': kontakController.text.trim(),
         'email': emailController.text.trim(),
@@ -276,6 +280,11 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
                 labelText: 'Alamat Lengkap',
                 border: OutlineInputBorder(),
               ),
+            ),
+            const SizedBox(height: 16),
+            WilayahDropdownField(
+              nilai: wilayah,
+              onChanged: (v) => setState(() => wilayah = v),
             ),
 
             const SizedBox(height: 16),

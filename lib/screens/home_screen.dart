@@ -1679,7 +1679,9 @@ class _SanggarHorizontal extends StatefulWidget {
 class _SanggarHorizontalState extends State<_SanggarHorizontal> {
   // Sanggar berfoto didahulukan (lihat urutkanSanggarUnggulan); getSanggar
   // sendiri tetap urut nama karena dipakai juga oleh katalog & pencarian.
-  late final Future<List<Map<String, dynamic>>> _data =
+  late Future<List<Map<String, dynamic>>> _data = _muat();
+
+  Future<List<Map<String, dynamic>>> _muat() =>
       SupabaseService.getSanggar().then(urutkanSanggarUnggulan);
 
   @override
@@ -1701,7 +1703,10 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
         if (snapshot.hasError) {
           debugPrint('HOME SANGGAR ERROR: ${snapshot.error}');
 
-          return _errorBox(l10n.translate('failedLoadStudio'));
+          return _errorBox(
+            l10n.translate('failedLoadStudio'),
+            onRetry: () => setState(() => _data = _muat()),
+          );
         }
 
         final data = snapshot.data ?? [];
@@ -2110,7 +2115,7 @@ Widget _emptyBox(String text) {
   );
 }
 
-Widget _errorBox(String text) {
+Widget _errorBox(String text, {VoidCallback? onRetry}) {
   return SizedBox(
     height: 150,
     child: Center(
@@ -2120,6 +2125,8 @@ Widget _errorBox(String text) {
           const Icon(Icons.error_outline_rounded, color: _T.muted, size: 30),
           const SizedBox(height: 8),
           Text(text, style: const TextStyle(color: _T.muted)),
+          if (onRetry != null)
+            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
         ],
       ),
     ),

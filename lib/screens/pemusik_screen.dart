@@ -7,6 +7,7 @@ import '../utils/harga.dart';
 import '../widgets/harga_teks.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/pemusik_card.dart';
+import '../widgets/wilayah_filter.dart';
 import '../widgets/rute_ringan.dart';
 import 'detail_pemusik_screen.dart';
 
@@ -22,6 +23,10 @@ class PemusikScreen extends StatefulWidget {
 class _PemusikScreenState extends State<PemusikScreen> {
   String jenis = 'solo';
   String searchQuery = '';
+  String? selectedWilayah;
+
+  /// Kunci cache Future: kata kunci + wilayah.
+  String get _kunci => '$searchQuery|${selectedWilayah ?? ''}';
 
   bool isGridView = true;
 
@@ -33,20 +38,24 @@ class _PemusikScreenState extends State<PemusikScreen> {
   String? _kunciKomunitas;
 
   Future<List<Map<String, dynamic>>> get _futurePemusik {
-    if (_dataPemusik == null || _kunciPemusik != searchQuery) {
-      _kunciPemusik = searchQuery;
+    if (_dataPemusik == null || _kunciPemusik != _kunci) {
+      _kunciPemusik = _kunci;
       _dataPemusik = SupabaseService.getPemusik(
         jenis: 'solo',
         search: searchQuery,
+        wilayah: selectedWilayah,
       );
     }
     return _dataPemusik!;
   }
 
   Future<List<Map<String, dynamic>>> get _futureKomunitas {
-    if (_dataKomunitas == null || _kunciKomunitas != searchQuery) {
-      _kunciKomunitas = searchQuery;
-      _dataKomunitas = SupabaseService.getKomunitas(search: searchQuery);
+    if (_dataKomunitas == null || _kunciKomunitas != _kunci) {
+      _kunciKomunitas = _kunci;
+      _dataKomunitas = SupabaseService.getKomunitas(
+        search: searchQuery,
+        wilayah: selectedWilayah,
+      );
     }
     return _dataKomunitas!;
   }
@@ -204,7 +213,18 @@ class _PemusikScreenState extends State<PemusikScreen> {
               ),
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 6),
+
+            // ====================================================
+            // FILTER WILAYAH (berlaku untuk tab solo & komunitas)
+            // ====================================================
+            WilayahFilterBar(
+              terpilih: selectedWilayah,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              onPilih: (wilayah) => setState(() => selectedWilayah = wilayah),
+            ),
+
+            const SizedBox(height: 8),
 
             // ====================================================
             // DATA

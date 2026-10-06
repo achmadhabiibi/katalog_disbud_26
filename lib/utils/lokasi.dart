@@ -38,3 +38,13 @@ String _rapikan(String teks) => teks
       (k) => k.isEmpty ? k : k[0].toUpperCase() + k.substring(1).toLowerCase(),
     )
     .join(' ');
+
+/// Wilayah administratif Jakarta untuk filter katalog & dropdown admin.
+/// Nilainya sama dengan kolom `wilayah` (migrasi 20261006000100).
+const List<String> daftarWilayahJakarta = [
+  'Jakarta Selatan',
+  'Jakarta Timur',
+  'Jakarta Pusat',
+  'Jakarta Barat',
+  'Jakarta Utara',
+];
