@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../auth/auth_guard.dart';
 import '../chat/chat_inbox_screen.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/banner_service.dart';
 import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
@@ -1057,9 +1060,10 @@ Future<void> precacheAsetBeranda(BuildContext context) {
   );
   final tinggiLogo = (_LogoCluster._height * dpr).ceil();
 
+  // Banner bawaan pertama: tampil bila tabel banners kosong / gagal dimuat.
   return Future.wait([
     precacheImage(
-      _BannerCard.gambar(_PromoBannerState._gambar.first, lebarBanner),
+      _BannerCard.penyedia(_PromoBannerState._bawaan.first, lebarBanner),
       context,
     ),
     for (final logo in _LogoCluster._logos)
@@ -1081,6 +1085,10 @@ class _PromoBanner extends StatefulWidget {
   State<_PromoBanner> createState() => _PromoBannerState();
 }
 
+// Banner dari tabel public.banners (BannerService): bergeser otomatis,
+// diketuk membuka detail sanggar atau URL. Selama dimuat tampil kerangka
+// seukuran carousel; bila kosong / gagal, banner bawaan (aset) dipakai
+// supaya Beranda tidak kehilangan banner.
 class _PromoBannerState extends State<_PromoBanner> {
   final PageController controller = PageController();
 
@@ -1090,15 +1098,132 @@ class _PromoBannerState extends State<_PromoBanner> {
 
   static const _tinggi = 172.0;
   static const _jarakTepi = 20.0;
+  static const _jedaGeser = Duration(seconds: 5);
 
-  static const _gambar = [
-    'assets/images/iklan1.jpg',
-    'assets/images/iklan2.jpg',
-    'assets/images/iklan3.jpg',
+  static const _bawaan = [
+    _BannerData(
+      tag: 'ETALASE BUDAYA JAKARTA',
+      title: 'Lestarikan Seni,\nSemarakkan Acaramu!',
+      subtitle:
+          'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
+      asetLokal: 'assets/images/iklan1.jpg',
+      fokus: Alignment(-0.2, -0.45),
+    ),
+    _BannerData(
+      tag: 'MUSIK TRADISIONAL BETAWI',
+      title: 'Meriahkan Momen Spesial\ndengan Gambang Kromong!',
+      subtitle:
+          'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
+      asetLokal: 'assets/images/iklan2.jpg',
+    ),
+    _BannerData(
+      tag: 'BOOKING PRAKTIS & AMAN',
+      title: 'Pesan Jasa Seni Kapan Saja\n& Transparan',
+      subtitle:
+          'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
+      asetLokal: 'assets/images/iklan3.jpg',
+    ),
   ];
+
+  bool _memuat = true;
+
+  /// Banner dari Supabase; null = pakai [_bawaan].
+  List<_BannerData>? _dinamis;
+
+  List<_BannerData> get _banners => _dinamis ?? _bawaan;
+
+  Timer? _otomatis;
 
   /// Lebar decode foto banner (px); null sebelum layout diketahui.
   int? _lebarDecode;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final data = await BannerService.aktif();
+      if (!mounted) return;
+      setState(() {
+        _dinamis = data.isEmpty ? null : [for (final b in data) _dariBanner(b)];
+        _memuat = false;
+      });
+    } catch (e) {
+      debugPrint('[Banner] Gagal memuat, pakai banner bawaan: $e');
+      if (!mounted) return;
+      setState(() => _memuat = false);
+    }
+    _halaman.value = 0;
+    _precacheTetangga(0);
+    _mulaiOtomatis();
+  }
+
+  _BannerData _dariBanner(BannerBeranda b) => _BannerData(
+    title: b.title,
+    url: b.imageUrl,
+    onTap: switch (b.aksi) {
+      AksiBanner.detailSanggar => () => _bukaSanggar(b.targetId!),
+      AksiBanner.urlLuar => () => _bukaUrl(b.targetId!),
+      AksiBanner.tidakAda => null,
+    },
+  );
+
+  void _bukaSanggar(String id) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DetailSanggarScreen(sanggarId: id),
+      ),
+    );
+  }
+
+  Future<void> _bukaUrl(String url) async {
+    final uri = BannerBeranda.urlAman(url);
+    var terbuka = false;
+    if (uri != null) {
+      try {
+        terbuka = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } catch (e) {
+        debugPrint('[Banner] Gagal membuka $url: $e');
+      }
+    }
+    if (!terbuka && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tautan tidak dapat dibuka.')),
+      );
+    }
+  }
+
+  // ---------------------------------------------------------
+  // Geser otomatis
+  // ---------------------------------------------------------
+
+  /// Mulai / ulang hitungan geser otomatis. Dipanggil lagi setiap
+  /// halaman berganti, jadi banner yang baru digeser pengguna tetap
+  /// tampil penuh [_jedaGeser].
+  void _mulaiOtomatis() {
+    _otomatis?.cancel();
+    if (!mounted || _memuat || _banners.length < 2) return;
+    // Pengaturan "kurangi gerakan" di perangkat: tidak bergeser sendiri.
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _otomatis = Timer.periodic(_jedaGeser, (_) => _geserBerikut());
+  }
+
+  void _geserBerikut() {
+    if (!mounted || !controller.hasClients) return;
+    // Halaman lain menutupi Beranda: jangan bergeser di belakangnya.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    if (!TickerMode.getValuesNotifier(context).value.enabled) return;
+    final berikut = (_halaman.value + 1) % _banners.length;
+    controller.animateToPage(
+      berikut,
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeInOutCubic,
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -1123,15 +1248,22 @@ class _PromoBannerState extends State<_PromoBanner> {
   /// dipakai _BannerCard, jadi kena cache yang sama.
   void _precacheTetangga(int index) {
     final lebar = _lebarDecode;
-    if (lebar == null) return;
+    if (lebar == null || _memuat) return;
+    final banners = _banners;
     for (final i in [index - 1, index + 1]) {
-      if (i < 0 || i >= _gambar.length) continue;
-      precacheImage(_BannerCard.gambar(_gambar[i], lebar), context);
+      if (i < 0 || i >= banners.length) continue;
+      precacheImage(
+        _BannerCard.penyedia(banners[i], lebar),
+        context,
+        // Gagal unduh ditangani errorBuilder kartu saat tampil.
+        onError: (_, _) {},
+      );
     }
   }
 
   @override
   void dispose() {
+    _otomatis?.cancel();
     controller.dispose();
     _halaman.dispose();
     super.dispose();
@@ -1139,55 +1271,57 @@ class _PromoBannerState extends State<_PromoBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final banners = <_BannerData>[
-      _BannerData(
-        tag: 'ETALASE BUDAYA JAKARTA',
-        title: 'Lestarikan Seni,\nSemarakkan Acaramu!',
-        subtitle:
-            'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
-        imagePath: _gambar[0],
-        fokus: const Alignment(-0.2, -0.45),
-      ),
-      _BannerData(
-        tag: 'MUSIK TRADISIONAL BETAWI',
-        title: 'Meriahkan Momen Spesial\ndengan Gambang Kromong!',
-        subtitle:
-            'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
-        imagePath: _gambar[1],
-      ),
-      _BannerData(
-        tag: 'BOOKING PRAKTIS & AMAN',
-        title: 'Pesan Jasa Seni Kapan Saja\n& Transparan',
-        subtitle:
-            'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
-        imagePath: _gambar[2],
-      ),
-    ];
+    if (_memuat) {
+      // Kerangka setinggi carousel + titik: tata letak tidak melompat.
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(_jarakTepi, 0, _jarakTepi, 16),
+        child: SizedBox(
+          height: _tinggi,
+          child: ClipRRect(
+            borderRadius: BorderRadius.all(Radius.circular(22)),
+            child: _LatarBanner(),
+          ),
+        ),
+      );
+    }
+
+    final banners = _banners;
 
     return Column(
       children: [
         SizedBox(
           height: _tinggi,
-          child: PageView.builder(
-            controller: controller,
-            itemCount: banners.length,
-            onPageChanged: (index) {
-              _halaman.value = index;
-              _precacheTetangga(index);
+          // Jeda geser otomatis selama jari menahan / menggeser banner.
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n is ScrollStartNotification && n.dragDetails != null) {
+                _otomatis?.cancel();
+              } else if (n is ScrollEndNotification) {
+                _mulaiOtomatis();
+              }
+              return false;
             },
-            itemBuilder: (_, index) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _jarakTepi),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _halaman,
-                  builder: (_, halaman, _) => _BannerCard(
-                    data: banners[index],
-                    aktif: index == halaman,
-                    lebarDecode: _lebarDecode,
+            child: PageView.builder(
+              controller: controller,
+              itemCount: banners.length,
+              onPageChanged: (index) {
+                _halaman.value = index;
+                _precacheTetangga(index);
+              },
+              itemBuilder: (_, index) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _jarakTepi),
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _halaman,
+                    builder: (_, halaman, _) => _BannerCard(
+                      data: banners[index],
+                      aktif: index == halaman,
+                      lebarDecode: _lebarDecode,
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
 
@@ -1195,10 +1329,38 @@ class _PromoBannerState extends State<_PromoBanner> {
 
         ValueListenableBuilder<int>(
           valueListenable: _halaman,
-          builder: (_, halaman, _) =>
-              _TitikHalaman(jumlah: banners.length, aktif: halaman),
+          builder: (_, halaman, _) => banners.length < 2
+              ? const SizedBox(height: 6)
+              : _TitikHalaman(jumlah: banners.length, aktif: halaman),
         ),
       ],
+    );
+  }
+}
+
+/// Latar hangat selama foto banner dimuat atau bila gagal dimuat.
+class _LatarBanner extends StatelessWidget {
+  const _LatarBanner({this.gagal = false});
+
+  final bool gagal;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF6EBDD), Color(0xFFEBD6BF)],
+        ),
+      ),
+      child: Center(
+        child: Icon(
+          gagal ? Icons.image_not_supported_outlined : Icons.image_outlined,
+          size: 34,
+          color: _T.orange.withValues(alpha: 0.28),
+        ),
+      ),
     );
   }
 }
@@ -1233,21 +1395,30 @@ class _TitikHalaman extends StatelessWidget {
 }
 
 class _BannerData {
-  final String tag;
-  final String title;
-  final String subtitle;
-  final String imagePath;
+  final String? tag;
+  final String? title;
+  final String? subtitle;
+
+  /// Salah satu diisi: aset lokal (banner bawaan) atau URL foto
+  /// (tabel banners).
+  final String? asetLokal;
+  final String? url;
 
   /// Titik fokus potongan foto (mis. wajah penari utama).
   final Alignment fokus;
 
+  /// null: banner tidak bisa diketuk.
+  final VoidCallback? onTap;
+
   const _BannerData({
-    required this.tag,
-    required this.title,
-    required this.subtitle,
-    required this.imagePath,
+    this.tag,
+    this.title,
+    this.subtitle,
+    this.asetLokal,
+    this.url,
     this.fokus = Alignment.center,
-  });
+    this.onTap,
+  }) : assert((asetLokal == null) != (url == null));
 }
 
 /// Banner sinematik: foto bergeser-perbesar sangat pelan saat tampil,
@@ -1282,8 +1453,15 @@ class _BannerCard extends StatefulWidget {
   }
 
   /// Provider yang sama untuk tampilan & precache (kunci cache identik).
-  static ImageProvider gambar(String path, int lebar) =>
-      ResizeImage(AssetImage(path), width: lebar);
+  /// Foto jaringan lewat cached_network_image: tersimpan di cache disk,
+  /// tidak diunduh ulang setiap membuka Beranda.
+  static ImageProvider penyedia(_BannerData data, int? lebar) {
+    final url = data.url;
+    final ImageProvider dasar = url != null
+        ? CachedNetworkImageProvider(url)
+        : AssetImage(data.asetLokal!);
+    return lebar == null ? dasar : ResizeImage(dasar, width: lebar);
+  }
 
   @override
   State<_BannerCard> createState() => _BannerCardState();
@@ -1361,14 +1539,15 @@ class _BannerCardState extends State<_BannerCard>
                 scale: _skala,
                 alignment: data.fokus,
                 child: Image(
-                  image: lebar == null
-                      ? AssetImage(data.imagePath)
-                      : _BannerCard.gambar(data.imagePath, lebar),
+                  image: _BannerCard.penyedia(data, lebar),
                   fit: BoxFit.cover,
                   alignment: data.fokus,
                   // Sudah seukuran tampilan: tidak perlu mipmap (medium).
                   filterQuality: FilterQuality.low,
                   gaplessPlayback: true,
+                  // Foto jaringan: latar hangat lalu foto memudar masuk.
+                  frameBuilder: data.url == null ? null : _pudarMasuk,
+                  errorBuilder: (_, _, _) => const _LatarBanner(gagal: true),
                 ),
               ),
             ),
@@ -1376,9 +1555,37 @@ class _BannerCardState extends State<_BannerCard>
             // Lapisan statis (gradasi, teks berbayang, bingkai) di layer
             // terpisah: tidak dilukis ulang selama foto bergerak.
             RepaintBoundary(child: _overlay(data)),
+
+            if (data.onTap != null)
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: data.onTap),
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  static Widget _pudarMasuk(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool sinkron,
+  ) {
+    // Sudah ada di cache memori: langsung tampil tanpa animasi.
+    if (sinkron) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const _LatarBanner(),
+        AnimatedOpacity(
+          opacity: frame == null ? 0 : 1,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+          child: child,
+        ),
+      ],
     );
   }
 
@@ -1415,55 +1622,62 @@ class _BannerCardState extends State<_BannerCard>
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Row(
-                children: [
-                  Container(width: 16, height: 1.2, color: AppColors.yellow),
-                  const SizedBox(width: 8),
-                  Text(
-                    data.tag,
+              if (data.tag case final tag?) ...[
+                Row(
+                  children: [
+                    Container(width: 16, height: 1.2, color: AppColors.yellow),
+                    const SizedBox(width: 8),
+                    Text(
+                      tag,
+                      style: const TextStyle(
+                        color: AppColors.yellow,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 2.4,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (data.title case final title?)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 240),
+                  child: Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: AppColors.yellow,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.4,
+                      color: Colors.white,
+                      fontSize: 22,
+                      height: 1.1,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
+                      shadows: [
+                        Shadow(color: Color(0x6616130F), blurRadius: 12),
+                      ],
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: Text(
-                  data.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    height: 1.1,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    shadows: [Shadow(color: Color(0x6616130F), blurRadius: 12)],
+                ),
+              if (data.subtitle case final subtitle?) ...[
+                const SizedBox(height: 5),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 240),
+                  child: Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.86),
+                      fontSize: 12,
+                      height: 1.35,
+                      shadows: const [
+                        Shadow(color: Color(0x4416130F), blurRadius: 8),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 5),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 240),
-                child: Text(
-                  data.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.86),
-                    fontSize: 12,
-                    height: 1.35,
-                    shadows: const [
-                      Shadow(color: Color(0x4416130F), blurRadius: 8),
-                    ],
-                  ),
-                ),
-              ),
+              ],
             ],
           ),
         ),
