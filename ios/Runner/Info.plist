@@ -70,5 +70,20 @@
 	<string>Kamera dipakai untuk mengambil foto yang kamu kirim di chat.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Galeri dipakai untuk memilih foto yang kamu kirim di chat, bukti transfer, dan ulasan.</string>
+	<!-- Deep link katalogdisbud://login-callback/ (kembali dari login
+	     Google lewat browser). Ditangkap supabase_flutter (app_links). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>katalogdisbud</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

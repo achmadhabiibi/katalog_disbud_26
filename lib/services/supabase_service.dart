@@ -41,7 +41,9 @@ class SupabaseService {
 
   static Future<bool> loginWithGoogle() async {
     try {
-      final redirectUrl = kIsWeb ? null : 'katalogdisbud://login-callback/';
+      // Deep link yang sama dengan AuthService (AndroidManifest &
+      // Info.plist mendaftarkan skema katalogdisbud).
+      final redirectUrl = kIsWeb ? null : AuthService.mobileAuthRedirect;
 
       return await client.auth.signInWithOAuth(
         OAuthProvider.google,
