@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/keranjang_item.dart';
 import '../models/media_ulasan.dart';
+import '../utils/image_compress_helper.dart';
+import 'bukti_transfer.dart';
 import 'kontak_profil.dart';
 
 class KeranjangService {
@@ -401,28 +403,28 @@ class KeranjangService {
   Future<void> uploadBuktiTransfer({
     required String pesananGroupId,
     required Uint8List fileBytes,
-    required String fileExt,
   }) async {
-    final path = '$_uid/$pesananGroupId.$fileExt';
+    // Hanya gambar yang terbaca, dikodekan ulang jadi JPEG (EXIF/GPS
+    // ikut terbuang). Resolusi lebih longgar dari foto katalog agar teks
+    // bukti transfer tetap terbaca.
+    final bytes = await ImageCompressHelper.compressImage(
+      fileBytes,
+      maxWidth: 2048,
+      maxSizeBytes: 2 * 1024 * 1024,
+    );
 
-    await supabase.storage
-        .from('bukti_transfer')
-        .uploadBinary(
-          path,
-          fileBytes,
-          fileOptions: const FileOptions(upsert: true),
-        );
+    // '<user_id>/<pesanan_group_id>.jpg': folder akun sendiri (RLS
+    // bucket privat) dan nama berkas = id pesanan, agar pengelola
+    // sanggar pada pesanan ini ikut bisa melihatnya.
+    final path = await BuktiTransfer.unggah(
+      '$_uid/$pesananGroupId.jpg',
+      bytes,
+    );
 
-    final publicUrl = supabase.storage
-        .from('bukti_transfer')
-        .getPublicUrl(path);
-
+    // Path, bukan URL: signed URL dibuat saat data dimuat.
     await supabase
         .from('pesanan_group')
-        .update({
-          'bukti_transfer_url': publicUrl,
-          'status': 'menunggu_konfirmasi',
-        })
+        .update({'bukti_transfer_url': path, 'status': 'menunggu_konfirmasi'})
         .eq('id', pesananGroupId);
   }
 
@@ -443,7 +445,9 @@ class KeranjangService {
         .eq('user_id', _uid)
         .order('created_at', ascending: false);
 
-    return List<Map<String, dynamic>>.from(data);
+    final hasil = List<Map<String, dynamic>>.from(data);
+    await BuktiTransfer.tandatangani(hasil, 'bukti_transfer_url');
+    return hasil;
   }
 
   // ============================================================
@@ -463,7 +467,9 @@ class KeranjangService {
         .eq('id', groupId)
         .single();
 
-    return Map<String, dynamic>.from(data);
+    final hasil = Map<String, dynamic>.from(data);
+    await BuktiTransfer.tandatangani([hasil], 'bukti_transfer_url');
+    return hasil;
   }
 
   // ============================================================
@@ -487,7 +493,9 @@ class KeranjangService {
 
     final data = await query.order('created_at', ascending: false);
 
-    return List<Map<String, dynamic>>.from(data);
+    final hasil = List<Map<String, dynamic>>.from(data);
+    await BuktiTransfer.tandatangani(hasil, 'bukti_transfer_url');
+    return hasil;
   }
 
   // ============================================================

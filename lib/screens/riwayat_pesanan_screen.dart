@@ -1374,7 +1374,6 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
       await _service.uploadBuktiTransfer(
         pesananGroupId: group!['id'].toString(),
         fileBytes: buktiBytes!,
-        fileExt: 'jpg',
       );
       buktiBytes = null;
       await _load();

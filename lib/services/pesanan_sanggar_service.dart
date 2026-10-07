@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/catatan_pesanan.dart';
 import '../models/status_pesanan.dart';
+import 'bukti_transfer.dart';
 
 // ============================================================
 // PESANAN UNTUK PENGELOLA SANGGAR
@@ -32,7 +33,13 @@ class PesananSanggarService {
           '*, pesanan_group(*), pesanan_item_tarian(nama_tarian)',
         )
         .eq('sanggar_id', sanggarId);
-    return List<Map<String, dynamic>>.from(data);
+    final hasil = List<Map<String, dynamic>>.from(data);
+    // Bukti transfer di bucket privat: path -> signed URL.
+    await BuktiTransfer.tandatangani([
+      for (final item in hasil)
+        if (item['pesanan_group'] case final Map<String, dynamic> group) group,
+    ], 'bukti_transfer_url');
+    return hasil;
   }
 
   /// [pemakai] membedakan langganan dari layar berbeda.

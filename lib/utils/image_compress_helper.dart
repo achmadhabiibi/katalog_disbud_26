@@ -34,8 +34,11 @@ class ImageCompressHelper {
   static Uint8List _compressSync(_CompressParams params) {
     final image = img.decodeImage(params.bytes);
     if (image == null) {
-      // Gagal mendecode (format tidak dikenali), kembalikan bytes asli
-      return params.bytes;
+      // Bukan gambar yang bisa dibaca: jangan unggah bytes asli (bisa
+      // berkas apa saja yang hanya berlabel image/jpeg).
+      throw const GambarTidakValid(
+        'Format gambar tidak didukung atau berkas rusak.',
+      );
     }
 
     // 1. Skala dimensi ke maksimal 1080px dengan menjaga aspect ratio

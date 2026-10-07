@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
+import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
@@ -332,8 +333,12 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                   'review_${booking['id']}_'
                                   '${DateTime.now().millisecondsSinceEpoch}.jpg';
                               final storagePath = '$uid/review/$fileName';
+                              // Foto ulasan tampil publik: bucket media
+                              // ulasan, bukan bukti_transfer (privat).
+                              const bucket =
+                                  KeranjangService.bucketMediaUlasan;
                               await supabase.storage
-                                  .from('bukti_transfer')
+                                  .from(bucket)
                                   .uploadBinary(
                                     storagePath,
                                     fotoBytes!,
@@ -349,7 +354,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                     ),
                                   );
                               fotoUrl = supabase.storage
-                                  .from('bukti_transfer')
+                                  .from(bucket)
                                   .getPublicUrl(storagePath);
                             }
                             final curUser = supabase.auth.currentUser;

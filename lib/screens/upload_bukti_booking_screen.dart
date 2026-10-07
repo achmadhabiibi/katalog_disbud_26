@@ -98,7 +98,6 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
       await _service.uploadBuktiBooking(
         bookingId: widget.bookingId,
         fileBytes: buktiBytes!,
-        fileExt: 'jpg',
       );
 
       await _load();

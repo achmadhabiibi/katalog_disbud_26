@@ -222,6 +222,12 @@ class SupabaseService {
     return hasil;
   }
 
+  /// Teks pengguna yang aman disisipkan ke string filter PostgREST
+  /// (`.or(...)`): , ( ) " \ memecah sintaks filter sehingga bisa
+  /// menambah kondisi baru; % _ * adalah wildcard.
+  static String _kataKunciAman(String? teks) =>
+      (teks ?? '').replaceAll(RegExp(r'[,()"\\%_*]'), '').trim();
+
   /// Filter PostgREST "wilayah = X atau alamat memuat X". Kolom wilayah
   /// diisi admin (dan diisi otomatis dari alamat oleh migrasi
   /// 20261006000100); alamat menangkap data yang wilayahnya belum diisi.
@@ -231,7 +237,7 @@ class SupabaseService {
     List<String> kolomAlamat, {
     bool denganKolomWilayah = true,
   }) {
-    final nilai = wilayah.replaceAll(RegExp(r'[,()"\\%_*]'), '').trim();
+    final nilai = _kataKunciAman(wilayah);
     return [
       if (denganKolomWilayah) 'wilayah.eq."$nilai"',
       for (final kolom in kolomAlamat) '$kolom.ilike."%$nilai%"',
@@ -291,9 +297,8 @@ class SupabaseService {
       }
 
       // Search
-      if (search != null && search.trim().isNotEmpty) {
-        final keyword = search.trim();
-
+      final keyword = _kataKunciAman(search);
+      if (keyword.isNotEmpty) {
         query = query.or(
           'nama_musisi.ilike.%$keyword%,'
           'nama_panggung.ilike.%$keyword%,'
@@ -394,9 +399,8 @@ class SupabaseService {
         query = query.eq('is_unggulan', unggulan);
       }
 
-      if (search != null && search.trim().isNotEmpty) {
-        final keyword = search.trim();
-
+      final keyword = _kataKunciAman(search);
+      if (keyword.isNotEmpty) {
         query = query.or(
           'nama_komunitas.ilike.%$keyword%,'
           'deskripsi.ilike.%$keyword%,'
@@ -438,7 +442,9 @@ class SupabaseService {
   static Future<Map<String, List<Map<String, dynamic>>>> searchAll(
     String query,
   ) async {
-    final keyword = query.trim();
+    // Dibersihkan di sini juga: kata kunci yang hanya berisi simbol
+    // (mis. "((") jangan sampai menjadi pencarian tanpa filter.
+    final keyword = _kataKunciAman(query);
 
     if (keyword.isEmpty) {
       return {'pemusik': [], 'komunitas': [], 'sanggar': []};
@@ -481,8 +487,7 @@ class SupabaseService {
     String query, {
     int batas = 3,
   }) async {
-    // , ( ) " memecah sintaks filter PostgREST; % _ * adalah wildcard.
-    final keyword = query.replaceAll(RegExp(r'[,()"\\%_*]'), '').trim();
+    final keyword = _kataKunciAman(query);
 
     if (keyword.isEmpty) {
       return {'sanggar': [], 'pemusik': [], 'komunitas': []};

@@ -16,6 +16,7 @@ import 'services/auth_service.dart' show perubahanAkun;
 import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
+import 'services/sesi_aman.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'widgets/rute_ringan.dart';
 import 'auth/reset_password_screen.dart';
@@ -41,10 +42,17 @@ Future<void> main() async {
   // SplashPage) masih tampil. Keduanya lokal: sesi dibaca dari penyimpanan
   // perangkat, tanpa menunggu jaringan; pengecekan peran akun dilakukan
   // SplashPage bersamaan dengan animasinya.
+  const supabaseUrl = 'https://ywvhubrzcnwsrdbgozaq.supabase.co';
   final (_, prefs) = await (
     Supabase.initialize(
-      url: 'https://ywvhubrzcnwsrdbgozaq.supabase.co',
+      url: supabaseUrl,
+      // Kunci publishable memang untuk klien; akses data dijaga RLS.
+      // Kunci secret / service_role tidak boleh ada di aplikasi.
       publishableKey: 'sb_publishable_f3gb7iUdHiiP81-WO4Hyyg_d_t9U6vt',
+      // Sesi di Keystore/Keychain (Android/iOS), bukan SharedPreferences.
+      authOptions: FlutterAuthClientOptions(
+        localStorage: penyimpananSesi(supabaseUrl),
+      ),
       // Bawaannya 0: satu putus koneksi sesaat ("ClientException: Failed
       // to fetch" di web) langsung menggagalkan unggahan. Dengan ini
       // storage_client mengulang upload otomatis saat ClientException.

@@ -44,3 +44,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Supabase CLI local state (start-secrets holds local dev keys)
+supabase/.temp/
+supabase/.branches/

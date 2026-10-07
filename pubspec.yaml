@@ -29,6 +29,7 @@ dependencies:
   cached_network_image: ^4.0.3
   image: ^4.10.1
   youtube_player_flutter: ^10.0.1
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
