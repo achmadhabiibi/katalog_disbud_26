@@ -1,6 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../widgets/rute_ringan.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../auth/auth_guard.dart';
+import '../services/auth_service.dart' show perubahanAkun;
+import '../widgets/tombol_gradien.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
@@ -542,10 +548,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 // SETTINGS UTAMA
 // ============================================================
 
-class SettingsScreen extends StatelessWidget {
+// Tamu (belum login) seperti pola e-commerce: menu akun (profil,
+// keamanan, alamat) tampil abu-abu dan meminta masuk saat diketuk,
+// dan tombol bawah "Masuk / Daftar" menggantikan "Keluar Akun".
+// Layar mengikuti perubahan akun, jadi langsung berganti setelah
+// masuk dari sini.
+
+class SettingsScreen extends StatefulWidget {
   final Future<void> Function(Locale locale)? onLanguageChanged;
 
   const SettingsScreen({super.key, this.onLanguageChanged});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  StreamSubscription<AuthState>? _akunSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _akunSub = perubahanAkun().listen((_) {
+      if (mounted) setState(() {});
+    }, onError: (Object e) => debugPrint('[Pengaturan] auth error: $e'));
+  }
+
+  @override
+  void dispose() {
+    _akunSub?.cancel();
+    super.dispose();
+  }
+
+  /// Menu akun untuk tamu: minta masuk dulu, lalu lanjut ke [buka].
+  Future<void> _masukLalu(String alasan, VoidCallback buka) async {
+    if (!await pastikanLogin(context, alasan: alasan)) return;
+    if (mounted) buka();
+  }
 
   Future<void> _logout(BuildContext context) async {
     final l10n = AppLocalizations.of(context);
@@ -585,6 +624,8 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tamu = !sudahLogin;
+
     return Scaffold(
       backgroundColor: kBackground,
       appBar: AppBar(
@@ -614,14 +655,15 @@ class SettingsScreen extends StatelessWidget {
                   'Nama, WhatsApp, dan lokasi default',
                   'Name, WhatsApp, and default location',
                 ),
-                onTap: () async {
-                  await Navigator.push(
+                terkunci: tamu,
+                onTap: () => _bukaAkun(
+                  t(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const EditProfileScreen(),
-                    ),
-                  );
-                },
+                    'Masuk untuk mengubah profil kamu.',
+                    'Log in to edit your profile.',
+                  ),
+                  const EditProfileScreen(),
+                ),
               ),
               _divider(),
               _settingTile(
@@ -633,14 +675,15 @@ class SettingsScreen extends StatelessWidget {
                   'Kata sandi dan keamanan akun',
                   'Password and account security',
                 ),
-                onTap: () {
-                  Navigator.push(
+                terkunci: tamu,
+                onTap: () => _bukaAkun(
+                  t(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const KeamananAkunScreen(),
-                    ),
-                  );
-                },
+                    'Masuk untuk mengatur keamanan akun.',
+                    'Log in to manage account security.',
+                  ),
+                  const KeamananAkunScreen(),
+                ),
               ),
               _divider(),
               _settingTile(
@@ -652,14 +695,15 @@ class SettingsScreen extends StatelessWidget {
                   'Kelola alamat acara yang tersimpan',
                   'Manage saved event addresses',
                 ),
-                onTap: () {
-                  Navigator.push(
+                terkunci: tamu,
+                onTap: () => _bukaAkun(
+                  t(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const DaftarAlamatScreen(),
-                    ),
-                  );
-                },
+                    'Masuk untuk mengelola alamat tersimpan.',
+                    'Log in to manage saved addresses.',
+                  ),
+                  const DaftarAlamatScreen(),
+                ),
               ),
             ],
           ),
@@ -702,8 +746,9 @@ class SettingsScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) =>
-                          BahasaScreen(onLanguageChanged: onLanguageChanged),
+                      builder: (_) => BahasaScreen(
+                        onLanguageChanged: widget.onLanguageChanged,
+                      ),
                     ),
                   );
                 },
@@ -782,23 +827,49 @@ class SettingsScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 24),
-          SizedBox(
-            height: 50,
-            child: OutlinedButton(
-              onPressed: () => _logout(context),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.red,
-                side: BorderSide(color: Colors.red.shade200),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          if (tamu) ...[
+            Text(
+              t(
+                context,
+                'Masuk untuk mengelola profil, alamat, dan pesananmu.',
+                'Log in to manage your profile, addresses, and orders.',
+              ),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 10),
+            // Langsung ke layar masuk (daftar ada di sana); setelah
+            // berhasil kembali ke halaman ini.
+            TombolGradien(
+              onPressed: () => bukaLogin(context),
+              height: 50,
+              radius: 14,
+              child: Text(
+                t(context, 'Masuk / Daftar', 'Log In / Sign Up'),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              child: Text(
-                t(context, 'Keluar Akun', 'Log Out'),
-                style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ] else
+            SizedBox(
+              height: 50,
+              child: OutlinedButton(
+                onPressed: () => _logout(context),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red,
+                  side: BorderSide(color: Colors.red.shade200),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  t(context, 'Keluar Akun', 'Log Out'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
-          ),
           const SizedBox(height: 12),
           Center(
             child: Text(
@@ -815,39 +886,61 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  // Material (bukan Container berwarna) agar efek ketuk ListTile terlihat
+  // di atas kartu putih.
   Widget _settingsCard({required List<Widget> children}) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
   }
 
+  /// Buka [layar] akun; tamu diminta masuk dulu dengan [alasan].
+  void _bukaAkun(String alasan, Widget layar) {
+    void buka() =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => layar));
+    if (sudahLogin) {
+      buka();
+    } else {
+      _masukLalu(alasan, buka);
+    }
+  }
+
+  /// [terkunci]: menu akun saat tamu -- abu-abu dengan ikon gembok,
+  /// tetap bisa diketuk untuk diarahkan masuk.
   Widget _settingTile(
     BuildContext context, {
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    bool terkunci = false,
   }) {
+    final redup = Colors.grey.shade400;
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
-      leading: Icon(icon, color: kOrange, size: 23),
+      leading: Icon(icon, color: terkunci ? redup : kOrange, size: 23),
       title: Text(
         title,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: terkunci ? Colors.grey.shade500 : null,
+        ),
       ),
       subtitle: Text(
-        subtitle,
+        terkunci
+            ? t(context, 'Masuk untuk mengakses', 'Log in to access')
+            : subtitle,
         style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
       ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: Colors.grey,
-        size: 21,
+      trailing: Icon(
+        terkunci ? Icons.lock_outline_rounded : Icons.chevron_right_rounded,
+        color: terkunci ? redup : Colors.grey,
+        size: terkunci ? 18 : 21,
       ),
     );
   }

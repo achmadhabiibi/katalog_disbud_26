@@ -488,8 +488,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   // ── Tautan: daftar, jelajah sebagai tamu, portal pengelola ──
   List<Widget> _buildTautan() => [
-    Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // Wrap, bukan Row: dengan ukuran teks besar (aksesibilitas) di layar
+    // sempit, tautan turun ke baris berikutnya alih-alih overflow.
+    Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         const Text(
           'Belum punya akun?',
