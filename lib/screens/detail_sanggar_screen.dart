@@ -1482,7 +1482,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           // Ponsel: carousel ±1,3 kartu; tablet/web: grid 2-3 kolom.
           _daftarKartuResponsif(
             jumlah: tampil.length,
-            kartu: (index, lebarKartu, rasioGambar) {
+            kartu: (index, lebarKartu, tinggiGambar) {
               final item = tampil[index];
               final nama = localizedDataValue(
                 context,
@@ -1524,8 +1524,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Product Image (+ tombol putar bila ada video)
-                      AspectRatio(
-                        aspectRatio: rasioGambar,
+                      SizedBox(
+                        height: tinggiGambar,
+                        width: double.infinity,
                         child: GestureDetector(
                           onTap: youtubeUrl.isEmpty
                               ? null
@@ -1544,10 +1545,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                     ? GambarJaringan(
                                         fotoUrl,
                                         saatGagal: _karyaPlaceholder(),
-                                        // Di dalam IntrinsicHeight:
-                                        // ukuran dari pemanggil.
                                         lebarTampil: lebarKartu,
-                                        tinggiTampil: lebarKartu / rasioGambar,
+                                        tinggiTampil: tinggiGambar,
                                       )
                                     : youtubeUrl.isNotEmpty
                                     ? null
@@ -1580,21 +1579,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                 ),
                               ),
 
-                              // Description snippet
-                              if (deskripsi.trim().isNotEmpty) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  deskripsi,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: _textMuted,
-                                    height: 1.2,
-                                  ),
+                              // Deskripsi mengisi sisa tinggi kartu (maks 3
+                              // baris); harga & tombol tetap di dasar.
+                              const SizedBox(height: 3),
+                              Expanded(
+                                child: _TeksPengisi(
+                                  deskripsi.trim(),
+                                  gaya: _gayaDeskripsiKartu,
                                 ),
-                              ],
-                              const Spacer(),
+                              ),
 
                               // Price
                               HargaTeks(_teksHargaTarian(item), ukuran: 13),
@@ -1676,82 +1669,64 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     );
   }
 
-  // Rasio foto kartu: lebih lebar di tablet/web supaya kartu tidak
-  // memanjang ke bawah.
-  static const _rasioGambarPonsel = 1.25;
-  static const _rasioGambarLebar = 1.6;
+  static const _gayaDeskripsiKartu = TextStyle(
+    fontSize: 11,
+    color: _textMuted,
+    height: 1.2,
+  );
 
-  /// Kartu paket tarian & kursus. Ponsel (< 600 px): carousel mendatar
-  /// ±1,3 kartu (kartu berikutnya mengintip). Tablet/web: grid 2 kolom
-  /// (3 kolom mulai 900 px).
+  /// Etalase paket tarian & kursus: grid yang tidak menggulir sendiri
+  /// (ikut menggulir bersama halaman).
+  ///   - ponsel (< 600 px): 2 kolom, childAspectRatio 0,72;
+  ///   - tablet (600-1023 px): 3 kolom, web (>= 1024 px): 4 kolom,
+  ///     childAspectRatio 0,85.
+  /// Rasio dilonggarkan bila ukuran huruf perangkat diperbesar, supaya
+  /// teks tidak terpotong.
   ///
-  /// Tanpa tinggi / childAspectRatio tetap: satu baris (atau carousel)
-  /// setinggi kartu terpanjang isinya (IntrinsicHeight), jadi tidak ada
-  /// ruang kosong janggal dan teks tidak terpotong pada ukuran huruf
-  /// besar; harga & tombol rata di dasar kartu.
+  /// Tinggi foto dihitung dari ukuran sel: sisa setelah judul, harga &
+  /// tombol (maks rasio 1,4), sama untuk semua kartu dalam grid. Ruang
+  /// yang tersisa diisi deskripsi ([_TeksPengisi]), jadi tidak ada celah
+  /// kosong dan harga & tombol selalu di dasar kartu.
+  ///
+  /// [barisTambahan]: baris teks tetap di luar judul (mis. jadwal kursus).
   Widget _daftarKartuResponsif({
     required int jumlah,
-    required Widget Function(int index, double lebar, double rasioGambar) kartu,
+    required Widget Function(int index, double lebar, double tinggiGambar)
+    kartu,
+    int barisTambahan = 0,
   }) {
     const jarak = 10.0;
+    final layar = MediaQuery.sizeOf(context).width;
+    final ponsel = layar < 600;
+    final kolom = ponsel ? 2 : (layar >= 1024 ? 4 : 3);
+    final skala = MediaQuery.textScalerOf(context).scale(12.5) / 12.5;
+    final rasio = (ponsel ? 0.72 : 0.85) / (1 + (skala - 1).clamp(0, 2) * 0.6);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final lebar = constraints.maxWidth;
-        final layar = MediaQuery.sizeOf(context).width;
+    // Tinggi minimum bagian teks: padding & jarak + tombol (tetap) +
+    // judul 2 baris, harga, dan baris tambahan (ikut skala huruf).
+    final tinggiTeks =
+        8 + 8 + 3 + 6 + 30 + 4 + (31.25 + 17 + barisTambahan * 16.2) * skala;
 
-        if (layar < 600) {
-          if (jumlah == 1) {
-            return IntrinsicHeight(child: kartu(0, lebar, _rasioGambarPonsel));
-          }
-          final lebarKartu = (lebar / 1.3).clamp(200.0, 320.0);
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            // Bayangan kartu tidak terpotong di tepi carousel.
-            clipBehavior: Clip.none,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < jumlah; i++) ...[
-                    if (i > 0) const SizedBox(width: jarak),
-                    SizedBox(
-                      width: lebarKartu,
-                      child: kartu(i, lebarKartu, _rasioGambarPonsel),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }
-
-        final kolom = layar >= 900 ? 3 : 2;
-        final lebarKolom = (lebar - jarak * (kolom - 1)) / kolom;
-        return Column(
-          children: [
-            for (var awal = 0; awal < jumlah; awal += kolom)
-              Padding(
-                padding: EdgeInsets.only(top: awal == 0 ? 0 : jarak),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var k = 0; k < kolom; k++) ...[
-                        if (k > 0) const SizedBox(width: jarak),
-                        Expanded(
-                          child: awal + k < jumlah
-                              ? kartu(awal + k, lebarKolom, _rasioGambarLebar)
-                              : const SizedBox.shrink(),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      itemCount: jumlah,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: kolom,
+        crossAxisSpacing: jarak,
+        mainAxisSpacing: jarak,
+        childAspectRatio: rasio,
+      ),
+      itemBuilder: (context, index) => LayoutBuilder(
+        builder: (context, sel) {
+          final lebar = sel.maxWidth;
+          final tinggiGambar = (sel.maxHeight - tinggiTeks)
+              .clamp(0.0, lebar / 1.4)
+              .toDouble();
+          return kartu(index, lebar, tinggiGambar);
+        },
+      ),
     );
   }
 
@@ -1959,10 +1934,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           // Tata letak sama dengan Karya & Tarian Unggulan.
           _daftarKartuResponsif(
             jumlah: paketKursus.length,
-            kartu: (index, lebar, rasioGambar) => _buildKursusCard(
+            // Ruang untuk baris jadwal, agar foto semua kartu sama tinggi.
+            barisTambahan: 1,
+            kartu: (index, lebar, tinggiGambar) => _buildKursusCard(
               paketKursus[index],
               lebar: lebar,
-              rasioGambar: rasioGambar,
+              tinggiGambar: tinggiGambar,
             ),
           ),
         ],
@@ -1973,7 +1950,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   Widget _buildKursusCard(
     Map<String, dynamic> p, {
     required double lebar,
-    required double rasioGambar,
+    required double tinggiGambar,
   }) {
     final durasi = p['durasi_bulan'] ?? 1;
     final pertemuan = p['jumlah_pertemuan'] ?? (durasi * 8);
@@ -2005,8 +1982,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Course Image / Placeholder with duration badge
-            AspectRatio(
-              aspectRatio: rasioGambar,
+            SizedBox(
+              height: tinggiGambar,
+              width: double.infinity,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -2014,9 +1992,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       ? GambarJaringan(
                           fotoUrl,
                           saatGagal: _kursusPlaceholder(),
-                          // Di dalam IntrinsicHeight: ukuran dari pemanggil.
                           lebarTampil: lebar,
-                          tinggiTampil: lebar / rasioGambar,
+                          tinggiTampil: tinggiGambar,
                         )
                       : _kursusPlaceholder(),
                   Positioned(
@@ -2077,20 +2054,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         ),
                       ),
                     ],
+                    // Deskripsi mengisi sisa tinggi kartu (maks 3 baris);
+                    // harga & tombol tetap di dasar.
                     const SizedBox(height: 3),
-                    Text(
-                      deskripsi.isNotEmpty
-                          ? deskripsi
-                          : '$pertemuan Pertemuan • Bimbingan Intensif',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: _textMuted,
-                        height: 1.2,
+                    Expanded(
+                      child: _TeksPengisi(
+                        deskripsi.isNotEmpty
+                            ? deskripsi
+                            : '$pertemuan Pertemuan • Bimbingan Intensif',
+                        gaya: _gayaDeskripsiKartu,
                       ),
                     ),
-                    const Spacer(),
 
                     // Price
                     Text(
@@ -3339,6 +3313,38 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       width: double.infinity,
       height: 8,
       child: ColoredBox(color: _bgGrey),
+    );
+  }
+}
+
+/// Teks yang mengisi sisa tinggi kartu: sebanyak baris yang muat (maks
+/// [maks]), sisanya "…". Tanpa ini kartu ber-childAspectRatio tetap
+/// menyisakan celah kosong (deskripsi pendek) atau overflow (panjang).
+class _TeksPengisi extends StatelessWidget {
+  const _TeksPengisi(this.teks, {required this.gaya});
+
+  final String teks;
+  final TextStyle gaya;
+
+  static const maks = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    if (teks.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, c) {
+        final tinggiBaris =
+            MediaQuery.textScalerOf(context).scale(gaya.fontSize ?? 14) *
+            (gaya.height ?? 1.2);
+        final baris = (c.maxHeight / tinggiBaris).floor().clamp(0, maks);
+        if (baris == 0) return const SizedBox.shrink();
+        return Text(
+          teks,
+          maxLines: baris,
+          overflow: TextOverflow.ellipsis,
+          style: gaya,
+        );
+      },
     );
   }
 }
