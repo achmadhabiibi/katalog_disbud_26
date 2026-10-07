@@ -130,26 +130,6 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // =====================================================
-                // ICON BADGE
-                // =====================================================
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(color: Colors.grey.shade200),
-                  ),
-                  child: const Icon(
-                    Icons.lock_reset_rounded,
-                    size: 24,
-                    color: orange,
-                  ),
-                ),
-
-                const SizedBox(height: 22),
-
                 const Text(
                   'Reset Password',
                   style: TextStyle(
