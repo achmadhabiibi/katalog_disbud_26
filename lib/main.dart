@@ -162,7 +162,7 @@ class EtalaseAppState extends State<EtalaseApp> {
 
       debugShowCheckedModeBanner: false,
 
-      title: 'Etalase Seni & Budaya Jakarta',
+      title: 'Katalog Disbud',
 
       theme: AppTheme.theme,
 

@@ -830,7 +830,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
                         Center(
                           child: Text(
-                            'Etalase Seni & Budaya Jakarta',
+                            'Katalog Disbud',
                             style: TextStyle(
                               color: Colors.grey.shade500,
                               fontSize: 11,

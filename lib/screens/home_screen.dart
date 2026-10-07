@@ -294,98 +294,130 @@ class _HomeHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const _LogoCluster(),
+    // Layar sempit (< 380 dp, mis. 320-360 dp): jarak dirapatkan, logo
+    // boleh mengecil, dan judul turun ke dua baris ("Katalog" / "Disbud")
+    // alih-alih terpotong atau menabrak ikon di kanan.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sempit = constraints.maxWidth < 380;
+        final tepi = sempit ? 14.0 : 20.0;
+        final jarak = sempit ? 2.0 : 6.0;
 
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.translate('appTitle'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: _T.ink,
-                    letterSpacing: -0.2,
-                    height: 1.15,
-                  ),
+        return Padding(
+          padding: EdgeInsets.fromLTRB(tepi, 18, tepi, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Lebar logo dibatasi seperempat layar; bila lebih lebar,
+              // gugus logo diperkecil utuh (rasio tiap logo tetap).
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.26,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.translate('homeHeaderSubtitle'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: _T.muted,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: _LogoCluster(),
                 ),
-              ],
-            ),
-          ),
+              ),
 
-          const SizedBox(width: 10),
+              SizedBox(width: sempit ? 10 : 14),
 
-          // Kotak masuk chat di header seperti pola marketplace:
-          // ikon sederhana tanpa kotak/background dekoratif, dengan
-          // badge pesan belum dibaca.
-          IconButton(
-            onPressed: () async {
-              if (!await pastikanLogin(
-                context,
-                alasan: 'Masuk dulu untuk melihat chat dengan sanggar.',
-              )) {
-                return;
-              }
-              if (!context.mounted) return;
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => ChatInboxScreen(
-                    onJelajahi: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => const SanggarScreen()),
+              // Sisa lebar untuk judul; ikon di kanan berukuran tetap.
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.translate('appTitle'),
+                      softWrap: true,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: sempit ? 16 : 17,
+                        fontWeight: FontWeight.w800,
+                        color: _T.ink,
+                        letterSpacing: -0.2,
+                        height: 1.1,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 3),
+                    Text(
+                      l10n.translate('homeHeaderSubtitle'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: sempit ? 11 : 12,
+                        color: _T.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
-              );
-            },
-            tooltip: 'Chat',
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            splashRadius: 20,
-            icon: ValueListenableBuilder<int>(
-              valueListenable: ChatService.belumDibaca,
-              builder: (context, jumlah, child) => Badge(
-                isLabelVisible: jumlah > 0,
-                backgroundColor: _T.orangeDeep,
-                textColor: Colors.white,
-                label: Text(jumlah > 99 ? '99+' : '$jumlah'),
-                child: child,
               ),
-              child: const Icon(
-                Icons.chat_bubble_outline_rounded,
-                color: _T.ink,
-                size: 23,
+
+              SizedBox(width: sempit ? 4 : 10),
+
+              ..._aksi(context, jarak),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Ikon kanan header: chat, keranjang, bendera bahasa.
+  List<Widget> _aksi(BuildContext context, double jarak) {
+    return [
+      // Kotak masuk chat di header seperti pola marketplace:
+      // ikon sederhana tanpa kotak/background dekoratif, dengan
+      // badge pesan belum dibaca.
+      IconButton(
+        onPressed: () async {
+          if (!await pastikanLogin(
+            context,
+            alasan: 'Masuk dulu untuk melihat chat dengan sanggar.',
+          )) {
+            return;
+          }
+          if (!context.mounted) return;
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ChatInboxScreen(
+                onJelajahi: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const SanggarScreen()),
+                ),
               ),
             ),
+          );
+        },
+        tooltip: 'Chat',
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+        splashRadius: 20,
+        icon: ValueListenableBuilder<int>(
+          valueListenable: ChatService.belumDibaca,
+          builder: (context, jumlah, child) => Badge(
+            isLabelVisible: jumlah > 0,
+            backgroundColor: _T.orangeDeep,
+            textColor: Colors.white,
+            label: Text(jumlah > 99 ? '99+' : '$jumlah'),
+            child: child,
           ),
-          const SizedBox(width: 6),
-          const CartIconButton(color: _T.ink, compact: true),
-          const SizedBox(width: 6),
-          _LanguageButton(onLanguageChanged: onLanguageChanged),
-        ],
+          child: const Icon(
+            Icons.chat_bubble_outline_rounded,
+            color: _T.ink,
+            size: 23,
+          ),
+        ),
       ),
-    );
+      SizedBox(width: jarak),
+      const CartIconButton(color: _T.ink, compact: true),
+      SizedBox(width: jarak),
+      _LanguageButton(onLanguageChanged: onLanguageChanged),
+    ];
   }
 }
 

@@ -40,7 +40,7 @@ class AppLocalizations {
     // INDONESIA
     // ============================================================
     'id': {
-      'appTitle': 'Etalase Seni Jakarta',
+      'appTitle': 'Katalog Disbud',
 
       'homeEtalase': 'ETALASE SENI',
 
@@ -398,7 +398,7 @@ class AppLocalizations {
     // ENGLISH
     // ============================================================
     'en': {
-      'appTitle': 'Jakarta Arts Showcase',
+      'appTitle': 'Katalog Disbud',
 
       'homeEtalase': 'ART SHOWCASE',
 
