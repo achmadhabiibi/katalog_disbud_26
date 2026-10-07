@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../widgets/rute_ringan.dart';
+import 'verify_email_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -117,35 +119,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
 
       // =========================================================
-      // SESSION NULL
+      // SESSION NULL: 'Confirm email' aktif
       //
-      // Biasanya karena Confirm Email masih aktif.
+      // Email berisi kode 6 digit. Layar verifikasi dibuka di atas
+      // layar ini (tombol kembali = ubah email); setelah kode benar,
+      // LoginScreen di bawah yang bernavigasi dan menutup keduanya.
       // =========================================================
 
-      await showDialog<void>(
-        context: context,
-        builder: (context) {
-          return AlertDialog(
-            title: const Text('Pendaftaran berhasil'),
-            content: const Text(
-              'Akun berhasil dibuat. Silakan cek email '
-              'untuk melakukan verifikasi sebelum login.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                },
-                child: const Text('OK'),
-              ),
-            ],
-          );
-        },
+      await Navigator.push(
+        context,
+        ruteRingan(
+          (_) => VerifyEmailScreen(email: emailController.text.trim()),
+        ),
       );
-
-      if (!mounted) return;
-
-      Navigator.pop(context);
     } catch (e) {
       debugPrint('[Daftar] Gagal: $e');
       if (!mounted) return;

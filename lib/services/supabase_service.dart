@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'auth_service.dart';
+
 class SupabaseService {
   static final SupabaseClient client = Supabase.instance.client;
 
@@ -22,16 +24,15 @@ class SupabaseService {
   // REGISTER
   // ============================================================
 
+  /// Sama dengan [AuthService.register] (validasi, redirect, deteksi
+  /// email terdaftar saat 'Confirm email' aktif). Bila hasilnya tanpa
+  /// sesi, verifikasi kode OTP lewat VerifyEmailScreen.
   static Future<AuthResponse> register({
     required String email,
     required String password,
     String? nama,
-  }) async {
-    return await client.auth.signUp(
-      email: email.trim(),
-      password: password,
-      data: {'nama': nama?.trim() ?? ''},
-    );
+  }) {
+    return AuthService().register(email: email, password: password, nama: nama);
   }
 
   // ============================================================

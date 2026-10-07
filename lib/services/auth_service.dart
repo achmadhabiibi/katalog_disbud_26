@@ -69,6 +69,35 @@ String pesanGagalAuth(
   return umum;
 }
 
+/// Kalimat ramah untuk kegagalan verifikasi / kirim ulang kode OTP.
+///
+/// Supabase menjawab kode yang salah maupun yang kedaluwarsa dengan
+/// `otp_expired` ("Token has expired or is invalid"), jadi keduanya
+/// mendapat pesan yang sama.
+String pesanGagalOtp(Object e) {
+  if (e is AuthException && !masalahKoneksi(e)) {
+    final pesan = e.message.toLowerCase();
+    if (e.code == 'otp_expired' ||
+        (pesan.contains('token') &&
+            (pesan.contains('expired') || pesan.contains('invalid')))) {
+      return 'Kode salah atau sudah kedaluwarsa. Periksa kembali kode '
+          'di email Anda, atau kirim ulang kode.';
+    }
+  }
+  return pesanGagalAuth(
+    e,
+    umum: 'Verifikasi gagal. Silakan coba beberapa saat lagi.',
+  );
+}
+
+/// Detik tunggu dari pesan batas kirim Supabase ("For security purposes,
+/// you can only request this after 52 seconds"); null bila tidak ada.
+int? detikTungguKirimUlang(Object e) {
+  if (e is! AuthException) return null;
+  final cocok = RegExp(r'after (\d+) seconds?').firstMatch(e.message);
+  return cocok == null ? null : int.tryParse(cocok.group(1)!);
+}
+
 /// True bila [e] berasal dari jaringan (putus, timeout), bukan dari server.
 bool masalahKoneksi(Object e) =>
     e is AuthRetryableFetchException ||
@@ -167,6 +196,12 @@ class AuthService {
   // REGISTER
   // =========================================================
 
+  /// Daftar akun baru.
+  ///
+  /// Bila 'Confirm email' aktif di Supabase, hasilnya tanpa sesi
+  /// (`session == null`) dan email berisi kode 6 digit: pemanggil
+  /// membuka VerifyEmailScreen lalu memanggil [verifikasiEmail].
+  /// Bila nonaktif, sesi langsung ada dan pengguna sudah masuk.
   Future<AuthResponse> register({
     required String email,
     required String password,
@@ -183,10 +218,47 @@ class AuthService {
       throw const AuthException('Password minimal 6 karakter.');
     }
 
-    return await supabase.auth.signUp(
+    final response = await supabase.auth.signUp(
       email: cleanEmail,
       password: password,
       data: {'nama': cleanNama},
+      emailRedirectTo: _authRedirect,
+    );
+
+    // Dengan 'Confirm email' aktif, Supabase tidak melempar galat untuk
+    // email yang sudah terdaftar & terverifikasi: ia membalas user palsu
+    // tanpa identitas dan tidak mengirim email. Tanpa pengecekan ini
+    // pengguna menunggu kode yang tidak pernah datang.
+    if (response.session == null &&
+        (response.user?.identities?.isEmpty ?? false)) {
+      throw const AuthException(
+        'Email ini sudah terdaftar. Silakan masuk.',
+        code: 'user_already_exists',
+      );
+    }
+
+    return response;
+  }
+
+  /// Verifikasi kode OTP pendaftaran. Berhasil = sesi baru (event
+  /// signedIn), jadi pengguna langsung masuk.
+  Future<AuthResponse> verifikasiEmail({
+    required String email,
+    required String kode,
+  }) {
+    return supabase.auth.verifyOTP(
+      type: OtpType.signup,
+      token: kode.trim(),
+      email: email.trim(),
+    );
+  }
+
+  /// Kirim ulang email berisi kode pendaftaran. Supabase membatasi
+  /// satu permintaan per ±60 detik (lihat [detikTungguKirimUlang]).
+  Future<void> kirimUlangKodeDaftar({required String email}) async {
+    await supabase.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
       emailRedirectTo: _authRedirect,
     );
   }
