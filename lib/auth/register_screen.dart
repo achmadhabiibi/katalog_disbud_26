@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
@@ -31,9 +33,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   /// Berhasil dengan sesi: tombol tetap memutar sampai LoginScreen
   /// menavigasi (lihat register()).
   bool _tungguNavigasi = false;
+  Timer? _cadanganNavigasi;
 
   @override
   void dispose() {
+    _cadanganNavigasi?.cancel();
     namaController.dispose();
     emailController.dispose();
     passwordController.dispose();
@@ -92,10 +96,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       // =========================================================
-      // JIKA SESSION LANGSUNG ADA
+      // SESI ADA & EMAIL TERVERIFIKASI ('Confirm email' nonaktif)
       // =========================================================
 
-      if (response.session != null) {
+      if (!perluVerifikasiEmail(response)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Pendaftaran berhasil. Selamat datang!'),
@@ -110,7 +114,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         // dibangun ulang di tengahnya — sumber jank setelah mendaftar.
         // Tombol tetap memutar sampai navigasi itu terjadi.
         _tungguNavigasi = true;
-        Future<void>.delayed(const Duration(seconds: 8), () {
+        _cadanganNavigasi = Timer(const Duration(seconds: 8), () {
           // Cadangan bila tidak ada yang bernavigasi (mis. jaringan
           // putus saat menentukan rute): jangan biarkan layar menggantung.
           if (mounted) Navigator.pop(context);
@@ -119,11 +123,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
 
       // =========================================================
-      // SESSION NULL: 'Confirm email' aktif
+      // BELUM TERVERIFIKASI: 'Confirm email' aktif
       //
-      // Email berisi kode 6 digit. Layar verifikasi dibuka di atas
-      // layar ini (tombol kembali = ubah email); setelah kode benar,
-      // LoginScreen di bawah yang bernavigasi dan menutup keduanya.
+      // Belum ada sesi (AuthService.register menghapus sesi untuk email
+      // yang belum terverifikasi), jadi pengguna belum masuk. Email
+      // berisi kode 6 digit. Layar verifikasi dibuka di atas layar ini
+      // (tombol kembali = ubah email); setelah kode benar, LoginScreen
+      // di bawah yang bernavigasi dan menutup keduanya.
       // =========================================================
 
       await Navigator.push(

@@ -36,7 +36,7 @@ String pesanGagalAuth(
   if (kode == 'invalid_credentials' || pesan.contains('invalid login')) {
     return 'Email atau kata sandi tidak sesuai.';
   }
-  if (kode == 'email_not_confirmed' || pesan.contains('email not confirmed')) {
+  if (emailBelumDikonfirmasi(e)) {
     return 'Email belum diverifikasi. Silakan cek kotak masuk email Anda.';
   }
   if (kode.startsWith('over_') ||
@@ -68,6 +68,25 @@ String pesanGagalAuth(
 
   return umum;
 }
+
+// ============================================================
+// VERIFIKASI EMAIL
+// ============================================================
+
+/// True bila email [user] sudah diverifikasi (kode OTP / tautan).
+/// Akun Google selalu terverifikasi oleh Supabase.
+bool emailTerverifikasi(User? user) => user?.emailConfirmedAt != null;
+
+/// True bila hasil daftar [r] belum boleh masuk: tanpa sesi ('Confirm
+/// email' aktif) atau emailnya belum diverifikasi.
+bool perluVerifikasiEmail(AuthResponse r) =>
+    r.session == null || !emailTerverifikasi(r.user);
+
+/// True bila [e] adalah penolakan login karena email belum diverifikasi.
+bool emailBelumDikonfirmasi(Object e) =>
+    e is AuthException &&
+    (e.code == 'email_not_confirmed' ||
+        e.message.toLowerCase().contains('email not confirmed'));
 
 /// Kalimat ramah untuk kegagalan verifikasi / kirim ulang kode OTP.
 ///
@@ -198,10 +217,13 @@ class AuthService {
 
   /// Daftar akun baru.
   ///
-  /// Bila 'Confirm email' aktif di Supabase, hasilnya tanpa sesi
-  /// (`session == null`) dan email berisi kode 6 digit: pemanggil
-  /// membuka VerifyEmailScreen lalu memanggil [verifikasiEmail].
-  /// Bila nonaktif, sesi langsung ada dan pengguna sudah masuk.
+  /// Bila 'Confirm email' aktif di Supabase, hasilnya tanpa sesi dan
+  /// email berisi kode 6 digit: pemanggil memeriksa
+  /// [perluVerifikasiEmail], membuka VerifyEmailScreen, lalu memanggil
+  /// [verifikasiEmail]. Pengguna tidak pernah masuk sebelum kodenya
+  /// benar: sesi untuk email yang belum terverifikasi langsung dihapus.
+  /// Bila 'Confirm email' nonaktif, Supabase memverifikasi otomatis dan
+  /// pengguna langsung masuk.
   Future<AuthResponse> register({
     required String email,
     required String password,
@@ -235,6 +257,15 @@ class AuthService {
         'Email ini sudah terdaftar. Silakan masuk.',
         code: 'user_already_exists',
       );
+    }
+
+    // Sesi untuk email yang belum terverifikasi: jangan masuk dulu.
+    // Hasilnya dikembalikan tanpa sesi agar pemanggil membuka layar
+    // verifikasi kode.
+    if (response.session != null && !emailTerverifikasi(response.user)) {
+      debugPrint('[Daftar] Sesi untuk email belum terverifikasi, dihapus.');
+      await supabase.auth.signOut(scope: SignOutScope.local);
+      return AuthResponse(user: response.user);
     }
 
     return response;

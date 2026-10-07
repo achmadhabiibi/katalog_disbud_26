@@ -11,6 +11,7 @@ import '../widgets/rute_ringan.dart';
 import '../widgets/tombol_google.dart';
 import 'register_screen.dart';
 import 'lupa_password_screen.dart';
+import 'verify_email_screen.dart';
 import 'admin_login_screen.dart';
 
 // ============================================================
@@ -81,7 +82,11 @@ class _LoginScreenState extends State<LoginScreen> {
     // ---------------------------------------------------------
     _authStateSub = Supabase.instance.client.auth.onAuthStateChange.listen(
       (data) {
-        if (data.event == AuthChangeEvent.signedIn && !_portalTerbuka) {
+        // Sesi untuk email yang belum terverifikasi tidak dianggap masuk:
+        // AuthService.register menghapusnya dan membuka layar kode OTP.
+        if (data.event == AuthChangeEvent.signedIn &&
+            !_portalTerbuka &&
+            emailTerverifikasi(data.session?.user)) {
           _lanjutkanSetelahLogin();
         }
       },
@@ -200,6 +205,10 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       debugPrint('[Login] Error saat login: $e');
       if (!mounted) return;
+      if (emailBelumDikonfirmasi(e)) {
+        await _verifikasiDulu(emailController.text.trim());
+        return;
+      }
       _showError(
         pesanGagalAuth(
           e,
@@ -210,6 +219,32 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) _memuatEmail.value = false;
     }
+  }
+
+  /// Akun terdaftar tetapi emailnya belum diverifikasi (mis. layar kode
+  /// ditutup saat mendaftar): kirim kode baru lalu buka layar
+  /// verifikasi, bukan sekadar pesan galat.
+  Future<void> _verifikasiDulu(String email) async {
+    try {
+      await _authService.kirimUlangKodeDaftar(email: email);
+    } catch (e) {
+      debugPrint('[Login] Kirim ulang kode gagal: $e');
+      // Ditolak karena baru saja dikirim: kode itu masih berlaku, layar
+      // verifikasi tetap dibuka. Galat lain (mis. jaringan) ditampilkan.
+      if (detikTungguKirimUlang(e) == null) {
+        if (mounted) _showError(pesanGagalOtp(e));
+        return;
+      }
+    }
+    if (!mounted) return;
+    // Tidak ditunggu: setelah kode benar, event signedIn membuat layar
+    // ini bernavigasi dan ikut menutup layar verifikasi.
+    unawaited(
+      Navigator.push(
+        context,
+        ruteRingan((_) => VerifyEmailScreen(email: email)),
+      ),
+    );
   }
 
   void _showError(String message) {
