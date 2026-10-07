@@ -157,8 +157,6 @@ class AuthService {
 
   static const String mobileAuthRedirect = 'katalogdisbud://login-callback/';
 
-  static const String mobileResetRedirect = 'katalogdisbud://reset-password/';
-
   /// Web: kembali ke alamat aplikasi yang sedang dibuka (localhost saat
   /// pengembangan, domain produksi saat rilis), bukan selalu ke Site URL
   /// Supabase. Alamat ini harus ada di Authentication > URL Configuration
@@ -166,9 +164,6 @@ class AuthService {
   static String get _webRedirect => '${Uri.base.origin}${Uri.base.path}';
 
   static String get _authRedirect => kIsWeb ? _webRedirect : mobileAuthRedirect;
-
-  static String get _resetRedirect =>
-      kIsWeb ? _webRedirect : mobileResetRedirect;
 
   // =========================================================
   // LOGIN EMAIL + PASSWORD
@@ -332,13 +327,14 @@ class AuthService {
   // LUPA PASSWORD
   // =========================================================
 
-  /// Kirim email reset password berisi kode 6 digit (template 'Reset
-  /// Password' memuat {{ .Token }}), diverifikasi di aplikasi lewat
-  /// [verifikasiPemulihan]. Dipanggil ulang untuk "Kirim ulang kode":
-  /// `auth.resend` tidak mendukung jenis recovery.
+  /// Kirim email reset password berisi kode 6 digit, diverifikasi di
+  /// aplikasi lewat [verifikasiPemulihan]. Dipanggil ulang untuk "Kirim
+  /// ulang kode": `auth.resend` tidak mendukung jenis recovery.
   ///
-  /// [_resetRedirect] tetap dikirim agar tautan (bila template masih
-  /// memuatnya) membuka aplikasi, bukan Site URL web.
+  /// Tanpa redirectTo: alurnya hanya kode OTP. Isi email (kode dan/atau
+  /// tautan) ditentukan template 'Reset Password' di Supabase, yang harus
+  /// memuat {{ .Token }}; bila template masih berisi tautan, tautan itu
+  /// mengarah ke Site URL.
   Future<void> sendPasswordResetEmail({required String email}) async {
     final cleanEmail = email.trim();
 
@@ -346,10 +342,7 @@ class AuthService {
       throw const AuthException('Email wajib diisi.');
     }
 
-    await supabase.auth.resetPasswordForEmail(
-      cleanEmail,
-      redirectTo: _resetRedirect,
-    );
+    await supabase.auth.resetPasswordForEmail(cleanEmail);
   }
 
   /// Verifikasi kode reset password. Berhasil = sesi pemulihan (event
