@@ -1,16 +1,47 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../widgets/form_kode_otp.dart';
+
+// ============================================================
+// RESET PASSWORD (KODE OTP DI APLIKASI)
+// ============================================================
+//
+// Dibuka LupaPasswordScreen dengan [ResetPasswordScreen.email]:
+//   1. kode 6 digit dari email -> verifyOTP(type: recovery), yang
+//      membuat sesi pemulihan (event passwordRecovery, bukan signedIn,
+//      jadi LoginScreen tidak bernavigasi);
+//   2. password baru -> updateUser, lalu keluar dan kembali ke login.
+// Keluar dari layar sebelum password tersimpan juga mengakhiri sesi
+// pemulihan, jadi pengguna tidak tertinggal setengah masuk.
+//
+// Tanpa email (tautan reset lama / template masih berisi tautan):
+// main.dart membuka layar ini langsung di langkah 2.
+// ============================================================
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+  const ResetPasswordScreen({super.key, this.email, this.authService});
+
+  /// Diisi: mulai dari kode OTP. null: sesi pemulihan sudah ada.
+  final String? email;
+
+  /// Untuk pengujian; bawaannya [AuthService].
+  final AuthService? authService;
+
+  static int _terbuka = 0;
+
+  /// True selama layar ini terbuka. main.dart memakainya agar event
+  /// passwordRecovery dari verifikasi kode tidak membuka layar kedua.
+  static bool get sedangTerbuka => _terbuka > 0;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final AuthService _authService = AuthService();
+  late final AuthService _authService = widget.authService ?? AuthService();
 
   final formKey = GlobalKey<FormState>();
 
@@ -21,11 +52,46 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   bool obscurePassword = true;
   bool obscureConfirm = true;
 
+  bool get _lewatKode => widget.email != null;
+
+  /// Langkah 2 (password baru) aktif.
+  late bool _kodeTerverifikasi = !_lewatKode;
+
+  bool _tersimpan = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ResetPasswordScreen._terbuka++;
+  }
+
   @override
   void dispose() {
+    ResetPasswordScreen._terbuka--;
+    // Sesi pemulihan dari kode, tetapi password baru tidak disimpan.
+    if (_lewatKode && _kodeTerverifikasi && !_tersimpan) {
+      unawaited(_keluar());
+    }
     passwordController.dispose();
     confirmController.dispose();
     super.dispose();
+  }
+
+  Future<void> _keluar() async {
+    try {
+      await _authService.logout();
+    } catch (e) {
+      debugPrint('[ResetSandi] Gagal keluar: $e');
+    }
+  }
+
+  // =========================================================
+  // LANGKAH 1: KODE OTP
+  // =========================================================
+
+  Future<void> _verifikasiKode(String kode) async {
+    await _authService.verifikasiPemulihan(email: widget.email!, kode: kode);
+    if (mounted) setState(() => _kodeTerverifikasi = true);
   }
 
   // =========================================================
@@ -94,6 +160,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
     try {
       await _authService.updatePassword(password: passwordController.text);
+      _tersimpan = true;
+
+      // Sesi pemulihan diakhiri: masuk lagi dengan password baru, sesuai
+      // pesan di dialog.
+      await _keluar();
 
       if (!mounted) return;
 
@@ -156,7 +227,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
       if (!mounted) return;
 
-      Navigator.popUntil(context, (route) => route.isFirst);
+      if (_lewatKode) {
+        // Kembali ke LupaPasswordScreen, yang ikut menutup diri ke login.
+        Navigator.pop(context, true);
+      } else {
+        Navigator.popUntil(context, (route) => route.isFirst);
+      }
     } catch (e) {
       debugPrint('[ResetSandi] Gagal: $e');
       if (!mounted) return;
@@ -193,6 +269,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     const orange = Color(0xFFFF7A00);
     const background = Color(0xFFFFFAF4);
     const ink = Color(0xFF1C1C1C);
+
+    if (!_kodeTerverifikasi) return _langkahKode();
 
     return Scaffold(
       backgroundColor: background,
@@ -459,6 +537,110 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _langkahKode() {
+    const orange = Color(0xFFFF7A00);
+    const background = Color(0xFFFFFAF4);
+    const ink = Color(0xFF1C1C1C);
+    final email = widget.email!;
+
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(backgroundColor: background, elevation: 0),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: const Icon(
+                  Icons.mark_email_read_outlined,
+                  size: 24,
+                  color: orange,
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Masukkan Kode',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  color: ink,
+                  letterSpacing: -0.4,
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Text.rich(
+                TextSpan(
+                  text:
+                      'Masukkan ${FormKodeOtp.panjang} digit kode reset '
+                      'password yang kami kirim ke ',
+                  children: [
+                    TextSpan(
+                      text: email,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: ink,
+                      ),
+                    ),
+                  ],
+                ),
+                style: TextStyle(
+                  color: Colors.grey.shade600,
+                  fontSize: 14,
+                  height: 1.5,
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              FormKodeOtp(
+                labelTombol: 'Lanjutkan',
+                onVerifikasi: _verifikasiKode,
+                onKirimUlang: () =>
+                    _authService.sendPasswordResetEmail(email: email),
+                pesanTerkirim: 'Kode baru telah dikirim ke $email.',
+              ),
+
+              const SizedBox(height: 22),
+
+              Text(
+                'Tidak menerima email? Periksa folder spam atau promosi.',
+                style: TextStyle(
+                  color: Colors.grey.shade600,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+
+              const SizedBox(height: 4),
+
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                child: const Text(
+                  'Salah email? Ubah alamat email',
+                  style: TextStyle(color: orange, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -332,6 +332,13 @@ class AuthService {
   // LUPA PASSWORD
   // =========================================================
 
+  /// Kirim email reset password berisi kode 6 digit (template 'Reset
+  /// Password' memuat {{ .Token }}), diverifikasi di aplikasi lewat
+  /// [verifikasiPemulihan]. Dipanggil ulang untuk "Kirim ulang kode":
+  /// `auth.resend` tidak mendukung jenis recovery.
+  ///
+  /// [_resetRedirect] tetap dikirim agar tautan (bila template masih
+  /// memuatnya) membuka aplikasi, bukan Site URL web.
   Future<void> sendPasswordResetEmail({required String email}) async {
     final cleanEmail = email.trim();
 
@@ -342,6 +349,19 @@ class AuthService {
     await supabase.auth.resetPasswordForEmail(
       cleanEmail,
       redirectTo: _resetRedirect,
+    );
+  }
+
+  /// Verifikasi kode reset password. Berhasil = sesi pemulihan (event
+  /// passwordRecovery, bukan signedIn) untuk [updatePassword].
+  Future<AuthResponse> verifikasiPemulihan({
+    required String email,
+    required String kode,
+  }) {
+    return supabase.auth.verifyOTP(
+      type: OtpType.recovery,
+      token: kode.trim(),
+      email: email.trim(),
     );
   }
 

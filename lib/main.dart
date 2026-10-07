@@ -118,7 +118,11 @@ class EtalaseAppState extends State<EtalaseApp> {
           unawaited(GoogleAuthService.keluar());
         }
 
-        if (event == AuthChangeEvent.passwordRecovery) {
+        // Tautan reset dari email. Kode OTP yang diverifikasi di
+        // ResetPasswordScreen juga memicu event ini; layar itu sudah
+        // terbuka, jadi jangan buka yang kedua.
+        if (event == AuthChangeEvent.passwordRecovery &&
+            !ResetPasswordScreen.sedangTerbuka) {
           navigatorKey.currentState?.push(
             MaterialPageRoute(builder: (_) => const ResetPasswordScreen()),
           );
