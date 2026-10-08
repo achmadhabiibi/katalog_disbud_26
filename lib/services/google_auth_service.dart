@@ -50,7 +50,8 @@ class GoogleAuthService {
   /// OAuth Client ID bertipe **Web application** dari Google Cloud
   /// (sama dengan Client ID di Supabase > Authentication > Providers >
   /// Google). Bukan Client ID Android. Kosong = login native nonaktif.
-  static const webClientId = '';
+  static const webClientId =
+      '279357965936-tc3b1r2g9fdbnmp1okhrsdp092kcdpgq.apps.googleusercontent.com';
 
   static const _scopes = ['email', 'profile'];
 
