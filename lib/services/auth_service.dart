@@ -293,7 +293,9 @@ class AuthService {
   // LOGIN GOOGLE
   // =========================================================
 
-  /// Web: redirect OAuth di tab ini. Android/iOS: pemilih akun native.
+  /// Web: redirect OAuth di tab ini. Android/iOS: HANYA ID token native
+  /// (signInWithIdToken) — signInWithOAuth tidak pernah dipanggil di
+  /// mobile, jadi tidak ada browser yang terbuka.
   Future<HasilLoginGoogle> signInWithGoogle() async {
     if (kIsWeb) {
       await _signInWithGoogleWeb();
@@ -306,14 +308,16 @@ class AuthService {
   /// Tidak pernah membuka browser.
   Future<HasilLoginGoogle> signInWithGoogleNative() => GoogleAuthService.masuk();
 
-  /// Tab ini pindah ke Google lalu kembali ke origin aplikasi
-  /// (Uri.base.origin = window.location.origin); Supabase.initialize
-  /// menukar kode di URL menjadi sesi. Origin ini harus terdaftar di
-  /// Supabase > Authentication > URL Configuration > Redirect URLs.
+  /// Khusus web. Tab ini pindah ke Google lalu kembali ke origin
+  /// aplikasi (Uri.base.origin = window.location.origin);
+  /// Supabase.initialize menukar kode di URL menjadi sesi. Alamat ini
+  /// harus terdaftar di Supabase > Authentication > URL Configuration >
+  /// Redirect URLs.
   Future<void> _signInWithGoogleWeb() async {
+    final currentOrigin = Uri.base.origin;
     final dibuka = await supabase.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: kIsWeb ? Uri.base.origin : null,
+      redirectTo: '$currentOrigin/',
     );
     if (!dibuka) {
       throw const LoginGoogleGagal(
