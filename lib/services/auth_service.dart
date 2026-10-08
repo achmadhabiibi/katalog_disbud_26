@@ -293,35 +293,9 @@ class AuthService {
   // LOGIN GOOGLE
   // =========================================================
 
-  /// Android memakai pemilih akun native (lihat GoogleAuthService);
-  /// platform lain, atau bila Web Client ID belum diisi, lewat browser.
-  Future<HasilLoginGoogle> loginWithGoogle() async {
-    if (GoogleAuthService.nativeAktif) {
-      return GoogleAuthService.masuk();
-    }
-
-    await _loginGoogleBrowser();
-    return HasilLoginGoogle.dialihkanKeBrowser;
-  }
-
-  /// Web: tab ini pindah ke Google lalu kembali ke [_webRedirect];
-  /// Supabase.initialize menukar kode di URL menjadi sesi sebelum app
-  /// berjalan, jadi Splash langsung melihat sesi. Mobile: browser luar,
-  /// lalu kembali lewat deep link (sesi tiba di onAuthStateChange).
-  Future<void> _loginGoogleBrowser() async {
-    final dibuka = await supabase.auth.signInWithOAuth(
-      OAuthProvider.google,
-      redirectTo: _authRedirect,
-      authScreenLaunchMode: kIsWeb
-          ? LaunchMode.platformDefault
-          : LaunchMode.externalApplication,
-    );
-    if (!dibuka) {
-      throw const LoginGoogleGagal(
-        'Halaman masuk Google tidak dapat dibuka. Silakan coba lagi.',
-      );
-    }
-  }
+  /// Pemilih akun native + signInWithIdToken (lihat GoogleAuthService).
+  /// Tidak pernah membuka browser.
+  Future<HasilLoginGoogle> signInWithGoogleNative() => GoogleAuthService.masuk();
 
   // =========================================================
   // LUPA PASSWORD

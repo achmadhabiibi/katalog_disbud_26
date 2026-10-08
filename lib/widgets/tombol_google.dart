@@ -14,8 +14,8 @@ import '../theme/app_theme.dart';
 //   - onBerhasil   : sesi Supabase sudah aktif (lanjutkan navigasi)
 //   - onGagal      : pesan error siap tampil (mis. SnackBar)
 //   - onDibatalkan : pengguna menutup pemilih akun (opsional)
-// Pada alur browser (web / Web Client ID belum diisi) sesi datang
-// lewat onAuthStateChange, jadi onBerhasil tidak dipanggil di sini.
+// Login selalu native (AuthService.signInWithGoogleNative), tanpa
+// browser.
 // ============================================================
 
 class TombolMasukGoogle extends StatefulWidget {
@@ -63,7 +63,7 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
     setState(() => _memuat = true);
 
     try {
-      final hasil = await _authService.loginWithGoogle();
+      final hasil = await _authService.signInWithGoogleNative();
       if (!mounted) return;
 
       switch (hasil) {
@@ -72,8 +72,6 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
           await widget.onBerhasil();
         case HasilLoginGoogle.dibatalkan:
           widget.onDibatalkan?.call();
-        case HasilLoginGoogle.dialihkanKeBrowser:
-          break;
       }
     } on LoginGoogleGagal catch (e) {
       if (mounted) widget.onGagal(e.pesan);

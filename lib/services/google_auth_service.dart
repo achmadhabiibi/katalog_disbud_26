@@ -3,12 +3,13 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ============================================================
-// LOGIN GOOGLE NATIVE (Android)
+// LOGIN GOOGLE NATIVE (Android & iOS)
 // ============================================================
 //
-// Memakai pemilih akun bawaan Android (bottom sheet Credential
-// Manager) lalu menukar ID token Google ke sesi Supabase lewat
-// signInWithIdToken — tanpa membuka Chrome/WebView.
+// Memakai pemilih akun bawaan perangkat (bottom sheet Credential
+// Manager di Android) lalu menukar ID token Google ke sesi Supabase
+// lewat signInWithIdToken — tanpa membuka Chrome/WebView. Tidak ada
+// lagi alur OAuth lewat browser (signInWithOAuth) untuk Google.
 //
 // Alur:
 //   1. bottom sheet akun (attemptLightweightAuthentication)
@@ -18,8 +19,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 //   3. idToken (+ accessToken bila tersedia tanpa dialog izin)
 //      -> supabase.auth.signInWithIdToken
 //
-// Platform lain (web/iOS) atau bila [webClientId] belum diisi
-// tetap memakai login OAuth lewat browser (AuthService).
+// iOS juga butuh GIDClientID (iOS Client ID) + skema URL kebalikannya
+// di Info.plist. Web tidak didukung (google_sign_in web tidak punya
+// authenticate()); tombol menampilkan pesan.
 // ============================================================
 
 /// Hasil login Google dari sisi UI.
@@ -29,9 +31,6 @@ enum HasilLoginGoogle {
 
   /// Pengguna menutup pemilih akun.
   dibatalkan,
-
-  /// Login dilanjutkan di browser; sesi datang lewat onAuthStateChange.
-  dialihkanKeBrowser,
 }
 
 /// Kegagalan login Google dengan pesan yang siap ditampilkan.
@@ -49,7 +48,7 @@ class GoogleAuthService {
 
   /// OAuth Client ID bertipe **Web application** dari Google Cloud
   /// (sama dengan Client ID di Supabase > Authentication > Providers >
-  /// Google). Bukan Client ID Android. Kosong = login native nonaktif.
+  /// Google). Bukan Client ID Android.
   static const webClientId =
       '279357965936-tc3b1r2g9fdbnmp1okhrsdp092kcdpgq.apps.googleusercontent.com';
 
@@ -61,11 +60,11 @@ class GoogleAuthService {
 
   static void _log(String pesan) => debugPrint('[GoogleAuth] $pesan');
 
-  /// true bila login memakai pemilih akun native.
+  /// true bila platform ini mendukung login Google native (mobile).
   static bool get nativeAktif =>
       !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      webClientId.isNotEmpty;
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
 
   /// GoogleSignIn.initialize wajib dipanggil tepat sekali. Bila gagal,
   /// cache dikosongkan supaya ketukan berikutnya mencoba lagi.
@@ -93,7 +92,19 @@ class GoogleAuthService {
   // =========================================================
 
   static Future<HasilLoginGoogle> masuk() async {
-    await _pastikanSiap();
+    if (!nativeAktif) {
+      throw const LoginGoogleGagal(
+        'Masuk dengan Google hanya tersedia di aplikasi Android/iOS. '
+        'Silakan masuk dengan email.',
+      );
+    }
+
+    try {
+      await _pastikanSiap();
+    } on GoogleSignInException catch (e) {
+      _log('initialize gagal: ${e.code} ${e.description}');
+      throw LoginGoogleGagal(_pesanUntuk(e.code));
+    }
 
     final GoogleSignInAccount akun;
     try {

@@ -36,29 +36,6 @@ class SupabaseService {
   }
 
   // ============================================================
-  // GOOGLE LOGIN
-  // ============================================================
-
-  static Future<bool> loginWithGoogle() async {
-    try {
-      // Deep link yang sama dengan AuthService (AndroidManifest &
-      // Info.plist mendaftarkan skema katalogdisbud).
-      final redirectUrl = kIsWeb ? null : AuthService.mobileAuthRedirect;
-
-      return await client.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: redirectUrl,
-        authScreenLaunchMode: kIsWeb
-            ? LaunchMode.platformDefault
-            : LaunchMode.externalApplication,
-      );
-    } catch (e) {
-      debugPrint('Google login error: $e');
-      rethrow;
-    }
-  }
-
-  // ============================================================
   // LOGOUT
   // ============================================================
 

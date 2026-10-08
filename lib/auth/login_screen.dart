@@ -60,8 +60,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // Tampil/sembunyikan sandi: hanya isian sandi yang mendengarkan.
   final ValueNotifier<bool> _sandiTersembunyi = ValueNotifier<bool>(true);
   // Sesi Google sudah aktif dan rute (admin/pengelola/pelanggan) sedang
-  // ditentukan: tombol Google tetap memutar, bukan tampak diam. Penting
-  // pada alur browser, saat aplikasi kembali dari halaman Google.
+  // ditentukan: tombol Google tetap memutar, bukan tampak diam.
   final ValueNotifier<bool> _menavigasi = ValueNotifier<bool>(false);
 
   // Dipakai supaya navigasi setelah login Google tidak dobel dijalankan
@@ -78,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
 
     // ---------------------------------------------------------
-    // DENGARKAN PERUBAHAN SESI (LOGIN GOOGLE VIA BROWSER & DAFTAR)
+    // DENGARKAN PERUBAHAN SESI (LOGIN & DAFTAR)
     // ---------------------------------------------------------
     _authStateSub = Supabase.instance.client.auth.onAuthStateChange.listen(
       (data) {
@@ -90,9 +89,9 @@ class _LoginScreenState extends State<LoginScreen> {
           _lanjutkanSetelahLogin();
         }
       },
-      // Kegagalan dari luar pemanggilan langsung, mis. pengguna menolak di
-      // halaman izin Google lalu kembali lewat deep link. Tanpa onError ini
-      // menjadi exception tak tertangani dan pengguna tidak diberi tahu.
+      // Kegagalan dari luar pemanggilan langsung, mis. tautan auth yang
+      // kembali lewat deep link. Tanpa onError ini menjadi exception tak
+      // tertangani dan pengguna tidak diberi tahu.
       onError: (Object e) {
         debugPrint('[Login] onAuthStateChange error: $e');
         if (!mounted || _portalTerbuka) return;
