@@ -8,8 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 //
 // Memakai pemilih akun bawaan perangkat (bottom sheet Credential
 // Manager di Android) lalu menukar ID token Google ke sesi Supabase
-// lewat signInWithIdToken — tanpa membuka Chrome/WebView. Tidak ada
-// lagi alur OAuth lewat browser (signInWithOAuth) untuk Google.
+// lewat signInWithIdToken — tanpa membuka Chrome/WebView. Versi web
+// memakai redirect OAuth (AuthService.signInWithGoogle).
 //
 // Alur:
 //   1. bottom sheet akun (attemptLightweightAuthentication)
@@ -20,8 +20,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 //      -> supabase.auth.signInWithIdToken
 //
 // iOS juga butuh GIDClientID (iOS Client ID) + skema URL kebalikannya
-// di Info.plist. Web tidak didukung (google_sign_in web tidak punya
-// authenticate()); tombol menampilkan pesan.
+// di Info.plist.
 // ============================================================
 
 /// Hasil login Google dari sisi UI.
@@ -31,6 +30,9 @@ enum HasilLoginGoogle {
 
   /// Pengguna menutup pemilih akun.
   dibatalkan,
+
+  /// Web: tab pindah ke halaman Google; sesi datang setelah redirect.
+  dialihkanKeBrowser,
 }
 
 /// Kegagalan login Google dengan pesan yang siap ditampilkan.
@@ -92,9 +94,11 @@ class GoogleAuthService {
   // =========================================================
 
   static Future<HasilLoginGoogle> masuk() async {
+    // Web tidak sampai ke sini (AuthService.signInWithGoogle memakai
+    // OAuth); hanya desktop yang belum didukung.
     if (!nativeAktif) {
       throw const LoginGoogleGagal(
-        'Masuk dengan Google hanya tersedia di aplikasi Android/iOS. '
+        'Masuk dengan Google belum didukung di perangkat ini. '
         'Silakan masuk dengan email.',
       );
     }

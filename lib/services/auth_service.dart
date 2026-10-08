@@ -293,9 +293,34 @@ class AuthService {
   // LOGIN GOOGLE
   // =========================================================
 
+  /// Web: redirect OAuth di tab ini. Android/iOS: pemilih akun native.
+  Future<HasilLoginGoogle> signInWithGoogle() async {
+    if (kIsWeb) {
+      await _signInWithGoogleWeb();
+      return HasilLoginGoogle.dialihkanKeBrowser;
+    }
+    return signInWithGoogleNative();
+  }
+
   /// Pemilih akun native + signInWithIdToken (lihat GoogleAuthService).
   /// Tidak pernah membuka browser.
   Future<HasilLoginGoogle> signInWithGoogleNative() => GoogleAuthService.masuk();
+
+  /// Tab ini pindah ke Google lalu kembali ke origin aplikasi
+  /// (Uri.base.origin = window.location.origin); Supabase.initialize
+  /// menukar kode di URL menjadi sesi. Origin ini harus terdaftar di
+  /// Supabase > Authentication > URL Configuration > Redirect URLs.
+  Future<void> _signInWithGoogleWeb() async {
+    final dibuka = await supabase.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? Uri.base.origin : null,
+    );
+    if (!dibuka) {
+      throw const LoginGoogleGagal(
+        'Halaman masuk Google tidak dapat dibuka. Silakan coba lagi.',
+      );
+    }
+  }
 
   // =========================================================
   // LUPA PASSWORD
