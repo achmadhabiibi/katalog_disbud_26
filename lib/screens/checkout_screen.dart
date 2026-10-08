@@ -911,6 +911,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             judul: tujuan.namaSanggar,
             fotoUrl: tujuan.fotoSanggarUrl,
             adaPengelola: mulai.adaPengelola,
+            lawanId: tujuan.sanggarId,
             draf: _drafTanyaPembayaran,
           ),
         ),

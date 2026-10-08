@@ -8,9 +8,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../screens/detail_pemusik_screen.dart';
+import '../screens/detail_sanggar_screen.dart';
 import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/rute_ringan.dart';
 import 'chat_ui.dart';
 
 // ============================================================
@@ -26,7 +29,12 @@ import 'chat_ui.dart';
 //   - Foto: tombol + membuka laci lampiran (galeri / kamera); foto
 //     ditampung di composer dulu, lalu dikirim bersama keterangan.
 //   - Real-time: pesan baru, status dibaca, dan "sedang mengetik".
+//   - Header & sapaan tengah membuka profil lawan bicara (sanggar /
+//     pemusik) bila [ChatRoomScreen.lawanId] diisi.
 // ============================================================
+
+/// Jenis profil lawan bicara yang bisa dibuka dari ruang chat.
+enum JenisLawanChat { sanggar, pemusik }
 
 class ChatRoomScreen extends StatefulWidget {
   const ChatRoomScreen({
@@ -37,6 +45,8 @@ class ChatRoomScreen extends StatefulWidget {
     this.fotoUrl,
     this.adaPengelola = true,
     this.draf,
+    this.lawanId,
+    this.jenisLawan = JenisLawanChat.sanggar,
   });
 
   final String percakapanId;
@@ -45,6 +55,11 @@ class ChatRoomScreen extends StatefulWidget {
   /// Nama lawan bicara: nama sanggar (pelanggan) atau nama pelanggan.
   final String judul;
   final String? fotoUrl;
+
+  /// Id sanggar/pemusik lawan bicara. Null (mis. pengelola yang
+  /// membalas pelanggan) = header tidak membuka profil.
+  final String? lawanId;
+  final JenisLawanChat jenisLawan;
 
   /// Untuk pelanggan: false bila sanggar belum punya akun pengelola.
   final bool adaPengelola;
@@ -153,6 +168,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   ));
 
   String get _peranSaya => widget.peran.nilai;
+
+  bool get _adaProfil => widget.lawanId?.isNotEmpty == true;
+  bool _membukaProfil = false;
 
   @override
   void initState() {
@@ -494,6 +512,52 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   // ------------------------------------------------------------
+  // Profil lawan bicara
+  // ------------------------------------------------------------
+
+  /// Sanggar: DetailSanggarScreen memuat sendiri dari id. Pemusik:
+  /// DetailPemusikScreen butuh baris lengkap, jadi diambil dulu.
+  Future<void> _bukaProfil() async {
+    final id = widget.lawanId;
+    if (id == null || id.isEmpty || _membukaProfil) return;
+    _focus.unfocus();
+    // Cegah ketukan ganda membuka profil dua kali.
+    _membukaProfil = true;
+
+    try {
+      switch (widget.jenisLawan) {
+        case JenisLawanChat.sanggar:
+          await Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => DetailSanggarScreen(sanggarId: id),
+            ),
+          );
+        case JenisLawanChat.pemusik:
+          final row = await Supabase.instance.client
+              .from('pemusik')
+              .select()
+              .eq('id', id)
+              .maybeSingle();
+          if (!mounted) return;
+          if (row == null) {
+            _info('Profil pemusik tidak ditemukan.');
+            return;
+          }
+          await Navigator.push(
+            context,
+            ruteRingan<void>((_) => DetailPemusikScreen(data: row)),
+          );
+      }
+    } catch (e) {
+      debugPrint('[Chat] Gagal membuka profil: $e');
+      _info('Profil belum dapat dibuka. Coba lagi.');
+    } finally {
+      _membukaProfil = false;
+    }
+  }
+
+  // ------------------------------------------------------------
   // Aksi pesan
   // ------------------------------------------------------------
 
@@ -556,59 +620,85 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Widget build(BuildContext context) {
     final subjudul = widget.peran == PeranChat.sanggar
         ? 'Pelanggan'
-        : widget.adaPengelola
-        ? 'Pengelola sanggar'
-        : 'Belum aktif di chat';
+        : !widget.adaPengelola
+        ? 'Belum aktif di chat'
+        : widget.jenisLawan == JenisLawanChat.pemusik
+        ? 'Pemusik'
+        : 'Pengelola sanggar';
+
+    final judul = Row(
+      children: [
+        ChatAvatar(nama: widget.judul, fotoUrl: widget.fotoUrl, ukuran: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      widget.judul,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  // Penanda halus bahwa header bisa diketuk.
+                  if (_adaProfil)
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: AppColors.muted,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 1),
+              ValueListenableBuilder<bool>(
+                valueListenable: _lawanMengetik,
+                builder: (context, mengetik, _) => AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: Text(
+                    mengetik ? 'sedang mengetik…' : subjudul,
+                    key: ValueKey(mengetik),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: mengetik ? FontWeight.w600 : FontWeight.w500,
+                      color: mengetik ? AppColors.orangeDeep : AppColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
       appBar: AppBar(
         titleSpacing: 0,
         backgroundColor: Colors.white,
-        title: Row(
-          children: [
-            ChatAvatar(nama: widget.judul, fotoUrl: widget.fotoUrl, ukuran: 40),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    widget.judul,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.ink,
-                      letterSpacing: -0.2,
-                    ),
+        title: _adaProfil
+            ? Semantics(
+                button: true,
+                label: 'Lihat profil ${widget.judul}',
+                child: InkWell(
+                  onTap: _bukaProfil,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: judul,
                   ),
-                  const SizedBox(height: 1),
-                  ValueListenableBuilder<bool>(
-                    valueListenable: _lawanMengetik,
-                    builder: (context, mengetik, _) => AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Text(
-                        mengetik ? 'sedang mengetik…' : subjudul,
-                        key: ValueKey(mengetik),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: mengetik
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                          color: mengetik
-                              ? AppColors.orangeDeep
-                              : AppColors.muted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+                ),
+              )
+            : judul,
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1),
@@ -799,16 +889,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   }
 
   Widget _buildKosong() {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+    final identitas = Column(
       children: [
-        Center(
-          child: ChatAvatar(
-            nama: widget.judul,
-            fotoUrl: widget.fotoUrl,
-            ukuran: 76,
-          ),
-        ),
+        ChatAvatar(nama: widget.judul, fotoUrl: widget.fotoUrl, ukuran: 76),
         const SizedBox(height: 18),
         Text(
           widget.judul,
@@ -820,6 +903,53 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
             letterSpacing: -0.3,
           ),
         ),
+      ],
+    );
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(32, 48, 32, 24),
+      children: [
+        if (_adaProfil) ...[
+          Center(
+            child: InkWell(
+              onTap: _bukaProfil,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: identitas,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: _bukaProfil,
+              icon: Icon(
+                widget.jenisLawan == JenisLawanChat.pemusik
+                    ? Icons.music_note_outlined
+                    : Icons.storefront_outlined,
+                size: 18,
+              ),
+              label: const Text('Lihat Profil'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.orangeDeep,
+                side: const BorderSide(color: AppColors.line),
+                backgroundColor: Colors.white,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                shape: const StadiumBorder(),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ] else
+          identitas,
         const SizedBox(height: 8),
         const Text(
           'Tanyakan jadwal, paket, atau kebutuhan acaramu. '

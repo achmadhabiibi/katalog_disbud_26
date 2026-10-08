@@ -141,6 +141,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
           peran: _peran,
           judul: _nama(c),
           fotoUrl: _modePengelola ? null : sanggar?['foto_url']?.toString(),
+          // Pengelola membalas pelanggan: tidak ada profil untuk dibuka.
+          lawanId: _modePengelola ? null : c['sanggar_id']?.toString(),
         ),
       ),
     );

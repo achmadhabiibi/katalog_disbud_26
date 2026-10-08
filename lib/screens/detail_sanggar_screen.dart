@@ -431,6 +431,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             judul: namaSanggar,
             fotoUrl: sanggar!['foto_url']?.toString(),
             adaPengelola: mulai.adaPengelola,
+            lawanId: sanggar!['id'].toString(),
           ),
         ),
       );

@@ -201,6 +201,7 @@ Future<void> _hubungiPenyedia(
           judul: _namaProvider(item),
           fotoUrl: item['sanggar']?['foto_url']?.toString(),
           adaPengelola: mulai.adaPengelola,
+          lawanId: sanggarId,
           draf:
               'Halo, saya ingin menanyakan pesanan '
               '${group['order_code'] ?? ''}.',
