@@ -16,7 +16,9 @@ import '../widgets/gambar_jaringan.dart';
 import '../widgets/in_app_youtube_player.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/ulasan_publik_section.dart';
+import '../widgets/terjual_teks.dart';
 import '../services/ulasan_publik_service.dart';
+import '../services/sanggar_service.dart';
 import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
@@ -59,6 +61,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   RingkasanUlasan ulasan = RingkasanUlasan.kosong;
   double get ratingAverage => ulasan.rataRata;
   int get ratingCount => ulasan.jumlahRating;
+
+  // "Terjual X": pesanan selesai dari semua pembeli, diperbarui
+  // real-time (SanggarService.dengarTerjual). null = belum dimuat.
+  int? _terjual;
+  RealtimeChannel? _terjualChannel;
+
   bool showAllKarya = false;
   bool showAllPrestasi = false;
 
@@ -78,13 +86,33 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   void initState() {
     super.initState();
     loadData();
+    _muatTerjual();
+    _terjualChannel = SanggarService.dengarTerjual(
+      sanggarId: widget.sanggarId,
+      onBerubah: _muatTerjual,
+    );
   }
 
   @override
   void dispose() {
     _heroCarouselController.dispose();
     _indeksCarousel.dispose();
+    if (_terjualChannel != null) {
+      supabase.removeChannel(_terjualChannel!);
+    }
     super.dispose();
+  }
+
+  Future<void> _muatTerjual() async {
+    try {
+      final jumlah = await SanggarService.getSoldQuantityCount(
+        widget.sanggarId,
+      );
+      if (mounted) setState(() => _terjual = jumlah);
+    } catch (e) {
+      // Gagal dimuat (jaringan / migrasi belum dijalankan): disembunyikan.
+      debugPrint('[Terjual] sanggar ${widget.sanggarId}: $e');
+    }
   }
 
   // ============================================================
@@ -1154,6 +1182,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                 ],
               ),
+
+              // Terjual (seperti Tokopedia: disembunyikan bila belum ada).
+              if (_terjual case final jumlah? when jumlah > 0) ...[
+                const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
+                TerjualTeks(jumlah),
+              ],
 
               const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
 

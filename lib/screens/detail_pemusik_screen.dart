@@ -22,7 +22,9 @@ import '../widgets/luxury_location_card.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/ulasan_publik_section.dart';
+import '../widgets/terjual_teks.dart';
 import '../services/ulasan_publik_service.dart';
+import '../services/pemusik_service.dart';
 import '../l10n/localized_text.dart';
 
 class DetailPemusikScreen extends StatefulWidget {
@@ -84,6 +86,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     _loadProduk();
     _loadFotoPemusik();
     _loadUlasan();
+    _mulaiTerjual();
     _checkAdmin();
   }
 
@@ -120,10 +123,38 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     });
   }
 
+  // "Terjual X": pesanan selesai dari semua pembeli, diperbarui
+  // real-time (PemusikService.dengarTerjual). null = belum dimuat.
+  int? _terjual;
+  RealtimeChannel? _terjualChannel;
+
+  void _mulaiTerjual() {
+    final id = item['id']?.toString().trim() ?? '';
+    if (id.isEmpty) return;
+    _muatTerjual(id);
+    _terjualChannel = PemusikService.dengarTerjual(
+      pemusikId: id,
+      onBerubah: () => _muatTerjual(id),
+    );
+  }
+
+  Future<void> _muatTerjual(String id) async {
+    try {
+      final jumlah = await PemusikService.getSoldQuantityCount(id);
+      await _terapkan(() => _terjual = jumlah);
+    } catch (e) {
+      // Gagal dimuat (jaringan / migrasi belum dijalankan): disembunyikan.
+      debugPrint('[Terjual] pemusik $id: $e');
+    }
+  }
+
   @override
   void dispose() {
     _heroCarouselController.dispose();
     _indeksCarousel.dispose();
+    if (_terjualChannel != null) {
+      supabase.removeChannel(_terjualChannel!);
+    }
     super.dispose();
   }
 
@@ -1151,6 +1182,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                     ),
                 ],
               ),
+
+              // Terjual (seperti Tokopedia: disembunyikan bila belum ada).
+              if (_terjual case final jumlah? when jumlah > 0) ...[
+                const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
+                TerjualTeks(jumlah),
+              ],
 
               const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
 
