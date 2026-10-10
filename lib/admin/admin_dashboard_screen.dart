@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../widgets/bagian_lazy.dart';
+import '../widgets/kartu_pesanan_hari_ini.dart';
 
 import 'admin_booking_screen.dart';
 import 'admin_jadwal_screen.dart';
@@ -51,7 +52,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   int bookingHariIni = 0;
   int bookingBesok = 0;
-  int pesananHariIni = 0;
+
+  /// Kartu "Pesanan Hari Ini": semua checkout hari ini, bertambah
+  /// real-time setiap pesanan baru masuk.
+  late final PesananHariIni _pesananHariIni;
 
   bool isLoading = true;
   bool _isLoggingOut = false;
@@ -93,6 +97,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.initState();
     loadDashboard();
     _subscribeToRealtimeChanges();
+    _pesananHariIni = PesananHariIni();
   }
 
   @override
@@ -101,6 +106,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (_realtimeChannel != null) {
       supabase.removeChannel(_realtimeChannel!);
     }
+    _pesananHariIni.dispose();
     super.dispose();
   }
 
@@ -434,7 +440,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
         bookingHariIni = bookingPerHari[_kunciHari(today)]?.length ?? 0;
         bookingBesok = bookingPerHari[_kunciHari(tomorrow)]?.length ?? 0;
-        pesananHariIni = pesananPerHari[_kunciHari(today)] ?? 0;
 
         bookings = terbaru;
 
@@ -748,6 +753,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       for (final bagian in <Widget>[
                         _buildWelcomeCard(),
 
+                        const SizedBox(height: 16),
+
+                        KartuPesananHariIni(
+                          data: _pesananHariIni,
+                          keterangan: 'Checkout dari semua sanggar & pemusik',
+                          aksen: orange,
+                          tinta: textDark,
+                          redup: textGrey,
+                          garis: borderColor,
+                        ),
+
                         const SizedBox(height: 24),
 
                         _sectionHeader(
@@ -763,7 +779,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
                         _sectionHeader(
                           'Aktivitas Pesanan',
-                          'Booking dan pesanan yang masuk hari ini',
+                          'Booking hari ini dan besok',
                         ),
 
                         const SizedBox(height: 12),
@@ -1011,12 +1027,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Aktivitas Hari Ini: $bookingHariIni Booking • $pesananHariIni Pesanan',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+                  child: ListenableBuilder(
+                    listenable: _pesananHariIni,
+                    builder: (context, _) => Text(
+                      'Aktivitas Hari Ini: $bookingHariIni Booking • '
+                      '${_pesananHariIni.jumlah ?? 0} Pesanan',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
@@ -1179,69 +1199,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.02),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF15803D).withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.shopping_bag_rounded,
-                  color: Color(0xFF15803D),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pesanan Paket Hari Ini',
-                      style: TextStyle(
-                        color: textDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Checkout paket tarian oleh pelanggan',
-                      style: TextStyle(color: textGrey, fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                pesananHariIni.toString(),
-                style: const TextStyle(
-                  color: Color(0xFF15803D),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 22,
-                ),
-              ),
-            ],
-          ),
         ),
       ],
     );

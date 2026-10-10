@@ -19,6 +19,7 @@ import '../services/auth_service.dart';
 import '../services/chat_service.dart';
 import '../services/pesanan_sanggar_service.dart';
 import '../services/whatsapp_helper.dart';
+import '../widgets/kartu_pesanan_hari_ini.dart';
 import '../widgets/tombol_gradien.dart';
 import 'kelola_kursus_screen.dart';
 import 'kursus_dashboard.dart';
@@ -179,6 +180,10 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
   Timer? _debouncePesanan;
   bool _tersambung = false;
 
+  /// Kartu "Pesanan Hari Ini" sanggar ini, bertambah real-time; dibuat
+  /// setelah sanggar kelolaan diketahui.
+  PesananHariIni? _pesananHariIni;
+
   /// Pesan pelanggan yang belum dibaca; diperbarui real-time.
   int chatBelumDibaca = 0;
   RealtimeChannel? _chatChannel;
@@ -197,6 +202,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     _debouncePesanan?.cancel();
     PesananSanggarService.berhenti(_pesananChannel);
     ChatService.berhenti(_chatChannel);
+    _pesananHariIni?.dispose();
     super.dispose();
   }
 
@@ -237,6 +243,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
           .single();
 
       if (!mounted) return;
+      _pesananHariIni ??= PesananHariIni(sanggarId: id);
       setState(() {
         sanggar = Map<String, dynamic>.from(row);
         aksesDitolak = false;
@@ -502,6 +509,19 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
           ),
         ),
         const SizedBox(height: 26),
+
+        // ── Pesanan masuk hari ini (real-time) ──
+        if (_pesananHariIni case final data?) ...[
+          KartuPesananHariIni(
+            data: data,
+            keterangan: 'Pesanan baru untuk $_nama sejak pukul 00.00',
+            aksen: _Ui.orange,
+            tinta: _Ui.ink,
+            redup: _Ui.inkSoft,
+            garis: _Ui.line,
+          ),
+          const SizedBox(height: 12),
+        ],
 
         // ── Perlu keputusan ──
         if (perluDiputuskan > 0) ...[
