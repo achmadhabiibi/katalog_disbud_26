@@ -21,6 +21,8 @@ import 'admin_pemusik_screen.dart';
 import 'admin_sanggar_screen.dart';
 import 'admin_paket_screen.dart';
 import 'admin_konfirmasi_pembayaran_screen.dart';
+import 'admin_verifikasi_sanggar_screen.dart';
+import '../services/pengajuan_sanggar_service.dart';
 import 'admin_upload_gambar_screen.dart';
 import '../auth/login_screen.dart';
 
@@ -63,6 +65,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _pesananSelesai = 0;
   int _jumlahPelanggan = 0;
   int _menungguVerifikasi = 0;
+
+  /// Klaim sanggar (pengajuan_sanggar) yang menunggu verifikasi.
+  int _klaimMenunggu = 0;
   List<TransaksiTren> _tren = const [];
 
   /// Pentas [_hariPentas] hari ke depan dari pesanan yang sudah dibayar,
@@ -512,6 +517,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             .limit(_jumlahTerbaru),
         _semuaPesanan(),
         _muatPentasMendatang(today),
+        // 0 bila migrasi klaim sanggar belum dijalankan (tidak melempar).
+        PengajuanSanggarService.jumlahMenunggu(),
         for (final bulan in bulanTampil.values) _bookingBulan(bulan),
       ]);
 
@@ -526,9 +533,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         awalTren: PeriodeTren.awalData(now),
       );
       final pentas = results[5] as List<Map<String, dynamic>>;
+      final klaim = results[6] as int;
 
       final bookingPerBulan = <int, List<Map<String, dynamic>>>{};
-      var i = 6;
+      var i = 7;
       for (final kunci in bulanTampil.keys) {
         bookingPerBulan[kunci] = results[i++] as List<Map<String, dynamic>>;
       }
@@ -552,6 +560,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _pesananSelesai = ringkasan.selesai;
         _jumlahPelanggan = ringkasan.pelanggan;
         _menungguVerifikasi = ringkasan.menungguVerifikasi;
+        _klaimMenunggu = klaim;
         _tren = ringkasan.tren;
         _pentasMendatang = pentas;
 
@@ -1123,6 +1132,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           jumlah: _pentasMendatang.length,
           onTap: () => _bukaKonfirmasi('dibayar'),
         ),
+        KartuTindakan(
+          ikon: Icons.how_to_reg_rounded,
+          gradien: GradienDashboard.sage,
+          judul: 'Verifikasi Klaim Sanggar',
+          keterangan: _klaimMenunggu > 0
+              ? 'Periksa Dokumen Profil Sanggar, lalu setujui atau tolak'
+              : 'Tidak ada klaim sanggar yang menunggu',
+          jumlah: _klaimMenunggu,
+          onTap: () => _buka(const AdminVerifikasiSanggarScreen()),
+        ),
       ],
     );
   }
@@ -1427,6 +1446,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'Cek bukti transfer dan konfirmasi pesanan paket',
         GradienDashboard.emas,
         const AdminKonfirmasiPembayaranScreen(),
+      ),
+      (
+        Icons.how_to_reg_rounded,
+        'Verifikasi Klaim Sanggar',
+        'Setujui akun pengelola dari Dokumen Profil Sanggar',
+        GradienDashboard.emas,
+        const AdminVerifikasiSanggarScreen(),
       ),
       (
         Icons.calendar_month_rounded,

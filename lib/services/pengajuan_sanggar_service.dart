@@ -1,0 +1,214 @@
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+// ============================================================
+// KLAIM SANGGAR (PENGAJUAN PENGELOLA)
+// ============================================================
+//
+// Lihat migrasi 20261012000000_pengajuan_sanggar:
+//   pengajuan_sanggar  status 'pending' | 'approved' | 'rejected'
+//   dokumen_sanggar    bucket privat, '<user_id>/<waktu>.<ext>'
+//   RPC putuskan_pengajuan_sanggar (Admin Pusat)
+//
+// Disetujui = akun mendapat peran pengelola ('sanggar') untuk sanggar
+// itu, sehingga login berikutnya langsung ke Dashboard Sanggar.
+// ============================================================
+
+enum StatusPengajuan {
+  pending('Menunggu Verifikasi'),
+  approved('Disetujui'),
+  rejected('Ditolak');
+
+  const StatusPengajuan(this.label);
+
+  final String label;
+
+  static StatusPengajuan dari(Object? nilai) => switch (nilai?.toString()) {
+    'approved' => StatusPengajuan.approved,
+    'rejected' => StatusPengajuan.rejected,
+    _ => StatusPengajuan.pending,
+  };
+}
+
+/// Dokumen yang dipilih pengguna, siap diunggah.
+class DokumenTerpilih {
+  const DokumenTerpilih({required this.nama, required this.bytes});
+
+  final String nama;
+  final Uint8List bytes;
+
+  String get ekstensi {
+    final titik = nama.lastIndexOf('.');
+    return titik < 0 ? '' : nama.substring(titik + 1).toLowerCase();
+  }
+
+  bool get pdf => ekstensi == 'pdf';
+}
+
+class PengajuanSanggarService {
+  PengajuanSanggarService._();
+
+  static SupabaseClient get _db => Supabase.instance.client;
+
+  static const bucket = 'dokumen_sanggar';
+  static const ekstensiDiizinkan = ['pdf', 'jpg', 'jpeg', 'png'];
+  static const ukuranMaks = 10 * 1024 * 1024;
+
+  /// Umur tautan dokumen untuk admin (detik).
+  static const _umurTautan = 10 * 60;
+
+  static const _kolomSanggar = 'sanggar(id, nama_sanggar, alamat_sanggar)';
+
+  static String? tipeKonten(String ekstensi) => switch (ekstensi) {
+    'pdf' => 'application/pdf',
+    'jpg' || 'jpeg' => 'image/jpeg',
+    'png' => 'image/png',
+    _ => null,
+  };
+
+  /// Pesan galat untuk pengguna; null bila galat tak dikenal.
+  static String? pesanGalat(Object e) {
+    if (e is PostgrestException) {
+      return switch (e.code) {
+        '23505' =>
+          'Kamu sudah punya pengajuan yang menunggu verifikasi untuk '
+              'sanggar ini.',
+        'PGRST205' || 'PGRST202' || '42P01' =>
+          'Fitur klaim sanggar belum aktif di server. Hubungi Admin Pusat.',
+        '42501' =>
+          e.message.contains('row-level security')
+              ? 'Akun ini tidak dapat mengajukan klaim sanggar.'
+              : e.message,
+        'P0001' || 'P0002' || '22023' => e.message,
+        _ => null,
+      };
+    }
+    if (e is StorageException) {
+      if (e.statusCode == '413' || e.message.contains('size')) {
+        return 'Ukuran dokumen melebihi 10 MB.';
+      }
+      if (e.message.toLowerCase().contains('bucket not found')) {
+        return 'Fitur klaim sanggar belum aktif di server. Hubungi Admin '
+            'Pusat.';
+      }
+      return 'Dokumen gagal diunggah: ${e.message}';
+    }
+    return null;
+  }
+
+  // ------------------------------------------------------------
+  // Pengaju
+  // ------------------------------------------------------------
+
+  /// Semua sanggar di katalog untuk dipilih (nama urut abjad).
+  static Future<List<Map<String, dynamic>>> daftarSanggar() async {
+    final rows = await _db
+        .from('sanggar')
+        .select('id, nama_sanggar, alamat_sanggar, grade')
+        .order('nama_sanggar');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Pengajuan milik akun yang login, terbaru dulu.
+  static Future<List<Map<String, dynamic>>> milikSaya() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return const [];
+    final rows = await _db
+        .from('pengajuan_sanggar')
+        .select('*, $_kolomSanggar')
+        .eq('user_id', uid)
+        .order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Unggah [dokumen] lalu simpan pengajuan berstatus pending. Bila
+  /// pengajuan gagal disimpan, berkas yang telanjur diunggah dihapus.
+  static Future<void> ajukan({
+    required String sanggarId,
+    required DokumenTerpilih dokumen,
+    String? catatan,
+  }) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) throw StateError('Belum login.');
+
+    final tipe = tipeKonten(dokumen.ekstensi);
+    if (tipe == null) {
+      throw ArgumentError('Format dokumen harus PDF, JPG, atau PNG.');
+    }
+    if (dokumen.bytes.length > ukuranMaks) {
+      throw ArgumentError('Ukuran dokumen melebihi 10 MB.');
+    }
+
+    final path =
+        '$uid/${DateTime.now().millisecondsSinceEpoch}.${dokumen.ekstensi}';
+    final berkas = _db.storage.from(bucket);
+    await berkas.uploadBinary(
+      path,
+      dokumen.bytes,
+      fileOptions: FileOptions(contentType: tipe),
+    );
+
+    try {
+      await _db.from('pengajuan_sanggar').insert({
+        'user_id': uid,
+        'sanggar_id': sanggarId,
+        'dokumen_url': path,
+        'nama_dokumen': dokumen.nama,
+        if (catatan != null && catatan.trim().isNotEmpty)
+          'catatan': catatan.trim(),
+      });
+    } catch (e) {
+      try {
+        await berkas.remove([path]);
+      } catch (hapus) {
+        debugPrint('[KlaimSanggar] berkas yatim $path: $hapus');
+      }
+      rethrow;
+    }
+  }
+
+  // ------------------------------------------------------------
+  // Admin Pusat
+  // ------------------------------------------------------------
+
+  static Future<List<Map<String, dynamic>>> daftarAdmin(
+    StatusPengajuan status,
+  ) async {
+    final rows = await _db
+        .from('pengajuan_sanggar')
+        .select('*, $_kolomSanggar')
+        .eq('status', status.name)
+        .order('created_at', ascending: status != StatusPengajuan.pending);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Jumlah pengajuan menunggu; 0 bila fitur belum aktif di server.
+  static Future<int> jumlahMenunggu() async {
+    try {
+      return await _db
+          .from('pengajuan_sanggar')
+          .count()
+          .eq('status', StatusPengajuan.pending.name);
+    } catch (e) {
+      debugPrint('[KlaimSanggar] jumlah menunggu: $e');
+      return 0;
+    }
+  }
+
+  /// Tautan sementara untuk melihat / mengunduh dokumen pengajuan.
+  static Future<String> tautanDokumen(String path) =>
+      _db.storage.from(bucket).createSignedUrl(path, _umurTautan);
+
+  static Future<void> putuskan({
+    required String id,
+    required bool setuju,
+    String? alasan,
+  }) async {
+    await _db
+        .rpc(
+          'putuskan_pengajuan_sanggar',
+          params: {'p_id': id, 'p_setuju': setuju, 'p_alasan': alasan},
+        )
+        .timeout(const Duration(seconds: 20));
+  }
+}

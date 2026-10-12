@@ -14,6 +14,7 @@ import 'profile_menu_screen.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
+import 'sanggar_claim_screen.dart';
 import '../widgets/language_flag.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -393,6 +394,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   MaterialPageRoute(
                     builder: (_) => const RiwayatPesananScreen(),
                   ),
+                );
+              },
+            ),
+
+            // Pengelola sanggar mengklaim sanggarnya lewat dokumen profil.
+            _menuCard(
+              icon: Icons.storefront_outlined,
+              title: 'Klaim Sanggar',
+              subtitle: 'Kelola sanggar Anda di Katalog Disbud',
+              onTap: () async {
+                if (!await pastikanLogin(
+                  context,
+                  alasan: 'Masuk dengan akun pribadi untuk mengklaim sanggar.',
+                )) {
+                  return;
+                }
+                if (!context.mounted) return;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SanggarClaimScreen()),
                 );
               },
             ),
