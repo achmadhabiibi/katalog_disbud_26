@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
@@ -15,7 +17,20 @@ import '../services/keranjang_service.dart';
 // ============================================================
 
 class AdminKonfirmasiPembayaranScreen extends StatefulWidget {
-  const AdminKonfirmasiPembayaranScreen({super.key});
+  const AdminKonfirmasiPembayaranScreen({
+    super.key,
+    this.statusAwal = 'menunggu_konfirmasi',
+  });
+
+  /// Tab yang dibuka pertama: salah satu [statuses].
+  final String statusAwal;
+
+  static const statuses = [
+    'menunggu_konfirmasi',
+    'dibayar',
+    'selesai',
+    'ditolak',
+  ];
 
   @override
   State<AdminKonfirmasiPembayaranScreen> createState() =>
@@ -30,12 +45,7 @@ class _AdminKonfirmasiPembayaranScreenState
   final _service = KeranjangService();
   late TabController _tabController;
 
-  final List<String> statuses = [
-    'menunggu_konfirmasi',
-    'dibayar',
-    'selesai',
-    'ditolak',
-  ];
+  static const statuses = AdminKonfirmasiPembayaranScreen.statuses;
 
   bool loading = true;
   List<Map<String, dynamic>> items = [];
@@ -43,7 +53,11 @@ class _AdminKonfirmasiPembayaranScreenState
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: statuses.length, vsync: this);
+    _tabController = TabController(
+      length: statuses.length,
+      initialIndex: math.max(0, statuses.indexOf(widget.statusAwal)),
+      vsync: this,
+    );
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) _load();
     });

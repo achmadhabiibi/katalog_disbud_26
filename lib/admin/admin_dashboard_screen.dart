@@ -3,9 +3,16 @@ import 'dart:math' show min;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/status_pesanan.dart';
+import '../services/pesanan_sanggar_service.dart' show labelRelatifHari;
+import '../theme/app_theme.dart';
+import '../utils/harga.dart';
+import '../utils/tren_dashboard.dart';
 import '../widgets/bagian_lazy.dart';
+import '../widgets/dashboard_ui.dart';
 import '../widgets/kartu_pesanan_hari_ini.dart';
 
 import 'admin_booking_screen.dart';
@@ -35,11 +42,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // COLORS
   // ============================================================
 
-  static const Color orange = Color(0xFFB85D19);
-  static const Color background = Color(0xFFF8F6F2);
-  static const Color textDark = Color(0xFF1C1917);
-  static const Color textGrey = Color(0xFF6B645C);
-  static const Color borderColor = Color(0xFFE8E2D9);
+  // Satu palet dengan dashboard pengelola sanggar (theme/app_theme.dart).
+  static const Color orange = AppColors.orange;
+  static const Color background = AppColors.canvas;
+  static const Color textDark = AppColors.ink;
+  static const Color textGrey = AppColors.inkSoft;
+  static const Color borderColor = AppColors.line;
 
   // ============================================================
   // STATISTICS
@@ -50,10 +58,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int jumlahBooking = 0;
   int jumlahPesanan = 0;
 
-  int bookingHariIni = 0;
-  int bookingBesok = 0;
+  // Ringkasan pesanan checkout (pesanan_group), lihat _ringkasPesanan.
+  double _totalPendapatan = 0;
+  int _pesananSelesai = 0;
+  int _jumlahPelanggan = 0;
+  int _menungguVerifikasi = 0;
+  List<TransaksiTren> _tren = const [];
 
-  /// Kartu "Pesanan Hari Ini": semua checkout hari ini, bertambah
+  /// Pentas [_hariPentas] hari ke depan dari pesanan yang sudah dibayar,
+  /// terdekat dulu (kartu "Konfirmasi Jadwal Pentas").
+  List<Map<String, dynamic>> _pentasMendatang = const [];
+  static const _hariPentas = 7;
+
+  /// KPI "Pesanan Masuk Hari Ini": semua checkout hari ini, bertambah
   /// real-time setiap pesanan baru masuk.
   late final PesananHariIni _pesananHariIni;
 
@@ -65,11 +82,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   List<Map<String, dynamic>> bookings = [];
 
   // Indeks per hari, disusun SEKALI setiap data dimuat. Sebelumnya
-  // kalender (~30 sel) dan grafik 7 hari memindai & mem-parse seluruh
-  // booking/pesanan untuk setiap sel di setiap build (termasuk setiap
-  // ketuk tanggal dan setiap refresh realtime).
+  // kalender (~30 sel) memindai & mem-parse seluruh booking untuk
+  // setiap sel di setiap build (termasuk setiap ketuk tanggal dan
+  // setiap refresh realtime).
   Map<int, List<Map<String, dynamic>>> _bookingPerHari = const {};
-  Map<int, int> _pesananPerHari = const {};
 
   static int _kunciHari(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
@@ -325,6 +341,119 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     }
   }
 
+  // ============================================================
+  // DATA PESANAN: KPI, GRAFIK TREN, PERLU DIPROSES
+  // ============================================================
+
+  /// Semua pesanan checkout, hanya 4 kolom ringkas: pendapatan,
+  /// pelanggan, status, dan grafik tren dihitung dari sini. Diambil per
+  /// halaman supaya tidak terpotong batas baris PostgREST.
+  Future<List<Map<String, dynamic>>> _semuaPesanan() async {
+    const halaman = 1000;
+    final semua = <Map<String, dynamic>>[];
+    for (var dari = 0; ; dari += halaman) {
+      final rows = await supabase
+          .from('pesanan_group')
+          .select('user_id, total_harga, status, created_at')
+          .order('created_at', ascending: false)
+          .order('id')
+          .range(dari, dari + halaman - 1);
+      semua.addAll(_sebagaiPeta(rows));
+      if (rows.length < halaman) break;
+    }
+    return semua;
+  }
+
+  static double _angka(Object? nilai) => switch (nilai) {
+    num n => n.toDouble(),
+    String s => double.tryParse(s) ?? 0,
+    _ => 0,
+  };
+
+  /// Pendapatan = total pesanan yang pembayarannya sudah dikonfirmasi
+  /// (tahap Disetujui atau Selesai, lihat StatusPesanan).
+  ({
+    int jumlah,
+    double pendapatan,
+    int selesai,
+    int pelanggan,
+    int menungguVerifikasi,
+    List<TransaksiTren> tren,
+  })
+  _ringkasPesanan(
+    List<Map<String, dynamic>> pesanan, {
+    required DateTime awalTren,
+  }) {
+    var pendapatan = 0.0;
+    var selesai = 0;
+    var menunggu = 0;
+    final pelanggan = <String>{};
+    final tren = <TransaksiTren>[];
+
+    for (final p in pesanan) {
+      final tahap = StatusPesanan.fromGroup(p);
+      final nilai = tahap == StatusPesanan.menungguKonfirmasi
+          ? 0.0
+          : _angka(p['total_harga']);
+      pendapatan += nilai;
+      if (tahap == StatusPesanan.selesai) selesai++;
+      if (p['status'] == 'menunggu_konfirmasi') menunggu++;
+      if (p['user_id'] case final id?) pelanggan.add(id.toString());
+
+      final dibuat = DateTime.tryParse(
+        p['created_at']?.toString() ?? '',
+      )?.toLocal();
+      if (dibuat != null && !dibuat.isBefore(awalTren)) {
+        tren.add((waktu: dibuat, pendapatan: nilai));
+      }
+    }
+
+    return (
+      jumlah: pesanan.length,
+      pendapatan: pendapatan,
+      selesai: selesai,
+      pelanggan: pelanggan.length,
+      menungguVerifikasi: menunggu,
+      tren: tren,
+    );
+  }
+
+  /// Item pesanan berstatus dibayar yang pentasnya jatuh dalam
+  /// [_hariPentas] hari ke depan (termasuk hari ini), terdekat dulu.
+  Future<List<Map<String, dynamic>>> _muatPentasMendatang(
+    DateTime hariIni,
+  ) async {
+    final batas = DateTime(
+      hariIni.year,
+      hariIni.month,
+      hariIni.day + _hariPentas,
+    );
+    final rows = await supabase
+        .from('pesanan_group')
+        .select(
+          'id, pesanan_item(tanggal_acara, waktu_acara, status, '
+          'sanggar(nama_sanggar), pemusik(nama_musisi), '
+          'komunitas:komunitas_pemusik(nama_komunitas))',
+        )
+        .eq('status', 'dibayar')
+        // Saring item (bukan group) menurut tanggal pentas.
+        .gte('pesanan_item.tanggal_acara', _tanggalIso(hariIni))
+        .lt('pesanan_item.tanggal_acara', _tanggalIso(batas));
+
+    String urutan(Map<String, dynamic> item) =>
+        '${item['tanggal_acara']} ${item['waktu_acara'] ?? '99'}';
+
+    return [
+      for (final group in _sebagaiPeta(rows))
+        for (final item in _sebagaiPeta(group['pesanan_item'] as List? ?? []))
+          if (!const {
+            'ditolak',
+            'selesai',
+          }.contains(item['status']?.toString().toLowerCase()))
+            item,
+    ]..sort((a, b) => urutan(a).compareTo(urutan(b)));
+  }
+
   /// Saat dashboard baru dibuka, data diterapkan setelah transisi masuk
   /// selesai: membangun seluruh dashboard di tengah animasi geser membuat
   /// frame transisi tersendat. Jaringan tetap berjalan sejak awal.
@@ -362,13 +491,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     try {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      final tomorrow = today.add(const Duration(days: 1));
-      final awal7Hari = now.subtract(const Duration(days: 7));
 
-      // Bulan kalender yang langsung terlihat: bulan ini, bulan besok
-      // (kartu "besok" di akhir bulan), dan bulan yang sedang dibuka.
+      // Bulan kalender yang langsung terlihat: bulan ini dan bulan yang
+      // sedang dibuka.
       final bulanTampil = <int, DateTime>{
-        for (final d in [today, tomorrow, selectedCalendarDate])
+        for (final d in [today, selectedCalendarDate])
           _kunciBulan(d): DateTime(d.year, d.month, 1),
       };
 
@@ -376,7 +503,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         // Jumlah saja (head/count), bukan seluruh baris tabel.
         supabase.from('sanggar').count(),
         supabase.from('pemusik').count(),
-        supabase.from('pesanan_group').count(),
         supabase.from('booking_sanggar').count(),
         // Booking terbaru (daftar "Booking Terbaru").
         supabase
@@ -384,24 +510,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             .select(_kolomBooking)
             .order('created_at', ascending: false)
             .limit(_jumlahTerbaru),
-        // Pesanan cukup 7 hari terakhir (grafik traffic & "hari ini");
-        // totalnya dari count di atas.
-        supabase
-            .from('pesanan_group')
-            .select('id, order_code, status, total_harga, created_at')
-            .gte('created_at', awal7Hari.toUtc().toIso8601String())
-            .order('created_at', ascending: false),
+        _semuaPesanan(),
+        _muatPentasMendatang(today),
         for (final bulan in bulanTampil.values) _bookingBulan(bulan),
       ]);
 
       final totalSanggar = results[0] as int;
       final totalPemusik = results[1] as int;
-      final totalPesanan = results[2] as int;
-      final totalBooking = results[3] as int;
+      final totalBooking = results[2] as int;
       final terbaru = await _denganJadwal(
-        _sebagaiPeta(results[4] as List<dynamic>),
+        _sebagaiPeta(results[3] as List<dynamic>),
       );
-      final loadedPesanan = _sebagaiPeta(results[5] as List<dynamic>);
+      final ringkasan = _ringkasPesanan(
+        results[4] as List<Map<String, dynamic>>,
+        awalTren: PeriodeTren.awalData(now),
+      );
+      final pentas = results[5] as List<Map<String, dynamic>>;
 
       final bookingPerBulan = <int, List<Map<String, dynamic>>>{};
       var i = 6;
@@ -409,16 +533,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         bookingPerBulan[kunci] = results[i++] as List<Map<String, dynamic>>;
       }
       final bookingPerHari = _indeksPerHari(bookingPerBulan);
-
-      final pesananPerHari = <int, int>{};
-      for (final order in loadedPesanan) {
-        final createdAt = DateTime.tryParse(
-          order['created_at']?.toString() ?? '',
-        )?.toLocal();
-        if (createdAt == null) continue;
-        final kunci = _kunciHari(createdAt);
-        pesananPerHari[kunci] = (pesananPerHari[kunci] ?? 0) + 1;
-      }
 
       if (!mounted) {
         return;
@@ -432,14 +546,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         jumlahSanggar = totalSanggar;
         jumlahPemusik = totalPemusik;
         jumlahBooking = totalBooking;
-        jumlahPesanan = totalPesanan;
+        jumlahPesanan = ringkasan.jumlah;
+
+        _totalPendapatan = ringkasan.pendapatan;
+        _pesananSelesai = ringkasan.selesai;
+        _jumlahPelanggan = ringkasan.pelanggan;
+        _menungguVerifikasi = ringkasan.menungguVerifikasi;
+        _tren = ringkasan.tren;
+        _pentasMendatang = pentas;
 
         _bookingPerBulan = bookingPerBulan;
         _bookingPerHari = bookingPerHari;
-        _pesananPerHari = pesananPerHari;
-
-        bookingHariIni = bookingPerHari[_kunciHari(today)]?.length ?? 0;
-        bookingBesok = bookingPerHari[_kunciHari(tomorrow)]?.length ?? 0;
 
         bookings = terbaru;
 
@@ -500,6 +617,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'pesanan_group',
+          callback: (_) => _scheduleRealtimeRefresh(),
+        )
+        // Keputusan sanggar per item mengubah daftar pentas mendatang.
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'pesanan_item',
           callback: (_) => _scheduleRealtimeRefresh(),
         )
         .subscribe();
@@ -742,123 +866,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ? const Center(child: CircularProgressIndicator(color: orange))
             // Bagian dashboard dibangun lazily: hanya kartu yang tampil yang
             // di-layout & dilukis (lihat widgets/bagian_lazy.dart).
-            : CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-                    sliver: SliverBagianLazy([
-                      for (final bagian in <Widget>[
-                        _buildWelcomeCard(),
-
-                        const SizedBox(height: 16),
-
-                        KartuPesananHariIni(
-                          data: _pesananHariIni,
-                          keterangan: 'Checkout dari semua sanggar & pemusik',
-                          aksen: orange,
-                          tinta: textDark,
-                          redup: textGrey,
-                          garis: borderColor,
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        _sectionHeader(
-                          'Ringkasan',
-                          'Pantau kondisi aplikasi secara cepat',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        _buildStatistics(),
-
-                        const SizedBox(height: 24),
-
-                        _sectionHeader(
-                          'Aktivitas Pesanan',
-                          'Booking hari ini dan besok',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        _buildTodayTomorrowCards(),
-
-                        const SizedBox(height: 24),
-
-                        _sectionHeader(
-                          'Traffic Checkout',
-                          'Jumlah pesanan dalam 7 hari terakhir',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        _buildTrafficCard(),
-
-                        const SizedBox(height: 24),
-
-                        _sectionHeader(
-                          'Kalender Booking',
-                          'Pilih tanggal untuk melihat aktivitas booking',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        _buildCalendarCard(),
-
-                        const SizedBox(height: 24),
-
-                        _sectionHeader(
-                          'Kelola Data',
-                          'Atur data dan jadwal aplikasi',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        _buildManagementMenu(),
-
-                        const SizedBox(height: 24),
-
-                        _sectionHeader(
-                          'Booking Terbaru',
-                          'Hubungi dan kelola pesanan dengan cepat',
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        _buildRecentBookings(),
-
-                        const SizedBox(height: 24),
-
-                        _buildExportCard(),
-
-                        const SizedBox(height: 24),
-
-                        _buildInformationCard(),
-
-                        const SizedBox(height: 24),
-
-                        _buildAdminAccountCard(),
-
-                        const SizedBox(height: 22),
-
-                        Center(
-                          child: Text(
-                            'Katalog Disbud',
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ])
-                        (_) => bagian,
-                    ]),
+            : LayoutBuilder(
+                builder: (context, box) => CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
                   ),
-                ],
+                  slivers: [
+                    SliverPadding(
+                      padding: paddingDashboard(box.maxWidth),
+                      sliver: SliverBagianLazy([
+                        for (final bagian in _bagianDashboard())
+                          (context) => SizedBox(
+                            width: double.infinity,
+                            child: bagian(context),
+                          ),
+                      ]),
+                    ),
+                  ],
+                ),
               ),
       ),
     );
@@ -918,7 +943,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   )
                 : const Icon(
                     Icons.logout_rounded,
-                    color: Color(0xFFB91C1C),
+                    color: AppColors.danger,
                     size: 21,
                   ),
           ),
@@ -928,500 +953,200 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ============================================================
-  // WELCOME CARD (EXECUTIVE LUXURY)
+  // SUSUNAN DASHBOARD
   // ============================================================
 
-  Widget _buildWelcomeCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFC2611A), Color(0xFF9E4B11)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFB85D19).withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'PANEL ADMINISTRATOR',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text(
-                  'Sistem Aktif',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Selamat Datang',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            adminEmail,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.2),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.analytics_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: _pesananHariIni,
-                    builder: (context, _) => Text(
-                      'Aktivitas Hari Ini: $bookingHariIni Booking • '
-                      '${_pesananHariIni.jumlah ?? 0} Pesanan',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // SECTION HEADER
-  // ============================================================
-
-  Widget _sectionHeader(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: textDark,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: const TextStyle(
-            color: textGrey,
-            fontSize: 12.5,
+  List<WidgetBuilder> _bagianDashboard() => [
+    (_) => _buildHero(),
+    (_) => const JudulBagianDashboard(
+      'Ringkasan Kinerja',
+      keterangan: 'Diperbarui otomatis setiap ada pesanan',
+    ),
+    (_) => _buildKpiGrid(),
+    (_) => const JudulBagianDashboard(
+      'Tren Penjualan',
+      keterangan: 'Pendapatan & pesanan dari semua sanggar dan pemusik',
+    ),
+    (_) => _buildRevenueChart(),
+    (_) => const JudulBagianDashboard(
+      'Perlu Diproses',
+      keterangan: 'Tindak lanjuti agar pesanan tidak tertunda',
+    ),
+    (_) => _buildPendingActionList(),
+    (_) => const JudulBagianDashboard(
+      'Kalender Booking',
+      keterangan: 'Pilih tanggal untuk melihat aktivitas booking',
+    ),
+    (_) => _buildCalendarCard(),
+    (_) => const JudulBagianDashboard(
+      'Kelola Data',
+      keterangan: 'Atur data dan jadwal aplikasi',
+    ),
+    (_) => _buildManagementMenu(),
+    (_) => const JudulBagianDashboard(
+      'Booking Terbaru',
+      keterangan: 'Hubungi dan kelola pesanan dengan cepat',
+    ),
+    (_) => _buildRecentBookings(),
+    (_) => const SizedBox(height: 24),
+    (_) => _buildExportCard(),
+    (_) => const SizedBox(height: 12),
+    (_) => _buildInformationCard(),
+    (_) => const SizedBox(height: 12),
+    (_) => _buildAdminAccountCard(),
+    (_) => const Padding(
+      padding: EdgeInsets.only(top: 22),
+      child: Center(
+        child: Text(
+          'Katalog Disbud',
+          style: TextStyle(
+            color: AppColors.muted,
+            fontSize: 11,
             fontWeight: FontWeight.w500,
           ),
         ),
-      ],
-    );
-  }
-
-  // ============================================================
-  // STATISTICS
-  // ============================================================
-
-  Widget _buildStatistics() {
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.85,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: [
-        _statCard(
-          title: 'Sanggar Terdaftar',
-          value: jumlahSanggar.toString(),
-          icon: Icons.storefront_outlined,
-        ),
-        _statCard(
-          title: 'Pemusik Tradisional',
-          value: jumlahPemusik.toString(),
-          icon: Icons.music_note_outlined,
-        ),
-        _statCard(
-          title: 'Total Booking',
-          value: jumlahBooking.toString(),
-          icon: Icons.event_note_outlined,
-        ),
-        _statCard(
-          title: 'Pesanan Paket',
-          value: jumlahPesanan.toString(),
-          icon: Icons.shopping_bag_outlined,
-        ),
-      ],
-    );
-  }
-
-  Widget _statCard({
-    required String title,
-    required String value,
-    required IconData icon,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  color: textDark,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              Icon(icon, size: 20, color: orange),
-            ],
-          ),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: textGrey,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+    ),
+  ];
+
+  /// Buka layar kelola, lalu segarkan dashboard saat kembali.
+  Future<void> _buka(Widget layar) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => layar));
+    if (mounted) loadDashboard(diam: true);
+  }
+
+  void _bukaKonfirmasi(String status) =>
+      _buka(AdminKonfirmasiPembayaranScreen(statusAwal: status));
+
+  // ============================================================
+  // HERO
+  // ============================================================
+
+  Widget _buildHero() {
+    return HeroDashboard(
+      label: 'Panel Administrator',
+      judul: 'Selamat datang',
+      subjudul: adminEmail,
+      lencana: const ChipHero('Sistem Aktif'),
+      bawah: StripHero(
+        ikon: Icons.auto_awesome_mosaic_rounded,
+        teks:
+            'Katalog: $jumlahSanggar sanggar · $jumlahPemusik pemusik '
+            'terdaftar',
       ),
     );
   }
 
   // ============================================================
-  // TODAY & TOMORROW (OPERATIONAL OVERVIEW)
+  // KPI
   // ============================================================
 
-  Widget _buildTodayTomorrowCards() {
-    final now = DateTime.now();
-
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _smallInfoCard(
-                icon: Icons.today_rounded,
-                iconColor: orange,
-                title: 'Booking Hari Ini',
-                subtitle: _formatDate(now),
-                value: bookingHariIni.toString(),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _smallInfoCard(
-                icon: Icons.event_available_rounded,
-                iconColor: const Color(0xFF2563EB),
-                title: 'Booking Besok',
-                subtitle: _formatDate(now.add(const Duration(days: 1))),
-                value: bookingBesok.toString(),
-              ),
-            ),
-          ],
+  Widget _buildKpiGrid() {
+    return GridKpi(
+      kartu: [
+        KartuKpi(
+          ikon: Icons.account_balance_wallet_rounded,
+          gradien: GradienDashboard.emas,
+          label: 'Total Pendapatan',
+          nilai: IndonesianCurrencyFormatter.format(_totalPendapatan),
+          keterangan: 'Pembayaran terkonfirmasi',
+        ),
+        // Hanya kartu ini yang dibangun ulang saat pesanan baru masuk.
+        ListenableBuilder(
+          listenable: _pesananHariIni,
+          builder: (context, _) => KartuKpi(
+            ikon: Icons.receipt_long_rounded,
+            gradien: GradienDashboard.jingga,
+            label: 'Pesanan Masuk Hari Ini',
+            nilai: _pesananHariIni.jumlah?.toString() ?? '–',
+            keterangan: 'Semua sanggar & pemusik',
+            lencana: LencanaLive(aktif: _pesananHariIni.tersambung),
+          ),
+        ),
+        KartuKpi(
+          ikon: Icons.theater_comedy_rounded,
+          gradien: GradienDashboard.terakota,
+          label: 'Pentas / Jasa Selesai',
+          nilai: '$_pesananSelesai',
+          keterangan: 'dari $jumlahPesanan pesanan',
+          onTap: () => _bukaKonfirmasi('selesai'),
+        ),
+        KartuKpi(
+          ikon: Icons.groups_rounded,
+          gradien: GradienDashboard.sage,
+          label: 'Total Pelanggan',
+          nilai: '$_jumlahPelanggan',
+          keterangan: 'Akun yang pernah memesan',
         ),
       ],
     );
   }
 
-  Widget _smallInfoCard({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required String value,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: iconColor, size: 18),
-              ),
-              Text(
-                value,
-                style: TextStyle(
-                  color: iconColor,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 22,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: textDark,
-              fontWeight: FontWeight.w700,
-              fontSize: 12.5,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: textGrey, fontSize: 11),
-          ),
-        ],
-      ),
+  // ============================================================
+  // GRAFIK TREN
+  // ============================================================
+
+  Widget _buildRevenueChart() {
+    return GrafikTren(
+      transaksi: _tren,
+      keteranganPendapatan: 'Pembayaran terkonfirmasi',
+      keteranganPesanan: 'Semua checkout',
     );
   }
 
   // ============================================================
-  // TRAFFIC
+  // PERLU DIPROSES
   // ============================================================
 
-  Widget _buildTrafficCard() {
-    final dailyData = _getTrafficData();
+  Widget _buildPendingActionList() {
+    final terdekat = _pentasMendatang.firstOrNull;
 
-    int maxValue = 1;
-
-    for (final item in dailyData) {
-      if (item['count'] > maxValue) {
-        maxValue = item['count'];
-      }
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: orange.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.show_chart_rounded,
-                  color: orange,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Traffic Checkout',
-                      style: TextStyle(
-                        color: textDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Volume pesanan 7 hari terakhir',
-                      style: TextStyle(color: textGrey, fontSize: 11.5),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 140,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: dailyData.map((item) {
-                final count = item['count'] as int;
-
-                final heightFactor = count == 0 ? 0.08 : count / maxValue;
-
-                final barHeight = 18 + (heightFactor * 78);
-
-                return Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        count.toString(),
-                        style: TextStyle(
-                          color: count > 0 ? textDark : textGrey,
-                          fontSize: 11,
-                          fontWeight: count > 0
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        height: barHeight,
-                        margin: const EdgeInsets.symmetric(horizontal: 5),
-                        decoration: BoxDecoration(
-                          color: count == 0 ? const Color(0xFFF3EEE6) : orange,
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(6),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        item['label'].toString(),
-                        style: const TextStyle(
-                          color: textGrey,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
+    return DaftarTindakan(
+      tindakan: [
+        KartuTindakan(
+          ikon: Icons.fact_check_rounded,
+          gradien: GradienDashboard.jingga,
+          judul: 'Verifikasi Pembayaran',
+          keterangan: _menungguVerifikasi > 0
+              ? 'Cek bukti transfer, lalu konfirmasi atau tolak'
+              : 'Semua pembayaran sudah diverifikasi',
+          jumlah: _menungguVerifikasi,
+          onTap: () => _bukaKonfirmasi('menunggu_konfirmasi'),
+        ),
+        KartuTindakan(
+          ikon: Icons.event_available_rounded,
+          gradien: GradienDashboard.terakota,
+          judul: 'Konfirmasi Jadwal Pentas',
+          keterangan: terdekat == null
+              ? 'Tidak ada pentas terbayar dalam $_hariPentas hari ke depan'
+              : 'Terdekat: ${_ringkasPentas(terdekat)}',
+          jumlah: _pentasMendatang.length,
+          onTap: () => _bukaKonfirmasi('dibayar'),
+        ),
+      ],
     );
   }
 
-  List<Map<String, dynamic>> _getTrafficData() {
-    final now = DateTime.now();
+  /// "Besok · 19:00 · Sanggar Ayodya Pala".
+  String _ringkasPentas(Map<String, dynamic> item) {
+    final tanggal = DateTime.tryParse(item['tanggal_acara']?.toString() ?? '');
+    final relatif = tanggal == null ? null : labelRelatifHari(tanggal);
+    final kapan = tanggal == null
+        ? null
+        : relatif == 'Hari ini' || relatif == 'Besok'
+        ? relatif
+        : DateFormat('EEE, d MMM', 'id_ID').format(tanggal);
+    final jam = item['waktu_acara']?.toString() ?? '';
+    final penyedia =
+        item['sanggar']?['nama_sanggar'] ??
+        item['pemusik']?['nama_musisi'] ??
+        item['komunitas']?['nama_komunitas'];
 
-    final result = <Map<String, dynamic>>[];
-
-    for (int i = 6; i >= 0; i--) {
-      final date = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).subtract(Duration(days: i));
-
-      final count = _pesananPerHari[_kunciHari(date)] ?? 0;
-
-      result.add({
-        'date': date,
-        'count': count,
-        'label': _shortDay(date.weekday),
-      });
-    }
-
-    return result;
+    return [
+      ?kapan,
+      if (jam.length >= 5) jam.substring(0, 5),
+      if (penyedia != null) '$penyedia',
+    ].join(' · ');
   }
 
   // ============================================================
@@ -1476,7 +1201,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               color: isSelected
                   ? orange
                   : isToday
-                  ? const Color(0xFFF3EEE6)
+                  ? AppColors.orangeTint
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(10),
             ),
@@ -1510,21 +1235,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
+    return KartuDashboard(
       child: Column(
         children: [
           Row(
@@ -1593,7 +1304,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: const Color(0xFFFAF7F2),
+              color: AppColors.field,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: borderColor, width: 1),
             ),
@@ -1695,209 +1406,106 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   Widget _buildManagementMenu() {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: _managementCard(
-                icon: Icons.groups_rounded,
-                title: 'Sanggar',
-                subtitle: 'Kelola data sanggar',
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminSanggarScreen(),
-                    ),
-                  );
+    final menu = <(IconData, String, String, List<Color>, Widget)>[
+      (
+        Icons.groups_rounded,
+        'Sanggar',
+        'Kelola data sanggar',
+        GradienDashboard.jingga,
+        const AdminSanggarScreen(),
+      ),
+      (
+        Icons.music_note_rounded,
+        'Pemusik',
+        'Kelola data pemusik',
+        GradienDashboard.jingga,
+        const AdminPemusikScreen(),
+      ),
+      (
+        Icons.receipt_long_rounded,
+        'Konfirmasi Pembayaran',
+        'Cek bukti transfer dan konfirmasi pesanan paket',
+        GradienDashboard.emas,
+        const AdminKonfirmasiPembayaranScreen(),
+      ),
+      (
+        Icons.calendar_month_rounded,
+        'Jadwal Sanggar',
+        'Tambah, edit, dan atur jadwal kosong sanggar',
+        GradienDashboard.terakota,
+        const AdminJadwalScreen(),
+      ),
+      (
+        Icons.assignment_rounded,
+        'Booking Sanggar',
+        'Kelola permintaan booking dan konfirmasi pelanggan',
+        GradienDashboard.terakota,
+        const AdminBookingScreen(),
+      ),
+      (
+        Icons.theater_comedy_rounded,
+        'Paket Tarian',
+        'Atur harga tetap paket 1/2/3 tarian per sanggar',
+        GradienDashboard.sage,
+        const AdminPaketScreen(),
+      ),
+      (
+        Icons.photo_library_rounded,
+        'Upload Gambar',
+        'Upload logo, foto tari, dan galeri sekaligus',
+        GradienDashboard.sage,
+        const AdminUploadGambarScreen(),
+      ),
+    ];
 
-                  if (mounted) {
-                    loadDashboard(diam: true);
-                  }
-                },
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _managementCard(
-                icon: Icons.music_note_rounded,
-                title: 'Pemusik',
-                subtitle: 'Kelola data pemusik',
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const AdminPemusikScreen(),
-                    ),
-                  );
-
-                  if (mounted) {
-                    loadDashboard(diam: true);
-                  }
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        _managementCard(
-          icon: Icons.photo_library_rounded,
-          title: 'Upload Gambar',
-          subtitle: 'Upload logo, foto tari, dan galeri sekaligus',
-          highlight: true,
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const AdminUploadGambarScreen(),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 12),
-
-        // ========================================================
-        // JADWAL
-        // ========================================================
-        _managementCard(
-          icon: Icons.calendar_month_rounded,
-          title: 'Jadwal Sanggar',
-          subtitle: 'Tambah, edit, dan atur jadwal kosong sanggar',
-          highlight: true,
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AdminJadwalScreen()),
-            );
-
-            if (mounted) {
-              loadDashboard(diam: true);
-            }
-          },
-        ),
-        const SizedBox(height: 12),
-
-        _managementCard(
-          icon: Icons.assignment_rounded,
-          title: 'Booking Sanggar',
-          subtitle: 'Kelola permintaan booking dan konfirmasi pelanggan',
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AdminBookingScreen()),
-            );
-
-            if (mounted) {
-              loadDashboard(diam: true);
-            }
-          },
-        ),
-        const SizedBox(height: 12),
-
-        _managementCard(
-          icon: Icons.theater_comedy_rounded,
-          title: 'Paket Tarian',
-          subtitle: 'Atur harga tetap paket 1/2/3 tarian per sanggar',
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AdminPaketScreen()),
-            );
-
-            if (mounted) {
-              loadDashboard(diam: true);
-            }
-          },
-        ),
-        const SizedBox(height: 12),
-
-        _managementCard(
-          icon: Icons.receipt_long_rounded,
-          title: 'Konfirmasi Pembayaran',
-          subtitle: 'Cek bukti transfer dan konfirmasi pesanan paket',
-          highlight: true,
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const AdminKonfirmasiPembayaranScreen(),
-              ),
-            );
-
-            if (mounted) {
-              loadDashboard(diam: true);
-            }
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _managementCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    bool highlight = false,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: highlight ? orange.withValues(alpha: 0.35) : borderColor,
-            ),
-            color: highlight ? orange.withValues(alpha: 0.025) : Colors.white,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 47,
-                height: 47,
-                decoration: BoxDecoration(
-                  color: highlight ? orange : orange.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  icon,
-                  color: highlight ? Colors.white : orange,
-                  size: 23,
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return KartuDashboard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          for (final (i, (ikon, judul, keterangan, gradien, layar))
+              in menu.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 70, color: borderColor),
+            InkWell(
+              onTap: () => _buka(layar),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+                child: Row(
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: textDark,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                    IkonGradien(ikon, gradien: gradien),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            judul,
+                            style: const TextStyle(
+                              color: textDark,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            keterangan,
+                            style: const TextStyle(
+                              color: textGrey,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(color: textGrey, fontSize: 9),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.muted,
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: textGrey),
-            ],
-          ),
-        ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1913,36 +1521,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     final recentBookings = bookings.take(4).toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: borderColor),
-      ),
+    return KartuDashboard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
-          ...recentBookings.map((booking) => _recentBookingItem(booking)),
+          for (final booking in recentBookings) ...[
+            _recentBookingItem(booking),
+            const Divider(height: 1, color: borderColor),
+          ],
           InkWell(
-            onTap: () async {
-              await Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const AdminBookingScreen()),
-              );
-
-              if (mounted) {
-                loadDashboard(diam: true);
-              }
-            },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              alignment: Alignment.center,
-              child: const Text(
-                'Lihat Semua Booking',
-                style: TextStyle(
-                  color: orange,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 11,
+            onTap: () => _buka(const AdminBookingScreen()),
+            child: const Padding(
+              padding: EdgeInsets.all(15),
+              child: Center(
+                child: Text(
+                  'Lihat Semua Booking',
+                  style: TextStyle(
+                    color: AppColors.orangeDeep,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ),
@@ -1955,23 +1553,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _recentBookingItem(Map<String, dynamic> booking) {
     final bookingDate = _bookingDate(booking);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: borderColor)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: orange.withValues(alpha: 0.10),
+              color: AppColors.orangeTint,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.person_rounded, color: orange, size: 21),
+            child: const Icon(
+              Icons.person_rounded,
+              color: AppColors.orangeDeep,
+              size: 20,
+            ),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1982,14 +1581,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: textDark,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   bookingDate != null ? _formatDate(bookingDate) : '-',
-                  style: const TextStyle(color: textGrey, fontSize: 9),
+                  style: const TextStyle(color: textGrey, fontSize: 12),
                 ),
               ],
             ),
@@ -2002,29 +1601,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildEmptyBookingCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 40),
-          const SizedBox(height: 10),
-          const Text(
-            'Belum ada booking',
-            style: TextStyle(color: textDark, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Data booking pelanggan akan tampil di sini.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: textGrey, fontSize: 10),
-          ),
-        ],
+    return const KartuDashboard(
+      padding: EdgeInsets.all(28),
+      child: Center(
+        child: Column(
+          children: [
+            Icon(Icons.event_busy_rounded, color: AppColors.muted, size: 36),
+            SizedBox(height: 10),
+            Text(
+              'Belum ada booking',
+              style: TextStyle(
+                color: textDark,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Data booking pelanggan akan tampil di sini.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: textGrey, fontSize: 12.5),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2100,7 +1699,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         status,
         style: TextStyle(
           color: color,
-          fontSize: 8,
+          fontSize: 10.5,
           fontWeight: FontWeight.w800,
         ),
       ),
@@ -2112,67 +1711,45 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   Widget _buildExportCard() {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(19),
-      child: InkWell(
-        onTap: _isExporting ? null : _exportBookings,
-        borderRadius: BorderRadius.circular(19),
-        child: Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(19),
-            border: Border.all(color: borderColor),
+    return KartuDashboard(
+      onTap: _isExporting ? null : _exportBookings,
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+      child: Row(
+        children: [
+          const IkonGradien(
+            Icons.file_download_outlined,
+            gradien: GradienDashboard.sage,
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.file_download_outlined,
-                  color: Colors.green,
-                ),
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Export Data Booking',
-                      style: TextStyle(
-                        color: textDark,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Salin data booking dalam format CSV',
-                      style: TextStyle(color: textGrey, fontSize: 9),
-                    ),
-                  ],
-                ),
-              ),
-              if (_isExporting)
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: orange,
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Export Data Booking',
+                  style: TextStyle(
+                    color: textDark,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
                   ),
-                )
-              else
-                const Icon(Icons.arrow_forward_rounded, color: orange),
-            ],
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Salin data booking dalam format CSV',
+                  style: TextStyle(color: textGrey, fontSize: 12),
+                ),
+              ],
+            ),
           ),
-        ),
+          if (_isExporting)
+            const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2, color: orange),
+            )
+          else
+            const Icon(Icons.arrow_forward_rounded, color: AppColors.muted),
+        ],
       ),
     );
   }
@@ -2184,26 +1761,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildInformationCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF2E2),
-        borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: const Color(0xFFF3D8B8)),
+        color: AppColors.orangeTint,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.orangeSoft),
       ),
-      child: Row(
+      child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(Icons.info_outline_rounded, color: orange),
+          Icon(
+            Icons.info_outline_rounded,
+            color: AppColors.orangeDeep,
+            size: 20,
           ),
-          const SizedBox(width: 12),
-          const Expanded(
+          SizedBox(width: 12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2212,13 +1785,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: TextStyle(
                     color: textDark,
                     fontWeight: FontWeight.w800,
-                    fontSize: 13,
+                    fontSize: 13.5,
                   ),
                 ),
-                SizedBox(height: 5),
+                SizedBox(height: 4),
                 Text(
                   'Tambahkan jadwal kosong sanggar terlebih dahulu agar pelanggan dapat memilih atau mengajukan pemesanan pada tanggal dan jam yang tersedia.',
-                  style: TextStyle(color: textGrey, fontSize: 10, height: 1.5),
+                  style: TextStyle(color: textGrey, fontSize: 12, height: 1.5),
                 ),
               ],
             ),
@@ -2233,23 +1806,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   Widget _buildAdminAccountCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-      ),
+    return KartuDashboard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: orange.withValues(alpha: 0.10),
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              color: AppColors.orangeTint,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.person_rounded, color: orange),
+            child: const Icon(
+              Icons.person_rounded,
+              color: AppColors.orangeDeep,
+              size: 20,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2260,16 +1832,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   'Akun Administrator',
                   style: TextStyle(
                     color: textDark,
-                    fontSize: 12,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   adminEmail,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: textGrey, fontSize: 9),
+                  style: const TextStyle(color: textGrey, fontSize: 12),
                 ),
               ],
             ),
@@ -2277,7 +1849,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           IconButton(
             tooltip: 'Keluar',
             onPressed: _isLoggingOut ? null : _logout,
-            icon: Icon(Icons.logout_rounded, color: Colors.red.shade600),
+            icon: const Icon(Icons.logout_rounded, color: AppColors.danger),
           ),
         ],
       ),
@@ -2324,34 +1896,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ];
 
     return '${months[date.month - 1]} ${date.year}';
-  }
-
-  String _shortDay(int weekday) {
-    switch (weekday) {
-      case DateTime.monday:
-        return 'Sen';
-
-      case DateTime.tuesday:
-        return 'Sel';
-
-      case DateTime.wednesday:
-        return 'Rab';
-
-      case DateTime.thursday:
-        return 'Kam';
-
-      case DateTime.friday:
-        return 'Jum';
-
-      case DateTime.saturday:
-        return 'Sab';
-
-      case DateTime.sunday:
-        return 'Min';
-
-      default:
-        return '';
-    }
   }
 
   String _formatTime(dynamic value) {
@@ -2405,7 +1949,8 @@ class _CalendarHeader extends StatelessWidget {
       child: Text(
         text,
         style: const TextStyle(
-          color: Color(0xFF757575),
+          color: AppColors.muted,
+          fontSize: 12,
           fontWeight: FontWeight.w700,
         ),
       ),
