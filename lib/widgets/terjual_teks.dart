@@ -13,6 +13,22 @@ class TerjualTeks extends StatelessWidget {
     return '${jumlah ~/ 1000}${inggris ? 'k' : 'rb'}+';
   }
 
+  /// Angka ringkas untuk kartu katalog (Lazada/Tokopedia): 12, 999,
+  /// 1,2rb, 12,5rb, 125rb, 1,2jt. Dibulatkan ke bawah satu desimal
+  /// supaya tidak melebihkan; ",0" tidak ditulis (1rb, bukan 1,0rb).
+  static String ringkas(int jumlah, {bool inggris = false}) {
+    if (jumlah < 1000) return '$jumlah';
+
+    final (pembagi, satuan) = jumlah < 1000000
+        ? (1000, inggris ? 'k' : 'rb')
+        : (1000000, inggris ? 'M' : 'jt');
+    final persepuluh = jumlah * 10 ~/ pembagi;
+    final utuh = persepuluh ~/ 10;
+    final desimal = persepuluh % 10;
+    if (utuh >= 100 || desimal == 0) return '$utuh$satuan';
+    return '$utuh${inggris ? '.' : ','}$desimal$satuan';
+  }
+
   @override
   Widget build(BuildContext context) {
     final inggris = Localizations.localeOf(context).languageCode == 'en';

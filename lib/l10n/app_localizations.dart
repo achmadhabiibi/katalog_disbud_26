@@ -99,6 +99,11 @@ class AppLocalizations {
 
       'gradeLabel': 'Grade',
 
+      // Baris info kartu katalog: "★ 4.7 | 12 terjual • Jakarta Selatan".
+      'cardReviews': '{n} ulasan',
+      'cardNoReviews': 'Belum ada ulasan',
+      'cardSold': '{n} terjual',
+
       'community': 'Komunitas',
 
       'solo': 'Solo',
@@ -456,6 +461,10 @@ class AppLocalizations {
       'searchQuickFind': 'Quick search',
 
       'gradeLabel': 'Grade',
+
+      'cardReviews': '{n} reviews',
+      'cardNoReviews': 'No reviews yet',
+      'cardSold': '{n} sold',
 
       'community': 'Community',
 

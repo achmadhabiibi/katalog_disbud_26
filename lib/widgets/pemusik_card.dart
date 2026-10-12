@@ -83,6 +83,8 @@ class PemusikCard extends StatelessWidget {
       rasioFoto: rasioFoto,
       ikonCadangan: Icons.music_note_rounded,
       onTap: onTap,
+      idPenyedia: pemusik['id']?.toString(),
+      terjual: (pemusik['jumlah_terjual'] as num?)?.toInt(),
     );
   }
 }

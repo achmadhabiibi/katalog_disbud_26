@@ -71,6 +71,8 @@ class SanggarCard extends StatelessWidget {
     final lokasi = lokasiSingkat(
       sanggar['alamat_sanggar'] ?? sanggar['alamat'],
     );
+    final id = sanggar['id']?.toString();
+    final terjual = (sanggar['jumlah_terjual'] as num?)?.toInt();
 
     final kartu = KatalogCard(
       fotoUrl: fotoSanggar(sanggar),
@@ -86,6 +88,8 @@ class SanggarCard extends StatelessWidget {
       rasioFoto: rasioFoto,
       ikonCadangan: Icons.theater_comedy_rounded,
       onTap: onTap,
+      idPenyedia: id,
+      terjual: terjual,
     );
     if (isGrid) return kartu;
 
@@ -94,9 +98,13 @@ class SanggarCard extends StatelessWidget {
       nama: nama,
       tagline: tagline,
       harga: harga,
-      rating: kartu.rating,
-      jumlahUlasan: kartu.jumlahUlasan,
-      lokasi: lokasi,
+      ulasan: BarisUlasanKatalog(
+        rating: kartu.rating,
+        jumlahUlasan: kartu.jumlahUlasan,
+        lokasi: lokasi,
+        idPenyedia: id,
+        terjual: terjual,
+      ),
       onTap: onTap,
     );
   }
@@ -109,9 +117,7 @@ class _SanggarListTile extends StatelessWidget {
     required this.nama,
     required this.tagline,
     required this.harga,
-    required this.rating,
-    required this.jumlahUlasan,
-    required this.lokasi,
+    required this.ulasan,
     required this.onTap,
   });
 
@@ -120,9 +126,8 @@ class _SanggarListTile extends StatelessWidget {
   final String tagline;
   final String harga;
 
-  final double rating;
-  final int jumlahUlasan;
-  final String lokasi;
+  /// Baris "★ 4.7 | 12 terjual • lokasi", sama dengan kartu grid.
+  final Widget ulasan;
   final VoidCallback? onTap;
 
   @override
@@ -189,7 +194,7 @@ class _SanggarListTile extends StatelessWidget {
                       const SizedBox(height: 6),
                       HargaTeks(harga, maxLines: 1),
                       const SizedBox(height: 6),
-                      _barisUlasan(abu),
+                      ulasan,
                     ],
                   ),
                 ),
@@ -198,22 +203,6 @@ class _SanggarListTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _barisUlasan(Color? abu) {
-    final adaUlasan = jumlahUlasan > 0 && rating >= 1;
-    return Text(
-      [
-        adaUlasan
-            ? '★ ${rating.toStringAsFixed(1)} | '
-                  '$jumlahUlasan ulasan'
-            : 'Belum ada ulasan',
-        if (lokasi.isNotEmpty) lokasi,
-      ].join(' • '),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 11.5, color: abu),
     );
   }
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
+import '../services/terjual_service.dart';
 import '../theme/app_theme.dart';
 import 'gambar_jaringan.dart';
 import 'harga_teks.dart';
+import 'terjual_teks.dart';
 
 // ============================================================
 // KATALOG CARD (gaya kartu produk Tokopedia)
@@ -11,7 +14,7 @@ import 'harga_teks.dart';
 // Satu kartu untuk sanggar & pemusik di Beranda dan katalog:
 //   foto sampul (sudut atas 12, gradasi halus) ->
 //   judul tebal -> deskripsi 1 baris -> harga tebal tanpa kotak ->
-//   "★ 4.8 | 12 ulasan • Jakarta Selatan".
+//   "★ 4.8 | 12 terjual • Jakarta Selatan" (lihat BarisUlasanKatalog).
 //
 // Tinggi bagian teks tetap (harga selalu dapat 2 baris) supaya kartu
 // dalam grid/baris sejajar; pakai [KatalogCard.tinggi] untuk ukuran
@@ -32,6 +35,8 @@ class KatalogCard extends StatelessWidget {
     this.rasioFoto = 1,
     this.ikonCadangan = Icons.image_outlined,
     this.onTap,
+    this.idPenyedia,
+    this.terjual,
   });
 
   final String fotoUrl;
@@ -49,6 +54,11 @@ class KatalogCard extends StatelessWidget {
   final double rasioFoto;
   final IconData ikonCadangan;
   final VoidCallback? onTap;
+
+  /// Id sanggar / pemusik: angka "terjual" mengikuti [TerjualKatalog]
+  /// secara real-time. [terjual] = angka dari daftar katalog.
+  final String? idPenyedia;
+  final int? terjual;
 
   static const double _radius = 12;
   static const double _ukuranHarga = 14;
@@ -143,10 +153,12 @@ class KatalogCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _BarisUlasan(
+                    BarisUlasanKatalog(
                       rating: rating,
-                      jumlah: jumlahUlasan,
+                      jumlahUlasan: jumlahUlasan,
                       lokasi: lokasi,
+                      idPenyedia: idPenyedia,
+                      terjual: terjual,
                     ),
                   ],
                 ),
@@ -220,22 +232,59 @@ class KatalogCard extends StatelessWidget {
   }
 }
 
-/// "★ 4.8 | 12 ulasan • Jakarta Selatan" (atau "Belum ada ulasan • ...").
-class _BarisUlasan extends StatelessWidget {
-  const _BarisUlasan({
+/// Baris info kartu katalog (gaya Tokopedia / Lazada):
+///
+///   ★ 4.7 | 12 terjual • Jakarta Selatan     ada ulasan & terjual
+///   ★ 4.7 | 8 ulasan • Jakarta Selatan       ada ulasan, belum terjual
+///   15 terjual • Jakarta Selatan              belum ada ulasan
+///   Belum ada ulasan • Jakarta Selatan        belum keduanya
+///
+/// Angka terjual dari [TerjualKatalog] (real-time) untuk [idPenyedia];
+/// [terjual] (dari daftar katalog) dipakai selama peta itu belum dimuat.
+/// Terjual 0 disembunyikan, sama dengan halaman detail.
+class BarisUlasanKatalog extends StatelessWidget {
+  const BarisUlasanKatalog({
+    super.key,
     required this.rating,
-    required this.jumlah,
+    required this.jumlahUlasan,
     required this.lokasi,
+    this.idPenyedia,
+    this.terjual,
   });
 
   final double rating;
-  final int jumlah;
+  final int jumlahUlasan;
   final String lokasi;
+  final String? idPenyedia;
+  final int? terjual;
 
   @override
   Widget build(BuildContext context) {
-    final abu = Colors.grey[600];
-    final adaUlasan = jumlah > 0 && rating >= 1;
+    if (idPenyedia == null) return _teks(context, terjual);
+    // Hanya baris ini yang dibangun ulang saat angka terjual berubah.
+    return ListenableBuilder(
+      listenable: TerjualKatalog.instance,
+      builder: (context, _) =>
+          _teks(context, TerjualKatalog.instance.jumlah(idPenyedia) ?? terjual),
+    );
+  }
+
+  Widget _teks(BuildContext context, int? terjual) {
+    final l10n =
+        Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+        AppLocalizations(const Locale('id'));
+    String isi(String kunci, String n) => l10n.translate(kunci, args: {'n': n});
+
+    final adaUlasan = jumlahUlasan > 0 && rating >= 1;
+    final teksTerjual = terjual != null && terjual > 0
+        ? isi(
+            'cardSold',
+            TerjualTeks.ringkas(
+              terjual,
+              inggris: l10n.locale.languageCode == 'en',
+            ),
+          )
+        : null;
 
     return Text.rich(
       TextSpan(
@@ -252,15 +301,17 @@ class _BarisUlasan extends StatelessWidget {
                 color: AppColors.ink,
               ),
             ),
-            TextSpan(text: ' | $jumlah ulasan'),
+            TextSpan(
+              text: ' | ${teksTerjual ?? isi('cardReviews', '$jumlahUlasan')}',
+            ),
           ] else
-            const TextSpan(text: 'Belum ada ulasan'),
+            TextSpan(text: teksTerjual ?? l10n.translate('cardNoReviews')),
           if (lokasi.isNotEmpty) TextSpan(text: ' • $lokasi'),
         ],
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(fontSize: 11.5, color: abu, height: 1.3),
+      style: TextStyle(fontSize: 11.5, color: Colors.grey[600], height: 1.3),
     );
   }
 }

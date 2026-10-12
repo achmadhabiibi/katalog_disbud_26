@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_service.dart';
+import 'terjual_service.dart';
 
 class SupabaseService {
   static final SupabaseClient client = Supabase.instance.client;
@@ -131,6 +132,7 @@ class SupabaseService {
       ids: studioIds,
       hanyaAktif: true,
     );
+    final terjual = TerjualKatalog.instance.muat();
 
     for (final table in ['ulasan_booking', 'ulasan_pesanan']) {
       try {
@@ -152,6 +154,7 @@ class SupabaseService {
     }
 
     final rentang = await hargaPaket;
+    final jumlahTerjual = await terjual;
 
     for (final studio in studios) {
       final ratings = ratingsByStudio[studio['id']?.toString()] ?? [];
@@ -162,9 +165,20 @@ class SupabaseService {
       final harga = rentang[studio['id']?.toString()];
       studio['harga_min'] = harga?.$1;
       studio['harga_max'] = harga?.$2;
+      _pasangTerjual(studio, jumlahTerjual);
     }
 
     return studios;
+  }
+
+  /// 'jumlah_terjual' (pesanan selesai) untuk kartu katalog; tidak diisi
+  /// bila angkanya gagal dimuat, agar kartu tidak menampilkan 0 keliru.
+  static void _pasangTerjual(
+    Map<String, dynamic> penyedia,
+    Map<String, int>? jumlah,
+  ) {
+    if (jumlah == null) return;
+    penyedia['jumlah_terjual'] = jumlah[penyedia['id']?.toString()] ?? 0;
   }
 
   /// Harga terendah & tertinggi (> 0) per pemilik di [tabel]. Gagal
@@ -315,6 +329,7 @@ class SupabaseService {
         kolomId: 'pemusik_id',
         ids: musicianIds,
       );
+      final terjual = TerjualKatalog.instance.muat();
       final ratingsByMusician = <String, List<double>>{};
       try {
         final reviews = await client
@@ -337,6 +352,7 @@ class SupabaseService {
       }
 
       final rentang = await hargaProduk;
+      final jumlahTerjual = await terjual;
 
       for (final musician in musicians) {
         final ratings = ratingsByMusician[musician['id']?.toString()] ?? [];
@@ -347,6 +363,7 @@ class SupabaseService {
         final harga = rentang[musician['id']?.toString()];
         musician['harga_min'] = harga?.$1;
         musician['harga_max'] = harga?.$2;
+        _pasangTerjual(musician, jumlahTerjual);
       }
     }
 
