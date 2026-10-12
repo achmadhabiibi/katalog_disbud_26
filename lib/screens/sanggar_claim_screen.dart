@@ -1,22 +1,35 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../auth/auth_guard.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../services/auth_service.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/lokasi.dart';
+import '../widgets/form_kode_otp.dart';
 import '../widgets/tombol_gradien.dart';
 
 // ============================================================
-// KLAIM SANGGAR
+// KLAIM SANGGAR (DAFTAR AKUN + PENGAJUAN)
 // ============================================================
 //
-// Akun pribadi memilih sanggarnya dari katalog dan mengunggah satu
-// Dokumen Profil Sanggar (PDF / JPG / PNG, maks. 10 MB). Admin Pusat
-// memverifikasi (AdminVerifikasiSanggarScreen); setelah disetujui akun
-// ini membuka Dashboard Sanggar.
+// Pengelola sanggar memilih sanggarnya dari katalog dan mengunggah
+// satu Dokumen Profil Sanggar (PDF / JPG / PNG, maks. 10 MB). Admin
+// Pusat memverifikasi (AdminVerifikasiSanggarScreen); setelah
+// disetujui akun ini membuka Dashboard Sanggar.
+//
+// Tamu tidak dipaksa masuk lebih dulu: di layar ini juga mengisi email
+// & kata sandi. Saat dikirim:
+//   1. akun didaftarkan (metadata klaim_sanggar: 'pending');
+//   2. bila 'Confirm email' aktif, kode OTP diminta di layar ini juga
+//      (unggah dokumen & simpan pengajuan butuh sesi login);
+//   3. pengajuan disimpan berstatus 'pending'.
+// Sanggar & dokumen yang dipilih tetap tersimpan selama langkah kode.
 //
 // Akun admin dan akun yang sudah mengelola sanggar tidak mengajukan.
 // ============================================================
@@ -28,11 +41,14 @@ class SanggarClaimScreen extends StatefulWidget {
   State<SanggarClaimScreen> createState() => _SanggarClaimScreenState();
 }
 
-enum _Akses { memuat, boleh, admin, pengelola }
+enum _Akses { memuat, tamu, boleh, admin, pengelola }
 
 class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   final _auth = AuthService();
   final _catatan = TextEditingController();
+  final _nama = TextEditingController();
+  final _email = TextEditingController();
+  final _sandi = TextEditingController();
 
   _Akses _akses = _Akses.memuat;
   String? _sanggarKelolaan;
@@ -44,6 +60,10 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   Map<String, dynamic>? _pilihan;
   DokumenTerpilih? _dokumen;
   bool _mengirim = false;
+  bool _sandiTersembunyi = true;
+
+  /// Email yang menunggu kode OTP pendaftaran; null = langkah formulir.
+  String? _emailVerifikasi;
 
   @override
   void initState() {
@@ -54,12 +74,27 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   @override
   void dispose() {
     _catatan.dispose();
+    _nama.dispose();
+    _email.dispose();
+    _sandi.dispose();
     super.dispose();
   }
 
   Future<void> _muat() async {
     setState(() => _galatMuat = null);
     try {
+      if (!sudahLogin) {
+        // Tamu: cukup daftar sanggar (katalog dapat dibaca tanpa login).
+        final sanggar = await PengajuanSanggarService.daftarSanggar();
+        if (!mounted) return;
+        setState(() {
+          _akses = _Akses.tamu;
+          _sanggar = sanggar;
+          _pengajuan = const [];
+        });
+        return;
+      }
+
       final (admin, cek) = await (
         _auth.isAdmin(),
         _auth.cekPengelolaSanggar(),
@@ -92,7 +127,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
       debugPrint('[KlaimSanggar] gagal dimuat: $e');
       if (!mounted) return;
       setState(() {
-        _akses = _Akses.boleh;
+        _akses = sudahLogin ? _Akses.boleh : _Akses.tamu;
         _galatMuat =
             PengajuanSanggarService.pesanGalat(e) ??
             'Data belum dapat dimuat. Periksa koneksi internet.';
@@ -100,10 +135,10 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
     }
   }
 
-  void _info(String teks) {
+  void _info(String teks, {SnackBarAction? aksi}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(teks)));
+      ..showSnackBar(SnackBar(content: Text(teks), action: aksi));
   }
 
   Map<String, dynamic>? get _menunggu => _pengajuan
@@ -150,13 +185,83 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
     setState(() => _dokumen = dokumen);
   }
 
+  /// Sudah punya akun: masuk, lalu kembali ke layar ini.
+  Future<void> _masuk() async {
+    final berhasil = await bukaLogin(
+      context,
+      alasan: 'Masuk dengan akun pribadi untuk mengklaim sanggar.',
+    );
+    if (berhasil && mounted) await _muat();
+  }
+
   Future<void> _kirim() async {
-    final sanggar = _pilihan;
-    final dokumen = _dokumen;
-    if (sanggar == null) return _info('Pilih sanggar yang ingin diklaim.');
-    if (dokumen == null) {
+    if (_pilihan == null) return _info('Pilih sanggar yang ingin diklaim.');
+    if (_dokumen == null) {
       return _info('Unggah Dokumen Profil Sanggar terlebih dahulu.');
     }
+    if (sudahLogin) return _ajukan();
+
+    // ---- Tamu: daftar akun lebih dulu ----
+    final email = _email.text.trim();
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return _info('Masukkan alamat email yang valid.');
+    }
+    if (_sandi.text.length < 6) {
+      return _info('Kata sandi minimal 6 karakter.');
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() => _mengirim = true);
+    try {
+      final hasil = await _auth.register(
+        email: email,
+        password: _sandi.text,
+        nama: _nama.text,
+        dataTambahan: const {'klaim_sanggar': 'pending'},
+      );
+      if (!mounted) return;
+      if (perluVerifikasiEmail(hasil)) {
+        setState(() => _emailVerifikasi = email);
+        return;
+      }
+    } catch (e) {
+      debugPrint('[KlaimSanggar] daftar gagal: $e');
+      if (!mounted) return;
+      final terdaftar = e is AuthException && e.code == 'user_already_exists';
+      _info(
+        terdaftar
+            ? 'Email ini sudah terdaftar. Masuk untuk melanjutkan klaim.'
+            : pesanGagalAuth(
+                e,
+                umum: 'Pendaftaran gagal. Silakan coba beberapa saat lagi.',
+              ),
+        aksi: terdaftar
+            ? SnackBarAction(label: 'Masuk', onPressed: _masuk)
+            : null,
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+
+    // 'Confirm email' nonaktif: sudah masuk, langsung ajukan.
+    await _ajukan();
+  }
+
+  /// Kode OTP benar: kini ada sesi, jadi dokumen bisa diunggah.
+  Future<void> _verifikasi(String kode) async {
+    await _auth.verifikasiEmail(email: _emailVerifikasi!, kode: kode);
+    if (!mounted) return;
+    setState(() => _emailVerifikasi = null);
+    // Di luar onVerifikasi: galat pengajuan tidak tampil sebagai "kode
+    // salah" di formulir OTP.
+    unawaited(_ajukan());
+  }
+
+  Future<void> _ajukan() async {
+    final sanggar = _pilihan;
+    final dokumen = _dokumen;
+    if (sanggar == null || dokumen == null) return;
 
     setState(() => _mengirim = true);
     try {
@@ -170,11 +275,16 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         _pilihan = null;
         _dokumen = null;
         _catatan.clear();
+        _sandi.clear();
       });
       _info('Pengajuan terkirim. Admin Pusat akan memverifikasi dokumenmu.');
       await _muat();
     } catch (e) {
       debugPrint('[KlaimSanggar] kirim gagal: $e');
+      if (!mounted) return;
+      // Akun sudah masuk: layar berganti ke mode akun, isian tetap ada,
+      // jadi pengguna cukup menekan Kirim lagi.
+      await _muat();
       if (!mounted) return;
       _info(
         e is ArgumentError
@@ -205,7 +315,9 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
-        title: const Text('Klaim Sanggar'),
+        title: Text(
+          _akses == _Akses.tamu ? 'Daftar & Klaim Sanggar' : 'Klaim Sanggar',
+        ),
       ),
       body: switch (_akses) {
         _Akses.memuat => const Center(
@@ -227,7 +339,8 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
           aksi: 'Buka Dashboard Sanggar',
           onAksi: _bukaDashboard,
         ),
-        _Akses.boleh => RefreshIndicator(
+        _Akses.tamu when _emailVerifikasi != null => _buildVerifikasi(),
+        _Akses.tamu || _Akses.boleh => RefreshIndicator(
           color: AppColors.orange,
           onRefresh: _muat,
           child: _buildForm(),
@@ -236,7 +349,66 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
     );
   }
 
+  Widget _buildVerifikasi() {
+    final email = _emailVerifikasi!;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+      children: [
+        const Icon(
+          Icons.mark_email_unread_outlined,
+          color: AppColors.orange,
+          size: 40,
+        ),
+        const SizedBox(height: 14),
+        const Text(
+          'Verifikasi email Anda',
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text.rich(
+          TextSpan(
+            text:
+                'Masukkan ${FormKodeOtp.panjang} digit kode yang kami kirim '
+                'ke ',
+            children: [
+              TextSpan(
+                text: email,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              const TextSpan(
+                text:
+                    '. Setelah terverifikasi, pengajuan klaim langsung '
+                    'dikirim.',
+              ),
+            ],
+          ),
+          style: const TextStyle(height: 1.5, color: AppColors.inkSoft),
+        ),
+        const SizedBox(height: 24),
+        FormKodeOtp(
+          onVerifikasi: _verifikasi,
+          onKirimUlang: () => _auth.kirimUlangKodeDaftar(email: email),
+          pesanTerkirim: 'Kode baru telah dikirim ke $email.',
+          labelTombol: 'Verifikasi & Kirim Pengajuan',
+        ),
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: () => setState(() => _emailVerifikasi = null),
+          child: const Text('Salah email? Ubah alamat email'),
+        ),
+      ],
+    );
+  }
+
   Widget _buildForm() {
+    final tamu = _akses == _Akses.tamu;
     final menunggu = _menunggu;
     final disetujui = _pengajuan.any(
       (p) => StatusPengajuan.dari(p['status']) == StatusPengajuan.approved,
@@ -262,7 +434,82 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
           ],
         ],
         if (menunggu == null && !disetujui) ...[
-          _JudulBagian(_pengajuan.isEmpty ? 'Ajukan Klaim' : 'Ajukan Lagi'),
+          if (tamu) ...[
+            const _JudulBagian('Akun Pengelola'),
+            _Kotak(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _Label('Nama lengkap (opsional)'),
+                  TextField(
+                    controller: _nama,
+                    enabled: !_mengirim,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      hintText: 'Nama pengelola sanggar',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const _Label('Email pribadi'),
+                  TextField(
+                    controller: _email,
+                    enabled: !_mengirim,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      hintText: 'nama@email.com',
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const _Label('Kata sandi'),
+                  TextField(
+                    controller: _sandi,
+                    enabled: !_mengirim,
+                    obscureText: _sandiTersembunyi,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration: InputDecoration(
+                      hintText: 'Minimal 6 karakter',
+                      suffixIcon: IconButton(
+                        tooltip: _sandiTersembunyi
+                            ? 'Tampilkan sandi'
+                            : 'Sembunyikan sandi',
+                        onPressed: () => setState(
+                          () => _sandiTersembunyi = !_sandiTersembunyi,
+                        ),
+                        icon: Icon(
+                          _sandiTersembunyi
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text(
+                        'Sudah punya akun?',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.inkSoft,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _mengirim ? null : _masuk,
+                        child: const Text('Masuk'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+          _JudulBagian(
+            tamu || _pengajuan.isEmpty ? 'Data Klaim' : 'Ajukan Lagi',
+          ),
           _Kotak(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,7 +517,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                 const _Label('Sanggar'),
                 _PilihanSanggar(
                   sanggar: _pilihan,
-                  onTap: _sanggar.isEmpty ? null : _pilihSanggar,
+                  onTap: _sanggar.isEmpty || _mengirim ? null : _pilihSanggar,
                 ),
                 const SizedBox(height: 18),
                 const _Label('Dokumen Profil Sanggar'),
@@ -306,8 +553,23 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                 TombolGradien(
                   onPressed: _mengirim ? null : _kirim,
                   memuat: _mengirim,
-                  child: const Text('Kirim Pengajuan'),
+                  child: Text(
+                    tamu ? 'Daftar & Kirim Pengajuan' : 'Kirim Pengajuan',
+                  ),
                 ),
+                if (tamu) ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Akun berstatus menunggu verifikasi sampai Admin Pusat '
+                    'menyetujui klaim. Setelah disetujui, akun ini masuk ke '
+                    'Dashboard Sanggar.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: AppColors.inkSoft,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

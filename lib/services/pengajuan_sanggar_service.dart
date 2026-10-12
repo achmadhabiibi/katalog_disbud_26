@@ -121,6 +121,17 @@ class PengajuanSanggarService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  /// Pengajuan terbaru akun yang login; null bila tidak ada atau fitur
+  /// belum aktif di server (untuk pesan di Portal Pengelola).
+  static Future<Map<String, dynamic>?> terakhirSaya() async {
+    try {
+      return (await milikSaya()).firstOrNull;
+    } catch (e) {
+      debugPrint('[KlaimSanggar] pengajuan terakhir: $e');
+      return null;
+    }
+  }
+
   /// Unggah [dokumen] lalu simpan pengajuan berstatus pending. Bila
   /// pengajuan gagal disimpan, berkas yang telanjur diunggah dihapus.
   static Future<void> ajukan({

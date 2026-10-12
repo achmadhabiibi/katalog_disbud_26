@@ -399,18 +399,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
 
             // Pengelola sanggar mengklaim sanggarnya lewat dokumen profil.
+            // Tamu tidak diminta masuk dulu: layar klaim sekaligus
+            // formulir daftar akun baru (ada tautan "Masuk" di sana).
             _menuCard(
               icon: Icons.storefront_outlined,
               title: 'Klaim Sanggar',
               subtitle: 'Kelola sanggar Anda di Katalog Disbud',
-              onTap: () async {
-                if (!await pastikanLogin(
-                  context,
-                  alasan: 'Masuk dengan akun pribadi untuk mengklaim sanggar.',
-                )) {
-                  return;
-                }
-                if (!context.mounted) return;
+              onTap: () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const SanggarClaimScreen()),

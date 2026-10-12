@@ -219,10 +219,15 @@ class AuthService {
   /// benar: sesi untuk email yang belum terverifikasi langsung dihapus.
   /// Bila 'Confirm email' nonaktif, Supabase memverifikasi otomatis dan
   /// pengguna langsung masuk.
+  ///
+  /// [dataTambahan] ikut disimpan di metadata akun, mis.
+  /// `{'klaim_sanggar': 'pending'}` dari SanggarClaimScreen (informasi
+  /// saja; hak akses tetap dari user_roles).
   Future<AuthResponse> register({
     required String email,
     required String password,
     String? nama,
+    Map<String, dynamic>? dataTambahan,
   }) async {
     final cleanEmail = email.trim();
     final cleanNama = nama?.trim() ?? '';
@@ -238,7 +243,7 @@ class AuthService {
     final response = await supabase.auth.signUp(
       email: cleanEmail,
       password: password,
-      data: {'nama': cleanNama},
+      data: {...?dataTambahan, 'nama': cleanNama},
       emailRedirectTo: _authRedirect,
     );
 
@@ -306,7 +311,8 @@ class AuthService {
 
   /// Pemilih akun native + signInWithIdToken (lihat GoogleAuthService).
   /// Tidak pernah membuka browser.
-  Future<HasilLoginGoogle> signInWithGoogleNative() => GoogleAuthService.masuk();
+  Future<HasilLoginGoogle> signInWithGoogleNative() =>
+      GoogleAuthService.masuk();
 
   /// Khusus web. Tab ini pindah ke Google lalu kembali ke origin
   /// aplikasi (Uri.base.origin = window.location.origin);

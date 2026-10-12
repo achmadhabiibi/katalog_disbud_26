@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../admin/admin_dashboard_screen.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../services/auth_service.dart';
+import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/ornamen_budaya.dart';
@@ -59,13 +60,27 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       if (cek.sanggar == null) {
         debugPrint('[PortalPengelola] Ditolak: ${cek.alasan}');
+        // Akun klaim sanggar yang belum disetujui: jelaskan statusnya.
+        final klaim = await PengajuanSanggarService.terakhirSaya();
         await authService.logout();
         if (!mounted) return;
-        showMessage(
-          kDebugMode
-              ? 'Akun ini tidak memiliki akses pengelola. ${cek.alasan}'
-              : 'Akun ini tidak memiliki akses pengelola.',
-        );
+        final alasanTolak = klaim?['alasan_penolakan']?.toString().trim();
+        showMessage(switch (StatusPengajuan.dari(klaim?['status'])) {
+          _ when klaim == null =>
+            kDebugMode
+                ? 'Akun ini tidak memiliki akses pengelola. ${cek.alasan}'
+                : 'Akun ini tidak memiliki akses pengelola.',
+          StatusPengajuan.pending =>
+            'Klaim sanggar Anda masih menunggu verifikasi Admin Pusat. '
+                'Anda bisa masuk ke Dashboard Sanggar setelah disetujui.',
+          StatusPengajuan.rejected =>
+            'Klaim sanggar Anda ditolak'
+                '${alasanTolak == null || alasanTolak.isEmpty ? '' : ': $alasanTolak'}. '
+                'Ajukan ulang dari Profil > Klaim Sanggar.',
+          // Disetujui tetapi peran belum terbaca: coba masuk lagi.
+          StatusPengajuan.approved =>
+            'Klaim sanggar Anda sudah disetujui. Silakan coba masuk lagi.',
+        });
         return;
       }
 
