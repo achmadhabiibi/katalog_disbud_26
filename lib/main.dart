@@ -322,7 +322,7 @@ class _MainScreenState extends State<MainScreen> {
 
         child: SafeArea(
           top: false,
-          // Ikon garis buatan sendiri (widgets/ikon_navigasi.dart); tanda
+          // Ikon gambar assets/icons/ (widgets/ikon_navigasi.dart); tanda
           // aktifnya pendar emas pada ikon, jadi indikator pil dimatikan.
           child: NavigationBar(
             selectedIndex: currentIndex,
