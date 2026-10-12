@@ -234,14 +234,14 @@ class KatalogCard extends StatelessWidget {
 
 /// Baris info kartu katalog (gaya Tokopedia / Lazada):
 ///
-///   ★ 4.7 | 12 terjual • Jakarta Selatan     ada ulasan & terjual
-///   ★ 4.7 | 8 ulasan • Jakarta Selatan       ada ulasan, belum terjual
-///   15 terjual • Jakarta Selatan              belum ada ulasan
-///   Belum ada ulasan • Jakarta Selatan        belum keduanya
+///   ★ 5.0 | 1 ulasan • 12 terjual • Jakarta Selatan
+///   Belum ada ulasan • 0 terjual • Jakarta Selatan
 ///
 /// Angka terjual dari [TerjualKatalog] (real-time) untuk [idPenyedia];
 /// [terjual] (dari daftar katalog) dipakai selama peta itu belum dimuat.
-/// Terjual 0 disembunyikan, sama dengan halaman detail.
+/// Bagian "terjual" hanya disembunyikan bila angkanya belum / gagal
+/// dimuat (mis. migrasi 20261010000000_jumlah_terjual belum dijalankan),
+/// supaya tidak tampil 0 yang keliru.
 class BarisUlasanKatalog extends StatelessWidget {
   const BarisUlasanKatalog({
     super.key,
@@ -276,7 +276,7 @@ class BarisUlasanKatalog extends StatelessWidget {
     String isi(String kunci, String n) => l10n.translate(kunci, args: {'n': n});
 
     final adaUlasan = jumlahUlasan > 0 && rating >= 1;
-    final teksTerjual = terjual != null && terjual > 0
+    final teksTerjual = terjual != null
         ? isi(
             'cardSold',
             TerjualTeks.ringkas(
@@ -301,11 +301,10 @@ class BarisUlasanKatalog extends StatelessWidget {
                 color: AppColors.ink,
               ),
             ),
-            TextSpan(
-              text: ' | ${teksTerjual ?? isi('cardReviews', '$jumlahUlasan')}',
-            ),
+            TextSpan(text: ' | ${isi('cardReviews', '$jumlahUlasan')}'),
           ] else
-            TextSpan(text: teksTerjual ?? l10n.translate('cardNoReviews')),
+            TextSpan(text: l10n.translate('cardNoReviews')),
+          if (teksTerjual != null) TextSpan(text: ' • $teksTerjual'),
           if (lokasi.isNotEmpty) TextSpan(text: ' • $lokasi'),
         ],
       ),

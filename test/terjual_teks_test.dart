@@ -59,18 +59,18 @@ void main() {
     ) async {
       expect(
         await baris(tester, rating: 4.7, ulasan: 8, terjual: 12),
-        '★ 4.7 | 12 terjual • Jakarta Selatan',
+        '★ 4.7 | 8 ulasan • 12 terjual • Jakarta Selatan',
       );
       expect(
         await baris(tester, rating: 5, ulasan: 30, terjual: 1250, lokasi: ''),
-        '★ 5.0 | 1,2rb terjual',
+        '★ 5.0 | 30 ulasan • 1,2rb terjual',
       );
     });
 
     testWidgets('belum ada ulasan: terjual • lokasi', (tester) async {
       expect(
         await baris(tester, terjual: 15),
-        '15 terjual • Jakarta Selatan',
+        'Belum ada ulasan • 15 terjual • Jakarta Selatan',
       );
     });
 
@@ -79,8 +79,9 @@ void main() {
     ) async {
       expect(
         await baris(tester, rating: 4.5, ulasan: 3, terjual: 0),
-        '★ 4.5 | 3 ulasan • Jakarta Selatan',
+        '★ 4.5 | 3 ulasan • 0 terjual • Jakarta Selatan',
       );
+      // Angka belum dimuat: tanpa bagian terjual.
       expect(await baris(tester), 'Belum ada ulasan • Jakarta Selatan');
     });
 
@@ -102,7 +103,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('7 terjual'), findsOneWidget);
+      expect(find.text('Belum ada ulasan • 7 terjual'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   });
