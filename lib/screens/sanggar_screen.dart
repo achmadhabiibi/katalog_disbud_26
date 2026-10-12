@@ -508,7 +508,7 @@ class _Kosong extends StatelessWidget {
         Text(
           gagal ? 'Gagal memuat sanggar' : 'Sanggar tidak ditemukan',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: AppColors.ink,

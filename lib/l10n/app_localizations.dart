@@ -196,7 +196,7 @@ class AppLocalizations {
 
       'failedLoadCommunity': 'Gagal memuat komunitas',
 
-      'emptyCommunity': 'Belum ada komunitas unggulan',
+      'emptyCommunity': 'Belum ada data komunitas',
 
       'communityLeader': 'Ketua: {name}',
 
@@ -559,7 +559,7 @@ class AppLocalizations {
 
       'failedLoadCommunity': 'Failed to load communities',
 
-      'emptyCommunity': 'No featured communities yet',
+      'emptyCommunity': 'No community data yet',
 
       'communityLeader': 'Led by {name}',
 

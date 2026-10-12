@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/supabase_service.dart';
@@ -60,10 +62,20 @@ class _PemusikScreenState extends State<PemusikScreen> {
     return _dataKomunitas!;
   }
 
+  /// Pencarian baru dikirim 300 ms setelah berhenti mengetik: tiap query
+  /// pemusik = 3-4 request (data, rating, harga), terlalu berat per huruf.
+  Timer? _jedaCari;
+
   @override
   void initState() {
     super.initState();
     jenis = widget.initialJenis;
+  }
+
+  @override
+  void dispose() {
+    _jedaCari?.cancel();
+    super.dispose();
   }
 
   /// Rute ringan (geser tanpa fade halaman penuh), lihat rute_ringan.dart.
@@ -206,8 +218,9 @@ class _PemusikScreenState extends State<PemusikScreen> {
                   ),
                 ),
                 onChanged: (value) {
-                  setState(() {
-                    searchQuery = value.trim();
+                  _jedaCari?.cancel();
+                  _jedaCari = Timer(const Duration(milliseconds: 300), () {
+                    if (mounted) setState(() => searchQuery = value.trim());
                   });
                 },
               ),
@@ -251,6 +264,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
 
     return GestureDetector(
       onTap: () {
+        _jedaCari?.cancel();
         setState(() {
           jenis = value;
           searchQuery = '';

@@ -1896,15 +1896,19 @@ Widget _barisKartu(
   required int itemCount,
   required IndexedWidgetBuilder itemBuilder,
 }) {
+  // itemExtent tetap (kartu + jarak 12): posisi tiap kartu dihitung
+  // langsung tanpa mengukur kartu, jadi daftar panjang tetap ringan.
+  // Jarak ada di kanan tiap kartu; padding kanan dikurangi 12 supaya
+  // tepi akhir tetap 20.
   return SizedBox(
     height: _tinggiBarisKartu(context),
-    child: ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    child: ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 8, 14),
       scrollDirection: Axis.horizontal,
       itemCount: itemCount,
-      separatorBuilder: (_, _) => const SizedBox(width: 12),
-      itemBuilder: (context, index) => SizedBox(
-        width: _lebarKartuBeranda,
+      itemExtent: _lebarKartuBeranda + 12,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(right: 12),
         child: itemBuilder(context, index),
       ),
     ),
@@ -1987,8 +1991,10 @@ class _PemusikHorizontal extends StatefulWidget {
 }
 
 class _PemusikHorizontalState extends State<_PemusikHorizontal> {
+  // Semua pemusik, bukan hanya is_unggulan = true: pemusik baru (default
+  // bukan unggulan) langsung tampil. getPemusik sudah mendahulukan unggulan.
   late final Future<List<Map<String, dynamic>>> _data =
-      SupabaseService.getPemusik(unggulan: true);
+      SupabaseService.getPemusik();
 
   @override
   Widget build(BuildContext context) {
@@ -2018,15 +2024,13 @@ class _PemusikHorizontalState extends State<_PemusikHorizontal> {
           return _emptyBox(l10n.translate('emptyMusician'));
         }
 
-        final featured = data.length > 6 ? data.sublist(0, 6) : data;
-
         return _barisKartu(
           context,
-          itemCount: featured.length,
+          itemCount: data.length,
           itemBuilder: (context, index) => PemusikCard(
-            pemusik: featured[index],
+            pemusik: data[index],
             rasioFoto: _rasioFotoBeranda,
-            onTap: () => _JenisKatalog.pemusik.buka(context, featured[index]),
+            onTap: () => _JenisKatalog.pemusik.buka(context, data[index]),
           ),
         );
       },
@@ -2046,8 +2050,10 @@ class _KomunitasHorizontal extends StatefulWidget {
 }
 
 class _KomunitasHorizontalState extends State<_KomunitasHorizontal> {
+  // Semua komunitas (unggulan didahulukan oleh getKomunitas), supaya
+  // komunitas yang baru ditambahkan ikut tampil.
   late final Future<List<Map<String, dynamic>>> _data =
-      SupabaseService.getKomunitas(unggulan: true);
+      SupabaseService.getKomunitas();
 
   @override
   Widget build(BuildContext context) {
@@ -2075,16 +2081,16 @@ class _KomunitasHorizontalState extends State<_KomunitasHorizontal> {
           return _emptyBox(l10n.translate('emptyCommunity'));
         }
 
-        final featured = data.length > 6 ? data.sublist(0, 6) : data;
-
         return SizedBox(
           height: 256,
           child: ListView.builder(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             scrollDirection: Axis.horizontal,
-            itemCount: featured.length,
+            itemCount: data.length,
+            // = lebar _KomunitasHomeCard (termasuk jarak kanannya).
+            itemExtent: _KomunitasHomeCard.lebar,
             itemBuilder: (_, index) {
-              return _KomunitasHomeCard(komunitas: featured[index]);
+              return _KomunitasHomeCard(komunitas: data[index]);
             },
           ),
         );
@@ -2097,6 +2103,8 @@ class _KomunitasHomeCard extends StatelessWidget {
   final Map<String, dynamic> komunitas;
 
   const _KomunitasHomeCard({required this.komunitas});
+
+  static const double lebar = 270;
 
   String _listValue(String key) {
     final value = komunitas[key];
@@ -2133,7 +2141,7 @@ class _KomunitasHomeCard extends StatelessWidget {
     final jenisMusik = _listValue('jenis_musik');
 
     return SizedBox(
-      width: 270,
+      width: lebar,
       child: Padding(
         padding: const EdgeInsets.only(right: 13),
         child: InkWell(

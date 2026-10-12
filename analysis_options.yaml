@@ -1,1 +1,10 @@
 include: package:flutter_lints/flutter.yaml
+
+# Widget const tidak dibangun ulang saat induknya rebuild; aturan ini
+# menjaga const tetap dipakai di kode baru (berarti di HP RAM kecil).
+linter:
+  rules:
+    prefer_const_constructors: true
+    prefer_const_constructors_in_immutables: true
+    prefer_const_declarations: true
+    prefer_const_literals_to_create_immutables: true

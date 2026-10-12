@@ -38,6 +38,16 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Batas cache gambar ter-decode di RAM (bawaan Flutter 100 MB / 1000
+  // gambar). Foto katalog sudah di-decode seukuran kartu (GambarJaringan),
+  // jadi 64 MB cukup untuk beberapa layar; di HP RAM 2-3 GB ini mencegah
+  // aplikasi ditutup sistem saat menggulir katalog panjang. Salinan di
+  // disk (cached_network_image: maks. 200 berkas, 30 hari) tidak terhapus,
+  // jadi gambar yang keluar dari cache ini cukup di-decode ulang.
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 64 << 20
+    ..maximumSize = 200;
+
   // Berjalan paralel selama layar peluncuran native (krem, sama dengan
   // SplashPage) masih tampil. Keduanya lokal: sesi dibaca dari penyimpanan
   // perangkat, tanpa menunggu jaringan; pengecekan peran akun dilakukan

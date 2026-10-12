@@ -607,15 +607,25 @@ class AuthService {
 
   /// [ruteAwal] dengan batas waktu, untuk Splash: pengecekan peran butuh
   /// 2-3 query, dan di jaringan lemah request bisa menggantung lama.
-  /// Lewat [batas] (atau galat), pakai rute terakhir akun ini yang
+  /// Lewat batas (atau galat), pakai rute terakhir akun ini yang
   /// tersimpan di perangkat, atau '/home'. Tidak pernah melempar.
+  ///
+  /// Sudah ada rute tersimpan: batasnya [batasTersimpan] (kira-kira
+  /// selama animasi splash), jadi akun yang kembali tidak menunggu
+  /// jaringan lemah setelah animasi selesai. Pengecekan server tetap
+  /// berjalan dan memperbarui rute tersimpan untuk pembukaan berikutnya.
+  /// Tanpa rute tersimpan (login pertama di perangkat) tunggu s.d. [batas].
   Future<String> ruteAwalCepat({
     Duration batas = const Duration(seconds: 6),
+    Duration batasTersimpan = const Duration(seconds: 2),
   }) async {
+    final tersimpan = await _ruteTersimpan();
     try {
-      return await ruteAwal().timeout(batas);
+      return await ruteAwal().timeout(
+        tersimpan == null ? batas : batasTersimpan,
+      );
     } catch (e) {
-      final cadangan = await _ruteTersimpan() ?? '/home';
+      final cadangan = tersimpan ?? '/home';
       _log('Rute awal tidak terjangkau ($e); pakai cadangan: $cadangan');
       return cadangan;
     }
