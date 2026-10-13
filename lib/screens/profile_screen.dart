@@ -10,11 +10,13 @@ import '../services/auth_service.dart' show perubahanAkun;
 import '../services/booking_events.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/localized_text.dart';
 import 'profile_menu_screen.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 import 'sanggar_claim_screen.dart';
+import 'ulasan_saya_screen.dart';
 import '../widgets/language_flag.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -394,6 +396,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   MaterialPageRoute(
                     builder: (_) => const RiwayatPesananScreen(),
                   ),
+                );
+              },
+            ),
+
+            _menuCard(
+              icon: Icons.rate_review_outlined,
+              title: t(context, 'Ulasan Saya', 'My Reviews'),
+              subtitle: t(
+                context,
+                'Lihat dan kelola ulasan pertunjukan kamu',
+                'View and manage your performance reviews',
+              ),
+              onTap: () async {
+                if (!await pastikanLogin(
+                  context,
+                  alasan: 'Masuk untuk melihat ulasanmu.',
+                )) {
+                  return;
+                }
+                if (!context.mounted) return;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const UlasanSayaScreen()),
                 );
               },
             ),
