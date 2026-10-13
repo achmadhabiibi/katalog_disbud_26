@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -5,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/media_ulasan.dart';
+import '../services/auth_service.dart' show perubahanAkun;
 import '../services/ulasan_publik_service.dart';
 import 'media_ulasan_viewer.dart';
 
@@ -61,15 +64,43 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
   bool _semua = false;
   RealtimeChannel? _realtimeChannel;
 
+  // Hanya pembeli dengan pesanan/booking selesai di penyedia ini yang
+  // boleh menulis ulasan. Diperiksa ulang saat akun berganti.
+  Future<bool>? _cekKelayakan;
+  bool _bolehUlas = false;
+  StreamSubscription<AuthState>? _authSub;
+
   @override
   void initState() {
     super.initState();
     _langgananRealtime();
+    _periksaKelayakan();
+    _authSub = perubahanAkun().listen(
+      (_) => _periksaKelayakan(),
+      onError: (Object e) => debugPrint('[UlasanPublik] auth error: $e'),
+    );
+  }
+
+  Future<bool> _periksaKelayakan() {
+    final cek = UlasanPublikService.bolehMengulas(
+      sanggarId: widget.sanggarId,
+      pemusikId: widget.pemusikId,
+      komunitasId: widget.komunitasId,
+    );
+    _cekKelayakan = cek;
+    cek.then((boleh) {
+      // Abaikan hasil pemeriksaan lama bila akun sudah berganti lagi.
+      if (mounted && identical(_cekKelayakan, cek) && boleh != _bolehUlas) {
+        setState(() => _bolehUlas = boleh);
+      }
+    });
+    return cek;
   }
 
   @override
   void dispose() {
     _realtimeChannel?.unsubscribe();
+    _authSub?.cancel();
     super.dispose();
   }
 
@@ -102,6 +133,34 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
             ),
           ),
           backgroundColor: _primary,
+        ),
+      );
+      return;
+    }
+
+    final boleh = await (_cekKelayakan ?? _periksaKelayakan());
+    if (!mounted) return;
+    if (!boleh) {
+      final sanggar = widget.sanggarId != null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            sanggar
+                ? t(
+                    context,
+                    'Ulasan hanya dapat diberikan oleh pembeli yang telah '
+                        'menyelesaikan pesanan di sanggar ini.',
+                    'Reviews can only be written by customers who have '
+                        'completed a booking with this studio.',
+                  )
+                : t(
+                    context,
+                    'Ulasan hanya dapat diberikan oleh pembeli yang telah '
+                        'menyelesaikan pesanan di pemusik ini.',
+                    'Reviews can only be written by customers who have '
+                        'completed a booking with this musician.',
+                  ),
+          ),
         ),
       );
       return;
@@ -346,9 +405,14 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                // Belum memenuhi syarat: tampak redup, tetapi tetap bisa
+                // diketuk untuk menjelaskan alasannya.
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _primary,
-                  side: const BorderSide(color: _primary, width: 1),
+                  foregroundColor: _bolehUlas ? _primary : _muted,
+                  side: BorderSide(
+                    color: _bolehUlas ? _primary : _garis,
+                    width: 1,
+                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,

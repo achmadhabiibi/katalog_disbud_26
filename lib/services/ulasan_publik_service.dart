@@ -172,6 +172,73 @@ class UlasanPublikService {
     );
   }
 
+  static const _statusSelesai = {'selesai', 'completed', 'finished'};
+
+  /// True bila akun yang login punya minimal satu pesanan/booking yang
+  /// sudah selesai untuk penyedia ini. Hanya pembeli seperti itu yang
+  /// boleh menulis ulasan.
+  ///
+  /// * pesanan_item (keranjang/checkout): item untuk penyedia ini yang
+  ///   statusnya selesai, atau group-nya sudah selesai.
+  /// * booking_sanggar (sewa jadwal sanggar): status selesai.
+  ///
+  /// [pemusikId] dicocokkan ke pemusik_id maupun komunitas_id, sama
+  /// seperti [pemusikAtauKomunitas]. Galat jaringan dianggap belum
+  /// memenuhi syarat.
+  static Future<bool> bolehMengulas({
+    String? sanggarId,
+    String? pemusikId,
+    String? komunitasId,
+  }) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return false;
+
+    bool selesai(Object? status) =>
+        _statusSelesai.contains(status?.toString().toLowerCase());
+
+    bool cocok(Map item) =>
+        (sanggarId != null && item['sanggar_id']?.toString() == sanggarId) ||
+        (pemusikId != null &&
+            (item['pemusik_id']?.toString() == pemusikId ||
+                item['komunitas_id']?.toString() == pemusikId)) ||
+        (komunitasId != null &&
+            item['komunitas_id']?.toString() == komunitasId);
+
+    try {
+      final groups = await _db
+          .from('pesanan_group')
+          .select(
+            'status, pesanan_item(status, sanggar_id, pemusik_id, komunitas_id)',
+          )
+          .eq('user_id', uid);
+      for (final group in groups) {
+        final groupSelesai = selesai(group['status']);
+        for (final item in List<dynamic>.from(group['pesanan_item'] ?? [])) {
+          if (item is Map &&
+              cocok(item) &&
+              (groupSelesai || selesai(item['status']))) {
+            return true;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[UlasanPublik] Cek pesanan selesai: $e');
+    }
+
+    if (sanggarId == null) return false;
+    try {
+      final bookings = await _db
+          .from('booking_sanggar')
+          .select('status')
+          .eq('user_id', uid)
+          .eq('sanggar_id', sanggarId);
+      return bookings.any((b) => selesai(b['status']));
+    } catch (e) {
+      debugPrint('[UlasanPublik] Cek booking selesai: $e');
+      return false;
+    }
+  }
+
   /// Tambahkan ulasan baru oleh user yang sedang login (user_id = auth.currentUser!.id).
   /// Data ulasan dan profil tersimpan otomatis dan langsung dapat dibaca oleh publik.
   static Future<void> tambahUlasan({
