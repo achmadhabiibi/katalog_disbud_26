@@ -13,7 +13,7 @@ import '../theme/app_theme.dart';
 // untuk aksi utama atau hal yang perlu perhatian.
 //
 //   PermukaanEksekutif  permukaan putih bersudut 14, bayangan halus
-//   KepalaEksekutif     kepala gelap + fakta katalog + aksi utama
+//   KepalaEksekutif     kepala tanpa kartu + fakta katalog + aksi utama
 //   PanelMetrik         4 angka utama dalam satu panel bergaris rambut
 //   PanelBaris          daftar baris yang bisa diketuk
 // ============================================================
@@ -65,8 +65,10 @@ class PermukaanEksekutif extends StatelessWidget {
 // KEPALA
 // ============================================================
 
-/// Kepala dashboard berwarna arang dengan aksen jingga tipis di kiri.
-/// [aksi] (mis. tombol export) pindah ke kanan judul di layar lebar.
+/// Kepala dashboard tanpa kartu: menyatu dengan latar krem halaman,
+/// tipografi tegas dengan aksen jingga, fakta katalog dalam satu baris
+/// dipisah garis rambut. [aksi] (mis. tombol export) pindah ke kanan
+/// judul di layar lebar.
 class KepalaEksekutif extends StatelessWidget {
   const KepalaEksekutif({
     super.key,
@@ -95,123 +97,79 @@ class KepalaEksekutif extends StatelessWidget {
         Text(
           judul,
           style: const TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
-            height: 1.2,
+            color: AppColors.ink,
+            fontSize: 27,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.7,
+            height: 1.15,
           ),
         ),
         if (subjudul != null && subjudul!.isNotEmpty) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             subjudul!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.62),
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: AppColors.inkSoft, fontSize: 13.5),
           ),
         ],
       ],
     );
 
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2A2420), AppColors.dark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(_radius),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x2916130F),
-            blurRadius: 28,
-            offset: Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // Aksen jingga tipis di tepi kiri.
-          const Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 3,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppColors.orange, AppColors.orangeDeep],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 20, 20),
-            child: LayoutBuilder(
-              builder: (context, box) {
-                final lebar = box.maxWidth >= 620;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            label.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.5),
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.4,
-                            ),
-                          ),
-                        ),
-                        if (status != null) ...[
-                          const SizedBox(width: 10),
-                          status!,
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    if (lebar && aksi != null)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(child: judulBlok),
-                          const SizedBox(width: 16),
-                          aksi!,
-                        ],
-                      )
-                    else
-                      judulBlok,
-                    if (fakta.isNotEmpty) ...[
-                      const SizedBox(height: 18),
-                      Divider(
-                        height: 1,
-                        color: Colors.white.withValues(alpha: 0.10),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 4, 2, 4),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final lebar = box.maxWidth >= 620;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label.toUpperCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.orangeDeep,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.4,
                       ),
-                      const SizedBox(height: 14),
-                      _BarisFakta(fakta),
-                    ],
-                    if (!lebar && aksi != null) ...[
-                      const SizedBox(height: 18),
-                      SizedBox(width: double.infinity, child: aksi),
-                    ],
+                    ),
+                  ),
+                  if (status != null) ...[
+                    const SizedBox(width: 10),
+                    status!,
                   ],
-                );
-              },
-            ),
-          ),
-        ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (lebar && aksi != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(child: judulBlok),
+                    const SizedBox(width: 20),
+                    aksi!,
+                  ],
+                )
+              else
+                judulBlok,
+              if (fakta.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                const Divider(height: 1, color: AppColors.greyLight),
+                const SizedBox(height: 16),
+                _BarisFakta(fakta),
+              ],
+              if (!lebar && aksi != null) ...[
+                const SizedBox(height: 20),
+                SizedBox(width: double.infinity, child: aksi),
+              ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -229,10 +187,12 @@ class _BarisFakta extends StatelessWidget {
         children: [
           for (final (i, (nilai, label)) in fakta.indexed) ...[
             if (i > 0)
-              VerticalDivider(
-                width: 28,
+              const VerticalDivider(
+                width: 36,
                 thickness: 1,
-                color: Colors.white.withValues(alpha: 0.10),
+                indent: 4,
+                endIndent: 4,
+                color: AppColors.greyLight,
               ),
             Flexible(
               child: Column(
@@ -241,20 +201,24 @@ class _BarisFakta extends StatelessWidget {
                   Text(
                     nilai,
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
+                      color: AppColors.ink,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      height: 1.1,
                       fontFeatures: _angkaTabular,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 4),
                   Text(
-                    label,
+                    label.toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      fontSize: 11.5,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.9,
                     ),
                   ),
                 ],
@@ -267,7 +231,8 @@ class _BarisFakta extends StatelessWidget {
   }
 }
 
-/// Status kecil di kepala gelap: titik + teks, mis. "Diperbarui 14:02".
+/// Lencana status kecil berwarna jingga lembut: titik + teks,
+/// mis. "Diperbarui 14:02".
 class StatusKepala extends StatelessWidget {
   const StatusKepala({super.key, required this.teks, this.aktif = true});
 
@@ -276,31 +241,38 @@ class StatusKepala extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final warna = aktif ? const Color(0xFF4ADE80) : Colors.white54;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 6,
-          height: 6,
-          decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          teks,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.7),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            fontFeatures: _angkaTabular,
+    final warna = aktif ? AppColors.orange : AppColors.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: aktif ? AppColors.orangeTint : AppColors.line,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: warna, shape: BoxShape.circle),
           ),
-        ),
-      ],
+          const SizedBox(width: 6),
+          Text(
+            teks,
+            style: TextStyle(
+              color: aktif ? AppColors.orangeDeep : AppColors.inkSoft,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              fontFeatures: _angkaTabular,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Tombol aksi utama di kepala gelap (jingga, sudut 10).
+/// Tombol aksi utama jingga (sudut 10), mis. "Export Laporan (CSV)".
 class TombolKepala extends StatelessWidget {
   const TombolKepala({
     super.key,
