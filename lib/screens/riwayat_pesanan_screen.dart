@@ -3024,7 +3024,7 @@ class _StatusTracker extends StatelessWidget {
             for (var i = 0; i < steps.length; i++)
               Expanded(
                 child: Text(
-                  steps[i].shortLabel,
+                  steps[i].shortT,
                   textAlign: i == 0
                       ? TextAlign.start
                       : i == steps.length - 1

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
 import '../widgets/rute_ringan.dart';
 import 'login_screen.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // AUTH GUARD (JELAJAH SEBAGAI TAMU)
@@ -23,20 +24,18 @@ import 'login_screen.dart';
 
 bool get sudahLogin => Supabase.instance.client.auth.currentSession != null;
 
-Future<bool> pastikanLogin(
-  BuildContext context, {
-  String alasan = 'Masuk untuk melanjutkan.',
-}) async {
+Future<bool> pastikanLogin(BuildContext context, {String? alasan}) async {
   if (sudahLogin) return true;
+  final teks = alasan ?? tr('Masuk untuk melanjutkan.', 'Sign in to continue.');
 
   final pilihan = await showModalBottomSheet<_Pilihan>(
     context: context,
     backgroundColor: Colors.transparent,
-    builder: (_) => _AjakanMasukSheet(alasan: alasan),
+    builder: (_) => _AjakanMasukSheet(alasan: teks),
   );
   if (pilihan == null || !context.mounted) return false;
 
-  return bukaLogin(context, alasan: alasan, daftar: pilihan == _Pilihan.daftar);
+  return bukaLogin(context, alasan: teks, daftar: pilihan == _Pilihan.daftar);
 }
 
 /// Buka layar login/daftar langsung (tanpa ajakan) dan kembali ke
@@ -98,9 +97,9 @@ class _AjakanMasukSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text(
-                'Masuk untuk melanjutkan',
-                style: TextStyle(
+              Text(
+                tr('Masuk untuk melanjutkan', 'Sign in to continue'),
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: AppColors.dark,
@@ -117,9 +116,12 @@ class _AjakanMasukSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Setelah masuk, kamu akan kembali ke halaman ini.',
-                style: TextStyle(
+              Text(
+                tr(
+                  'Setelah masuk, kamu akan kembali ke halaman ini.',
+                  'After signing in, you will return to this page.',
+                ),
+                style: const TextStyle(
                   fontSize: 13,
                   color: AppColors.grey,
                   height: 1.5,
@@ -128,17 +130,17 @@ class _AjakanMasukSheet extends StatelessWidget {
               const SizedBox(height: 26),
               ElevatedButton(
                 onPressed: () => Navigator.pop(context, _Pilihan.masuk),
-                child: const Text('Masuk'),
+                child: Text(tr('Masuk', 'Sign In')),
               ),
               const SizedBox(height: 10),
               OutlinedButton(
                 onPressed: () => Navigator.pop(context, _Pilihan.daftar),
-                child: const Text('Daftar Akun Baru'),
+                child: Text(tr('Daftar Akun Baru', 'Create New Account')),
               ),
               const SizedBox(height: 6),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Nanti saja'),
+                child: Text(tr('Nanti saja', 'Not now')),
               ),
             ],
           ),

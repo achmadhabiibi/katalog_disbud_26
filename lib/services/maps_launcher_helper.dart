@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // MAPS LAUNCHER HELPER (LIGHTWEIGHT & RESILIENT)
@@ -21,7 +22,13 @@ class MapsLauncherHelper {
   }) async {
     final cleanedQuery = query.trim();
     if (cleanedQuery.isEmpty && (latitude == null || longitude == null)) {
-      _showSnackBar(context, 'Alamat atau koordinat lokasi belum tersedia.');
+      _showSnackBar(
+        context,
+        tr(
+          'Alamat atau koordinat lokasi belum tersedia.',
+          'Address or location coordinates are not available yet.',
+        ),
+      );
       return false;
     }
 
@@ -49,7 +56,10 @@ class MapsLauncherHelper {
 
     final uri = Uri.tryParse(url);
     if (uri == null) {
-      _showSnackBar(context, 'Format link lokasi tidak valid.');
+      _showSnackBar(
+        context,
+        tr('Format link lokasi tidak valid.', 'Invalid location link format.'),
+      );
       return false;
     }
 
@@ -67,7 +77,13 @@ class MapsLauncherHelper {
     } catch (e) {
       debugPrint('Gagal membuka peta: $e');
       if (context.mounted) {
-        _showSnackBar(context, 'Tidak dapat membuka aplikasi peta.');
+        _showSnackBar(
+          context,
+          tr(
+            'Tidak dapat membuka aplikasi peta.',
+            'Could not open the maps app.',
+          ),
+        );
       }
       return false;
     }
@@ -104,8 +120,14 @@ class MapsLauncherHelper {
               Expanded(
                 child: Text(
                   title != null && title.isNotEmpty
-                      ? 'Alamat "$title" berhasil disalin ke clipboard.'
-                      : 'Alamat berhasil disalin ke clipboard.',
+                      ? tr(
+                          'Alamat "$title" berhasil disalin ke clipboard.',
+                          'Address "$title" copied to clipboard.',
+                        )
+                      : tr(
+                          'Alamat berhasil disalin ke clipboard.',
+                          'Address copied to clipboard.',
+                        ),
                   style: const TextStyle(fontSize: 12.5, color: Colors.white),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

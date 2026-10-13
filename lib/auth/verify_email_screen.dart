@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/form_kode_otp.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // VERIFIKASI EMAIL (KODE OTP PENDAFTARAN)
@@ -53,8 +54,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Email berhasil diverifikasi. Selamat datang!'),
+      SnackBar(
+        content: Text(
+          tr(
+            'Email berhasil diverifikasi. Selamat datang!',
+            'Email verified successfully. Welcome!',
+          ),
+        ),
         backgroundColor: Colors.green,
       ),
     );
@@ -76,9 +82,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       appBar: AppBar(
         backgroundColor: _background,
         elevation: 0,
-        title: const Text(
-          'Verifikasi Email',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Verifikasi Email', 'Email Verification'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: SafeArea(
@@ -103,18 +109,23 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
               const SizedBox(height: 20),
 
-              const Text(
-                'Cek email Anda',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+              Text(
+                tr('Cek email Anda', 'Check your email'),
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
 
               const SizedBox(height: 8),
 
               Text.rich(
                 TextSpan(
-                  text:
-                      'Masukkan ${VerifyEmailScreen.panjangKode} digit kode '
-                      'yang kami kirim ke ',
+                  text: tr(
+                    'Masukkan ${VerifyEmailScreen.panjangKode} digit kode '
+                        'yang kami kirim ke ',
+                    'Enter the ${VerifyEmailScreen.panjangKode}-digit code we sent to ',
+                  ),
                   children: [
                     TextSpan(
                       text: widget.email,
@@ -134,13 +145,19 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                 onVerifikasi: _verifikasi,
                 onKirimUlang: () =>
                     _auth.kirimUlangKodeDaftar(email: widget.email),
-                pesanTerkirim: 'Kode baru telah dikirim ke ${widget.email}.',
+                pesanTerkirim: tr(
+                  'Kode baru telah dikirim ke ${widget.email}.',
+                  'A new code has been sent to ${widget.email}.',
+                ),
               ),
 
               const SizedBox(height: 22),
 
               Text(
-                'Tidak menerima email? Periksa folder spam atau promosi.',
+                tr(
+                  'Tidak menerima email? Periksa folder spam atau promosi.',
+                  'Didn\'t receive the email? Check your spam or promotions folder.',
+                ),
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontSize: 13,
@@ -153,9 +170,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                child: const Text(
-                  'Salah email? Ubah alamat email',
-                  style: TextStyle(color: _orange, fontWeight: FontWeight.w700),
+                child: Text(
+                  tr(
+                    'Salah email? Ubah alamat email',
+                    'Wrong email? Change email address',
+                  ),
+                  style: const TextStyle(
+                    color: _orange,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],

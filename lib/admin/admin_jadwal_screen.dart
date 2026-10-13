@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 class AdminJadwalScreen extends StatefulWidget {
   const AdminJadwalScreen({super.key});
@@ -53,7 +54,13 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       debugPrint('ADMIN JADWAL LOAD ERROR: $e');
 
       if (mounted) {
-        _showSnackBar('Gagal memuat data jadwal: $e', error: true);
+        _showSnackBar(
+          tr(
+            'Gagal memuat data jadwal: $e',
+            'Failed to load schedule data: $e',
+          ),
+          error: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -165,7 +172,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   Future<void> _showJadwalForm({Map<String, dynamic>? existing}) async {
     if (sanggarList.isEmpty) {
       _showSnackBar(
-        'Data sanggar belum tersedia. Tambahkan sanggar terlebih dahulu.',
+        tr(
+          'Data sanggar belum tersedia. Tambahkan sanggar terlebih dahulu.',
+          'Studio data is not available yet. Add a studio first.',
+        ),
         error: true,
       );
       return;
@@ -265,7 +275,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
                             Expanded(
                               child: Text(
-                                isEdit ? 'Edit Jadwal' : 'Tambah Jadwal',
+                                isEdit
+                                    ? tr('Edit Jadwal', 'Edit Schedule')
+                                    : tr('Tambah Jadwal', 'Add Schedule'),
                                 style: const TextStyle(
                                   fontSize: 21,
                                   fontWeight: FontWeight.w900,
@@ -295,7 +307,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                           },
                           child: InputDecorator(
                             decoration: _inputDecoration(
-                              'Sanggar',
+                              tr('Sanggar', 'Studio'),
                               Icons.theater_comedy_outlined,
                             ),
                             child: Text(
@@ -305,7 +317,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                         orElse: () => <String, dynamic>{},
                                       )['nama_sanggar']
                                       ?.toString() ??
-                                  'Pilih sanggar',
+                                  tr('Pilih sanggar', 'Select studio'),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: selectedSanggarId == null
@@ -322,7 +334,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                         TextField(
                           controller: paketController,
                           decoration: _inputDecoration(
-                            'Nama paket',
+                            tr('Nama paket', 'Package name'),
                             Icons.local_offer_outlined,
                           ),
                         ),
@@ -335,7 +347,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                           minLines: 2,
                           maxLines: 4,
                           decoration: _inputDecoration(
-                            'Deskripsi / keterangan',
+                            tr('Deskripsi / keterangan', 'Description / notes'),
                             Icons.notes_outlined,
                           ).copyWith(alignLabelWithHint: true),
                         ),
@@ -362,13 +374,13 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                           },
                           child: InputDecorator(
                             decoration: _inputDecoration(
-                              'Tanggal',
+                              tr('Tanggal', 'Date'),
                               Icons.calendar_today_outlined,
                             ),
                             child: Text(
                               DateFormat(
                                 'dd MMMM yyyy',
-                                'id_ID',
+                                lokalTanggal,
                               ).format(selectedTanggal),
                             ),
                           ),
@@ -386,7 +398,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                   final picked = await pilihJam24(
                                     context,
                                     initialTime: selectedJamMulai,
-                                    helpText: 'Jam Mulai (WIB)',
+                                    helpText: tr(
+                                      'Jam Mulai (WIB)',
+                                      'Start Time (WIB)',
+                                    ),
                                   );
 
                                   if (picked != null) {
@@ -397,7 +412,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                 },
                                 child: InputDecorator(
                                   decoration: _inputDecoration(
-                                    'Jam mulai',
+                                    tr('Jam mulai', 'Start time'),
                                     Icons.access_time_outlined,
                                   ),
                                   child: Text(formatJamWib(selectedJamMulai)),
@@ -414,7 +429,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                   final picked = await pilihJam24(
                                     context,
                                     initialTime: selectedJamSelesai,
-                                    helpText: 'Jam Selesai (WIB)',
+                                    helpText: tr(
+                                      'Jam Selesai (WIB)',
+                                      'End Time (WIB)',
+                                    ),
                                   );
 
                                   if (picked != null) {
@@ -425,7 +443,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                 },
                                 child: InputDecorator(
                                   decoration: _inputDecoration(
-                                    'Jam selesai',
+                                    tr('Jam selesai', 'End time'),
                                     Icons.access_time_filled_outlined,
                                   ),
                                   child: Text(formatJamWib(selectedJamSelesai)),
@@ -448,7 +466,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                       decimal: true,
                                     ),
                                 decoration: _inputDecoration(
-                                  'Harga',
+                                  tr('Harga', 'Price'),
                                   Icons.payments_outlined,
                                 ).copyWith(prefixText: 'Rp '),
                               ),
@@ -464,7 +482,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                       decimal: true,
                                     ),
                                 decoration: _inputDecoration(
-                                  'Harga / menit',
+                                  tr('Harga / menit', 'Price / minute'),
                                   Icons.timer_outlined,
                                 ).copyWith(prefixText: 'Rp '),
                               ),
@@ -488,13 +506,24 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                               Icons.handshake_outlined,
                               color: orange,
                             ),
-                            title: const Text(
-                              'Boleh negosiasi harga',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                            title: Text(
+                              tr(
+                                'Boleh negosiasi harga',
+                                'Allow price negotiation',
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                            subtitle: const Text(
-                              'Pelanggan dapat mengajukan harga usulan.',
-                              style: TextStyle(fontSize: 11, color: textGrey),
+                            subtitle: Text(
+                              tr(
+                                'Pelanggan dapat mengajukan harga usulan.',
+                                'Customers can propose a price.',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: textGrey,
+                              ),
                             ),
                             onChanged: (value) {
                               setModalState(() {
@@ -511,11 +540,13 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                           controller: statusController,
                           decoration:
                               _inputDecoration(
-                                'Status jadwal',
+                                tr('Status jadwal', 'Schedule status'),
                                 Icons.toggle_on_outlined,
                               ).copyWith(
-                                helperText:
-                                    'Gunakan nilai status sesuai constraint tabel jadwal.',
+                                helperText: tr(
+                                  'Gunakan nilai status sesuai constraint tabel jadwal.',
+                                  'Use a status value that matches the schedule table constraint.',
+                                ),
                               ),
                         ),
 
@@ -555,7 +586,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                               isEdit ? Icons.save_rounded : Icons.add_rounded,
                             ),
                             label: Text(
-                              isEdit ? 'Simpan Perubahan' : 'Simpan Jadwal',
+                              isEdit
+                                  ? tr('Simpan Perubahan', 'Save Changes')
+                                  : tr('Simpan Jadwal', 'Save Schedule'),
                             ),
                           ),
                         ),
@@ -627,9 +660,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
                     const SizedBox(height: 18),
 
-                    const Text(
-                      'Pilih Sanggar',
-                      style: TextStyle(
+                    Text(
+                      tr('Pilih Sanggar', 'Select Studio'),
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
                         color: textDark,
@@ -641,7 +674,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                     TextField(
                       autofocus: true,
                       decoration: _inputDecoration(
-                        'Cari nama sanggar...',
+                        tr('Cari nama sanggar...', 'Search studio name...'),
                         Icons.search,
                       ),
                       onChanged: (value) {
@@ -655,10 +688,13 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
                     Expanded(
                       child: filtered.isEmpty
-                          ? const Center(
+                          ? Center(
                               child: Text(
-                                'Sanggar tidak ditemukan.',
-                                style: TextStyle(color: textGrey),
+                                tr(
+                                  'Sanggar tidak ditemukan.',
+                                  'Studio not found.',
+                                ),
+                                style: const TextStyle(color: textGrey),
                               ),
                             )
                           : ListView.separated(
@@ -672,7 +708,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                 return ListTile(
                                   title: Text(
                                     sanggar['nama_sanggar']?.toString() ??
-                                        'Sanggar',
+                                        tr('Sanggar', 'Studio'),
                                   ),
                                   trailing: isSelected
                                       ? const Icon(
@@ -714,12 +750,18 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     required String status,
   }) async {
     if (sanggarId == null) {
-      _showSnackBar('Sanggar wajib dipilih.', error: true);
+      _showSnackBar(
+        tr('Sanggar wajib dipilih.', 'Studio is required.'),
+        error: true,
+      );
       return false;
     }
 
     if (namaPaket.isEmpty) {
-      _showSnackBar('Nama paket wajib diisi.', error: true);
+      _showSnackBar(
+        tr('Nama paket wajib diisi.', 'Package name is required.'),
+        error: true,
+      );
       return false;
     }
 
@@ -730,12 +772,15 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         : _parseNumber(hargaPerMenit);
 
     if (hargaValue == null) {
-      _showSnackBar('Harga tidak valid.', error: true);
+      _showSnackBar(tr('Harga tidak valid.', 'Invalid price.'), error: true);
       return false;
     }
 
     if (hargaPerMenit.isNotEmpty && hargaPerMenitValue == null) {
-      _showSnackBar('Harga per menit tidak valid.', error: true);
+      _showSnackBar(
+        tr('Harga per menit tidak valid.', 'Invalid price per minute.'),
+        error: true,
+      );
       return false;
     }
 
@@ -745,7 +790,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
     if (endMinutes <= startMinutes) {
       _showSnackBar(
-        'Jam selesai harus lebih besar dari jam mulai.',
+        tr(
+          'Jam selesai harus lebih besar dari jam mulai.',
+          'End time must be later than the start time.',
+        ),
         error: true,
       );
       return false;
@@ -767,7 +815,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
     if (hasConflict) {
       _showSnackBar(
-        'Jadwal bentrok dengan jadwal lain pada sanggar dan tanggal tersebut.',
+        tr(
+          'Jadwal bentrok dengan jadwal lain pada sanggar dan tanggal tersebut.',
+          'The schedule clashes with another schedule for that studio and date.',
+        ),
         error: true,
       );
       return false;
@@ -796,14 +847,18 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       if (existing == null) {
         await supabase.from('jadwal_sanggar').insert(payload);
 
-        _showSnackBar('Jadwal berhasil ditambahkan.');
+        _showSnackBar(
+          tr('Jadwal berhasil ditambahkan.', 'Schedule added successfully.'),
+        );
       } else {
         await supabase
             .from('jadwal_sanggar')
             .update(payload)
             .eq('id', existing['id']);
 
-        _showSnackBar('Jadwal berhasil diperbarui.');
+        _showSnackBar(
+          tr('Jadwal berhasil diperbarui.', 'Schedule updated successfully.'),
+        );
       }
 
       return true;
@@ -813,13 +868,22 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         '${e.code} - ${e.message}',
       );
 
-      _showSnackBar('Gagal menyimpan jadwal: ${e.message}', error: true);
+      _showSnackBar(
+        tr(
+          'Gagal menyimpan jadwal: ${e.message}',
+          'Failed to save schedule: ${e.message}',
+        ),
+        error: true,
+      );
 
       return false;
     } catch (e) {
       debugPrint('SAVE JADWAL ERROR: $e');
 
-      _showSnackBar('Gagal menyimpan jadwal: $e', error: true);
+      _showSnackBar(
+        tr('Gagal menyimpan jadwal: $e', 'Failed to save schedule: $e'),
+        error: true,
+      );
 
       return false;
     } finally {
@@ -884,35 +948,39 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   // ============================================================
 
   Future<void> _deleteJadwal(Map<String, dynamic> item) async {
-    final namaPaket = item['nama_paket']?.toString() ?? 'jadwal ini';
+    final namaPaket =
+        item['nama_paket']?.toString() ?? tr('jadwal ini', 'this schedule');
 
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            'Hapus Jadwal',
-            style: TextStyle(fontWeight: FontWeight.w800),
+          title: Text(
+            tr('Hapus Jadwal', 'Delete Schedule'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           content: Text(
-            'Yakin ingin menghapus '
-            '$namaPaket? Jadwal yang masih '
-            'direferensikan booking bisa '
-            'ditolak oleh database.',
+            tr(
+              'Yakin ingin menghapus '
+                  '$namaPaket? Jadwal yang masih '
+                  'direferensikan booking bisa '
+                  'ditolak oleh database.',
+              'Are you sure you want to delete $namaPaket? Schedules still referenced by bookings may be rejected by the database.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.of(dialogContext).pop(false);
               },
-              child: const Text('Batal'),
+              child: Text(tr('Batal', 'Cancel')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: Colors.red),
               onPressed: () {
                 Navigator.of(dialogContext).pop(true);
               },
-              child: const Text('Hapus'),
+              child: Text(tr('Hapus', 'Delete')),
             ),
           ],
         );
@@ -928,7 +996,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
       if (!mounted) return;
 
-      _showSnackBar('Jadwal berhasil dihapus.');
+      _showSnackBar(
+        tr('Jadwal berhasil dihapus.', 'Schedule deleted successfully.'),
+      );
 
       await loadJadwal();
 
@@ -936,11 +1006,20 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     } on PostgrestException catch (e) {
       if (!mounted) return;
 
-      _showSnackBar('Jadwal tidak bisa dihapus: ${e.message}', error: true);
+      _showSnackBar(
+        tr(
+          'Jadwal tidak bisa dihapus: ${e.message}',
+          'The schedule cannot be deleted: ${e.message}',
+        ),
+        error: true,
+      );
     } catch (e) {
       if (!mounted) return;
 
-      _showSnackBar('Gagal menghapus jadwal: $e', error: true);
+      _showSnackBar(
+        tr('Gagal menghapus jadwal: $e', 'Failed to delete schedule: $e'),
+        error: true,
+      );
     }
   }
 
@@ -964,7 +1043,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       if (!mounted) return;
 
       _showSnackBar(
-        next == 'available' ? 'Jadwal diaktifkan.' : 'Jadwal dinonaktifkan.',
+        next == 'available'
+            ? tr('Jadwal diaktifkan.', 'Schedule activated.')
+            : tr('Jadwal dinonaktifkan.', 'Schedule deactivated.'),
       );
 
       await loadJadwal();
@@ -973,11 +1054,20 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     } on PostgrestException catch (e) {
       if (!mounted) return;
 
-      _showSnackBar('Status gagal diubah: ${e.message}', error: true);
+      _showSnackBar(
+        tr(
+          'Status gagal diubah: ${e.message}',
+          'Failed to change status: ${e.message}',
+        ),
+        error: true,
+      );
     } catch (e) {
       if (!mounted) return;
 
-      _showSnackBar('Status gagal diubah: $e', error: true);
+      _showSnackBar(
+        tr('Status gagal diubah: $e', 'Failed to change status: $e'),
+        error: true,
+      );
     }
   }
 
@@ -998,27 +1088,30 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         elevation: 0,
         titleSpacing: 20,
 
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Jadwal Sanggar',
-              style: TextStyle(
+              tr('Jadwal Sanggar', 'Studio Schedules'),
+              style: const TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w900,
                 color: textDark,
               ),
             ),
             Text(
-              'Kelola tanggal, waktu, paket, dan harga',
-              style: TextStyle(fontSize: 11, color: textGrey),
+              tr(
+                'Kelola tanggal, waktu, paket, dan harga',
+                'Manage dates, times, packages and prices',
+              ),
+              style: const TextStyle(fontSize: 11, color: textGrey),
             ),
           ],
         ),
 
         actions: [
           IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: tr('Muat ulang', 'Reload'),
             onPressed: isLoading ? null : loadAll,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -1031,7 +1124,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text('Tambah Jadwal', style: TextStyle(fontSize: 15)),
+        label: Text(
+          tr('Tambah Jadwal', 'Add Schedule'),
+          style: const TextStyle(fontSize: 15),
+        ),
       ),
 
       body: Column(
@@ -1090,7 +1186,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
           const SizedBox(width: 9),
           Expanded(
             child: _statCard(
-              'Aktif',
+              tr('Aktif', 'Active'),
               active.toString(),
               Icons.check_circle_outline_rounded,
               Colors.green,
@@ -1099,7 +1195,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
           const SizedBox(width: 9),
           Expanded(
             child: _statCard(
-              'Nonaktif',
+              tr('Nonaktif', 'Inactive'),
               inactive.toString(),
               Icons.pause_circle_outline_rounded,
               Colors.grey,
@@ -1160,7 +1256,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
               });
             },
             decoration: InputDecoration(
-              hintText: 'Cari sanggar atau nama paket...',
+              hintText: tr(
+                'Cari sanggar atau nama paket...',
+                'Search studio or package name...',
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
               fillColor: Colors.white,
@@ -1181,10 +1280,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                   icon: const Icon(Icons.event_outlined, size: 18),
                   label: Text(
                     selectedDate == null
-                        ? 'Semua tanggal'
+                        ? tr('Semua tanggal', 'All dates')
                         : DateFormat(
                             'dd MMM yyyy',
-                            'id_ID',
+                            lokalTanggal,
                           ).format(selectedDate!),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1193,7 +1292,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
               if (selectedDate != null)
                 IconButton(
-                  tooltip: 'Hapus filter tanggal',
+                  tooltip: tr('Hapus filter tanggal', 'Clear date filter'),
                   onPressed: () {
                     setState(() {
                       selectedDate = null;
@@ -1211,9 +1310,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
-                _statusChip('all', 'Semua'),
-                _statusChip('available', 'Aktif'),
-                _statusChip('unavailable', 'Nonaktif'),
+                _statusChip('all', tr('Semua', 'All')),
+                _statusChip('available', tr('Aktif', 'Active')),
+                _statusChip('unavailable', tr('Nonaktif', 'Inactive')),
               ],
             ),
           ),
@@ -1300,7 +1399,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        sanggar['nama_sanggar']?.toString() ?? 'Sanggar',
+                        sanggar['nama_sanggar']?.toString() ??
+                            tr('Sanggar', 'Studio'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -1313,7 +1413,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                       const SizedBox(height: 4),
 
                       Text(
-                        item['nama_paket']?.toString() ?? 'Sewa Sanggar',
+                        item['nama_paket']?.toString() ??
+                            tr('Sewa Sanggar', 'Studio Rental'),
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey.shade600,
@@ -1333,7 +1434,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
               Icons.calendar_today_outlined,
               tanggal == null
                   ? '-'
-                  : DateFormat('dd MMMM yyyy', 'id_ID').format(tanggal),
+                  : DateFormat('dd MMMM yyyy', lokalTanggal).format(tanggal),
             ),
 
             _infoRow(Icons.access_time_rounded, '$jamMulai - $jamSelesai'),
@@ -1341,12 +1442,18 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
             _infoRow(Icons.payments_outlined, formatRupiah(item['harga'])),
 
             if (item['negotiable'] == true)
-              _infoRow(Icons.handshake_outlined, 'Harga bisa dinegosiasikan'),
+              _infoRow(
+                Icons.handshake_outlined,
+                tr('Harga bisa dinegosiasikan', 'Price is negotiable'),
+              ),
 
             if (item['harga_per_menit'] != null)
               _infoRow(
                 Icons.timer_outlined,
-                '${formatRupiah(item['harga_per_menit'])} / menit',
+                tr(
+                  '${formatRupiah(item['harga_per_menit'])} / menit',
+                  '${formatRupiah(item['harga_per_menit'])} / minute',
+                ),
               ),
 
             if ((item['deskripsi']?.toString().trim() ?? '').isNotEmpty) ...[
@@ -1407,7 +1514,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
     final color = active ? Colors.green : Colors.grey.shade700;
 
-    final label = active ? 'Aktif' : status;
+    final label = active ? tr('Aktif', 'Active') : status;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1475,15 +1582,18 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
             const SizedBox(height: 18),
 
-            const Text(
-              'Belum ada jadwal',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            Text(
+              tr('Belum ada jadwal', 'No schedules yet'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
 
             const SizedBox(height: 7),
 
             Text(
-              'Tambahkan jadwal baru atau ubah filter pencarian.',
+              tr(
+                'Tambahkan jadwal baru atau ubah filter pencarian.',
+                'Add a new schedule or change the search filter.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
             ),
@@ -1493,7 +1603,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
             TombolGradien.ikon(
               onPressed: () => _showJadwalForm(),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Tambah Jadwal'),
+              label: Text(tr('Tambah Jadwal', 'Add Schedule')),
             ),
           ],
         ),

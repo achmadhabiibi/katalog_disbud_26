@@ -13,6 +13,7 @@ import '../theme/app_theme.dart';
 import '../utils/lokasi.dart';
 import '../widgets/form_kode_otp.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KLAIM SANGGAR (DAFTAR AKUN + PENGAJUAN)
@@ -130,7 +131,10 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         _akses = sudahLogin ? _Akses.boleh : _Akses.tamu;
         _galatMuat =
             PengajuanSanggarService.pesanGalat(e) ??
-            'Data belum dapat dimuat. Periksa koneksi internet.';
+            tr(
+              'Data belum dapat dimuat. Periksa koneksi internet.',
+              'Data could not be loaded. Check your internet connection.',
+            );
       });
     }
   }
@@ -163,7 +167,10 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
 
   Future<void> _pilihDokumen() async {
     final berkas = await FilePicker.pickFile(
-      dialogTitle: 'Pilih Dokumen Profil Sanggar',
+      dialogTitle: tr(
+        'Pilih Dokumen Profil Sanggar',
+        'Select Studio Profile Document',
+      ),
       type: FileType.custom,
       allowedExtensions: PengajuanSanggarService.ekstensiDiizinkan,
     );
@@ -175,11 +182,21 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
     );
     if (!mounted) return;
     if (PengajuanSanggarService.tipeKonten(dokumen.ekstensi) == null) {
-      _info('Format dokumen harus PDF, JPG, atau PNG.');
+      _info(
+        tr(
+          'Format dokumen harus PDF, JPG, atau PNG.',
+          'The document must be a PDF, JPG or PNG.',
+        ),
+      );
       return;
     }
     if (dokumen.bytes.length > PengajuanSanggarService.ukuranMaks) {
-      _info('Ukuran dokumen melebihi 10 MB.');
+      _info(
+        tr(
+          'Ukuran dokumen melebihi 10 MB.',
+          'The document size exceeds 10 MB.',
+        ),
+      );
       return;
     }
     setState(() => _dokumen = dokumen);
@@ -189,25 +206,47 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   Future<void> _masuk() async {
     final berhasil = await bukaLogin(
       context,
-      alasan: 'Masuk dengan akun pribadi untuk mengklaim sanggar.',
+      alasan: tr(
+        'Masuk dengan akun pribadi untuk mengklaim sanggar.',
+        'Sign in with a personal account to claim a studio.',
+      ),
     );
     if (berhasil && mounted) await _muat();
   }
 
   Future<void> _kirim() async {
-    if (_pilihan == null) return _info('Pilih sanggar yang ingin diklaim.');
+    if (_pilihan == null) {
+      return _info(
+        tr(
+          'Pilih sanggar yang ingin diklaim.',
+          'Select the studio you want to claim.',
+        ),
+      );
+    }
     if (_dokumen == null) {
-      return _info('Unggah Dokumen Profil Sanggar terlebih dahulu.');
+      return _info(
+        tr(
+          'Unggah Dokumen Profil Sanggar terlebih dahulu.',
+          'Upload the Studio Profile Document first.',
+        ),
+      );
     }
     if (sudahLogin) return _ajukan();
 
     // ---- Tamu: daftar akun lebih dulu ----
     final email = _email.text.trim();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      return _info('Masukkan alamat email yang valid.');
+      return _info(
+        tr('Masukkan alamat email yang valid.', 'Enter a valid email address.'),
+      );
     }
     if (_sandi.text.length < 6) {
-      return _info('Kata sandi minimal 6 karakter.');
+      return _info(
+        tr(
+          'Kata sandi minimal 6 karakter.',
+          'Password must be at least 6 characters.',
+        ),
+      );
     }
 
     FocusScope.of(context).unfocus();
@@ -230,13 +269,19 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
       final terdaftar = e is AuthException && e.code == 'user_already_exists';
       _info(
         terdaftar
-            ? 'Email ini sudah terdaftar. Masuk untuk melanjutkan klaim.'
+            ? tr(
+                'Email ini sudah terdaftar. Masuk untuk melanjutkan klaim.',
+                'This email is already registered. Sign in to continue the claim.',
+              )
             : pesanGagalAuth(
                 e,
-                umum: 'Pendaftaran gagal. Silakan coba beberapa saat lagi.',
+                umum: tr(
+                  'Pendaftaran gagal. Silakan coba beberapa saat lagi.',
+                  'Registration failed. Please try again in a moment.',
+                ),
               ),
         aksi: terdaftar
-            ? SnackBarAction(label: 'Masuk', onPressed: _masuk)
+            ? SnackBarAction(label: tr('Masuk', 'Sign In'), onPressed: _masuk)
             : null,
       );
       return;
@@ -277,7 +322,12 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         _catatan.clear();
         _sandi.clear();
       });
-      _info('Pengajuan terkirim. Admin Pusat akan memverifikasi dokumenmu.');
+      _info(
+        tr(
+          'Pengajuan terkirim. Admin Pusat akan memverifikasi dokumenmu.',
+          'Request sent. The Central Admin will verify your document.',
+        ),
+      );
       await _muat();
     } catch (e) {
       debugPrint('[KlaimSanggar] kirim gagal: $e');
@@ -290,7 +340,10 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         e is ArgumentError
             ? '${e.message}'
             : PengajuanSanggarService.pesanGalat(e) ??
-                  'Pengajuan gagal dikirim. Coba lagi.',
+                  tr(
+                    'Pengajuan gagal dikirim. Coba lagi.',
+                    'The request could not be sent. Please try again.',
+                  ),
       );
     } finally {
       if (mounted) setState(() => _mengirim = false);
@@ -316,27 +369,33 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          _akses == _Akses.tamu ? 'Daftar & Klaim Sanggar' : 'Klaim Sanggar',
+          _akses == _Akses.tamu
+              ? tr('Daftar & Klaim Sanggar', 'Register & Claim Studio')
+              : tr('Klaim Sanggar', 'Claim Studio'),
         ),
       ),
       body: switch (_akses) {
         _Akses.memuat => const Center(
           child: CircularProgressIndicator(color: AppColors.orange),
         ),
-        _Akses.admin => const _Pesan(
+        _Akses.admin => _Pesan(
           ikon: Icons.admin_panel_settings_outlined,
-          judul: 'Akun admin',
-          isi:
-              'Klaim sanggar hanya untuk akun pribadi pengelola sanggar. '
-              'Akun Admin Pusat memverifikasi pengajuan dari menu '
-              'Verifikasi Klaim Sanggar.',
+          judul: tr('Akun admin', 'Admin account'),
+          isi: tr(
+            'Klaim sanggar hanya untuk akun pribadi pengelola sanggar. '
+                'Akun Admin Pusat memverifikasi pengajuan dari menu '
+                'Verifikasi Klaim Sanggar.',
+            'Studio claims are only for personal accounts of studio managers. The Central Admin account verifies requests from the Studio Claim Verification menu.',
+          ),
         ),
         _Akses.pengelola => _Pesan(
           ikon: Icons.verified_rounded,
-          judul: 'Sanggar sudah tertaut',
-          isi:
-              'Akun ini sudah mengelola ${_sanggarKelolaan ?? 'sebuah sanggar'}.',
-          aksi: 'Buka Dashboard Sanggar',
+          judul: tr('Sanggar sudah tertaut', 'Studio already linked'),
+          isi: tr(
+            'Akun ini sudah mengelola ${_sanggarKelolaan ?? 'sebuah sanggar'}.',
+            'This account already manages ${_sanggarKelolaan ?? 'a studio'}.',
+          ),
+          aksi: tr('Buka Dashboard Sanggar', 'Open Studio Dashboard'),
           onAksi: _bukaDashboard,
         ),
         _Akses.tamu when _emailVerifikasi != null => _buildVerifikasi(),
@@ -360,9 +419,9 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
           size: 40,
         ),
         const SizedBox(height: 14),
-        const Text(
-          'Verifikasi email Anda',
-          style: TextStyle(
+        Text(
+          tr('Verifikasi email Anda', 'Verify your email'),
+          style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -371,9 +430,11 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         const SizedBox(height: 8),
         Text.rich(
           TextSpan(
-            text:
-                'Masukkan ${FormKodeOtp.panjang} digit kode yang kami kirim '
-                'ke ',
+            text: tr(
+              'Masukkan ${FormKodeOtp.panjang} digit kode yang kami kirim '
+                  'ke ',
+              'Enter the ${FormKodeOtp.panjang}-digit code we sent to ',
+            ),
             children: [
               TextSpan(
                 text: email,
@@ -382,10 +443,12 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                   color: AppColors.ink,
                 ),
               ),
-              const TextSpan(
-                text:
-                    '. Setelah terverifikasi, pengajuan klaim langsung '
-                    'dikirim.',
+              TextSpan(
+                text: tr(
+                  '. Setelah terverifikasi, pengajuan klaim langsung '
+                      'dikirim.',
+                  '. Once verified, your claim request is sent right away.',
+                ),
               ),
             ],
           ),
@@ -395,13 +458,24 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         FormKodeOtp(
           onVerifikasi: _verifikasi,
           onKirimUlang: () => _auth.kirimUlangKodeDaftar(email: email),
-          pesanTerkirim: 'Kode baru telah dikirim ke $email.',
-          labelTombol: 'Verifikasi & Kirim Pengajuan',
+          pesanTerkirim: tr(
+            'Kode baru telah dikirim ke $email.',
+            'A new code has been sent to $email.',
+          ),
+          labelTombol: tr(
+            'Verifikasi & Kirim Pengajuan',
+            'Verify & Submit Request',
+          ),
         ),
         const SizedBox(height: 16),
         TextButton(
           onPressed: () => setState(() => _emailVerifikasi = null),
-          child: const Text('Salah email? Ubah alamat email'),
+          child: Text(
+            tr(
+              'Salah email? Ubah alamat email',
+              'Wrong email? Change email address',
+            ),
+          ),
         ),
       ],
     );
@@ -424,7 +498,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
           _Peringatan(_galatMuat!),
         ],
         if (_pengajuan.isNotEmpty) ...[
-          const _JudulBagian('Pengajuan Saya'),
+          _JudulBagian(tr('Pengajuan Saya', 'My Requests')),
           for (final p in _pengajuan.take(3)) ...[
             _KartuPengajuan(
               pengajuan: p,
@@ -435,46 +509,52 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         ],
         if (menunggu == null && !disetujui) ...[
           if (tamu) ...[
-            const _JudulBagian('Akun Pengelola'),
+            _JudulBagian(tr('Akun Pengelola', 'Manager Account')),
             _Kotak(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const _Label('Nama lengkap (opsional)'),
+                  _Label(tr('Nama lengkap (opsional)', 'Full name (optional)')),
                   TextField(
                     controller: _nama,
                     enabled: !_mengirim,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: 'Nama pengelola sanggar',
+                    decoration: InputDecoration(
+                      hintText: tr(
+                        'Nama pengelola sanggar',
+                        'Studio manager name',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const _Label('Email pribadi'),
+                  _Label(tr('Email pribadi', 'Personal email')),
                   TextField(
                     controller: _email,
                     enabled: !_mengirim,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: 'nama@email.com',
+                    decoration: InputDecoration(
+                      hintText: tr('nama@email.com', 'name@email.com'),
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const _Label('Kata sandi'),
+                  _Label(tr('Kata sandi', 'Password')),
                   TextField(
                     controller: _sandi,
                     enabled: !_mengirim,
                     obscureText: _sandiTersembunyi,
                     autofillHints: const [AutofillHints.newPassword],
                     decoration: InputDecoration(
-                      hintText: 'Minimal 6 karakter',
+                      hintText: tr(
+                        'Minimal 6 karakter',
+                        'At least 6 characters',
+                      ),
                       suffixIcon: IconButton(
                         tooltip: _sandiTersembunyi
-                            ? 'Tampilkan sandi'
-                            : 'Sembunyikan sandi',
+                            ? tr('Tampilkan sandi', 'Show password')
+                            : tr('Sembunyikan sandi', 'Hide password'),
                         onPressed: () => setState(
                           () => _sandiTersembunyi = !_sandiTersembunyi,
                         ),
@@ -490,16 +570,16 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      const Text(
-                        'Sudah punya akun?',
-                        style: TextStyle(
+                      Text(
+                        tr('Sudah punya akun?', 'Already have an account?'),
+                        style: const TextStyle(
                           fontSize: 13,
                           color: AppColors.inkSoft,
                         ),
                       ),
                       TextButton(
                         onPressed: _mengirim ? null : _masuk,
-                        child: const Text('Masuk'),
+                        child: Text(tr('Masuk', 'Sign In')),
                       ),
                     ],
                   ),
@@ -508,19 +588,21 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
             ),
           ],
           _JudulBagian(
-            tamu || _pengajuan.isEmpty ? 'Data Klaim' : 'Ajukan Lagi',
+            tamu || _pengajuan.isEmpty
+                ? tr('Data Klaim', 'Claim Details')
+                : tr('Ajukan Lagi', 'Submit Again'),
           ),
           _Kotak(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const _Label('Sanggar'),
+                _Label(tr('Sanggar', 'Studio')),
                 _PilihanSanggar(
                   sanggar: _pilihan,
                   onTap: _sanggar.isEmpty || _mengirim ? null : _pilihSanggar,
                 ),
                 const SizedBox(height: 18),
-                const _Label('Dokumen Profil Sanggar'),
+                _Label(tr('Dokumen Profil Sanggar', 'Studio Profile Document')),
                 _KotakUnggah(
                   dokumen: _dokumen,
                   onPilih: _mengirim ? null : _pilihDokumen,
@@ -529,24 +611,35 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                       : () => setState(() => _dokumen = null),
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Berisi wilayah, tagline, deskripsi, dan daftar tarian '
-                  'sanggar. PDF, JPG, atau PNG, maksimal 10 MB.',
-                  style: TextStyle(
+                Text(
+                  tr(
+                    'Berisi wilayah, tagline, deskripsi, dan daftar tarian '
+                        'sanggar. PDF, JPG, atau PNG, maksimal 10 MB.',
+                    'Contains the studio\'s area, tagline, description and list of dances. PDF, JPG or PNG, max 10 MB.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 12,
                     height: 1.45,
                     color: AppColors.inkSoft,
                   ),
                 ),
                 const SizedBox(height: 18),
-                const _Label('Catatan untuk Admin (opsional)'),
+                _Label(
+                  tr(
+                    'Catatan untuk Admin (opsional)',
+                    'Notes for Admin (optional)',
+                  ),
+                ),
                 TextField(
                   controller: _catatan,
                   maxLines: 3,
                   maxLength: 500,
                   enabled: !_mengirim,
-                  decoration: const InputDecoration(
-                    hintText: 'Mis. jabatan Anda di sanggar & nomor kontak',
+                  decoration: InputDecoration(
+                    hintText: tr(
+                      'Mis. jabatan Anda di sanggar & nomor kontak',
+                      'E.g. your role at the studio & contact number',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -554,16 +647,24 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                   onPressed: _mengirim ? null : _kirim,
                   memuat: _mengirim,
                   child: Text(
-                    tamu ? 'Daftar & Kirim Pengajuan' : 'Kirim Pengajuan',
+                    tamu
+                        ? tr(
+                            'Daftar & Kirim Pengajuan',
+                            'Register & Submit Request',
+                          )
+                        : tr('Kirim Pengajuan', 'Submit Request'),
                   ),
                 ),
                 if (tamu) ...[
                   const SizedBox(height: 10),
-                  const Text(
-                    'Akun berstatus menunggu verifikasi sampai Admin Pusat '
-                    'menyetujui klaim. Setelah disetujui, akun ini masuk ke '
-                    'Dashboard Sanggar.',
-                    style: TextStyle(
+                  Text(
+                    tr(
+                      'Akun berstatus menunggu verifikasi sampai Admin Pusat '
+                          'menyetujui klaim. Setelah disetujui, akun ini masuk ke '
+                          'Dashboard Sanggar.',
+                      'The account stays pending verification until the Central Admin approves the claim. Once approved, this account opens the Studio Dashboard.',
+                    ),
+                    style: const TextStyle(
                       fontSize: 12,
                       height: 1.45,
                       color: AppColors.inkSoft,
@@ -698,20 +799,38 @@ class _Pengantar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kelola sanggar Anda di Katalog Disbud',
-            style: TextStyle(
+          Text(
+            tr(
+              'Kelola sanggar Anda di Katalog Disbud',
+              'Manage your studio on Katalog Disbud',
+            ),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w800,
               color: AppColors.orangeDeep,
             ),
           ),
-          langkah('1', 'Pilih sanggar Anda dari katalog.'),
-          langkah('2', 'Unggah Dokumen Profil Sanggar.'),
+          langkah(
+            '1',
+            tr(
+              'Pilih sanggar Anda dari katalog.',
+              'Select your studio from the catalog.',
+            ),
+          ),
+          langkah(
+            '2',
+            tr(
+              'Unggah Dokumen Profil Sanggar.',
+              'Upload the Studio Profile Document.',
+            ),
+          ),
           langkah(
             '3',
-            'Admin Pusat memverifikasi. Setelah disetujui, akun ini '
-                'membuka Dashboard Sanggar.',
+            tr(
+              'Admin Pusat memverifikasi. Setelah disetujui, akun ini '
+                  'membuka Dashboard Sanggar.',
+              'The Central Admin verifies it. Once approved, this account opens the Studio Dashboard.',
+            ),
           ),
         ],
       ),
@@ -773,15 +892,19 @@ class _PilihanSanggar extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: s == null
-                    ? const Text(
-                        'Cari & pilih sanggar',
-                        style: TextStyle(fontSize: 14, color: AppColors.muted),
+                    ? Text(
+                        tr('Cari & pilih sanggar', 'Search & select a studio'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: AppColors.muted,
+                        ),
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            s['nama_sanggar']?.toString() ?? 'Sanggar',
+                            s['nama_sanggar']?.toString() ??
+                                tr('Sanggar', 'Studio'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -846,26 +969,29 @@ class _KotakUnggah extends StatelessWidget {
                 color: AppColors.orange.withValues(alpha: 0.45),
               ),
             ),
-            child: const Column(
+            child: Column(
               children: [
-                Icon(
+                const Icon(
                   Icons.upload_file_rounded,
                   color: AppColors.orangeDeep,
                   size: 30,
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 Text(
-                  'Pilih dokumen',
-                  style: TextStyle(
+                  tr('Pilih dokumen', 'Select document'),
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
                     color: AppColors.orangeDeep,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'PDF, JPG, atau PNG',
-                  style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                  tr('PDF, JPG, atau PNG', 'PDF, JPG or PNG'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkSoft,
+                  ),
                 ),
               ],
             ),
@@ -913,9 +1039,9 @@ class _KotakUnggah extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(onPressed: onPilih, child: const Text('Ganti')),
+          TextButton(onPressed: onPilih, child: Text(tr('Ganti', 'Change'))),
           IconButton(
-            tooltip: 'Hapus dokumen',
+            tooltip: tr('Hapus dokumen', 'Remove document'),
             onPressed: onHapus,
             icon: const Icon(Icons.close_rounded, color: AppColors.muted),
           ),
@@ -937,7 +1063,7 @@ class _KartuPengajuan extends StatelessWidget {
     final status = StatusPengajuan.dari(pengajuan['status']);
     final nama =
         (pengajuan['sanggar'] as Map?)?['nama_sanggar']?.toString() ??
-        'Sanggar';
+        tr('Sanggar', 'Studio');
     final dibuat = DateTime.tryParse(
       pengajuan['created_at']?.toString() ?? '',
     )?.toLocal();
@@ -1006,19 +1132,28 @@ class _KartuPengajuan extends StatelessWidget {
           if (dibuat != null) ...[
             const SizedBox(height: 4),
             Text(
-              'Diajukan ${DateFormat('d MMM y, HH:mm', 'id_ID').format(dibuat)}',
+              tr(
+                'Diajukan ${DateFormat('d MMM y, HH:mm', lokalTanggal).format(dibuat)}',
+                'Submitted ${DateFormat('d MMM y, HH:mm', 'en_US').format(dibuat)}',
+              ),
               style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
             ),
           ],
           const SizedBox(height: 8),
           Text(
             switch (status) {
-              StatusPengajuan.pending =>
+              StatusPengajuan.pending => tr(
                 'Dokumen sedang diperiksa Admin Pusat.',
-              StatusPengajuan.approved =>
+                'The document is being reviewed by the Central Admin.',
+              ),
+              StatusPengajuan.approved => tr(
                 'Akun ini sekarang pengelola sanggar tersebut.',
+                'This account now manages the studio.',
+              ),
               StatusPengajuan.rejected =>
-                alasan.isEmpty ? 'Pengajuan ditolak.' : 'Alasan: $alasan',
+                alasan.isEmpty
+                    ? tr('Pengajuan ditolak.', 'Request rejected.')
+                    : tr('Alasan: $alasan', 'Reason: $alasan'),
             },
             style: TextStyle(
               fontSize: 13,
@@ -1032,7 +1167,9 @@ class _KartuPengajuan extends StatelessWidget {
             const SizedBox(height: 12),
             TombolGradien(
               onPressed: onDashboard,
-              child: const Text('Buka Dashboard Sanggar'),
+              child: Text(
+                tr('Buka Dashboard Sanggar', 'Open Studio Dashboard'),
+              ),
             ),
           ],
         ],
@@ -1147,18 +1284,21 @@ class _PemilihSanggarState extends State<_PemilihSanggar> {
               child: TextField(
                 autofocus: true,
                 onChanged: (v) => setState(() => _cari = v),
-                decoration: const InputDecoration(
-                  hintText: 'Cari nama sanggar atau wilayah',
-                  prefixIcon: Icon(Icons.search_rounded),
+                decoration: InputDecoration(
+                  hintText: tr(
+                    'Cari nama sanggar atau wilayah',
+                    'Search studio name or area',
+                  ),
+                  prefixIcon: const Icon(Icons.search_rounded),
                 ),
               ),
             ),
             Expanded(
               child: hasil.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Text(
-                        'Sanggar tidak ditemukan',
-                        style: TextStyle(color: AppColors.inkSoft),
+                        tr('Sanggar tidak ditemukan', 'Studio not found'),
+                        style: const TextStyle(color: AppColors.inkSoft),
                       ),
                     )
                   : ListView.separated(
@@ -1177,7 +1317,8 @@ class _PemilihSanggarState extends State<_PemilihSanggar> {
                         final grade = s['grade']?.toString() ?? '';
                         return ListTile(
                           title: Text(
-                            s['nama_sanggar']?.toString() ?? 'Sanggar',
+                            s['nama_sanggar']?.toString() ??
+                                tr('Sanggar', 'Studio'),
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppColors.ink,

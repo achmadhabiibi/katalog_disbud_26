@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/localized_text.dart';
 
 /// "Terjual 24" ala Tokopedia untuk baris rating halaman detail. Angka
 /// besar dibulatkan ke bawah agar tetap pendek: 100+, 1rb+.
@@ -45,7 +46,7 @@ class TerjualTeks extends StatelessWidget {
         style: const TextStyle(fontSize: 12, color: Color(0xFF6D7588)),
         children: inggris
             ? [angka, const TextSpan(text: ' sold')]
-            : [const TextSpan(text: 'Terjual '), angka],
+            : [TextSpan(text: tr('Terjual ', 'Sold ')), angka],
       ),
     );
   }

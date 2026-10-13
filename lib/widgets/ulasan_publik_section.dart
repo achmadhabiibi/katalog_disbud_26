@@ -162,7 +162,7 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                         children: List.generate(5, (index) {
                           final star = index + 1;
                           return IconButton(
-                            tooltip: '$star bintang',
+                            tooltip: tr('$star bintang', '$star stars'),
                             onPressed: isSaving
                                 ? null
                                 : () => setDialogState(() => rating = star),
@@ -269,7 +269,12 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                             if (mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Gagal mengirim ulasan: $e'),
+                                  content: Text(
+                                    tr(
+                                      'Gagal mengirim ulasan: $e',
+                                      'Failed to send review: $e',
+                                    ),
+                                  ),
                                   backgroundColor: Colors.red,
                                 ),
                               );

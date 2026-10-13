@@ -6,6 +6,7 @@ import '../utils/harga.dart';
 import '../utils/localized_data.dart';
 import '../utils/lokasi.dart';
 import 'katalog_card.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // PEMUSIK CARD
@@ -65,7 +66,9 @@ class PemusikCard extends StatelessWidget {
         : l10n.translate('solo');
     final deskripsi = namaPanggung.isNotEmpty && namaPanggung != nama
         ? namaPanggung
-        : (genre.isNotEmpty ? genre.join(', ') : 'Pemusik $jenis');
+        : (genre.isNotEmpty
+              ? genre.join(', ')
+              : tr('Pemusik $jenis', '$jenis Musician'));
 
     return KatalogCard(
       fotoUrl: urlFotoValid(pemusik['foto_url']),

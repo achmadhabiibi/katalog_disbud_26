@@ -279,25 +279,28 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Future<void> _hapus() async {
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
-        : 'pemusik ini';
+        : tr('pemusik ini', 'this musician');
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus pemusik?'),
+        title: Text(tr('Hapus pemusik?', 'Delete musician?')),
         content: Text(
-          'Data "$nama" akan dihapus permanen, termasuk semua produk '
-          'etalasenya.',
+          tr(
+            'Data "$nama" akan dihapus permanen, termasuk semua produk '
+                'etalasenya.',
+            '"$nama" will be permanently deleted, including all of its showcase products.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -318,15 +321,24 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Data pemusik berhasil dihapus')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Data pemusik berhasil dihapus',
+              'Musician deleted successfully',
+            ),
+          ),
+        ),
       );
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => deleting = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menghapus: $e', 'Failed to delete: $e')),
+        ),
+      );
     }
   }
 
@@ -337,7 +349,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Future<void> _bukaKelolaProduk() async {
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
-        : 'Pemusik';
+        : tr('Pemusik', 'Musician');
 
     await Navigator.push(
       context,
@@ -356,7 +368,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Future<void> _bukaKelolaFoto() async {
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
-        : 'Pemusik';
+        : tr('Pemusik', 'Musician');
 
     await Navigator.push(
       context,
@@ -390,7 +402,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   Future<void> _bukaBookingProduk(Map<String, dynamic> produk) async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk memesan layanan musik.',
+      alasan: tr(
+        'Masuk dulu untuk memesan layanan musik.',
+        'Sign in first to order music services.',
+      ),
     )) {
       return;
     }
@@ -480,7 +495,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     }
 
     // 1. Foto Profil Utama
-    addCollection('Utama', [item['foto_url']]);
+    addCollection(tr('Utama', 'Main'), [item['foto_url']]);
 
     // 2. Foto Alat Musik (dikelompokkan per instrumen)
     final Map<String, List<String>> alatMap = {};
@@ -488,7 +503,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       final alat = f['keterangan']?.toString().split(' | ').first.trim() ?? '';
       final url = f['foto_url']?.toString().trim() ?? '';
       if (url.isNotEmpty) {
-        final key = alat.isNotEmpty ? alat : 'Alat Musik';
+        final key = alat.isNotEmpty
+            ? alat
+            : tr('Alat Musik', 'Musical Instruments');
         alatMap.putIfAbsent(key, () => []).add(url);
       }
     }
@@ -502,7 +519,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       final url = f['foto_url']?.toString().trim() ?? '';
       if (url.isNotEmpty) penampilanUrls.add(url);
     }
-    addCollection('Penampilan', penampilanUrls);
+    addCollection(tr('Penampilan', 'Performances'), penampilanUrls);
 
     // 4. Foto Karya / Portofolio
     final karyaUrls = <String>[];
@@ -510,7 +527,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       final url = p['foto_url']?.toString().trim() ?? '';
       if (url.isNotEmpty) karyaUrls.add(url);
     }
-    addCollection('Portofolio', karyaUrls);
+    addCollection(tr('Portofolio', 'Portfolio'), karyaUrls);
 
     return collections;
   }
@@ -600,7 +617,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            tooltip: 'Tutup',
+                            tooltip: tr('Tutup', 'Close'),
                             onPressed: () => Navigator.of(dialogContext).pop(),
                             icon: const Icon(
                               Icons.close_rounded,
@@ -680,7 +697,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       item,
       idKeys: const ['nama_musisi', 'nama_panggung'],
       enKeys: const ['nama_musisi_en', 'nama_panggung_en', 'english_name'],
-      fallback: 'Pemusik',
+      fallback: tr('Pemusik', 'Musician'),
     );
     final panggung = localizedDataValue(
       context,
@@ -773,7 +790,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
           if (isAdmin)
             IconButton(
-              tooltip: 'Hapus',
+              tooltip: tr('Hapus', 'Delete'),
               onPressed: deleting ? null : _hapus,
               icon: deleting
                   ? const SizedBox(
@@ -957,8 +974,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 itemBuilder: (context, index) {
                   final url = photos[index];
                   return GestureDetector(
-                    onTap: () =>
-                        _showFullGallery(photos, 'Portofolio Pemusik', index),
+                    onTap: () => _showFullGallery(
+                      photos,
+                      tr('Portofolio Pemusik', 'Musician Portfolio'),
+                      index,
+                    ),
                     child: GambarJaringan(
                       url,
                       saatGagal: const ColoredBox(
@@ -1012,7 +1032,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               child: InkWell(
                 onTap: () => _showFullGallery(
                   photos,
-                  'Portofolio Pemusik',
+                  tr('Portofolio Pemusik', 'Musician Portfolio'),
                   indeksTampil(),
                 ),
                 child: Container(
@@ -1045,7 +1065,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               itemBuilder: (context, index) {
                 final col = collections[index];
                 final isSelected = index == _selectedCategoryIndex;
-                final title = col['title']?.toString() ?? 'Foto';
+                final title = col['title']?.toString() ?? tr('Foto', 'Photo');
                 final urls = List<String>.from(col['urls'] as List);
 
                 return InkWell(
@@ -1201,14 +1221,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   color: orange.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.verified, size: 13, color: orange),
-                    SizedBox(width: 3),
+                    const Icon(Icons.verified, size: 13, color: orange),
+                    const SizedBox(width: 3),
                     Text(
-                      'Mitra Resmi DisBud',
-                      style: TextStyle(
+                      tr('Mitra Resmi DisBud', 'Official DisBud Partner'),
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: orange,
@@ -1277,9 +1297,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    const Text(
-                      'Peta',
-                      style: TextStyle(
+                    Text(
+                      tr('Peta', 'Map'),
+                      style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: orange,
@@ -1368,23 +1388,27 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   const SizedBox(height: 2),
                   Text(
                     panggung.isNotEmpty
-                        ? 'Panggung: $panggung'
+                        ? tr('Panggung: $panggung', 'Stage name: $panggung')
                         : (jenis.isNotEmpty ? jenis : 'Kota Depok'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: _textMuted),
                   ),
                   const SizedBox(height: 2),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.shield_outlined, size: 12, color: orange),
-                      SizedBox(width: 3),
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 12,
+                        color: orange,
+                      ),
+                      const SizedBox(width: 3),
                       Flexible(
                         child: Text(
-                          'Terverifikasi & Aktif',
+                          tr('Terverifikasi & Aktif', 'Verified & Active'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: orange,
@@ -1448,9 +1472,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text(
-                    'Kelola Foto',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  child: Text(
+                    tr('Kelola Foto', 'Manage Photos'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -1466,9 +1490,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text(
-                    'Kelola Etalase',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  child: Text(
+                    tr('Kelola Etalase', 'Manage Showcase'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -1485,10 +1509,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: const Center(
+            child: Center(
               child: Text(
-                'Edit Profil',
-                style: TextStyle(fontWeight: FontWeight.w700),
+                tr('Edit Profil', 'Edit Profile'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -1513,14 +1537,17 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: _borderColor),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.music_note_outlined, color: _textMuted),
-              SizedBox(width: 10),
+              const Icon(Icons.music_note_outlined, color: _textMuted),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Belum ada karya atau layanan musik yang ditambahkan.',
-                  style: TextStyle(color: _textMuted, fontSize: 13),
+                  tr(
+                    'Belum ada karya atau layanan musik yang ditambahkan.',
+                    'No works or music services have been added yet.',
+                  ),
+                  style: const TextStyle(color: _textMuted, fontSize: 13),
                 ),
               ),
             ],
@@ -1542,9 +1569,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Karya & Layanan Musik',
-                    style: TextStyle(
+                  Text(
+                    tr('Karya & Layanan Musik', 'Works & Music Services'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: textDark,
@@ -1552,7 +1579,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${produkList.length} karya & layanan siap dipesan',
+                    tr(
+                      '${produkList.length} karya & layanan siap dipesan',
+                      '${produkList.length} works & services ready to book',
+                    ),
                     style: const TextStyle(fontSize: 12, color: _textMuted),
                   ),
                 ],
@@ -1562,8 +1592,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   onTap: () => setState(() => showAllKarya = !showAllKarya),
                   child: Text(
                     showAllKarya
-                        ? 'Sembunyikan'
-                        : 'Lihat Semua (${produkList.length})',
+                        ? tr('Sembunyikan', 'Hide')
+                        : tr(
+                            'Lihat Semua (${produkList.length})',
+                            'See All (${produkList.length})',
+                          ),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -1596,7 +1629,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 itemBuilder: (context, index) {
                   final item = tampil[index];
                   final judul =
-                      item['judul_karya']?.toString() ?? 'Layanan Musik';
+                      item['judul_karya']?.toString() ??
+                      tr('Layanan Musik', 'Music Service');
                   final instrumen = _arrayToString(item['instrumen']);
                   final durasi = item['durasi']?.toString().trim() ?? '';
                   final deskripsi = item['deskripsi']?.toString().trim() ?? '';
@@ -1604,7 +1638,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   final harga = _toDouble(item['harga']);
 
                   final subtitle = durasi.isNotEmpty
-                      ? 'Durasi $durasi'
+                      ? tr('Durasi $durasi', 'Duration $durasi')
                       : (instrumen.isNotEmpty ? instrumen : deskripsi);
 
                   return InkWell(
@@ -1734,11 +1768,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 2,
                                           ),
-                                          child: const FittedBox(
+                                          child: FittedBox(
                                             fit: BoxFit.scaleDown,
                                             child: Text(
-                                              'Pesan',
-                                              style: TextStyle(fontSize: 10),
+                                              tr('Pesan', 'Order'),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -1804,9 +1840,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tentang Pemusik',
-            style: TextStyle(
+          Text(
+            tr('Tentang Pemusik', 'About the Musician'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: textDark,
@@ -1833,9 +1869,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Genre Musik',
-            style: TextStyle(
+          Text(
+            tr('Genre Musik', 'Music Genres'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: textDark,
@@ -1854,9 +1890,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Alat Musik',
-            style: TextStyle(
+          Text(
+            tr('Alat Musik', 'Musical Instruments'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: textDark,
@@ -1909,9 +1945,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Layanan & Fasilitas Musik',
-            style: TextStyle(
+          Text(
+            tr('Layanan & Fasilitas Musik', 'Music Services & Facilities'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: textDark,
@@ -1934,9 +1970,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Prestasi & Penghargaan',
-            style: TextStyle(
+          Text(
+            tr('Prestasi & Penghargaan', 'Achievements & Awards'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: textDark,
@@ -1995,9 +2031,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kontak & Media Sosial',
-            style: TextStyle(
+          Text(
+            tr('Kontak & Media Sosial', 'Contact & Social Media'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: textDark,
@@ -2017,7 +2053,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   _contactTile(
                     Icons.chat_bubble_outline_rounded,
                     'WhatsApp',
-                    'Chat langsung dengan pemusik',
+                    tr(
+                      'Chat langsung dengan pemusik',
+                      'Chat directly with the musician',
+                    ),
                     onTap: () => _hubungiWhatsApp(kontak),
                     isAction: true,
                   ),
@@ -2025,7 +2064,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 _contactTile(
                   Icons.location_on_outlined,
                   'Google Maps',
-                  'Buka peta & petunjuk arah langsung',
+                  tr(
+                    'Buka peta & petunjuk arah langsung',
+                    'Open the map & get directions',
+                  ),
                   onTap: () => MapsLauncherHelper.openMapByQuery(
                     context: context,
                     query: alamat.isNotEmpty
@@ -2126,7 +2168,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final durasi = produk['durasi']?.toString().trim() ?? '';
     final foto = produk['foto_url']?.toString().trim() ?? '';
     final harga = _toDouble(produk['harga']);
-    final namaMusisi = item['nama_musisi']?.toString() ?? 'Pemusik';
+    final namaMusisi =
+        item['nama_musisi']?.toString() ?? tr('Pemusik', 'Musician');
 
     showModalBottomSheet<void>(
       context: context,
@@ -2257,7 +2300,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                'Durasi: $durasi',
+                                tr('Durasi: $durasi', 'Duration: $durasi'),
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   color: _textMuted,
@@ -2271,9 +2314,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
                         // Deskripsi / Detail Produk dengan ExpandableReadMoreText
                         if (deskripsi.isNotEmpty) ...[
-                          const Text(
-                            'Deskripsi Layanan',
-                            style: TextStyle(
+                          Text(
+                            tr('Deskripsi Layanan', 'Service Description'),
+                            style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w800,
                               color: textDark,
@@ -2301,30 +2344,36 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: _borderColor, width: 0.8),
                           ),
-                          child: const Row(
+                          child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.verified_rounded,
                                 size: 20,
                                 color: orange,
                               ),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Pemusik Terverifikasi DisBud Depok',
-                                      style: TextStyle(
+                                      tr(
+                                        'Pemusik Terverifikasi DisBud Depok',
+                                        'DisBud Depok Verified Musician',
+                                      ),
+                                      style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                         color: textDark,
                                       ),
                                     ),
-                                    SizedBox(height: 2),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      'Pemesanan resmi langsung terhubung dengan pemusik',
-                                      style: TextStyle(
+                                      tr(
+                                        'Pemesanan resmi langsung terhubung dengan pemusik',
+                                        'Official bookings connect directly with the musician',
+                                      ),
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         color: _textMuted,
                                       ),
@@ -2344,9 +2393,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                             Navigator.pop(context);
                             _bukaBookingProduk(produk);
                           },
-                          child: const Text(
-                            'Pesan Layanan Musik Ini',
-                            style: TextStyle(fontSize: 13.5),
+                          child: Text(
+                            tr(
+                              'Pesan Layanan Musik Ini',
+                              'Order This Music Service',
+                            ),
+                            style: const TextStyle(fontSize: 13.5),
                           ),
                         ),
                       ],
@@ -2368,7 +2420,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   void _hubungiWhatsApp(String kontak) async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk menghubungi pemusik.',
+      alasan: tr(
+        'Masuk dulu untuk menghubungi pemusik.',
+        'Sign in first to contact the musician.',
+      ),
     )) {
       return;
     }
@@ -2378,7 +2433,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     if (kontak.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nomor WhatsApp pemusik belum tersedia.')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Nomor WhatsApp pemusik belum tersedia.',
+              'The musician\'s WhatsApp number is not available yet.',
+            ),
+          ),
+        ),
       );
       return;
     }
@@ -2392,7 +2454,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak dapat membuka aplikasi WhatsApp.')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Tidak dapat membuka aplikasi WhatsApp.',
+              'Could not open WhatsApp.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -2439,7 +2508,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   border: Border.all(color: _borderColor),
                 ),
                 child: IconButton(
-                  tooltip: 'Chat WhatsApp',
+                  tooltip: tr('Chat WhatsApp', 'WhatsApp Chat'),
                   onPressed: () => _hubungiWhatsApp(kontak),
                   icon: const Icon(
                     Icons.chat_bubble_outline_rounded,
@@ -2460,7 +2529,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                     } else {
                       if (!await pastikanLogin(
                         context,
-                        alasan: 'Masuk dulu untuk memesan layanan musik.',
+                        alasan: tr(
+                          'Masuk dulu untuk memesan layanan musik.',
+                          'Sign in first to order music services.',
+                        ),
                       )) {
                         return;
                       }
@@ -2477,13 +2549,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                       );
                     }
                   },
-                  child: const FittedBox(
+                  child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      'Pesan Pemusik',
+                      tr('Pesan Pemusik', 'Order Musician'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13.5, letterSpacing: 0.2),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
                 ),

@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/rute_ringan.dart';
 import 'chat_ui.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // RUANG CHAT
@@ -226,7 +227,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       if (!mounted) return;
       setState(() {
         _memuat = false;
-        _error = 'Percakapan belum dapat dimuat.';
+        _error = tr(
+          'Percakapan belum dapat dimuat.',
+          'Conversation could not be loaded.',
+        );
       });
     }
   }
@@ -447,7 +451,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     _focus.unfocus();
     final sisa = _maksFoto - _lampiran.length;
     if (sisa <= 0) {
-      _info('Maksimal $_maksFoto foto sekali kirim.');
+      _info(
+        tr(
+          'Maksimal $_maksFoto foto sekali kirim.',
+          'Maximum $_maksFoto photos per message.',
+        ),
+      );
       return;
     }
 
@@ -490,7 +499,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       _focus.requestFocus();
     } catch (e) {
       debugPrint('[Chat] Gagal membuka foto: $e');
-      _info('Foto tidak dapat dibuka.');
+      _info(tr('Foto tidak dapat dibuka.', 'Photo could not be opened.'));
     }
   }
 
@@ -541,7 +550,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               .maybeSingle();
           if (!mounted) return;
           if (row == null) {
-            _info('Profil pemusik tidak ditemukan.');
+            _info(
+              tr(
+                'Profil pemusik tidak ditemukan.',
+                'Musician profile not found.',
+              ),
+            );
             return;
           }
           await Navigator.push(
@@ -551,7 +565,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       }
     } catch (e) {
       debugPrint('[Chat] Gagal membuka profil: $e');
-      _info('Profil belum dapat dibuka. Coba lagi.');
+      _info(
+        tr(
+          'Profil belum dapat dibuka. Coba lagi.',
+          'Profile could not be opened. Please try again.',
+        ),
+      );
     } finally {
       _membukaProfil = false;
     }
@@ -567,16 +586,27 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _LaciAksi(
         pilihan: [
-          if (pesan.adaFoto) ('foto', Icons.open_in_full_rounded, 'Lihat foto'),
+          if (pesan.adaFoto)
+            (
+              'foto',
+              Icons.open_in_full_rounded,
+              tr('Lihat foto', 'View photo'),
+            ),
           if (pesan.isi.trim().isNotEmpty)
             (
               'salin',
               Icons.copy_rounded,
-              pesan.adaFoto ? 'Salin keterangan' : 'Salin teks',
+              pesan.adaFoto
+                  ? tr('Salin keterangan', 'Copy caption')
+                  : tr('Salin teks', 'Copy text'),
             ),
           if (pesan.status == _Status.gagal) ...[
-            ('ulang', Icons.refresh_rounded, 'Kirim ulang'),
-            ('hapus', Icons.delete_outline_rounded, 'Hapus pesan'),
+            ('ulang', Icons.refresh_rounded, tr('Kirim ulang', 'Resend')),
+            (
+              'hapus',
+              Icons.delete_outline_rounded,
+              tr('Hapus pesan', 'Delete message'),
+            ),
           ],
         ],
       ),
@@ -588,7 +618,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         _lihatFoto(pesan);
       case 'salin':
         await Clipboard.setData(ClipboardData(text: pesan.isi));
-        _info('Teks disalin');
+        _info(tr('Teks disalin', 'Text copied'));
       case 'ulang':
         _kirimUlang(pesan);
       case 'hapus':
@@ -604,7 +634,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         barrierColor: Colors.black,
         pageBuilder: (_, _, _) => _PenampilFoto(
           pesan: pesan,
-          judul: pesan.peran == _peranSaya ? 'Kamu' : widget.judul,
+          judul: pesan.peran == _peranSaya ? tr('Kamu', 'You') : widget.judul,
         ),
         transitionsBuilder: (_, animasi, _, child) =>
             FadeTransition(opacity: animasi, child: child),
@@ -619,12 +649,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   @override
   Widget build(BuildContext context) {
     final subjudul = widget.peran == PeranChat.sanggar
-        ? 'Pelanggan'
+        ? tr('Pelanggan', 'Customer')
         : !widget.adaPengelola
-        ? 'Belum aktif di chat'
+        ? tr('Belum aktif di chat', 'Not yet active on chat')
         : widget.jenisLawan == JenisLawanChat.pemusik
-        ? 'Pemusik'
-        : 'Pengelola sanggar';
+        ? tr('Pemusik', 'Musician')
+        : tr('Pengelola sanggar', 'Studio manager');
 
     final judul = Row(
       children: [
@@ -664,7 +694,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 builder: (context, mengetik, _) => AnimatedSwitcher(
                   duration: const Duration(milliseconds: 200),
                   child: Text(
-                    mengetik ? 'sedang mengetik…' : subjudul,
+                    mengetik ? tr('sedang mengetik…', 'typing…') : subjudul,
                     key: ValueKey(mengetik),
                     style: TextStyle(
                       fontSize: 12,
@@ -688,7 +718,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         title: _adaProfil
             ? Semantics(
                 button: true,
-                label: 'Lihat profil ${widget.judul}',
+                label: tr(
+                  'Lihat profil ${widget.judul}',
+                  'View ${widget.judul}\'s profile',
+                ),
                 child: InkWell(
                   onTap: _bukaProfil,
                   borderRadius: BorderRadius.circular(AppRadius.md),
@@ -712,8 +745,11 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               color: AppColors.orangeTint,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
               child: Text(
-                '${widget.judul} belum aktif di chat. Pesanmu tetap tersimpan '
-                'dan akan dibaca saat pengelola masuk.',
+                tr(
+                  '${widget.judul} belum aktif di chat. Pesanmu tetap tersimpan '
+                      'dan akan dibaca saat pengelola masuk.',
+                  '${widget.judul} is not active on chat yet. Your message is saved and will be read when the manager signs in.',
+                ),
                 style: const TextStyle(
                   fontSize: 12.5,
                   color: AppColors.orangeDeep,
@@ -783,7 +819,10 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               style: const TextStyle(fontSize: 14, color: AppColors.inkSoft),
             ),
             const SizedBox(height: 14),
-            OutlinedButton(onPressed: _muat, child: const Text('Coba Lagi')),
+            OutlinedButton(
+              onPressed: _muat,
+              child: Text(tr('Coba Lagi', 'Try Again')),
+            ),
           ],
         ),
       );
@@ -933,7 +972,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                     : Icons.storefront_outlined,
                 size: 18,
               ),
-              label: const Text('Lihat Profil'),
+              label: Text(tr('Lihat Profil', 'View Profile')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.orangeDeep,
                 side: const BorderSide(color: AppColors.line),
@@ -951,11 +990,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         ] else
           identitas,
         const SizedBox(height: 8),
-        const Text(
-          'Tanyakan jadwal, paket, atau kebutuhan acaramu. '
-          'Kamu juga bisa mengirim foto lokasi atau referensi.',
+        Text(
+          tr(
+            'Tanyakan jadwal, paket, atau kebutuhan acaramu. '
+                'Kamu juga bisa mengirim foto lokasi atau referensi.',
+            'Ask about schedules, packages or your event needs. You can also send photos of the venue or references.',
+          ),
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 13.5,
             color: AppColors.inkSoft,
             height: 1.5,
@@ -1040,7 +1082,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   _TombolBulat(
-                    tooltip: 'Lampirkan foto',
+                    tooltip: tr('Lampirkan foto', 'Attach photo'),
                     icon: Icons.add_rounded,
                     latar: AppColors.orangeTint,
                     warnaIkon: AppColors.orangeDeep,
@@ -1067,8 +1109,8 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         style: const TextStyle(fontSize: 15, height: 1.4),
                         decoration: InputDecoration(
                           hintText: _lampiran.isEmpty
-                              ? 'Tulis pesan'
-                              : 'Tambahkan keterangan',
+                              ? tr('Tulis pesan', 'Write a message')
+                              : tr('Tambahkan keterangan', 'Add a caption'),
                           filled: false,
                           counterText: '',
                           isDense: true,
@@ -1090,7 +1132,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       final bisaKirim =
                           nilai.text.trim().isNotEmpty || _lampiran.isNotEmpty;
                       return _TombolBulat(
-                        tooltip: 'Kirim',
+                        tooltip: tr('Kirim', 'Send'),
                         icon: Icons.arrow_upward_rounded,
                         latar: bisaKirim ? AppColors.orange : AppColors.line,
                         warnaIkon: bisaKirim ? Colors.white : AppColors.muted,
@@ -1239,9 +1281,12 @@ class _Gelembung extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 5, right: 4),
                   child: GestureDetector(
                     onTap: onKirimUlang,
-                    child: const Text(
-                      'Gagal terkirim · Ketuk untuk kirim ulang',
-                      style: TextStyle(
+                    child: Text(
+                      tr(
+                        'Gagal terkirim · Ketuk untuk kirim ulang',
+                        'Failed to send · Tap to resend',
+                      ),
+                      style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.danger,
@@ -1482,12 +1527,15 @@ class _GambarPesanState extends State<_GambarPesan> {
         if (snap.hasError) {
           return GestureDetector(
             onTap: () => setState(_siapkan),
-            child: const ColoredBox(
+            child: ColoredBox(
               color: AppColors.creamDeep,
               child: Center(
                 child: Text(
-                  'Ketuk untuk memuat foto',
-                  style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                  tr('Ketuk untuk memuat foto', 'Tap to load photo'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.inkSoft,
+                  ),
                 ),
               ),
             ),
@@ -1675,7 +1723,7 @@ class _TombolTerbaru extends StatelessWidget {
               elevation: 3,
               shadowColor: const Color(0x3316130F),
               child: IconButton(
-                tooltip: 'Ke pesan terbaru',
+                tooltip: tr('Ke pesan terbaru', 'Go to latest message'),
                 onPressed: onTap,
                 icon: const Icon(
                   Icons.keyboard_arrow_down_rounded,
@@ -1782,9 +1830,9 @@ class _LaciLampiran extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kirim foto',
-            style: TextStyle(
+          Text(
+            tr('Kirim foto', 'Send photos'),
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
               color: AppColors.ink,
@@ -1793,7 +1841,10 @@ class _LaciLampiran extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Bisa memilih hingga $sisa foto sekaligus.',
+            tr(
+              'Bisa memilih hingga $sisa foto sekaligus.',
+              'You can select up to $sisa photos at once.',
+            ),
             style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
           ),
           const SizedBox(height: 24),
@@ -1801,13 +1852,13 @@ class _LaciLampiran extends StatelessWidget {
             children: [
               _OpsiLampiran(
                 icon: Icons.photo_library_outlined,
-                label: 'Galeri',
+                label: tr('Galeri', 'Gallery'),
                 onTap: () => Navigator.pop(context, ImageSource.gallery),
               ),
               const SizedBox(width: 28),
               _OpsiLampiran(
                 icon: Icons.photo_camera_outlined,
-                label: 'Kamera',
+                label: tr('Kamera', 'Camera'),
                 onTap: () => Navigator.pop(context, ImageSource.camera),
               ),
             ],
@@ -1953,7 +2004,7 @@ class _PenampilFoto extends StatelessWidget {
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         leading: IconButton(
-          tooltip: 'Tutup',
+          tooltip: tr('Tutup', 'Close'),
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.close_rounded),
         ),
@@ -1969,7 +2020,7 @@ class _PenampilFoto extends StatelessWidget {
               ),
             ),
             Text(
-              DateFormat('d MMMM y, HH:mm', 'id_ID').format(pesan.waktu),
+              DateFormat('d MMMM y, HH:mm', lokalTanggal).format(pesan.waktu),
               style: const TextStyle(color: Colors.white70, fontSize: 12),
             ),
           ],

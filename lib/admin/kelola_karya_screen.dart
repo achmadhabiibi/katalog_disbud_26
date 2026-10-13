@@ -9,6 +9,7 @@ import 'package:katalog_disbud/utils/youtube_link.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -77,7 +78,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
-      _message('Gagal memuat tarian: $e', error: true);
+      _message(
+        tr('Gagal memuat tarian: $e', 'Failed to load dances: $e'),
+        error: true,
+      );
     }
   }
 
@@ -153,7 +157,11 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
             final total = existingPhotos.length + newPhotos.length;
 
             return AlertDialog(
-              title: Text(existing == null ? 'Tambah Tarian' : 'Edit Tarian'),
+              title: Text(
+                existing == null
+                    ? tr('Tambah Tarian', 'Add Dance')
+                    : tr('Edit Tarian', 'Edit Dance'),
+              ),
               content: SizedBox(
                 width: 520,
                 child: SingleChildScrollView(
@@ -163,19 +171,22 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                     children: [
                       TextField(
                         controller: nama,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Tarian',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: tr('Nama Tarian', 'Dance Name'),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: deskripsi,
                         maxLines: 5,
-                        decoration: const InputDecoration(
-                          labelText: 'Deskripsi Tarian',
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Deskripsi Tarian',
+                            'Dance Description',
+                          ),
                           alignLabelWithHint: true,
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -201,30 +212,38 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                         controller: youtube,
                         keyboardType: TextInputType.url,
                         autocorrect: false,
-                        decoration: const InputDecoration(
-                          labelText: 'Tautan Video YouTube (opsional)',
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Tautan Video YouTube (opsional)',
+                            'YouTube Video Link (optional)',
+                          ),
                           hintText: 'https://youtu.be/xxxxxxx',
-                          prefixIcon: Icon(
+                          prefixIcon: const Icon(
                             Icons.video_library_outlined,
                             color: orange,
                           ),
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: hargaLabel,
-                        decoration: const InputDecoration(
-                          labelText: 'Harga (teks tampilan)',
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Harga (teks tampilan)',
+                            'Price (display text)',
+                          ),
                           hintText: HargaBawaan.label,
-                          helperText:
-                              'Teks harga di kartu & detail bila belum ada harga paket. Bisa diubah bebas.',
+                          helperText: tr(
+                            'Teks harga di kartu & detail bila belum ada harga paket. Bisa diubah bebas.',
+                            'Price text on cards & details when there is no package price yet. Can be changed freely.',
+                          ),
                           helperMaxLines: 2,
-                          prefixIcon: Icon(
+                          prefixIcon: const Icon(
                             Icons.payments_outlined,
                             color: orange,
                           ),
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -234,19 +253,25 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                             setDialogState(() => unggulan = value),
                         activeThumbColor: orange,
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Tarian Unggulan'),
-                        subtitle: const Text(
-                          'Tampil sebagai tarian unggulan di halaman sanggar.',
+                        title: Text(tr('Tarian Unggulan', 'Featured Dance')),
+                        subtitle: Text(
+                          tr(
+                            'Tampil sebagai tarian unggulan di halaman sanggar.',
+                            'Shown as a featured dance on the studio page.',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        'Foto Tarian',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                      Text(
+                        tr('Foto Tarian', 'Dance Photos'),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Maksimal 10 foto per tarian. Foto diperkecil otomatis saat dipilih.',
+                        tr(
+                          'Maksimal 10 foto per tarian. Foto diperkecil otomatis saat dipilih.',
+                          'Maximum 10 photos per dance. Photos are resized automatically when selected.',
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           color: Colors.grey.shade600,
@@ -319,7 +344,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                           shape: const RoundedRectangleBorder(),
                         ),
                         child: Text(
-                          total >= 10 ? 'Maksimal 10 Foto' : 'Tambah Foto',
+                          total >= 10
+                              ? tr('Maksimal 10 Foto', 'Maximum 10 Photos')
+                              : tr('Tambah Foto', 'Add Photo'),
                         ),
                       ),
                     ],
@@ -329,13 +356,13 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Batal'),
+                  child: Text(tr('Batal', 'Cancel')),
                 ),
                 TombolGradien(
                   onPressed: () => Navigator.pop(dialogContext, true),
                   height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: const Text('Simpan'),
+                  child: Text(tr('Simpan', 'Save')),
                 ),
               ],
             );
@@ -356,7 +383,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     if (!mounted) return;
 
     if (namaValue.isEmpty) {
-      _message('Nama tarian wajib diisi.', error: true);
+      _message(
+        tr('Nama tarian wajib diisi.', 'Dance name is required.'),
+        error: true,
+      );
       return;
     }
 
@@ -427,9 +457,12 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       }
 
       await _load();
-      _message('Tarian berhasil disimpan.');
+      _message(tr('Tarian berhasil disimpan.', 'Dance saved successfully.'));
     } catch (e) {
-      _message('Gagal menyimpan tarian: $e', error: true);
+      _message(
+        tr('Gagal menyimpan tarian: $e', 'Failed to save dance: $e'),
+        error: true,
+      );
     }
   }
 
@@ -438,7 +471,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       await supabase.from('sanggar_karya_foto').delete().eq('id', photo['id']);
       await _load();
     } catch (e) {
-      _message('Gagal menghapus foto: $e', error: true);
+      _message(
+        tr('Gagal menghapus foto: $e', 'Failed to delete photo: $e'),
+        error: true,
+      );
     }
   }
 
@@ -446,16 +482,19 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus tarian?'),
+        title: Text(tr('Hapus tarian?', 'Delete dance?')),
         content: Text(item['nama_karya']?.toString() ?? ''),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+            child: Text(
+              tr('Hapus', 'Delete'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -466,7 +505,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       await supabase.from('sanggar_karya').delete().eq('id', item['id']);
       await _load();
     } catch (e) {
-      _message('Gagal menghapus tarian: $e', error: true);
+      _message(
+        tr('Gagal menghapus tarian: $e', 'Failed to delete dance: $e'),
+        error: true,
+      );
     }
   }
 
@@ -489,7 +531,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          'Tarian — ${widget.namaSanggar}',
+          tr(
+            'Tarian — ${widget.namaSanggar}',
+            'Dances — ${widget.namaSanggar}',
+          ),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
@@ -498,12 +543,15 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text('Tambah Tarian', style: TextStyle(fontSize: 15)),
+        label: Text(
+          tr('Tambah Tarian', 'Add Dance'),
+          style: const TextStyle(fontSize: 15),
+        ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))
           : karyaList.isEmpty
-          ? const Center(child: Text('Belum ada tarian.'))
+          ? Center(child: Text(tr('Belum ada tarian.', 'No dances yet.')))
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
               itemCount: karyaList.length,
@@ -535,10 +583,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                                       cover,
                                       latar: const Color(0xFFF0F0F0),
                                     )
-                                  : const Center(
+                                  : Center(
                                       child: Text(
-                                        'Foto',
-                                        style: TextStyle(fontSize: 11),
+                                        tr('Foto', 'Photo'),
+                                        style: const TextStyle(fontSize: 11),
                                       ),
                                     ),
                             ),
@@ -557,9 +605,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                                 ),
                                 if (item['is_unggulan'] == true) ...[
                                   const SizedBox(height: 3),
-                                  const Text(
-                                    'Tarian Unggulan',
-                                    style: TextStyle(
+                                  Text(
+                                    tr('Tarian Unggulan', 'Featured Dance'),
+                                    style: const TextStyle(
                                       color: orange,
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
@@ -571,7 +619,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                                   (item['deskripsi']?.toString() ?? '')
                                           .trim()
                                           .isEmpty
-                                      ? 'Belum ada deskripsi.'
+                                      ? tr(
+                                          'Belum ada deskripsi.',
+                                          'No description yet.',
+                                        )
                                       : item['deskripsi'].toString(),
                                   maxLines: 3,
                                   overflow: TextOverflow.ellipsis,
@@ -589,11 +640,14 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                               if (value == 'edit') _bukaForm(existing: item);
                               if (value == 'delete') _hapus(item);
                             },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit'),
+                              ),
                               PopupMenuItem(
                                 value: 'delete',
-                                child: Text('Hapus'),
+                                child: Text(tr('Hapus', 'Delete')),
                               ),
                             ],
                           ),
@@ -603,7 +657,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                       Row(
                         children: [
                           Text(
-                            '${photos.length} foto',
+                            tr(
+                              '${photos.length} foto',
+                              '${photos.length} photos',
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               color: Colors.grey.shade600,
@@ -612,9 +669,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                           const Spacer(),
                           TextButton(
                             onPressed: () => _bukaForm(existing: item),
-                            child: const Text(
-                              'Kelola Foto',
-                              style: TextStyle(color: orange),
+                            child: Text(
+                              tr('Kelola Foto', 'Manage Photos'),
+                              style: const TextStyle(color: orange),
                             ),
                           ),
                         ],
@@ -648,11 +705,11 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
             color: Colors.black54,
             child: InkWell(
               onTap: onDelete,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Text(
-                  'Hapus',
-                  style: TextStyle(color: Colors.white, fontSize: 8),
+                  tr('Hapus', 'Delete'),
+                  style: const TextStyle(color: Colors.white, fontSize: 8),
                 ),
               ),
             ),

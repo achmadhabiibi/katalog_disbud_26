@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ADMIN: KELOLA PRESTASI SANGGAR (sanggar_prestasi)
@@ -62,9 +63,13 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
 
       setState(() => loading = false);
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat prestasi: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal memuat prestasi: $e', 'Failed to load achievements: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -92,7 +97,11 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
           deskripsiEnController,
         ],
         child: AlertDialog(
-          title: Text(existing == null ? 'Tambah Prestasi' : 'Edit Prestasi'),
+          title: Text(
+            existing == null
+                ? tr('Tambah Prestasi', 'Add Achievement')
+                : tr('Edit Prestasi', 'Edit Achievement'),
+          ),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -100,19 +109,25 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
                 TextField(
                   controller: judulController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Judul Prestasi',
-                    hintText: 'Contoh: Juara 1 Asia Arts Festival 2024',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr('Judul Prestasi', 'Achievement Title'),
+                    hintText: tr(
+                      'Contoh: Juara 1 Asia Arts Festival 2024',
+                      'Example: 1st Place Asia Arts Festival 2024',
+                    ),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: deskripsiController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Deskripsi (opsional)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      'Deskripsi (opsional)',
+                      'Description (optional)',
+                    ),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -139,13 +154,13 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Batal'),
+              child: Text(tr('Batal', 'Cancel')),
             ),
             TombolGradien(
               onPressed: () => Navigator.pop(context, true),
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: const Text('Simpan'),
+              child: Text(tr('Simpan', 'Save')),
             ),
           ],
         ),
@@ -166,7 +181,11 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
     if (payload['judul']!.isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Judul prestasi wajib diisi')),
+        SnackBar(
+          content: Text(
+            tr('Judul prestasi wajib diisi', 'Achievement title is required'),
+          ),
+        ),
       );
       return;
     }
@@ -188,9 +207,11 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menyimpan: $e', 'Failed to save: $e')),
+        ),
+      );
     }
   }
 
@@ -198,16 +219,19 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus prestasi?'),
+        title: Text(tr('Hapus prestasi?', 'Delete achievement?')),
         content: Text(item['judul'] ?? ''),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+            child: Text(
+              tr('Hapus', 'Delete'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -220,9 +244,11 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menghapus: $e', 'Failed to delete: $e')),
+        ),
+      );
     }
   }
 
@@ -234,24 +260,35 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
         backgroundColor: const Color(0xFFFFFAF4),
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: Text('Prestasi - ${widget.namaSanggar}'),
+        title: Text(
+          tr(
+            'Prestasi - ${widget.namaSanggar}',
+            'Achievements - ${widget.namaSanggar}',
+          ),
+        ),
       ),
       floatingActionButton: TombolGradien.ikon(
         onPressed: () => _bukaForm(),
         height: 52,
         padding: const EdgeInsets.symmetric(horizontal: 20),
         icon: const Icon(Icons.add_rounded, size: 22),
-        label: const Text('Tambah Prestasi', style: TextStyle(fontSize: 15)),
+        label: Text(
+          tr('Tambah Prestasi', 'Add Achievement'),
+          style: const TextStyle(fontSize: 15),
+        ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))
           : prestasiList.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Belum ada prestasi. Tekan "Tambah Prestasi" untuk '
-                  'menambahkan penghargaan/pencapaian sanggar ini.',
+                  tr(
+                    'Belum ada prestasi. Tekan "Tambah Prestasi" untuk '
+                        'menambahkan penghargaan/pencapaian sanggar ini.',
+                    'No achievements yet. Press "Add Achievement" to add this studio\'s awards/accomplishments.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -294,9 +331,12 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
                         if (value == 'edit') _bukaForm(existing: item);
                         if (value == 'delete') _hapus(item);
                       },
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(value: 'delete', child: Text('Hapus')),
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(tr('Hapus', 'Delete')),
+                        ),
                       ],
                     ),
                   ),

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'google_auth_service.dart';
+import '../l10n/localized_text.dart';
 
 export 'google_auth_service.dart' show HasilLoginGoogle, LoginGoogleGagal;
 
@@ -20,13 +21,17 @@ export 'google_auth_service.dart' show HasilLoginGoogle, LoginGoogleGagal;
 // ============================================================
 
 /// Kalimat ramah untuk kegagalan auth [e]; [umum] bila tidak dikenali.
-String pesanGagalAuth(
-  Object e, {
-  String umum = 'Terjadi kesalahan. Silakan coba beberapa saat lagi.',
-}) {
+String pesanGagalAuth(Object e, {String? umum}) {
+  umum ??= tr(
+    'Terjadi kesalahan. Silakan coba beberapa saat lagi.',
+    'Something went wrong. Please try again in a moment.',
+  );
   if (masalahKoneksi(e)) {
-    return 'Koneksi internet bermasalah. Periksa jaringan Anda, '
-        'lalu coba lagi.';
+    return tr(
+      'Koneksi internet bermasalah. Periksa jaringan Anda, '
+          'lalu coba lagi.',
+      'Internet connection problem. Check your network, then try again.',
+    );
   }
   if (e is! AuthException) return umum;
 
@@ -34,34 +39,58 @@ String pesanGagalAuth(
   final pesan = e.message.toLowerCase();
 
   if (kode == 'invalid_credentials' || pesan.contains('invalid login')) {
-    return 'Email atau kata sandi tidak sesuai.';
+    return tr(
+      'Email atau kata sandi tidak sesuai.',
+      'Incorrect email or password.',
+    );
   }
   if (emailBelumDikonfirmasi(e)) {
-    return 'Email belum diverifikasi. Silakan cek kotak masuk email Anda.';
+    return tr(
+      'Email belum diverifikasi. Silakan cek kotak masuk email Anda.',
+      'Email not verified yet. Please check your email inbox.',
+    );
   }
   if (kode.startsWith('over_') ||
       e.statusCode == '429' ||
       pesan.contains('for security purposes')) {
-    return 'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.';
+    return tr(
+      'Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.',
+      'Too many attempts. Wait a moment, then try again.',
+    );
   }
   if (kode == 'user_already_exists' ||
       kode == 'email_exists' ||
       pesan.contains('already registered')) {
-    return 'Email ini sudah terdaftar. Silakan masuk.';
+    return tr(
+      'Email ini sudah terdaftar. Silakan masuk.',
+      'This email is already registered. Please sign in.',
+    );
   }
   if (kode == 'weak_password') {
-    return 'Kata sandi terlalu lemah. Gunakan minimal 6 karakter '
-        'dengan kombinasi huruf dan angka.';
+    return tr(
+      'Kata sandi terlalu lemah. Gunakan minimal 6 karakter '
+          'dengan kombinasi huruf dan angka.',
+      'Password is too weak. Use at least 6 characters with a mix of letters and numbers.',
+    );
   }
   if (kode == 'same_password') {
-    return 'Kata sandi baru harus berbeda dari kata sandi lama.';
+    return tr(
+      'Kata sandi baru harus berbeda dari kata sandi lama.',
+      'The new password must be different from the old password.',
+    );
   }
   // Pengguna menolak/membatalkan di halaman izin Google (alur browser).
   if (kode == 'access_denied' || pesan.contains('access_denied')) {
-    return 'Masuk dengan Google dibatalkan.';
+    return tr(
+      'Masuk dengan Google dibatalkan.',
+      'Google sign-in was cancelled.',
+    );
   }
   if (kode == 'otp_expired' || pesan.contains('has expired')) {
-    return 'Tautan sudah kedaluwarsa. Silakan minta tautan baru.';
+    return tr(
+      'Tautan sudah kedaluwarsa. Silakan minta tautan baru.',
+      'The link has expired. Please request a new link.',
+    );
   }
   // Pesan validasi buatan aplikasi sendiri (tanpa status HTTP) sudah ramah.
   if (e.statusCode == null && e.code == null) return e.message;
@@ -99,13 +128,19 @@ String pesanGagalOtp(Object e) {
     if (e.code == 'otp_expired' ||
         (pesan.contains('token') &&
             (pesan.contains('expired') || pesan.contains('invalid')))) {
-      return 'Kode salah atau sudah kedaluwarsa. Periksa kembali kode '
-          'di email Anda, atau kirim ulang kode.';
+      return tr(
+        'Kode salah atau sudah kedaluwarsa. Periksa kembali kode '
+            'di email Anda, atau kirim ulang kode.',
+        'The code is wrong or has expired. Check the code in your email again, or resend the code.',
+      );
     }
   }
   return pesanGagalAuth(
     e,
-    umum: 'Verifikasi gagal. Silakan coba beberapa saat lagi.',
+    umum: tr(
+      'Verifikasi gagal. Silakan coba beberapa saat lagi.',
+      'Verification failed. Please try again in a moment.',
+    ),
   );
 }
 
@@ -176,11 +211,11 @@ class AuthService {
     final cleanEmail = email.trim();
 
     if (cleanEmail.isEmpty) {
-      throw const AuthException('Email wajib diisi.');
+      throw AuthException(tr('Email wajib diisi.', 'Email is required.'));
     }
 
     if (password.isEmpty) {
-      throw const AuthException('Password wajib diisi.');
+      throw AuthException(tr('Password wajib diisi.', 'Password is required.'));
     }
 
     debugPrint('[Login] signInWithPassword email=$cleanEmail');
@@ -233,11 +268,16 @@ class AuthService {
     final cleanNama = nama?.trim() ?? '';
 
     if (cleanEmail.isEmpty) {
-      throw const AuthException('Email wajib diisi.');
+      throw AuthException(tr('Email wajib diisi.', 'Email is required.'));
     }
 
     if (password.length < 6) {
-      throw const AuthException('Password minimal 6 karakter.');
+      throw AuthException(
+        tr(
+          'Password minimal 6 karakter.',
+          'Password must be at least 6 characters.',
+        ),
+      );
     }
 
     final response = await supabase.auth.signUp(
@@ -253,8 +293,11 @@ class AuthService {
     // pengguna menunggu kode yang tidak pernah datang.
     if (response.session == null &&
         (response.user?.identities?.isEmpty ?? false)) {
-      throw const AuthException(
-        'Email ini sudah terdaftar. Silakan masuk.',
+      throw AuthException(
+        tr(
+          'Email ini sudah terdaftar. Silakan masuk.',
+          'This email is already registered. Please sign in.',
+        ),
         code: 'user_already_exists',
       );
     }
@@ -326,8 +369,11 @@ class AuthService {
       redirectTo: '$currentOrigin/',
     );
     if (!dibuka) {
-      throw const LoginGoogleGagal(
-        'Halaman masuk Google tidak dapat dibuka. Silakan coba lagi.',
+      throw LoginGoogleGagal(
+        tr(
+          'Halaman masuk Google tidak dapat dibuka. Silakan coba lagi.',
+          'The Google sign-in page could not be opened. Please try again.',
+        ),
       );
     }
   }
@@ -348,7 +394,7 @@ class AuthService {
     final cleanEmail = email.trim();
 
     if (cleanEmail.isEmpty) {
-      throw const AuthException('Email wajib diisi.');
+      throw AuthException(tr('Email wajib diisi.', 'Email is required.'));
     }
 
     await supabase.auth.resetPasswordForEmail(cleanEmail);
@@ -373,7 +419,12 @@ class AuthService {
 
   Future<UserResponse> updatePassword({required String password}) async {
     if (password.length < 6) {
-      throw const AuthException('Password minimal 6 karakter.');
+      throw AuthException(
+        tr(
+          'Password minimal 6 karakter.',
+          'Password must be at least 6 characters.',
+        ),
+      );
     }
 
     return await supabase.auth.updateUser(UserAttributes(password: password));
@@ -457,7 +508,7 @@ class AuthService {
     final user = supabase.auth.currentUser;
     if (user == null) {
       _log('1. Tidak ada user yang login.');
-      return const CekPengelola.gagal('Belum login.');
+      return CekPengelola.gagal(tr('Belum login.', 'Not signed in.'));
     }
     _log('1. User login: id=${user.id} email=${user.email}');
 
@@ -473,7 +524,10 @@ class AuthService {
     } catch (e) {
       _log('2. Gagal membaca user_roles: ${_detailError(e)}');
       return _cekLewatRpc(
-        'Tabel user_roles tidak dapat dibaca (${_detailError(e)}).',
+        tr(
+          'Tabel user_roles tidak dapat dibaca (${_detailError(e)}).',
+          'The user_roles table could not be read (${_detailError(e)}).',
+        ),
       );
     }
 
@@ -490,15 +544,21 @@ class AuthService {
           'Memastikan lewat RPC (bisa jadi terhalang RLS).',
         );
         return _cekLewatRpc(
-          'Akun tidak memiliki baris user_roles dengan role "sanggar".',
+          tr(
+            'Akun tidak memiliki baris user_roles dengan role "sanggar".',
+            'The account has no user_roles row with the "sanggar" role.',
+          ),
         );
       }
       _log(
         '2. Akun punya peran ${roles.map((r) => r['role']).toList()}, '
         'bukan "sanggar".',
       );
-      return const CekPengelola.gagal(
-        'Akun tidak memiliki peran pengelola sanggar.',
+      return CekPengelola.gagal(
+        tr(
+          'Akun tidak memiliki peran pengelola sanggar.',
+          'The account does not have the studio manager role.',
+        ),
       );
     }
 
@@ -511,8 +571,11 @@ class AuthService {
         '2. Role "sanggar" ada tetapi sanggar_id kosong. Jalankan migrasi '
         '20260929000100_perbaiki_akun_ayodya_pala.sql.',
       );
-      return const CekPengelola.gagal(
-        'Peran pengelola belum ditautkan ke sanggar (sanggar_id kosong).',
+      return CekPengelola.gagal(
+        tr(
+          'Peran pengelola belum ditautkan ke sanggar (sanggar_id kosong).',
+          'The manager role is not linked to a studio yet (empty sanggar_id).',
+        ),
       );
     }
 
@@ -527,7 +590,10 @@ class AuthService {
       if (sanggar == null) {
         _log('3. Sanggar id=$sanggarId tidak ditemukan / tidak terbaca.');
         return CekPengelola.gagal(
-          'Sanggar dengan id $sanggarId tidak ditemukan.',
+          tr(
+            'Sanggar dengan id $sanggarId tidak ditemukan.',
+            'Studio with id $sanggarId not found.',
+          ),
         );
       }
 
@@ -536,7 +602,10 @@ class AuthService {
     } catch (e) {
       _log('3. Gagal membaca sanggar $sanggarId: ${_detailError(e)}');
       return CekPengelola.gagal(
-        'Data sanggar tidak dapat dibaca (${_detailError(e)}).',
+        tr(
+          'Data sanggar tidak dapat dibaca (${_detailError(e)}).',
+          'Studio data could not be read (${_detailError(e)}).',
+        ),
       );
     }
   }

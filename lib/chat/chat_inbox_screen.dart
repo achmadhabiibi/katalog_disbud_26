@@ -9,6 +9,7 @@ import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
 import 'chat_room_screen.dart';
 import 'chat_ui.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KOTAK MASUK CHAT
@@ -126,7 +127,10 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       if (!mounted) return;
       setState(() {
         _memuat = false;
-        _error = 'Percakapan belum dapat dimuat.';
+        _error = tr(
+          'Percakapan belum dapat dimuat.',
+          'Conversations could not be loaded.',
+        );
       });
     }
   }
@@ -152,8 +156,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   String _nama(Map<String, dynamic> c) => _modePengelola
       ? (c['nama_pelanggan']?.toString().trim().isNotEmpty == true
             ? c['nama_pelanggan'].toString()
-            : 'Pelanggan')
-      : (c['sanggar']?['nama_sanggar']?.toString() ?? 'Sanggar');
+            : tr('Pelanggan', 'Customer'))
+      : (c['sanggar']?['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'));
 
   int _belumDibaca(Map<String, dynamic> c) =>
       ((_modePengelola
@@ -169,7 +173,9 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_modePengelola ? 'Chat Pelanggan' : 'Chat'),
+        title: Text(
+          _modePengelola ? tr('Chat Pelanggan', 'Customer Chats') : 'Chat',
+        ),
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: Divider(height: 1),
@@ -185,19 +191,30 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
             ? _Pesan(
                 key: const ValueKey('error'),
                 judul: _error!,
-                isi: 'Periksa koneksi lalu coba lagi.',
-                aksi: 'Coba Lagi',
+                isi: tr(
+                  'Periksa koneksi lalu coba lagi.',
+                  'Check your connection, then try again.',
+                ),
+                aksi: tr('Coba Lagi', 'Try Again'),
                 onAksi: _muat,
               )
             : _percakapan.isEmpty
             ? _Pesan(
                 key: const ValueKey('kosong'),
-                judul: 'Belum ada percakapan',
+                judul: tr('Belum ada percakapan', 'No conversations yet'),
                 isi: _modePengelola
-                    ? 'Pesan dari pelanggan akan muncul di sini.'
-                    : 'Mulai chat dari halaman sanggar mana pun untuk '
-                          'menanyakan jadwal dan paket.',
-                aksi: widget.onJelajahi == null ? null : 'Jelajahi Sanggar',
+                    ? tr(
+                        'Pesan dari pelanggan akan muncul di sini.',
+                        'Messages from customers will appear here.',
+                      )
+                    : tr(
+                        'Mulai chat dari halaman sanggar mana pun untuk '
+                            'menanyakan jadwal dan paket.',
+                        'Start a chat from any studio page to ask about schedules and packages.',
+                      ),
+                aksi: widget.onJelajahi == null
+                    ? null
+                    : tr('Jelajahi Sanggar', 'Explore Studios'),
                 onAksi: widget.onJelajahi,
               )
             : RefreshIndicator(
@@ -358,16 +375,19 @@ class _MulaiPercakapan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       children: [
-        Icon(Icons.edit_outlined, size: 14, color: AppColors.orangeDeep),
-        SizedBox(width: 5),
+        const Icon(Icons.edit_outlined, size: 14, color: AppColors.orangeDeep),
+        const SizedBox(width: 5),
         Flexible(
           child: Text(
-            'Mulai percakapan dengan sanggar',
+            tr(
+              'Mulai percakapan dengan sanggar',
+              'Start a conversation with a studio',
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w600,
               color: AppColors.orangeDeep,
@@ -387,10 +407,10 @@ class _Tamu extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(32, 72, 32, 32),
       children: [
-        const Text(
-          'Chat dengan sanggar',
+        Text(
+          tr('Chat dengan sanggar', 'Chat with studios'),
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
             color: AppColors.ink,
@@ -398,21 +418,28 @@ class _Tamu extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'Masuk untuk menanyakan jadwal, paket, dan kebutuhan acaramu '
-          'langsung kepada pengelola sanggar.',
+        Text(
+          tr(
+            'Masuk untuk menanyakan jadwal, paket, dan kebutuhan acaramu '
+                'langsung kepada pengelola sanggar.',
+            'Sign in to ask the studio managers directly about schedules, packages and your event needs.',
+          ),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14, color: AppColors.inkSoft, height: 1.5),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.inkSoft,
+            height: 1.5,
+          ),
         ),
         const SizedBox(height: 28),
         ElevatedButton(
           onPressed: () => bukaLogin(context),
-          child: const Text('Masuk'),
+          child: Text(tr('Masuk', 'Sign In')),
         ),
         const SizedBox(height: 10),
         OutlinedButton(
           onPressed: () => bukaLogin(context, daftar: true),
-          child: const Text('Daftar Akun Baru'),
+          child: Text(tr('Daftar Akun Baru', 'Create New Account')),
         ),
       ],
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/localized_text.dart';
 
 class AdminBookingScreen extends StatefulWidget {
   const AdminBookingScreen({super.key});
@@ -112,7 +113,10 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
         isLoading = false;
       });
 
-      _showSnackBar('Gagal memuat booking: $e', error: true);
+      _showSnackBar(
+        tr('Gagal memuat booking: $e', 'Failed to load bookings: $e'),
+        error: true,
+      );
     }
   }
 
@@ -154,7 +158,10 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
         : int.tryParse(rawId?.toString() ?? '');
 
     if (bookingId == null) {
-      _showSnackBar('ID booking tidak valid.', error: true);
+      _showSnackBar(
+        tr('ID booking tidak valid.', 'Invalid booking ID.'),
+        error: true,
+      );
       return;
     }
 
@@ -180,27 +187,45 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
 
       switch (status) {
         case 'confirmed':
-          message = 'Booking berhasil dikonfirmasi.';
+          message = tr(
+            'Booking berhasil dikonfirmasi.',
+            'Booking confirmed successfully.',
+          );
           break;
 
         case 'process':
-          message = 'Booking sedang diproses.';
+          message = tr(
+            'Booking sedang diproses.',
+            'Booking is being processed.',
+          );
           break;
 
         case 'completed':
-          message = 'Booking berhasil ditandai selesai.';
+          message = tr(
+            'Booking berhasil ditandai selesai.',
+            'Booking marked as completed.',
+          );
           break;
 
         case 'rejected':
-          message = 'Booking berhasil ditolak.';
+          message = tr(
+            'Booking berhasil ditolak.',
+            'Booking rejected successfully.',
+          );
           break;
 
         case 'cancelled':
-          message = 'Booking berhasil dibatalkan.';
+          message = tr(
+            'Booking berhasil dibatalkan.',
+            'Booking cancelled successfully.',
+          );
           break;
 
         default:
-          message = 'Status booking berhasil diperbarui.';
+          message = tr(
+            'Status booking berhasil diperbarui.',
+            'Booking status updated successfully.',
+          );
       }
 
       _showSnackBar(message);
@@ -217,13 +242,25 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
 
       if (!mounted) return;
 
-      _showSnackBar('Gagal mengubah status booking: ${e.message}', error: true);
+      _showSnackBar(
+        tr(
+          'Gagal mengubah status booking: ${e.message}',
+          'Failed to change booking status: ${e.message}',
+        ),
+        error: true,
+      );
     } catch (e) {
       debugPrint('UPDATE BOOKING ERROR: $e');
 
       if (!mounted) return;
 
-      _showSnackBar('Gagal mengubah status booking: $e', error: true);
+      _showSnackBar(
+        tr(
+          'Gagal mengubah status booking: $e',
+          'Failed to change booking status: $e',
+        ),
+        error: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -245,28 +282,31 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text(
-            'Terima Booking?',
-            style: TextStyle(fontWeight: FontWeight.w800),
+          title: Text(
+            tr('Terima Booking?', 'Accept Booking?'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           content: Text(
-            'Booking dari '
-            '${booking['nama_pemesan'] ?? 'Pemesan'} '
-            'akan dikonfirmasi.',
+            tr(
+              'Booking dari '
+                  '${booking['nama_pemesan'] ?? 'Pemesan'} '
+                  'akan dikonfirmasi.',
+              'The booking from ${booking['nama_pemesan'] ?? 'Booker'} will be confirmed.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext, false);
               },
-              child: const Text('Batal'),
+              child: Text(tr('Batal', 'Cancel')),
             ),
             ElevatedButton.icon(
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
               icon: const Icon(Icons.check),
-              label: const Text('Terima'),
+              label: Text(tr('Terima', 'Accept')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
@@ -296,17 +336,20 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text(
-            'Tolak Booking',
-            style: TextStyle(fontWeight: FontWeight.w800),
+          title: Text(
+            tr('Tolak Booking', 'Reject Booking'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           content: TextField(
             controller: controller,
             minLines: 3,
             maxLines: 5,
             decoration: InputDecoration(
-              labelText: 'Alasan Penolakan',
-              hintText: 'Contoh: Jadwal sanggar sudah penuh.',
+              labelText: tr('Alasan Penolakan', 'Rejection Reason'),
+              hintText: tr(
+                'Contoh: Jadwal sanggar sudah penuh.',
+                'Example: The studio schedule is already full.',
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -317,7 +360,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
               onPressed: () {
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Batal'),
+              child: Text(tr('Batal', 'Cancel')),
             ),
             ElevatedButton(
               onPressed: () {
@@ -333,7 +376,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                 backgroundColor: Colors.red,
                 foregroundColor: Colors.white,
               ),
-              child: const Text('Tolak'),
+              child: Text(tr('Tolak', 'Reject')),
             ),
           ],
         );
@@ -370,11 +413,18 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
       nomor = nomor.replaceAll('+', '');
 
       if (nomor.isEmpty) {
-        _showSnackBar('Nomor WhatsApp pemesan tidak tersedia.', error: true);
+        _showSnackBar(
+          tr(
+            'Nomor WhatsApp pemesan tidak tersedia.',
+            'The booker\'s WhatsApp number is not available.',
+          ),
+          error: true,
+        );
         return;
       }
 
-      final nama = booking['nama_pemesan']?.toString() ?? 'Pemesan';
+      final nama =
+          booking['nama_pemesan']?.toString() ?? tr('Pemesan', 'Booker');
 
       final message = Uri.encodeComponent(
         'Halo $nama, kami dari Admin Katalog Budaya '
@@ -387,7 +437,10 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
     final uri = Uri.tryParse(url);
 
     if (uri == null) {
-      _showSnackBar('Link WhatsApp tidak valid.', error: true);
+      _showSnackBar(
+        tr('Link WhatsApp tidak valid.', 'Invalid WhatsApp link.'),
+        error: true,
+      );
       return;
     }
 
@@ -398,11 +451,17 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
       );
 
       if (!success && mounted) {
-        _showSnackBar('Tidak dapat membuka WhatsApp.', error: true);
+        _showSnackBar(
+          tr('Tidak dapat membuka WhatsApp.', 'Could not open WhatsApp.'),
+          error: true,
+        );
       }
     } catch (e) {
       if (mounted) {
-        _showSnackBar('Gagal membuka WhatsApp: $e', error: true);
+        _showSnackBar(
+          tr('Gagal membuka WhatsApp: $e', 'Failed to open WhatsApp: $e'),
+          error: true,
+        );
       }
     }
   }
@@ -464,21 +523,24 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
 
                         const SizedBox(width: 12),
 
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Detail Booking',
-                                style: TextStyle(
+                                tr('Detail Booking', 'Booking Details'),
+                                style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              SizedBox(height: 3),
+                              const SizedBox(height: 3),
                               Text(
-                                'Informasi lengkap pesanan',
-                                style: TextStyle(
+                                tr(
+                                  'Informasi lengkap pesanan',
+                                  'Complete order information',
+                                ),
+                                style: const TextStyle(
                                   color: Colors.black54,
                                   fontSize: 12,
                                 ),
@@ -502,127 +564,139 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                       controller: scrollController,
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
                       children: [
-                        _detailSection('Informasi Pemesan', [
-                          _detailRow(
-                            Icons.person_outline,
-                            'Nama Pemesan',
-                            booking['nama_pemesan']?.toString() ?? '-',
-                          ),
-                          _detailRow(
-                            Icons.phone_outlined,
-                            'Nomor Telepon',
-                            booking['nomor_telepon']?.toString() ?? '-',
-                          ),
-                        ]),
-
-                        const SizedBox(height: 14),
-
-                        _detailSection('Informasi Sanggar', [
-                          _detailRow(
-                            Icons.theater_comedy_outlined,
-                            'Nama Sanggar',
-                            sanggar['nama_sanggar']?.toString() ?? '-',
-                          ),
-                          _detailRow(
-                            Icons.star_outline,
-                            'Grade',
-                            sanggar['grade']?.toString() ?? '-',
-                          ),
-                          _detailRow(
-                            Icons.location_on_outlined,
-                            'Alamat',
-                            sanggar['alamat_sanggar']?.toString() ?? '-',
-                          ),
-                          _detailRow(
-                            Icons.person_outline,
-                            'PIC',
-                            sanggar['nama_pic']?.toString() ?? '-',
-                          ),
-                          _detailRow(
-                            Icons.phone_outlined,
-                            'Nomor PIC',
-                            sanggar['nomor_pic']?.toString() ?? '-',
-                          ),
-                        ]),
-
-                        const SizedBox(height: 14),
-
-                        _detailSection('Jadwal Booking', [
-                          _detailRow(
-                            Icons.calendar_today_outlined,
-                            'Tanggal',
-                            formatTanggal(
-                              booking['tempat_booking'] != null &&
-                                      jadwal['tanggal'] == null
-                                  ? booking['created_at']
-                                  : jadwal['tanggal'],
-                            ),
-                          ),
-                          _detailRow(
-                            Icons.access_time_outlined,
-                            'Jam',
-                            '${formatJam(_jamMulai(booking, jadwal))} - '
-                                '${formatJam(_jamSelesai(booking, jadwal))}',
-                          ),
-                          _detailRow(
-                            Icons.timelapse_outlined,
-                            'Durasi',
-                            _durasiBooking(booking, jadwal),
-                          ),
-                          _detailRow(
-                            Icons.inventory_2_outlined,
-                            'Paket',
-                            jadwal['nama_paket']?.toString() ?? '-',
-                          ),
-                          _detailRow(
-                            Icons.place_outlined,
-                            'Tempat Booking',
-                            booking['tempat_booking']?.toString() ??
-                                sanggar['nama_sanggar']?.toString() ??
-                                '-',
-                          ),
-                        ]),
-
-                        const SizedBox(height: 14),
-
-                        _detailSection('Harga & Pembayaran', [
-                          _detailRow(
-                            Icons.payments_outlined,
-                            'Total Harga',
-                            formatRupiah(_hargaBooking(booking)),
-                            valueColor: Colors.green,
-                          ),
-                          _detailRow(
-                            Icons.price_change_outlined,
-                            'Tarif / Menit',
-                            formatRupiah(booking['tarif_per_menit']),
-                          ),
-                          _detailRow(
-                            Icons.handshake_outlined,
-                            'Harga Usulan',
-                            formatRupiah(booking['harga_usulan']),
-                          ),
-                          _detailRow(
-                            Icons.check_circle_outline,
-                            'Harga Disepakati',
-                            formatRupiah(booking['harga_disepakati']),
-                          ),
-                          _detailRow(
-                            Icons.receipt_outlined,
-                            'Pembayaran',
-                            booking['payment_status']?.toString() ?? '-',
-                          ),
-                          if (booking['payment_reference'] != null)
+                        _detailSection(
+                          tr('Informasi Pemesan', 'Booker Information'),
+                          [
                             _detailRow(
-                              Icons.confirmation_number_outlined,
-                              'Referensi',
-                              booking['payment_reference'].toString(),
+                              Icons.person_outline,
+                              tr('Nama Pemesan', 'Booker Name'),
+                              booking['nama_pemesan']?.toString() ?? '-',
                             ),
-                        ]),
+                            _detailRow(
+                              Icons.phone_outlined,
+                              tr('Nomor Telepon', 'Phone Number'),
+                              booking['nomor_telepon']?.toString() ?? '-',
+                            ),
+                          ],
+                        ),
 
                         const SizedBox(height: 14),
 
-                        _detailSection('Status Pesanan', [
+                        _detailSection(
+                          tr('Informasi Sanggar', 'Studio Information'),
+                          [
+                            _detailRow(
+                              Icons.theater_comedy_outlined,
+                              tr('Nama Sanggar', 'Studio Name'),
+                              sanggar['nama_sanggar']?.toString() ?? '-',
+                            ),
+                            _detailRow(
+                              Icons.star_outline,
+                              'Grade',
+                              sanggar['grade']?.toString() ?? '-',
+                            ),
+                            _detailRow(
+                              Icons.location_on_outlined,
+                              tr('Alamat', 'Address'),
+                              sanggar['alamat_sanggar']?.toString() ?? '-',
+                            ),
+                            _detailRow(
+                              Icons.person_outline,
+                              'PIC',
+                              sanggar['nama_pic']?.toString() ?? '-',
+                            ),
+                            _detailRow(
+                              Icons.phone_outlined,
+                              tr('Nomor PIC', 'PIC Number'),
+                              sanggar['nomor_pic']?.toString() ?? '-',
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        _detailSection(
+                          tr('Jadwal Booking', 'Booking Schedule'),
+                          [
+                            _detailRow(
+                              Icons.calendar_today_outlined,
+                              tr('Tanggal', 'Date'),
+                              formatTanggal(
+                                booking['tempat_booking'] != null &&
+                                        jadwal['tanggal'] == null
+                                    ? booking['created_at']
+                                    : jadwal['tanggal'],
+                              ),
+                            ),
+                            _detailRow(
+                              Icons.access_time_outlined,
+                              tr('Jam', 'Time'),
+                              '${formatJam(_jamMulai(booking, jadwal))} - '
+                              '${formatJam(_jamSelesai(booking, jadwal))}',
+                            ),
+                            _detailRow(
+                              Icons.timelapse_outlined,
+                              tr('Durasi', 'Duration'),
+                              _durasiBooking(booking, jadwal),
+                            ),
+                            _detailRow(
+                              Icons.inventory_2_outlined,
+                              tr('Paket', 'Package'),
+                              jadwal['nama_paket']?.toString() ?? '-',
+                            ),
+                            _detailRow(
+                              Icons.place_outlined,
+                              tr('Tempat Booking', 'Booking Venue'),
+                              booking['tempat_booking']?.toString() ??
+                                  sanggar['nama_sanggar']?.toString() ??
+                                  '-',
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        _detailSection(
+                          tr('Harga & Pembayaran', 'Price & Payment'),
+                          [
+                            _detailRow(
+                              Icons.payments_outlined,
+                              tr('Total Harga', 'Total Price'),
+                              formatRupiah(_hargaBooking(booking)),
+                              valueColor: Colors.green,
+                            ),
+                            _detailRow(
+                              Icons.price_change_outlined,
+                              tr('Tarif / Menit', 'Rate / Minute'),
+                              formatRupiah(booking['tarif_per_menit']),
+                            ),
+                            _detailRow(
+                              Icons.handshake_outlined,
+                              tr('Harga Usulan', 'Proposed Price'),
+                              formatRupiah(booking['harga_usulan']),
+                            ),
+                            _detailRow(
+                              Icons.check_circle_outline,
+                              tr('Harga Disepakati', 'Agreed Price'),
+                              formatRupiah(booking['harga_disepakati']),
+                            ),
+                            _detailRow(
+                              Icons.receipt_outlined,
+                              tr('Pembayaran', 'Payment'),
+                              booking['payment_status']?.toString() ?? '-',
+                            ),
+                            if (booking['payment_reference'] != null)
+                              _detailRow(
+                                Icons.confirmation_number_outlined,
+                                tr('Referensi', 'Reference'),
+                                booking['payment_reference'].toString(),
+                              ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 14),
+
+                        _detailSection(tr('Status Pesanan', 'Order Status'), [
                           _detailRow(
                             Icons.flag_outlined,
                             'Status',
@@ -633,17 +707,17 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                           ),
                           _detailRow(
                             Icons.admin_panel_settings_outlined,
-                            'Status Admin',
+                            tr('Status Admin', 'Admin Status'),
                             booking['admin_status']?.toString() ?? '-',
                           ),
                           _detailRow(
                             Icons.home_work_outlined,
-                            'Status Sanggar',
+                            tr('Status Sanggar', 'Studio Status'),
                             booking['sanggar_status']?.toString() ?? '-',
                           ),
                           _detailRow(
                             Icons.schedule_outlined,
-                            'Dibuat',
+                            tr('Dibuat', 'Created'),
                             formatDateTime(booking['created_at']),
                           ),
                         ]),
@@ -651,15 +725,18 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                         if (_alasanPenolakan(booking).isNotEmpty) ...[
                           const SizedBox(height: 14),
 
-                          _detailSection('Alasan Penolakan', [
-                            Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Text(
-                                _alasanPenolakan(booking),
-                                style: const TextStyle(height: 1.5),
+                          _detailSection(
+                            tr('Alasan Penolakan', 'Rejection Reason'),
+                            [
+                              Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Text(
+                                  _alasanPenolakan(booking),
+                                  style: const TextStyle(height: 1.5),
+                                ),
                               ),
-                            ),
-                          ]),
+                            ],
+                          ),
                         ],
 
                         if (booking['catatan'] != null &&
@@ -669,7 +746,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                                 .isNotEmpty) ...[
                           const SizedBox(height: 14),
 
-                          _detailSection('Catatan', [
+                          _detailSection(tr('Catatan', 'Notes'), [
                             Padding(
                               padding: const EdgeInsets.all(4),
                               child: Text(
@@ -689,7 +766,12 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                               openWhatsApp(booking);
                             },
                             icon: const Icon(Icons.chat_outlined),
-                            label: const Text('Hubungi via WhatsApp'),
+                            label: Text(
+                              tr(
+                                'Hubungi via WhatsApp',
+                                'Contact via WhatsApp',
+                              ),
+                            ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF16866B),
                               side: const BorderSide(color: Color(0xFF16866B)),
@@ -723,22 +805,22 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
         backgroundColor: background,
         elevation: 0,
         titleSpacing: 20,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Booking Sanggar',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+              tr('Booking Sanggar', 'Studio Bookings'),
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
             ),
             Text(
-              'Kelola permintaan pemesanan',
-              style: TextStyle(fontSize: 11, color: Colors.black54),
+              tr('Kelola permintaan pemesanan', 'Manage booking requests'),
+              style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: tr('Muat ulang', 'Reload'),
             onPressed: isLoading ? null : loadBookings,
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -752,7 +834,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
               children: [
                 Expanded(
                   child: _summaryCard(
-                    'Menunggu',
+                    tr('Menunggu', 'Pending'),
                     countStatus('pending'),
                     Icons.hourglass_top_rounded,
                     Colors.orange,
@@ -761,7 +843,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _summaryCard(
-                    'Diterima',
+                    tr('Diterima', 'Accepted'),
                     countStatus('confirmed'),
                     Icons.check_circle_outline,
                     Colors.green,
@@ -770,7 +852,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _summaryCard(
-                    'Selesai',
+                    tr('Selesai', 'Completed'),
                     countStatus('completed'),
                     Icons.done_all_rounded,
                     Colors.blue,
@@ -852,13 +934,13 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
 
   Widget _buildFilter() {
     final filters = [
-      ('pending', 'Menunggu'),
-      ('confirmed', 'Dikonfirmasi'),
-      ('process', 'Proses'),
-      ('completed', 'Selesai'),
-      ('rejected', 'Ditolak'),
-      ('cancelled', 'Dibatalkan'),
-      ('all', 'Semua'),
+      ('pending', tr('Menunggu', 'Pending')),
+      ('confirmed', tr('Dikonfirmasi', 'Confirmed')),
+      ('process', tr('Proses', 'In Process')),
+      ('completed', tr('Selesai', 'Completed')),
+      ('rejected', tr('Ditolak', 'Rejected')),
+      ('cancelled', tr('Dibatalkan', 'Cancelled')),
+      ('all', tr('Semua', 'All')),
     ];
 
     return SizedBox(
@@ -944,7 +1026,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          sanggar['nama_sanggar']?.toString() ?? 'Sanggar',
+                          sanggar['nama_sanggar']?.toString() ??
+                              tr('Sanggar', 'Studio'),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -953,7 +1036,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                         const SizedBox(height: 4),
                         Text(
                           jadwal['nama_paket']?.toString() ??
-                              'Pemesanan Sanggar',
+                              tr('Pemesanan Sanggar', 'Studio Booking'),
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade600,
@@ -1025,7 +1108,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                 confirmBooking(booking);
               },
               icon: const Icon(Icons.check),
-              label: const Text('Terima'),
+              label: Text(tr('Terima', 'Accept')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.green,
                 foregroundColor: Colors.white,
@@ -1042,7 +1125,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                 rejectBooking(booking);
               },
               icon: const Icon(Icons.close),
-              label: const Text('Tolak'),
+              label: Text(tr('Tolak', 'Reject')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.red,
                 side: const BorderSide(color: Colors.red),
@@ -1075,7 +1158,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                 updateBookingStatus(booking: booking, status: 'completed');
               },
               icon: const Icon(Icons.done_all),
-              label: const Text('Selesai'),
+              label: Text(tr('Selesai', 'Completed')),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.blue,
                 foregroundColor: Colors.white,
@@ -1093,7 +1176,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
           openWhatsApp(booking);
         },
         icon: const Icon(Icons.chat_outlined),
-        label: const Text('Hubungi WhatsApp'),
+        label: Text(tr('Hubungi WhatsApp', 'Contact WhatsApp')),
       ),
     );
   }
@@ -1250,13 +1333,16 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Belum ada booking',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            Text(
+              tr('Belum ada booking', 'No bookings yet'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
             ),
             const SizedBox(height: 6),
             Text(
-              'Data booking akan muncul di sini.',
+              tr(
+                'Data booking akan muncul di sini.',
+                'Booking data will appear here.',
+              ),
               style: TextStyle(color: Colors.grey.shade600),
             ),
           ],
@@ -1311,7 +1397,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
     final value = booking['durasi_menit'];
 
     if (value != null) {
-      return '$value menit';
+      return tr('$value menit', '$value min');
     }
 
     return '${formatJam(_jamMulai(booking, jadwal))} - '
@@ -1348,7 +1434,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
     try {
       final date = DateTime.parse(value.toString());
 
-      return DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(date);
+      return DateFormat('EEEE, d MMMM yyyy', lokalTanggal).format(date);
     } catch (_) {
       return value.toString();
     }
@@ -1362,7 +1448,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
     try {
       final date = DateTime.parse(value.toString()).toLocal();
 
-      return DateFormat('d MMM yyyy, HH:mm', 'id_ID').format(date);
+      return DateFormat('d MMM yyyy, HH:mm', lokalTanggal).format(date);
     } catch (_) {
       return value.toString();
     }
@@ -1385,22 +1471,22 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
   String statusLabel(String status) {
     switch (status.toLowerCase()) {
       case 'pending':
-        return 'Menunggu';
+        return tr('Menunggu', 'Pending');
 
       case 'confirmed':
-        return 'Dikonfirmasi';
+        return tr('Dikonfirmasi', 'Confirmed');
 
       case 'process':
-        return 'Proses';
+        return tr('Proses', 'In Process');
 
       case 'completed':
-        return 'Selesai';
+        return tr('Selesai', 'Completed');
 
       case 'rejected':
-        return 'Ditolak';
+        return tr('Ditolak', 'Rejected');
 
       case 'cancelled':
-        return 'Dibatalkan';
+        return tr('Dibatalkan', 'Cancelled');
 
       default:
         return status;

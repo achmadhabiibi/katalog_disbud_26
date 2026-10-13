@@ -4,6 +4,7 @@ import '../auth/auth_guard.dart';
 import 'sanggar_screen.dart';
 import 'pemusik_screen.dart';
 import 'booking_saya_screen.dart';
+import '../l10n/localized_text.dart';
 
 class ExploreScreen extends StatelessWidget {
   const ExploreScreen({super.key});
@@ -21,9 +22,12 @@ class ExploreScreen extends StatelessWidget {
             Navigator.pop(context);
           },
         ),
-        title: const Text(
-          'Jelajahi Seni',
-          style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+        title: Text(
+          tr('Jelajahi Seni', 'Explore Arts'),
+          style: const TextStyle(
+            color: Colors.black87,
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
       body: SafeArea(
@@ -32,9 +36,9 @@ class ExploreScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Temukan pelaku seni Jakarta',
-                style: TextStyle(
+              Text(
+                tr('Temukan pelaku seni Jakarta', 'Discover Jakarta artists'),
+                style: const TextStyle(
                   fontSize: 25,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF242424),
@@ -43,10 +47,13 @@ class ExploreScreen extends StatelessWidget {
 
               const SizedBox(height: 8),
 
-              const Text(
-                'Jelajahi sanggar, pemusik, komunitas, '
-                'dan berbagai kekayaan seni budaya Jakarta.',
-                style: TextStyle(
+              Text(
+                tr(
+                  'Jelajahi sanggar, pemusik, komunitas, '
+                      'dan berbagai kekayaan seni budaya Jakarta.',
+                  'Explore studios, musicians, communities and the rich arts and culture of Jakarta.',
+                ),
+                style: const TextStyle(
                   fontSize: 14,
                   color: Colors.black54,
                   height: 1.5,
@@ -58,9 +65,11 @@ class ExploreScreen extends StatelessWidget {
               // SANGGAR
               _ExploreCard(
                 icon: Icons.theater_comedy_outlined,
-                title: 'Sanggar Seni',
-                description:
-                    'Temukan sanggar seni dan budaya yang ada di Jakarta.',
+                title: tr('Sanggar Seni', 'Art Studios'),
+                description: tr(
+                  'Temukan sanggar seni dan budaya yang ada di Jakarta.',
+                  'Find arts and culture studios in Jakarta.',
+                ),
                 iconBackground: const Color(0xFFFFEBD2),
                 iconColor: const Color(0xFFFF9800),
                 onTap: () {
@@ -76,8 +85,11 @@ class ExploreScreen extends StatelessWidget {
               // PEMUSIK
               _ExploreCard(
                 icon: Icons.music_note_outlined,
-                title: 'Pemusik',
-                description: 'Kenali pemusik solo dan komunitas musik Jakarta.',
+                title: tr('Pemusik', 'Musicians'),
+                description: tr(
+                  'Kenali pemusik solo dan komunitas musik Jakarta.',
+                  'Meet solo musicians and music communities in Jakarta.',
+                ),
                 iconBackground: const Color(0xFFFFE2EC),
                 iconColor: const Color(0xFFD81B60),
                 onTap: () {
@@ -93,8 +105,11 @@ class ExploreScreen extends StatelessWidget {
               // KOMUNITAS
               _ExploreCard(
                 icon: Icons.groups_outlined,
-                title: 'Komunitas',
-                description: 'Temukan komunitas seni dan budaya Jakarta.',
+                title: tr('Komunitas', 'Communities'),
+                description: tr(
+                  'Temukan komunitas seni dan budaya Jakarta.',
+                  'Find arts and culture communities in Jakarta.',
+                ),
                 iconBackground: const Color(0xFFE8EBFA),
                 iconColor: const Color(0xFF3949AB),
                 onTap: () {
@@ -113,14 +128,20 @@ class ExploreScreen extends StatelessWidget {
               // EVENT
               _ExploreCard(
                 icon: Icons.calendar_month_outlined,
-                title: 'Event',
-                description: 'Lihat kegiatan dan event seni budaya Jakarta.',
+                title: tr('Event', 'Events'),
+                description: tr(
+                  'Lihat kegiatan dan event seni budaya Jakarta.',
+                  'See arts and culture activities and events in Jakarta.',
+                ),
                 iconBackground: const Color(0xFFFFF0D7),
                 iconColor: const Color(0xFFFF9800),
                 onTap: () async {
                   if (!await pastikanLogin(
                     context,
-                    alasan: 'Masuk untuk melihat booking kamu.',
+                    alasan: tr(
+                      'Masuk untuk melihat booking kamu.',
+                      'Sign in to see your bookings.',
+                    ),
                   )) {
                     return;
                   }
@@ -144,32 +165,38 @@ class ExploreScreen extends StatelessWidget {
                   color: const Color(0xFF101820),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Column(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.auto_awesome,
                       color: Color(0xFFFFA726),
                       size: 28,
                     ),
 
-                    SizedBox(height: 12),
+                    const SizedBox(height: 12),
 
                     Text(
-                      'Temukan cerita seni Jakarta',
-                      style: TextStyle(
+                      tr(
+                        'Temukan cerita seni Jakarta',
+                        'Discover Jakarta art stories',
+                      ),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
 
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
 
                     Text(
-                      'Kenali karya, pelaku seni, dan sanggar '
-                      'yang menjaga budaya Jakarta tetap hidup.',
-                      style: TextStyle(
+                      tr(
+                        'Kenali karya, pelaku seni, dan sanggar '
+                            'yang menjaga budaya Jakarta tetap hidup.',
+                        'Get to know the works, artists and studios that keep Jakarta culture alive.',
+                      ),
+                      style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 13,
                         height: 1.5,

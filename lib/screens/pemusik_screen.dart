@@ -12,6 +12,7 @@ import '../widgets/pemusik_card.dart';
 import '../widgets/wilayah_filter.dart';
 import '../widgets/rute_ringan.dart';
 import 'detail_pemusik_screen.dart';
+import '../l10n/localized_text.dart';
 
 class PemusikScreen extends StatefulWidget {
   final String initialJenis;
@@ -468,10 +469,10 @@ class _PemusikScreenState extends State<PemusikScreen> {
           const SizedBox(height: 12),
           Text(
             error
-                ? 'Gagal mengambil data'
+                ? tr('Gagal mengambil data', 'Failed to load data')
                 : komunitas
-                ? 'Belum ada data komunitas'
-                : 'Belum ada data pemusik',
+                ? tr('Belum ada data komunitas', 'No community data yet')
+                : tr('Belum ada data pemusik', 'No musician data yet'),
             style: const TextStyle(color: Colors.grey),
           ),
         ],
@@ -542,7 +543,7 @@ class _PemusikListCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        nama.isEmpty ? 'Pemusik' : nama,
+                        nama.isEmpty ? tr('Pemusik', 'Musician') : nama,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -701,7 +702,9 @@ class _KomunitasCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    nama.isEmpty ? 'Komunitas Musik' : nama,
+                    nama.isEmpty
+                        ? tr('Komunitas Musik', 'Music Community')
+                        : nama,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -713,7 +716,7 @@ class _KomunitasCard extends StatelessWidget {
                   if (ketua.isNotEmpty) ...[
                     const SizedBox(height: 5),
                     Text(
-                      'Ketua: $ketua',
+                      tr('Ketua: $ketua', 'Leader: $ketua'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -824,7 +827,9 @@ class _KomunitasListCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      nama.isEmpty ? 'Komunitas Musik' : nama,
+                      nama.isEmpty
+                          ? tr('Komunitas Musik', 'Music Community')
+                          : nama,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -836,7 +841,7 @@ class _KomunitasListCard extends StatelessWidget {
                     if (ketua.isNotEmpty) ...[
                       const SizedBox(height: 5),
                       Text(
-                        'Ketua: $ketua',
+                        tr('Ketua: $ketua', 'Leader: $ketua'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -898,8 +903,11 @@ class _HargaDanUlasan extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           jumlah > 0 && rating >= 1
-              ? '★ ${rating.toStringAsFixed(1)} | $jumlah ulasan'
-              : 'Belum ada ulasan',
+              ? tr(
+                  '★ ${rating.toStringAsFixed(1)} | $jumlah ulasan',
+                  '★ ${rating.toStringAsFixed(1)} | $jumlah reviews',
+                )
+              : tr('Belum ada ulasan', 'No reviews yet'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 11.5, color: Colors.grey[600]),

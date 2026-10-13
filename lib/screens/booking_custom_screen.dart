@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/booking_events.dart';
 import '../widgets/pilih_jam_dialog.dart';
+import '../l10n/localized_text.dart';
 
 class BookingCustomScreen extends StatefulWidget {
   final String sanggarId;
@@ -115,12 +116,12 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
   }
 
   String _formatTanggal(DateTime? date) {
-    if (date == null) return 'Pilih tanggal acara';
-    return DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(date);
+    if (date == null) return tr('Pilih tanggal acara', 'Select event date');
+    return DateFormat('EEEE, dd MMMM yyyy', lokalTanggal).format(date);
   }
 
   String _formatTimeOfDay(TimeOfDay? time) {
-    if (time == null) return 'Pilih jam';
+    if (time == null) return tr('Pilih jam', 'Select time');
     return formatJamWib(time);
   }
 
@@ -141,9 +142,11 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
     if (durasiMenit <= 0) return '-';
     final jam = durasiMenit ~/ 60;
     final menit = durasiMenit % 60;
-    if (jam > 0 && menit > 0) return '$jam jam $menit menit';
-    if (jam > 0) return '$jam jam';
-    return '$menit menit';
+    if (jam > 0 && menit > 0) {
+      return tr('$jam jam $menit menit', '$jam hr $menit min');
+    }
+    if (jam > 0) return tr('$jam jam', '$jam hr');
+    return tr('$menit menit', '$menit min');
   }
 
   double? get hargaEstimasi {
@@ -189,7 +192,7 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
     final picked = await pilihJam24(
       context,
       initialTime: selectedJamMulai ?? const TimeOfDay(hour: 9, minute: 0),
-      helpText: 'Jam Mulai (WIB)',
+      helpText: tr('Jam Mulai (WIB)', 'Start Time (WIB)'),
     );
 
     if (picked == null || !mounted) return;
@@ -205,7 +208,12 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
 
   Future<void> _pickJamSelesai() async {
     if (selectedJamMulai == null) {
-      _showError('Pilih jam mulai terlebih dahulu.');
+      _showError(
+        tr(
+          'Pilih jam mulai terlebih dahulu.',
+          'Please select a start time first.',
+        ),
+      );
       return;
     }
 
@@ -218,13 +226,18 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
     final picked = await pilihJam24(
       context,
       initialTime: selectedJamSelesai ?? fallback,
-      helpText: 'Jam Selesai (WIB)',
+      helpText: tr('Jam Selesai (WIB)', 'End Time (WIB)'),
     );
 
     if (picked == null) return;
 
     if (_timeToMinutes(picked) <= _timeToMinutes(selectedJamMulai!)) {
-      _showError('Jam selesai harus lebih besar dari jam mulai.');
+      _showError(
+        tr(
+          'Jam selesai harus lebih besar dari jam mulai.',
+          'End time must be later than the start time.',
+        ),
+      );
       return;
     }
 
@@ -242,7 +255,10 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
 
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk mengirim booking.',
+      alasan: tr(
+        'Masuk dulu untuk mengirim booking.',
+        'Sign in first to send a booking.',
+      ),
     )) {
       return;
     }
@@ -251,27 +267,39 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
     final user = supabase.auth.currentUser!;
 
     if (widget.sanggarId.trim().isEmpty) {
-      _showError('ID sanggar tidak ditemukan.');
+      _showError(tr('ID sanggar tidak ditemukan.', 'Studio ID not found.'));
       return;
     }
 
     if (selectedTanggal == null) {
-      _showError('Tanggal acara wajib dipilih.');
+      _showError(tr('Tanggal acara wajib dipilih.', 'Event date is required.'));
       return;
     }
 
     if (selectedJamMulai == null || selectedJamSelesai == null) {
-      _showError('Jam mulai dan jam selesai wajib dipilih.');
+      _showError(
+        tr(
+          'Jam mulai dan jam selesai wajib dipilih.',
+          'Start and end times are required.',
+        ),
+      );
       return;
     }
 
     if (durasiMenit <= 0) {
-      _showError('Durasi booking tidak valid.');
+      _showError(
+        tr('Durasi booking tidak valid.', 'Invalid booking duration.'),
+      );
       return;
     }
 
     if (isNegotiable && (hargaUsulan == null || hargaUsulan! <= 0)) {
-      _showError('Masukkan harga usulan yang valid untuk negosiasi.');
+      _showError(
+        tr(
+          'Masukkan harga usulan yang valid untuk negosiasi.',
+          'Enter a valid proposed price for negotiation.',
+        ),
+      );
       return;
     }
 
@@ -307,17 +335,22 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
         barrierDismissible: false,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.check_circle_rounded, color: Colors.orange),
-                SizedBox(width: 10),
-                Expanded(child: Text('Permintaan Terkirim')),
+                const Icon(Icons.check_circle_rounded, color: Colors.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(tr('Permintaan Terkirim', 'Request Sent')),
+                ),
               ],
             ),
-            content: const Text(
-              'Permintaan booking custom Anda sudah dikirim. Admin akan '
-              'memeriksa ketersediaan tanggal dan waktu, kemudian '
-              'mengonfirmasi harga melalui aplikasi atau WhatsApp.',
+            content: Text(
+              tr(
+                'Permintaan booking custom Anda sudah dikirim. Admin akan '
+                    'memeriksa ketersediaan tanggal dan waktu, kemudian '
+                    'mengonfirmasi harga melalui aplikasi atau WhatsApp.',
+                'Your custom booking request has been sent. The admin will check date and time availability, then confirm the price via the app or WhatsApp.',
+              ),
             ),
             actions: [
               FilledButton(
@@ -340,7 +373,9 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
 
       if (mounted) {
         _showError(
-          e.message.isNotEmpty ? e.message : 'Gagal mengirim permintaan.',
+          e.message.isNotEmpty
+              ? e.message
+              : tr('Gagal mengirim permintaan.', 'Failed to send request.'),
         );
       }
     } catch (e) {
@@ -507,16 +542,22 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
         surfaceTintColor: _background,
         elevation: 0,
         titleSpacing: 0,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Ajukan Pemesanan',
-              style: TextStyle(fontWeight: FontWeight.w800),
+              tr('Ajukan Pemesanan', 'Submit Booking'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             Text(
-              'Tentukan sendiri tanggal dan waktu acara',
-              style: TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
+              tr(
+                'Tentukan sendiri tanggal dan waktu acara',
+                'Choose your own event date and time',
+              ),
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.normal,
+              ),
             ),
           ],
         ),
@@ -552,9 +593,9 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Booking Custom',
-                            style: TextStyle(
+                          Text(
+                            tr('Booking Custom', 'Custom Booking'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -577,8 +618,11 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
               const SizedBox(height: 24),
 
               _sectionTitle(
-                'Data Pemesan',
-                'Lengkapi minimal data yang dibutuhkan untuk pemesanan.',
+                tr('Data Pemesan', 'Booker Details'),
+                tr(
+                  'Lengkapi minimal data yang dibutuhkan untuk pemesanan.',
+                  'Fill in the minimum details required for booking.',
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -586,12 +630,12 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                 controller: namaController,
                 textInputAction: TextInputAction.next,
                 decoration: _inputDecoration(
-                  label: 'Nama Pemesan',
-                  hint: 'Masukkan nama lengkap',
+                  label: tr('Nama Pemesan', 'Booker Name'),
+                  hint: tr('Masukkan nama lengkap', 'Enter full name'),
                   icon: Icons.person_outline_rounded,
                 ),
                 validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Nama pemesan wajib diisi'
+                    ? tr('Nama pemesan wajib diisi', 'Booker name is required')
                     : null,
               ),
               const SizedBox(height: 12),
@@ -601,15 +645,26 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
                 decoration: _inputDecoration(
-                  label: 'Nomor Telepon / WhatsApp',
-                  hint: 'Contoh: 081234567890',
+                  label: tr(
+                    'Nomor Telepon / WhatsApp',
+                    'Phone / WhatsApp Number',
+                  ),
+                  hint: tr('Contoh: 081234567890', 'Example: 081234567890'),
                   icon: Icons.phone_outlined,
                 ),
                 validator: (value) {
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Nomor telepon wajib diisi';
+                  if (text.isEmpty) {
+                    return tr(
+                      'Nomor telepon wajib diisi',
+                      'Phone number is required',
+                    );
+                  }
                   if (text.replaceAll(RegExp(r'[^0-9]'), '').length < 8) {
-                    return 'Nomor telepon tidak valid';
+                    return tr(
+                      'Nomor telepon tidak valid',
+                      'Invalid phone number',
+                    );
                   }
                   return null;
                 },
@@ -620,24 +675,30 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                 controller: tempatController,
                 textInputAction: TextInputAction.next,
                 decoration: _inputDecoration(
-                  label: 'Tempat Acara / Booking',
-                  hint: 'Contoh: Gedung Serbaguna Melati',
+                  label: tr('Tempat Acara / Booking', 'Event / Booking Venue'),
+                  hint: tr(
+                    'Contoh: Gedung Serbaguna Melati',
+                    'Example: Melati Multipurpose Hall',
+                  ),
                   icon: Icons.location_on_outlined,
                 ),
                 validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Tempat acara wajib diisi'
+                    ? tr('Tempat acara wajib diisi', 'Event venue is required')
                     : null,
               ),
               const SizedBox(height: 24),
 
               _sectionTitle(
-                'Tanggal & Waktu',
-                'Pilih kapan acara atau kegiatan Anda akan dilaksanakan.',
+                tr('Tanggal & Waktu', 'Date & Time'),
+                tr(
+                  'Pilih kapan acara atau kegiatan Anda akan dilaksanakan.',
+                  'Choose when your event or activity will take place.',
+                ),
               ),
               const SizedBox(height: 14),
 
               _pickerCard(
-                label: 'Tanggal Acara',
+                label: tr('Tanggal Acara', 'Event Date'),
                 value: _formatTanggal(selectedTanggal),
                 icon: Icons.calendar_month_outlined,
                 onTap: _pickTanggal,
@@ -649,7 +710,7 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                 children: [
                   Expanded(
                     child: _pickerCard(
-                      label: 'Jam Mulai',
+                      label: tr('Jam Mulai', 'Start Time'),
                       value: _formatTimeOfDay(selectedJamMulai),
                       icon: Icons.login_rounded,
                       onTap: _pickJamMulai,
@@ -659,7 +720,7 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _pickerCard(
-                      label: 'Jam Selesai',
+                      label: tr('Jam Selesai', 'End Time'),
                       value: _formatTimeOfDay(selectedJamSelesai),
                       icon: Icons.logout_rounded,
                       onTap: _pickJamSelesai,
@@ -670,14 +731,24 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
               ),
               const SizedBox(height: 12),
 
-              _infoTile('Durasi Otomatis', durasiText, Icons.timer_outlined),
+              _infoTile(
+                tr('Durasi Otomatis', 'Auto Duration'),
+                durasiText,
+                Icons.timer_outlined,
+              ),
               const SizedBox(height: 24),
 
               _sectionTitle(
-                'Harga & Negosiasi',
+                tr('Harga & Negosiasi', 'Price & Negotiation'),
                 hasTarif
-                    ? 'Estimasi dihitung berdasarkan durasi × tarif per menit.'
-                    : 'Harga akhir akan ditinjau dan dikonfirmasi oleh admin.',
+                    ? tr(
+                        'Estimasi dihitung berdasarkan durasi × tarif per menit.',
+                        'The estimate is calculated from duration × rate per minute.',
+                      )
+                    : tr(
+                        'Harga akhir akan ditinjau dan dikonfirmasi oleh admin.',
+                        'The final price will be reviewed and confirmed by the admin.',
+                      ),
               ),
               const SizedBox(height: 14),
 
@@ -686,7 +757,7 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                   children: [
                     Expanded(
                       child: _infoTile(
-                        'Tarif / Menit',
+                        tr('Tarif / Menit', 'Rate / Minute'),
                         formatRupiah(widget.tarifPerMenit),
                         Icons.price_change_outlined,
                       ),
@@ -694,7 +765,7 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _infoTile(
-                        'Estimasi Harga',
+                        tr('Estimasi Harga', 'Estimated Price'),
                         hargaEstimasi == null
                             ? '-'
                             : formatRupiah(hargaEstimasi),
@@ -714,14 +785,20 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                 ),
                 child: SwitchListTile.adaptive(
                   value: isNegotiable,
-                  title: const Text(
-                    'Ajukan Negosiasi Harga',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  title: Text(
+                    tr('Ajukan Negosiasi Harga', 'Propose a Price Negotiation'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     hasTarif
-                        ? 'Masukkan harga yang Anda usulkan untuk dinegosiasikan.'
-                        : 'Masukkan perkiraan anggaran yang Anda ajukan ke admin.',
+                        ? tr(
+                            'Masukkan harga yang Anda usulkan untuk dinegosiasikan.',
+                            'Enter the price you want to negotiate.',
+                          )
+                        : tr(
+                            'Masukkan perkiraan anggaran yang Anda ajukan ke admin.',
+                            'Enter the estimated budget you propose to the admin.',
+                          ),
                   ),
                   activeThumbColor: _orange,
                   onChanged: (value) => setState(() => isNegotiable = value),
@@ -734,15 +811,21 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                   controller: hargaUsulanController,
                   keyboardType: TextInputType.number,
                   decoration: _inputDecoration(
-                    label: 'Harga Usulan / Anggaran',
-                    hint: 'Contoh: 300000',
+                    label: tr(
+                      'Harga Usulan / Anggaran',
+                      'Proposed Price / Budget',
+                    ),
+                    hint: tr('Contoh: 300000', 'Example: 300000'),
                     icon: Icons.handshake_outlined,
                   ).copyWith(prefixText: 'Rp '),
                   validator: (value) {
                     if (!isNegotiable) return null;
                     final parsed = _toDouble(value);
                     if (parsed == null || parsed <= 0) {
-                      return 'Masukkan harga usulan yang valid';
+                      return tr(
+                        'Masukkan harga usulan yang valid',
+                        'Enter a valid proposed price',
+                      );
                     }
                     return null;
                   },
@@ -751,8 +834,11 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
               const SizedBox(height: 24),
 
               _sectionTitle(
-                'Catatan Tambahan',
-                'Opsional, untuk informasi khusus kepada admin.',
+                tr('Catatan Tambahan', 'Additional Notes'),
+                tr(
+                  'Opsional, untuk informasi khusus kepada admin.',
+                  'Optional, for special information for the admin.',
+                ),
               ),
               const SizedBox(height: 14),
 
@@ -762,9 +848,11 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                 maxLines: 5,
                 textInputAction: TextInputAction.newline,
                 decoration: _inputDecoration(
-                  label: 'Catatan',
-                  hint:
-                      'Contoh: Jenis kegiatan, kebutuhan khusus, dan lain-lain.',
+                  label: tr('Catatan', 'Notes'),
+                  hint: tr(
+                    'Contoh: Jenis kegiatan, kebutuhan khusus, dan lain-lain.',
+                    'Example: type of activity, special needs, etc.',
+                  ),
                   icon: Icons.notes_outlined,
                 ).copyWith(alignLabelWithHint: true),
               ),
@@ -776,17 +864,20 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                   color: const Color(0xFFFFF3E0),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, color: _orange),
-                    SizedBox(width: 10),
+                    const Icon(Icons.info_outline_rounded, color: _orange),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Permintaan custom tidak otomatis berarti booking diterima. '
-                        'Admin akan memeriksa ketersediaan tanggal, waktu, dan '
-                        'harga sebelum memberikan konfirmasi.',
-                        style: TextStyle(fontSize: 12, height: 1.45),
+                        tr(
+                          'Permintaan custom tidak otomatis berarti booking diterima. '
+                              'Admin akan memeriksa ketersediaan tanggal, waktu, dan '
+                              'harga sebelum memberikan konfirmasi.',
+                          'A custom request does not automatically mean the booking is accepted. The admin will check the date, time and price before confirming.',
+                        ),
+                        style: const TextStyle(fontSize: 12, height: 1.45),
                       ),
                     ),
                   ],
@@ -810,8 +901,8 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
                       : const Icon(Icons.send_rounded),
                   label: Text(
                     isSubmitting
-                        ? 'Mengirim Permintaan...'
-                        : 'Ajukan Pemesanan',
+                        ? tr('Mengirim Permintaan...', 'Sending Request...')
+                        : tr('Ajukan Pemesanan', 'Submit Booking'),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _orange,

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
+import '../l10n/localized_text.dart';
 
 class EditPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -189,14 +190,20 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     final nama = namaController.text.trim();
 
     if (nama.isEmpty) {
-      _showMessage('Nama musisi wajib diisi.', error: true);
+      _showMessage(
+        tr('Nama musisi wajib diisi.', 'Musician name is required.'),
+        error: true,
+      );
       return;
     }
 
     final id = widget.pemusik['id'];
 
     if (id == null) {
-      _showMessage('ID pemusik tidak ditemukan.', error: true);
+      _showMessage(
+        tr('ID pemusik tidak ditemukan.', 'Musician ID not found.'),
+        error: true,
+      );
       return;
     }
 
@@ -247,7 +254,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         return;
       }
 
-      _showMessage('Data pemusik berhasil diperbarui.');
+      _showMessage(
+        tr(
+          'Data pemusik berhasil diperbarui.',
+          'Musician data updated successfully.',
+        ),
+      );
 
       Navigator.pop(context, Map<String, dynamic>.from(refreshed));
     } catch (e) {
@@ -255,7 +267,13 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         return;
       }
 
-      _showMessage('Gagal memperbarui data pemusik:\n$e', error: true);
+      _showMessage(
+        tr(
+          'Gagal memperbarui data pemusik:\n$e',
+          'Failed to update musician data:\n$e',
+        ),
+        error: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -333,9 +351,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         foregroundColor: textDark,
-        title: const Text(
-          'Edit Pemusik',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Edit Pemusik', 'Edit Musician'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
 
@@ -347,9 +365,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // FOTO
             // ======================================================
-            const Text(
-              'Foto Pemusik',
-              style: TextStyle(
+            Text(
+              tr('Foto Pemusik', 'Musician Photo'),
+              style: const TextStyle(
                 color: textDark,
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -389,10 +407,13 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Untuk mengganti foto, gunakan menu '
-                      '"Upload Gambar" pada halaman admin. '
-                      'Halaman ini hanya digunakan untuk mengedit '
-                      'data pemusik.',
+                      tr(
+                        'Untuk mengganti foto, gunakan menu '
+                            '"Upload Gambar" pada halaman admin. '
+                            'Halaman ini hanya digunakan untuk mengedit '
+                            'data pemusik.',
+                        'To change the photo, use the "Upload Image" menu on the admin page. This page is only for editing musician data.',
+                      ),
                       style: TextStyle(
                         color: Colors.grey.shade800,
                         fontSize: 12,
@@ -409,13 +430,13 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // INFORMASI DASAR
             // ======================================================
-            _sectionTitle('Informasi Dasar'),
+            _sectionTitle(tr('Informasi Dasar', 'Basic Information')),
 
             const SizedBox(height: 14),
 
             _field(
               controller: namaController,
-              label: 'Nama Musisi',
+              label: tr('Nama Musisi', 'Musician Name'),
               icon: Icons.person_outline,
             ),
 
@@ -423,16 +444,16 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: panggungController,
-              label: 'Nama Panggung',
+              label: tr('Nama Panggung', 'Stage Name'),
               icon: Icons.star_outline,
-              hint: 'Opsional',
+              hint: tr('Opsional', 'Optional'),
             ),
 
             const SizedBox(height: 16),
 
             _field(
               controller: hargaLabelController,
-              label: 'Harga (teks tampilan)',
+              label: tr('Harga (teks tampilan)', 'Price (display text)'),
               icon: Icons.payments_outlined,
               hint: HargaBawaan.label,
             ),
@@ -440,14 +461,14 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: namaEnController,
-              label: 'Nama Musisi — English',
+              label: tr('Nama Musisi — English', 'Musician Name — English'),
               icon: Icons.translate,
             ),
 
             const SizedBox(height: 10),
             _field(
               controller: panggungEnController,
-              label: 'Nama Panggung — English',
+              label: tr('Nama Panggung — English', 'Stage Name — English'),
               icon: Icons.translate,
               hint: 'Optional',
             ),
@@ -456,9 +477,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: jenisController,
-              label: 'Jenis Pemusik',
+              label: tr('Jenis Pemusik', 'Musician Type'),
               icon: Icons.music_note_outlined,
-              hint: 'Contoh: Solo, Duo, Band, Orkes',
+              hint: tr(
+                'Contoh: Solo, Duo, Band, Orkes',
+                'Example: Solo, Duo, Band, Orchestra',
+              ),
             ),
 
             const SizedBox(height: 25),
@@ -466,15 +490,15 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // MUSIK
             // ======================================================
-            _sectionTitle('Informasi Musik'),
+            _sectionTitle(tr('Informasi Musik', 'Music Information')),
 
             const SizedBox(height: 14),
 
             _field(
               controller: genreController,
-              label: 'Genre Musik',
+              label: tr('Genre Musik', 'Music Genre'),
               icon: Icons.library_music_outlined,
-              hint: 'Pisahkan dengan koma',
+              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
 
             const SizedBox(height: 10),
@@ -489,9 +513,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: alatController,
-              label: 'Alat Musik',
+              label: tr('Alat Musik', 'Musical Instruments'),
               icon: Icons.piano_outlined,
-              hint: 'Pisahkan dengan koma',
+              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
 
             const SizedBox(height: 10),
@@ -506,9 +530,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: layananController,
-              label: 'Layanan',
+              label: tr('Layanan', 'Services'),
               icon: Icons.work_outline,
-              hint: 'Pisahkan dengan koma',
+              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
               maxLines: 3,
             ),
 
@@ -526,13 +550,13 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // KONTAK
             // ======================================================
-            _sectionTitle('Kontak & Lokasi'),
+            _sectionTitle(tr('Kontak & Lokasi', 'Contact & Location')),
 
             const SizedBox(height: 14),
 
             _field(
               controller: alamatController,
-              label: 'Alamat Lengkap',
+              label: tr('Alamat Lengkap', 'Full Address'),
               icon: Icons.location_on_outlined,
               maxLines: 2,
             ),
@@ -554,7 +578,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: kontakController,
-              label: 'Kontak WhatsApp',
+              label: tr('Kontak WhatsApp', 'WhatsApp Contact'),
               icon: Icons.phone_outlined,
               keyboardType: TextInputType.phone,
             ),
@@ -573,13 +597,13 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // PROFIL
             // ======================================================
-            _sectionTitle('Profil & Prestasi'),
+            _sectionTitle(tr('Profil & Prestasi', 'Profile & Achievements')),
 
             const SizedBox(height: 14),
 
             _field(
               controller: bioController,
-              label: 'Deskripsi / Biografi',
+              label: tr('Deskripsi / Biografi', 'Description / Biography'),
               icon: Icons.description_outlined,
               maxLines: 6,
             ),
@@ -596,7 +620,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: prestasiController,
-              label: 'Prestasi / Penghargaan',
+              label: tr('Prestasi / Penghargaan', 'Achievements / Awards'),
               icon: Icons.emoji_events_outlined,
               maxLines: 4,
             ),
@@ -614,13 +638,13 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // MEDIA SOSIAL
             // ======================================================
-            _sectionTitle('Media Sosial'),
+            _sectionTitle(tr('Media Sosial', 'Social Media')),
 
             const SizedBox(height: 14),
 
             _field(
               controller: instagramController,
-              label: 'Link Instagram',
+              label: tr('Link Instagram', 'Instagram Link'),
               icon: Icons.camera_alt_outlined,
               hint: 'https://instagram.com/...',
             ),
@@ -629,7 +653,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: youtubeController,
-              label: 'Link YouTube',
+              label: tr('Link YouTube', 'YouTube Link'),
               icon: Icons.play_circle_outline,
               hint: 'https://youtube.com/...',
             ),
@@ -638,7 +662,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             _field(
               controller: tiktokController,
-              label: 'Link TikTok',
+              label: tr('Link TikTok', 'TikTok Link'),
               icon: Icons.music_video_outlined,
               hint: 'https://tiktok.com/...',
             ),
@@ -656,9 +680,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
                 memuat: loading,
                 height: 54,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text(
-                  'Simpan Perubahan',
-                  style: TextStyle(fontSize: 15),
+                label: Text(
+                  tr('Simpan Perubahan', 'Save Changes'),
+                  style: const TextStyle(fontSize: 15),
                 ),
               ),
             ),
@@ -759,9 +783,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
               color: orange.withValues(alpha: 0.65),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Belum ada foto',
-              style: TextStyle(
+            Text(
+              tr('Belum ada foto', 'No photo yet'),
+              style: const TextStyle(
                 color: textGrey,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // PEMILIH JAM 24 JAM (formulir booking)
@@ -29,18 +30,21 @@ final _latarKolom = WidgetStateColor.resolveWith(
 Future<TimeOfDay?> pilihJam24(
   BuildContext context, {
   required TimeOfDay initialTime,
-  String helpText = 'Masukkan Jam (WIB)',
+  String? helpText,
 }) {
   return showTimePicker(
     context: context,
     initialTime: initialTime,
     initialEntryMode: TimePickerEntryMode.input,
-    helpText: helpText,
-    cancelText: 'Batal',
-    confirmText: 'Pilih Jam',
-    hourLabelText: 'Jam',
-    minuteLabelText: 'Menit',
-    errorInvalidText: 'Masukkan jam 00–23 dan menit 00–59',
+    helpText: helpText ?? tr('Masukkan Jam (WIB)', 'Enter Time (WIB)'),
+    cancelText: tr('Batal', 'Cancel'),
+    confirmText: tr('Pilih Jam', 'Select Time'),
+    hourLabelText: tr('Jam', 'Hour'),
+    minuteLabelText: tr('Menit', 'Minute'),
+    errorInvalidText: tr(
+      'Masukkan jam 00–23 dan menit 00–59',
+      'Enter hour 00–23 and minute 00–59',
+    ),
     builder: (context, child) {
       final theme = Theme.of(context);
       final sudutKolom = BorderRadius.circular(12);

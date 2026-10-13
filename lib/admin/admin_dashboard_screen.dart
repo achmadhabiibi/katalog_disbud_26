@@ -25,6 +25,7 @@ import 'admin_verifikasi_sanggar_screen.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import 'admin_upload_gambar_screen.dart';
 import '../auth/login_screen.dart';
+import '../l10n/localized_text.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -339,7 +340,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       debugPrint('LOAD BOOKING BULAN ERROR: $e');
       if (mounted) {
-        _showSnackBar('Booking bulan ini belum dapat dimuat.', error: true);
+        _showSnackBar(
+          tr(
+            'Booking bulan ini belum dapat dimuat.',
+            'This month\'s bookings could not be loaded.',
+          ),
+          error: true,
+        );
       }
     } finally {
       if (mounted) setState(() => _bulanSedangDimuat.remove(kunci));
@@ -588,7 +595,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           return;
         }
         _showSnackBar(
-          'Token sesi tidak valid karena waktu perangkat maju. Aktifkan Tanggal & Waktu Otomatis, lalu login kembali.',
+          tr(
+            'Token sesi tidak valid karena waktu perangkat maju. Aktifkan Tanggal & Waktu Otomatis, lalu login kembali.',
+            'The session token is invalid because the device time is ahead. Turn on Automatic Date & Time, then sign in again.',
+          ),
           error: true,
         );
         Navigator.of(context).pushAndRemoveUntil(
@@ -596,7 +606,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           (route) => false,
         );
       } else {
-        _showSnackBar('Gagal memuat data dashboard: $e', error: true);
+        _showSnackBar(
+          tr(
+            'Gagal memuat data dashboard: $e',
+            'Failed to load dashboard data: $e',
+          ),
+          error: true,
+        );
       }
     }
   }
@@ -714,7 +730,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Future<void> _exportBookings() async {
     if (jumlahBooking == 0) {
-      _showSnackBar('Belum ada data booking untuk diexport.', error: true);
+      _showSnackBar(
+        tr(
+          'Belum ada data booking untuk diexport.',
+          'No booking data to export yet.',
+        ),
+        error: true,
+      );
       return;
     }
 
@@ -762,7 +784,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return;
       }
 
-      _showSnackBar('Data booking berhasil diexport ke clipboard.');
+      _showSnackBar(
+        tr(
+          'Data booking berhasil diexport ke clipboard.',
+          'Booking data exported to clipboard successfully.',
+        ),
+      );
     } catch (e) {
       debugPrint('EXPORT ERROR: $e');
 
@@ -770,7 +797,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return;
       }
 
-      _showSnackBar('Gagal export data: $e', error: true);
+      _showSnackBar(
+        tr('Gagal export data: $e', 'Failed to export data: $e'),
+        error: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -797,20 +827,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
-          title: const Text(
-            'Keluar dari Dashboard',
-            style: TextStyle(fontWeight: FontWeight.w800),
+          title: Text(
+            tr('Keluar dari Dashboard', 'Sign Out of Dashboard'),
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
-          content: const Text(
-            'Apakah kamu yakin ingin keluar dari akun administrator?',
-            style: TextStyle(color: textGrey, height: 1.5),
+          content: Text(
+            tr(
+              'Apakah kamu yakin ingin keluar dari akun administrator?',
+              'Are you sure you want to sign out of the administrator account?',
+            ),
+            style: const TextStyle(color: textGrey, height: 1.5),
           ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext, false);
               },
-              child: const Text('Batal', style: TextStyle(color: textGrey)),
+              child: Text(
+                tr('Batal', 'Cancel'),
+                style: const TextStyle(color: textGrey),
+              ),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -820,7 +856,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('Keluar'),
+              child: Text(tr('Keluar', 'Sign Out')),
             ),
           ],
         );
@@ -855,7 +891,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _isLoggingOut = false;
       });
 
-      _showSnackBar('Gagal keluar dari akun.', error: true);
+      _showSnackBar(
+        tr('Gagal keluar dari akun.', 'Failed to sign out of the account.'),
+        error: true,
+      );
     }
   }
 
@@ -908,12 +947,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       backgroundColor: background,
       surfaceTintColor: Colors.transparent,
       titleSpacing: 16,
-      title: const Column(
+      title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Portal Administrator',
-            style: TextStyle(
+            tr('Portal Administrator', 'Administrator Portal'),
+            style: const TextStyle(
               color: textDark,
               fontWeight: FontWeight.w800,
               fontSize: 20,
@@ -921,8 +960,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           Text(
-            'Dinas Kebudayaan DKI Jakarta',
-            style: TextStyle(
+            tr('Dinas Kebudayaan DKI Jakarta', 'DKI Jakarta Culture Office'),
+            style: const TextStyle(
               color: orange,
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -932,14 +971,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       actions: [
         IconButton(
-          tooltip: 'Segarkan Data',
+          tooltip: tr('Segarkan Data', 'Refresh Data'),
           onPressed: isLoading ? null : _refreshDashboard,
           icon: const Icon(Icons.refresh_rounded, color: textDark, size: 22),
         ),
         Padding(
           padding: const EdgeInsets.only(right: 8),
           child: IconButton(
-            tooltip: 'Keluar',
+            tooltip: tr('Keluar', 'Sign Out'),
             onPressed: _isLoggingOut ? null : _logout,
             icon: _isLoggingOut
                 ? const SizedBox(
@@ -967,34 +1006,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   List<WidgetBuilder> _bagianDashboard() => [
     (_) => _buildHero(),
-    (_) => const JudulBagianDashboard(
-      'Ringkasan Kinerja',
-      keterangan: 'Diperbarui otomatis setiap ada pesanan',
+    (_) => JudulBagianDashboard(
+      tr('Ringkasan Kinerja', 'Performance Summary'),
+      keterangan: tr(
+        'Diperbarui otomatis setiap ada pesanan',
+        'Updated automatically with every order',
+      ),
     ),
     (_) => _buildKpiGrid(),
-    (_) => const JudulBagianDashboard(
-      'Tren Penjualan',
-      keterangan: 'Pendapatan & pesanan dari semua sanggar dan pemusik',
+    (_) => JudulBagianDashboard(
+      tr('Tren Penjualan', 'Sales Trend'),
+      keterangan: tr(
+        'Pendapatan & pesanan dari semua sanggar dan pemusik',
+        'Revenue & orders from all studios and musicians',
+      ),
     ),
     (_) => _buildRevenueChart(),
-    (_) => const JudulBagianDashboard(
-      'Perlu Diproses',
-      keterangan: 'Tindak lanjuti agar pesanan tidak tertunda',
+    (_) => JudulBagianDashboard(
+      tr('Perlu Diproses', 'Needs Action'),
+      keterangan: tr(
+        'Tindak lanjuti agar pesanan tidak tertunda',
+        'Follow up so orders are not delayed',
+      ),
     ),
     (_) => _buildPendingActionList(),
-    (_) => const JudulBagianDashboard(
-      'Kalender Booking',
-      keterangan: 'Pilih tanggal untuk melihat aktivitas booking',
+    (_) => JudulBagianDashboard(
+      tr('Kalender Booking', 'Booking Calendar'),
+      keterangan: tr(
+        'Pilih tanggal untuk melihat aktivitas booking',
+        'Select a date to see booking activity',
+      ),
     ),
     (_) => _buildCalendarCard(),
-    (_) => const JudulBagianDashboard(
-      'Kelola Data',
-      keterangan: 'Atur data dan jadwal aplikasi',
+    (_) => JudulBagianDashboard(
+      tr('Kelola Data', 'Manage Data'),
+      keterangan: tr(
+        'Atur data dan jadwal aplikasi',
+        'Manage app data and schedules',
+      ),
     ),
     (_) => _buildManagementMenu(),
-    (_) => const JudulBagianDashboard(
-      'Booking Terbaru',
-      keterangan: 'Hubungi dan kelola pesanan dengan cepat',
+    (_) => JudulBagianDashboard(
+      tr('Booking Terbaru', 'Latest Bookings'),
+      keterangan: tr(
+        'Hubungi dan kelola pesanan dengan cepat',
+        'Contact and manage orders quickly',
+      ),
     ),
     (_) => _buildRecentBookings(),
     (_) => const SizedBox(height: 24),
@@ -1033,15 +1090,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   Widget _buildHero() {
     return HeroDashboard(
-      label: 'Panel Administrator',
-      judul: 'Selamat datang',
+      label: tr('Panel Administrator', 'Administrator Panel'),
+      judul: tr('Selamat datang', 'Welcome'),
       subjudul: adminEmail,
-      lencana: const ChipHero('Sistem Aktif'),
+      lencana: ChipHero(tr('Sistem Aktif', 'System Active')),
       bawah: StripHero(
         ikon: Icons.auto_awesome_mosaic_rounded,
-        teks:
-            'Katalog: $jumlahSanggar sanggar · $jumlahPemusik pemusik '
-            'terdaftar',
+        teks: tr(
+          'Katalog: $jumlahSanggar sanggar · $jumlahPemusik pemusik '
+              'terdaftar',
+          'Catalog: $jumlahSanggar studios · $jumlahPemusik musicians registered',
+        ),
       ),
     );
   }
@@ -1056,9 +1115,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         KartuKpi(
           ikon: Icons.account_balance_wallet_rounded,
           gradien: GradienDashboard.emas,
-          label: 'Total Pendapatan',
+          label: tr('Total Pendapatan', 'Total Revenue'),
           nilai: IndonesianCurrencyFormatter.format(_totalPendapatan),
-          keterangan: 'Pembayaran terkonfirmasi',
+          keterangan: tr('Pembayaran terkonfirmasi', 'Confirmed payments'),
         ),
         // Hanya kartu ini yang dibangun ulang saat pesanan baru masuk.
         ListenableBuilder(
@@ -1066,26 +1125,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           builder: (context, _) => KartuKpi(
             ikon: Icons.receipt_long_rounded,
             gradien: GradienDashboard.jingga,
-            label: 'Pesanan Masuk Hari Ini',
+            label: tr('Pesanan Masuk Hari Ini', 'Orders Received Today'),
             nilai: _pesananHariIni.jumlah?.toString() ?? '–',
-            keterangan: 'Semua sanggar & pemusik',
+            keterangan: tr(
+              'Semua sanggar & pemusik',
+              'All studios & musicians',
+            ),
             lencana: LencanaLive(aktif: _pesananHariIni.tersambung),
           ),
         ),
         KartuKpi(
           ikon: Icons.theater_comedy_rounded,
           gradien: GradienDashboard.terakota,
-          label: 'Pentas / Jasa Selesai',
+          label: tr(
+            'Pentas / Jasa Selesai',
+            'Performances / Services Completed',
+          ),
           nilai: '$_pesananSelesai',
-          keterangan: 'dari $jumlahPesanan pesanan',
+          keterangan: tr(
+            'dari $jumlahPesanan pesanan',
+            'of $jumlahPesanan orders',
+          ),
           onTap: () => _bukaKonfirmasi('selesai'),
         ),
         KartuKpi(
           ikon: Icons.groups_rounded,
           gradien: GradienDashboard.sage,
-          label: 'Total Pelanggan',
+          label: tr('Total Pelanggan', 'Total Customers'),
           nilai: '$_jumlahPelanggan',
-          keterangan: 'Akun yang pernah memesan',
+          keterangan: tr(
+            'Akun yang pernah memesan',
+            'Accounts that have ordered',
+          ),
         ),
       ],
     );
@@ -1098,8 +1169,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   Widget _buildRevenueChart() {
     return GrafikTren(
       transaksi: _tren,
-      keteranganPendapatan: 'Pembayaran terkonfirmasi',
-      keteranganPesanan: 'Semua checkout',
+      keteranganPendapatan: tr(
+        'Pembayaran terkonfirmasi',
+        'Confirmed payments',
+      ),
+      keteranganPesanan: tr('Semua checkout', 'All checkouts'),
     );
   }
 
@@ -1115,30 +1189,51 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         KartuTindakan(
           ikon: Icons.fact_check_rounded,
           gradien: GradienDashboard.jingga,
-          judul: 'Verifikasi Pembayaran',
+          judul: tr('Verifikasi Pembayaran', 'Payment Verification'),
           keterangan: _menungguVerifikasi > 0
-              ? 'Cek bukti transfer, lalu konfirmasi atau tolak'
-              : 'Semua pembayaran sudah diverifikasi',
+              ? tr(
+                  'Cek bukti transfer, lalu konfirmasi atau tolak',
+                  'Check transfer receipts, then confirm or reject',
+                )
+              : tr(
+                  'Semua pembayaran sudah diverifikasi',
+                  'All payments have been verified',
+                ),
           jumlah: _menungguVerifikasi,
           onTap: () => _bukaKonfirmasi('menunggu_konfirmasi'),
         ),
         KartuTindakan(
           ikon: Icons.event_available_rounded,
           gradien: GradienDashboard.terakota,
-          judul: 'Konfirmasi Jadwal Pentas',
+          judul: tr(
+            'Konfirmasi Jadwal Pentas',
+            'Confirm Performance Schedules',
+          ),
           keterangan: terdekat == null
-              ? 'Tidak ada pentas terbayar dalam $_hariPentas hari ke depan'
-              : 'Terdekat: ${_ringkasPentas(terdekat)}',
+              ? tr(
+                  'Tidak ada pentas terbayar dalam $_hariPentas hari ke depan',
+                  'No paid performances in the next $_hariPentas days',
+                )
+              : tr(
+                  'Terdekat: ${_ringkasPentas(terdekat)}',
+                  'Nearest: ${_ringkasPentas(terdekat)}',
+                ),
           jumlah: _pentasMendatang.length,
           onTap: () => _bukaKonfirmasi('dibayar'),
         ),
         KartuTindakan(
           ikon: Icons.how_to_reg_rounded,
           gradien: GradienDashboard.sage,
-          judul: 'Verifikasi Klaim Sanggar',
+          judul: tr('Verifikasi Klaim Sanggar', 'Studio Claim Verification'),
           keterangan: _klaimMenunggu > 0
-              ? 'Periksa Dokumen Profil Sanggar, lalu setujui atau tolak'
-              : 'Tidak ada klaim sanggar yang menunggu',
+              ? tr(
+                  'Periksa Dokumen Profil Sanggar, lalu setujui atau tolak',
+                  'Check the Studio Profile Document, then approve or reject',
+                )
+              : tr(
+                  'Tidak ada klaim sanggar yang menunggu',
+                  'No studio claims pending',
+                ),
           jumlah: _klaimMenunggu,
           onTap: () => _buka(const AdminVerifikasiSanggarScreen()),
         ),
@@ -1154,7 +1249,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ? null
         : relatif == 'Hari ini' || relatif == 'Besok'
         ? relatif
-        : DateFormat('EEE, d MMM', 'id_ID').format(tanggal);
+        : DateFormat('EEE, d MMM', lokalTanggal).format(tanggal);
     final jam = item['waktu_acara']?.toString() ?? '';
     final penyedia =
         item['sanggar']?['nama_sanggar'] ??
@@ -1299,15 +1394,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          const Row(
+          Row(
             children: [
-              Expanded(child: _CalendarHeader('Sen')),
-              Expanded(child: _CalendarHeader('Sel')),
-              Expanded(child: _CalendarHeader('Rab')),
-              Expanded(child: _CalendarHeader('Kam')),
-              Expanded(child: _CalendarHeader('Jum')),
-              Expanded(child: _CalendarHeader('Sab')),
-              Expanded(child: _CalendarHeader('Min')),
+              Expanded(child: _CalendarHeader(tr('Sen', 'Mon'))),
+              Expanded(child: _CalendarHeader(tr('Sel', 'Tue'))),
+              Expanded(child: _CalendarHeader(tr('Rab', 'Wed'))),
+              Expanded(child: _CalendarHeader(tr('Kam', 'Thu'))),
+              Expanded(child: _CalendarHeader(tr('Jum', 'Fri'))),
+              Expanded(child: _CalendarHeader(tr('Sab', 'Sat'))),
+              Expanded(child: _CalendarHeader(tr('Min', 'Sun'))),
             ],
           ),
           const SizedBox(height: 8),
@@ -1331,7 +1426,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    'Jadwal ${_formatDate(selectedCalendarDate)}',
+                    tr(
+                      'Jadwal ${_formatDate(selectedCalendarDate)}',
+                      'Schedule ${_formatDate(selectedCalendarDate)}',
+                    ),
                     style: const TextStyle(
                       color: textDark,
                       fontSize: 12.5,
@@ -1340,7 +1438,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                 ),
                 Text(
-                  '${selectedBookings.length} booking',
+                  tr(
+                    '${selectedBookings.length} booking',
+                    '${selectedBookings.length} bookings',
+                  ),
                   style: const TextStyle(
                     color: orange,
                     fontSize: 12.5,
@@ -1357,9 +1458,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 .map((booking) => _calendarBookingItem(booking)),
           ] else ...[
             const SizedBox(height: 12),
-            const Text(
-              'Tidak ada booking pada tanggal ini.',
-              style: TextStyle(color: textGrey, fontSize: 11.5),
+            Text(
+              tr(
+                'Tidak ada booking pada tanggal ini.',
+                'No bookings on this date.',
+              ),
+              style: const TextStyle(color: textGrey, fontSize: 11.5),
             ),
           ],
         ],
@@ -1428,57 +1532,75 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final menu = <(IconData, String, String, List<Color>, Widget)>[
       (
         Icons.groups_rounded,
-        'Sanggar',
-        'Kelola data sanggar',
+        tr('Sanggar', 'Studios'),
+        tr('Kelola data sanggar', 'Manage studio data'),
         GradienDashboard.jingga,
         const AdminSanggarScreen(),
       ),
       (
         Icons.music_note_rounded,
-        'Pemusik',
-        'Kelola data pemusik',
+        tr('Pemusik', 'Musicians'),
+        tr('Kelola data pemusik', 'Manage musician data'),
         GradienDashboard.jingga,
         const AdminPemusikScreen(),
       ),
       (
         Icons.receipt_long_rounded,
-        'Konfirmasi Pembayaran',
-        'Cek bukti transfer dan konfirmasi pesanan paket',
+        tr('Konfirmasi Pembayaran', 'Payment Confirmation'),
+        tr(
+          'Cek bukti transfer dan konfirmasi pesanan paket',
+          'Check transfer receipts and confirm package orders',
+        ),
         GradienDashboard.emas,
         const AdminKonfirmasiPembayaranScreen(),
       ),
       (
         Icons.how_to_reg_rounded,
-        'Verifikasi Klaim Sanggar',
-        'Setujui akun pengelola dari Dokumen Profil Sanggar',
+        tr('Verifikasi Klaim Sanggar', 'Studio Claim Verification'),
+        tr(
+          'Setujui akun pengelola dari Dokumen Profil Sanggar',
+          'Approve manager accounts from the Studio Profile Document',
+        ),
         GradienDashboard.emas,
         const AdminVerifikasiSanggarScreen(),
       ),
       (
         Icons.calendar_month_rounded,
-        'Jadwal Sanggar',
-        'Tambah, edit, dan atur jadwal kosong sanggar',
+        tr('Jadwal Sanggar', 'Studio Schedules'),
+        tr(
+          'Tambah, edit, dan atur jadwal kosong sanggar',
+          'Add, edit and manage open studio schedules',
+        ),
         GradienDashboard.terakota,
         const AdminJadwalScreen(),
       ),
       (
         Icons.assignment_rounded,
-        'Booking Sanggar',
-        'Kelola permintaan booking dan konfirmasi pelanggan',
+        tr('Booking Sanggar', 'Studio Bookings'),
+        tr(
+          'Kelola permintaan booking dan konfirmasi pelanggan',
+          'Manage booking requests and customer confirmations',
+        ),
         GradienDashboard.terakota,
         const AdminBookingScreen(),
       ),
       (
         Icons.theater_comedy_rounded,
-        'Paket Tarian',
-        'Atur harga tetap paket 1/2/3 tarian per sanggar',
+        tr('Paket Tarian', 'Dance Packages'),
+        tr(
+          'Atur harga tetap paket 1/2/3 tarian per sanggar',
+          'Set fixed prices for 1/2/3-dance packages per studio',
+        ),
         GradienDashboard.sage,
         const AdminPaketScreen(),
       ),
       (
         Icons.photo_library_rounded,
-        'Upload Gambar',
-        'Upload logo, foto tari, dan galeri sekaligus',
+        tr('Upload Gambar', 'Upload Images'),
+        tr(
+          'Upload logo, foto tari, dan galeri sekaligus',
+          'Upload logos, dance photos and galleries at once',
+        ),
         GradienDashboard.sage,
         const AdminUploadGambarScreen(),
       ),
@@ -1557,12 +1679,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ],
           InkWell(
             onTap: () => _buka(const AdminBookingScreen()),
-            child: const Padding(
-              padding: EdgeInsets.all(15),
+            child: Padding(
+              padding: const EdgeInsets.all(15),
               child: Center(
                 child: Text(
-                  'Lihat Semua Booking',
-                  style: TextStyle(
+                  tr('Lihat Semua Booking', 'See All Bookings'),
+                  style: const TextStyle(
                     color: AppColors.orangeDeep,
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
@@ -1627,26 +1749,33 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildEmptyBookingCard() {
-    return const KartuDashboard(
-      padding: EdgeInsets.all(28),
+    return KartuDashboard(
+      padding: const EdgeInsets.all(28),
       child: Center(
         child: Column(
           children: [
-            Icon(Icons.event_busy_rounded, color: AppColors.muted, size: 36),
-            SizedBox(height: 10),
+            const Icon(
+              Icons.event_busy_rounded,
+              color: AppColors.muted,
+              size: 36,
+            ),
+            const SizedBox(height: 10),
             Text(
-              'Belum ada booking',
-              style: TextStyle(
+              tr('Belum ada booking', 'No bookings yet'),
+              style: const TextStyle(
                 color: textDark,
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
             ),
-            SizedBox(height: 4),
+            const SizedBox(height: 4),
             Text(
-              'Data booking pelanggan akan tampil di sini.',
+              tr(
+                'Data booking pelanggan akan tampil di sini.',
+                'Customer booking data will appear here.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: textGrey, fontSize: 12.5),
+              style: const TextStyle(color: textGrey, fontSize: 12.5),
             ),
           ],
         ),
@@ -1670,32 +1799,32 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     switch (status) {
       case 'pending':
       case 'menunggu':
-        return 'Menunggu';
+        return tr('Menunggu', 'Pending');
 
       case 'confirmed':
       case 'accepted':
       case 'diterima':
-        return 'Dikonfirmasi';
+        return tr('Dikonfirmasi', 'Confirmed');
 
       case 'process':
       case 'processing':
       case 'proses':
-        return 'Proses';
+        return tr('Proses', 'In Process');
 
       case 'completed':
       case 'selesai':
-        return 'Selesai';
+        return tr('Selesai', 'Completed');
 
       case 'rejected':
       case 'ditolak':
-        return 'Ditolak';
+        return tr('Ditolak', 'Rejected');
 
       case 'cancelled':
       case 'dibatalkan':
-        return 'Dibatalkan';
+        return tr('Dibatalkan', 'Cancelled');
 
       default:
-        return status.isEmpty ? 'Menunggu' : status;
+        return status.isEmpty ? tr('Menunggu', 'Pending') : status;
     }
   }
 
@@ -1747,22 +1876,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             gradien: GradienDashboard.sage,
           ),
           const SizedBox(width: 14),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Export Data Booking',
-                  style: TextStyle(
+                  tr('Export Data Booking', 'Export Booking Data'),
+                  style: const TextStyle(
                     color: textDark,
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'Salin data booking dalam format CSV',
-                  style: TextStyle(color: textGrey, fontSize: 12),
+                  tr(
+                    'Salin data booking dalam format CSV',
+                    'Copy booking data in CSV format',
+                  ),
+                  style: const TextStyle(color: textGrey, fontSize: 12),
                 ),
               ],
             ),
@@ -1793,31 +1925,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.orangeSoft),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          const Icon(
             Icons.info_outline_rounded,
             color: AppColors.orangeDeep,
             size: 20,
           ),
-          SizedBox(width: 12),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Informasi Admin',
-                  style: TextStyle(
+                  tr('Informasi Admin', 'Admin Information'),
+                  style: const TextStyle(
                     color: textDark,
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Tambahkan jadwal kosong sanggar terlebih dahulu agar pelanggan dapat memilih atau mengajukan pemesanan pada tanggal dan jam yang tersedia.',
-                  style: TextStyle(color: textGrey, fontSize: 12, height: 1.5),
+                  tr(
+                    'Tambahkan jadwal kosong sanggar terlebih dahulu agar pelanggan dapat memilih atau mengajukan pemesanan pada tanggal dan jam yang tersedia.',
+                    'Add open studio schedules first so customers can choose or request bookings on the available dates and times.',
+                  ),
+                  style: const TextStyle(
+                    color: textGrey,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
                 ),
               ],
             ),
@@ -1854,9 +1993,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Akun Administrator',
-                  style: TextStyle(
+                Text(
+                  tr('Akun Administrator', 'Administrator Account'),
+                  style: const TextStyle(
                     color: textDark,
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -1873,7 +2012,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Keluar',
+            tooltip: tr('Keluar', 'Sign Out'),
             onPressed: _isLoggingOut ? null : _logout,
             icon: const Icon(Icons.logout_rounded, color: AppColors.danger),
           ),
@@ -1887,38 +2026,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   String _formatDate(DateTime date) {
-    const months = [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
+    final months = [
+      tr('Januari', 'January'),
+      tr('Februari', 'February'),
+      tr('Maret', 'March'),
+      tr('April', 'April'),
+      tr('Mei', 'May'),
+      tr('Juni', 'June'),
+      tr('Juli', 'July'),
+      tr('Agustus', 'August'),
+      tr('September', 'September'),
+      tr('Oktober', 'October'),
+      tr('November', 'November'),
+      tr('Desember', 'December'),
     ];
 
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
   String _monthYear(DateTime date) {
-    const months = [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
+    final months = [
+      tr('Januari', 'January'),
+      tr('Februari', 'February'),
+      tr('Maret', 'March'),
+      tr('April', 'April'),
+      tr('Mei', 'May'),
+      tr('Juni', 'June'),
+      tr('Juli', 'July'),
+      tr('Agustus', 'August'),
+      tr('September', 'September'),
+      tr('Oktober', 'October'),
+      tr('November', 'November'),
+      tr('Desember', 'December'),
     ];
 
     return '${months[date.month - 1]} ${date.year}';

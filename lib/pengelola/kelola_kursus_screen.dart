@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KELOLA KURSUS & LATIHAN (dashboard pengelola sanggar)
@@ -37,17 +38,31 @@ String _pesanGalat(Object e) {
     // Tabel / kolom belum ada: migrasi belum dijalankan.
     const belumMigrasi = {'PGRST204', 'PGRST205', '42P01', '42703'};
     if (belumMigrasi.contains(e.code)) {
-      return 'Data kursus belum siap di server. Jalankan migrasi '
-          '20260930000000_kursus_sanggar.sql di Supabase.';
+      return tr(
+        'Data kursus belum siap di server. Jalankan migrasi '
+            '20260930000000_kursus_sanggar.sql di Supabase.',
+        'Course data is not ready on the server yet. Run the 20260930000000_kursus_sanggar.sql migration in Supabase.',
+      );
     }
     if (e.code == '42501') {
-      return 'Akun ini tidak berhak mengubah kelas sanggar ini.';
+      return tr(
+        'Akun ini tidak berhak mengubah kelas sanggar ini.',
+        'This account is not allowed to change this studio\'s classes.',
+      );
     }
     return e.message;
   }
-  if (e is StorageException) return 'Foto gagal diunggah: ${e.message}';
+  if (e is StorageException) {
+    return tr(
+      'Foto gagal diunggah: ${e.message}',
+      'The photo failed to upload: ${e.message}',
+    );
+  }
   if (e is StateError) return e.message;
-  return 'Terjadi kendala. Coba lagi.';
+  return tr(
+    'Terjadi kendala. Coba lagi.',
+    'Something went wrong. Please try again.',
+  );
 }
 
 // ============================================================
@@ -120,7 +135,12 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
         KursusSanggar.paketStandar(widget.sanggarId),
       );
       await _load();
-      _info('3 paket standar ditambahkan. Atur hari latihan & fotonya.');
+      _info(
+        tr(
+          '3 paket standar ditambahkan. Atur hari latihan & fotonya.',
+          '3 standard packages added. Set the practice days & photos.',
+        ),
+      );
     } catch (e) {
       debugPrint('[KelolaKursus] paket standar gagal: $e');
       _info(_pesanGalat(e));
@@ -148,7 +168,11 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
 
     switch (hasil) {
       case _HasilForm.disimpan:
-        _info(awal == null ? 'Kelas baru ditambahkan.' : 'Perubahan disimpan.');
+        _info(
+          awal == null
+              ? tr('Kelas baru ditambahkan.', 'New class added.')
+              : tr('Perubahan disimpan.', 'Changes saved.'),
+        );
         await _load();
       case _HasilForm.hapus:
         await _hapus(awal!);
@@ -163,8 +187,14 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
       await _load();
       _info(
         aktif
-            ? '"${k.nama}" kini tampil di halaman publik.'
-            : '"${k.nama}" disembunyikan dari pelanggan.',
+            ? tr(
+                '"${k.nama}" kini tampil di halaman publik.',
+                '"${k.nama}" is now shown on the public page.',
+              )
+            : tr(
+                '"${k.nama}" disembunyikan dari pelanggan.',
+                '"${k.nama}" is hidden from customers.',
+              ),
       );
     } catch (e) {
       debugPrint('[KelolaKursus] ubah status gagal: $e');
@@ -178,22 +208,25 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
     final ya = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus kelas ini?'),
+        title: Text(tr('Hapus kelas ini?', 'Delete this class?')),
         content: Text(
-          '"${k.nama}" beserta foto sampulnya akan dihapus permanen. '
-          'Untuk menyembunyikannya '
-          'sementara, matikan "Tampil" saja.',
+          tr(
+            '"${k.nama}" beserta foto sampulnya akan dihapus permanen. '
+                'Untuk menyembunyikannya '
+                'sementara, matikan "Tampil" saja.',
+            '"${k.nama}" and its cover photo will be permanently deleted. To hide it temporarily, just turn off "Shown".',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -205,7 +238,7 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
     try {
       await KursusSanggarService.hapus(k);
       await _load();
-      _info('"${k.nama}" dihapus.');
+      _info(tr('"${k.nama}" dihapus.', '"${k.nama}" deleted.'));
     } catch (e) {
       debugPrint('[KelolaKursus] hapus gagal: $e');
       _info(_pesanGalat(e));
@@ -239,10 +272,10 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Kursus & Latihan'),
+        title: Text(tr('Kursus & Latihan', 'Courses & Training')),
         actions: [
           IconButton(
-            tooltip: 'Lihat halaman publik',
+            tooltip: tr('Lihat halaman publik', 'View public page'),
             onPressed: _lihatPublik,
             icon: const Icon(Icons.storefront_outlined),
           ),
@@ -254,12 +287,15 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
               onPressed: _bukaForm,
               height: 52,
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add_rounded, size: 22),
-                  SizedBox(width: 8),
-                  Text('Tambah Kelas', style: TextStyle(fontSize: 15)),
+                  const Icon(Icons.add_rounded, size: 22),
+                  const SizedBox(width: 8),
+                  Text(
+                    tr('Tambah Kelas', 'Add Class'),
+                    style: const TextStyle(fontSize: 15),
+                  ),
                 ],
               ),
             )
@@ -281,34 +317,48 @@ class _KelolaKursusScreenState extends State<KelolaKursusScreen> {
                   if (errorMessage != null)
                     _KartuPesan(
                       ikon: Icons.cloud_off_rounded,
-                      judul: 'Kelas gagal dimuat',
+                      judul: tr('Kelas gagal dimuat', 'Classes failed to load'),
                       pesan: errorMessage!,
-                      aksi: 'Coba Lagi',
+                      aksi: tr('Coba Lagi', 'Try Again'),
                       onAksi: _load,
                     )
                   else if (kursus.isEmpty)
                     _KartuPesan(
                       ikon: Icons.school_outlined,
-                      judul: 'Belum ada kelas',
-                      pesan:
-                          'Tambahkan kelas tari, kursus, atau jadwal latihan '
-                          'rutin. Kelas yang tampil langsung terlihat di '
-                          'halaman publik sanggar.',
-                      aksi: 'Tambah Kelas Pertama',
+                      judul: tr('Belum ada kelas', 'No classes yet'),
+                      pesan: tr(
+                        'Tambahkan kelas tari, kursus, atau jadwal latihan '
+                            'rutin. Kelas yang tampil langsung terlihat di '
+                            'halaman publik sanggar.',
+                        'Add dance classes, courses or regular practice schedules. Shown classes appear immediately on the studio\'s public page.',
+                      ),
+                      aksi: tr('Tambah Kelas Pertama', 'Add First Class'),
                       onAksi: _bukaForm,
                       utama: true,
                       aksiKedua: _menambahStandar
-                          ? 'Menambahkan paket standar...'
-                          : 'Atau pakai 3 paket standar (1, 2, 3 bulan)',
+                          ? tr(
+                              'Menambahkan paket standar...',
+                              'Adding standard packages...',
+                            )
+                          : tr(
+                              'Atau pakai 3 paket standar (1, 2, 3 bulan)',
+                              'Or use 3 standard packages (1, 2, 3 months)',
+                            ),
                       onAksiKedua: _menambahStandar ? null : _pakaiPaketStandar,
                     )
                   else ...[
                     if (tampil.isNotEmpty) ...[
-                      _LabelBagian('Tampil di halaman publik', tampil.length),
+                      _LabelBagian(
+                        tr('Tampil di halaman publik', 'Shown on public page'),
+                        tampil.length,
+                      ),
                       for (final k in tampil) _kartu(k),
                     ],
                     if (tersembunyi.isNotEmpty) ...[
-                      _LabelBagian('Disembunyikan', tersembunyi.length),
+                      _LabelBagian(
+                        tr('Disembunyikan', 'Hidden'),
+                        tersembunyi.length,
+                      ),
                       for (final k in tersembunyi) _kartu(k),
                     ],
                   ],
@@ -337,9 +387,9 @@ class _Kepala extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'KELAS SANGGAR',
-            style: TextStyle(
+          Text(
+            tr('KELAS SANGGAR', 'STUDIO CLASSES'),
+            style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
               letterSpacing: 1.5,
@@ -358,10 +408,13 @@ class _Kepala extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Kelola kelas tari, kursus, dan latihan rutin. Pelanggan '
-            'mendaftar lewat WhatsApp dari halaman publik sanggar.',
-            style: TextStyle(
+          Text(
+            tr(
+              'Kelola kelas tari, kursus, dan latihan rutin. Pelanggan '
+                  'mendaftar lewat WhatsApp dari halaman publik sanggar.',
+              'Manage dance classes, courses and regular practice. Customers register via WhatsApp from the studio\'s public page.',
+            ),
+            style: const TextStyle(
               fontSize: 13,
               color: AppColors.inkSoft,
               height: 1.45,
@@ -373,8 +426,9 @@ class _Kepala extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _Pil('$tampil tampil', aktif: true),
-                if (tersembunyi > 0) _Pil('$tersembunyi disembunyikan'),
+                _Pil(tr('$tampil tampil', '$tampil shown'), aktif: true),
+                if (tersembunyi > 0)
+                  _Pil(tr('$tersembunyi disembunyikan', '$tersembunyi hidden')),
               ],
             ),
           ],
@@ -502,14 +556,20 @@ class _KartuKursus extends StatelessWidget {
                       left: 14,
                       top: 14,
                       child: _Lencana(
-                        '${k.durasiBulan} Bulan · ${k.pertemuan} Pertemuan',
+                        tr(
+                          '${k.durasiBulan} Bulan · ${k.pertemuan} Pertemuan',
+                          '${k.durasiBulan} Months · ${k.pertemuan} Sessions',
+                        ),
                       ),
                     ),
                     if (!k.isAktif)
-                      const Positioned(
+                      Positioned(
                         right: 14,
                         top: 14,
-                        child: _Lencana('Disembunyikan', gelap: true),
+                        child: _Lencana(
+                          tr('Disembunyikan', 'Hidden'),
+                          gelap: true,
+                        ),
                       ),
                   ],
                 ),
@@ -537,7 +597,7 @@ class _KartuKursus extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Ubah kelas',
+                      tooltip: tr('Ubah kelas', 'Edit class'),
                       onPressed: memproses ? null : onUbah,
                       icon: const Icon(
                         Icons.edit_outlined,
@@ -546,7 +606,7 @@ class _KartuKursus extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Hapus kelas',
+                      tooltip: tr('Hapus kelas', 'Delete class'),
                       onPressed: memproses ? null : onHapus,
                       icon: const Icon(
                         Icons.delete_outline_rounded,
@@ -566,13 +626,13 @@ class _KartuKursus extends StatelessWidget {
                   children: [
                     _BarisIkon(
                       Icons.calendar_month_outlined,
-                      jadwal ?? 'Jadwal belum diatur',
+                      jadwal ?? tr('Jadwal belum diatur', 'Schedule not set'),
                       redup: jadwal == null,
                     ),
                     if (k.pelatih != null)
                       _BarisIkon(
                         Icons.person_outline_rounded,
-                        'Pelatih: ${k.pelatih}',
+                        tr('Pelatih: ${k.pelatih}', 'Instructor: ${k.pelatih}'),
                       ),
                     if (k.deskripsi != null) ...[
                       const SizedBox(height: 6),
@@ -614,7 +674,10 @@ class _KartuKursus extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'per paket ${k.durasiBulan} bulan',
+                            tr(
+                              'per paket ${k.durasiBulan} bulan',
+                              'per ${k.durasiBulan}-month package',
+                            ),
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.muted,
@@ -634,7 +697,9 @@ class _KartuKursus extends StatelessWidget {
                       )
                     else ...[
                       Text(
-                        k.isAktif ? 'Tampil' : 'Tersembunyi',
+                        k.isAktif
+                            ? tr('Tampil', 'Shown')
+                            : tr('Tersembunyi', 'Hidden'),
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
@@ -973,7 +1038,9 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
     final jam = await pilihJam24(
       context,
       initialTime: awal,
-      helpText: mulai ? 'Jam Mulai Latihan (WIB)' : 'Jam Selesai Latihan (WIB)',
+      helpText: mulai
+          ? tr('Jam Mulai Latihan (WIB)', 'Practice Start Time (WIB)')
+          : tr('Jam Selesai Latihan (WIB)', 'Practice End Time (WIB)'),
     );
     if (jam == null || !mounted) return;
 
@@ -1009,11 +1076,17 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
     final mulai = _jamMulai, selesai = _jamSelesai;
     if (mulai == null && selesai == null) return null;
     if (mulai == null || selesai == null) {
-      return 'Lengkapi jam mulai dan jam selesai';
+      return tr(
+        'Lengkapi jam mulai dan jam selesai',
+        'Fill in both start and end times',
+      );
     }
     final menitMulai = mulai.hour * 60 + mulai.minute;
     if (selesai.hour * 60 + selesai.minute <= menitMulai) {
-      return 'Jam selesai harus setelah jam mulai';
+      return tr(
+        'Jam selesai harus setelah jam mulai',
+        'End time must be after the start time',
+      );
     }
     return null;
   }
@@ -1034,7 +1107,7 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
         _berubah = true;
       });
     } catch (e) {
-      _info('Foto gagal dipilih: $e');
+      _info(tr('Foto gagal dipilih: $e', 'Failed to select photo: $e'));
     }
   }
 
@@ -1050,7 +1123,12 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) {
       setState(() => _sudahKirim = true);
-      _info('Periksa kembali isian yang ditandai.');
+      _info(
+        tr(
+          'Periksa kembali isian yang ditandai.',
+          'Check the highlighted fields again.',
+        ),
+      );
       return;
     }
 
@@ -1109,18 +1187,23 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
     final buang = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Buang perubahan?'),
-        content: const Text('Isian kelas ini belum disimpan.'),
+        title: Text(tr('Buang perubahan?', 'Discard changes?')),
+        content: Text(
+          tr(
+            'Isian kelas ini belum disimpan.',
+            'This class has not been saved yet.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
-            child: const Text('Lanjut Mengisi'),
+            child: Text(tr('Lanjut Mengisi', 'Keep Editing')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Buang'),
+            child: Text(tr('Buang', 'Discard')),
           ),
         ],
       ),
@@ -1138,7 +1221,13 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
         if (!didPop && !_menyimpan) _konfirmasiKeluar();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_baru ? 'Kelas Baru' : 'Ubah Kelas')),
+        appBar: AppBar(
+          title: Text(
+            _baru
+                ? tr('Kelas Baru', 'New Class')
+                : tr('Ubah Kelas', 'Edit Class'),
+          ),
+        ),
         body: Form(
           key: _formKey,
           onChanged: _tandaiBerubah,
@@ -1163,19 +1252,25 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
 
                 // ── Informasi ──
                 _BagianForm(
-                  judul: 'Informasi kelas',
+                  judul: tr('Informasi kelas', 'Class information'),
                   children: [
                     TextFormField(
                       controller: _nama,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                      decoration: const InputDecoration(
-                        labelText: 'Nama kelas',
-                        hintText: 'Contoh: Kelas Tari Bali Anak',
+                      decoration: InputDecoration(
+                        labelText: tr('Nama kelas', 'Class name'),
+                        hintText: tr(
+                          'Contoh: Kelas Tari Bali Anak',
+                          'Example: Balinese Dance Class for Kids',
+                        ),
                       ),
                       validator: (v) => (v ?? '').trim().isEmpty
-                          ? 'Nama kelas wajib diisi'
+                          ? tr(
+                              'Nama kelas wajib diisi',
+                              'Class name is required',
+                            )
                           : null,
                     ),
                     const SizedBox(height: 14),
@@ -1184,10 +1279,13 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       inputFormatters: [LengthLimitingTextInputFormatter(80)],
-                      decoration: const InputDecoration(
-                        labelText: 'Pelatih',
-                        hintText: 'Nama pelatih atau tim pengajar',
-                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      decoration: InputDecoration(
+                        labelText: tr('Pelatih', 'Instructor'),
+                        hintText: tr(
+                          'Nama pelatih atau tim pengajar',
+                          'Instructor or teaching team name',
+                        ),
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -1197,11 +1295,13 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                       maxLines: 6,
                       textCapitalization: TextCapitalization.sentences,
                       inputFormatters: [LengthLimitingTextInputFormatter(600)],
-                      decoration: const InputDecoration(
-                        labelText: 'Deskripsi',
-                        hintText:
-                            'Materi, tingkat kemampuan, usia peserta, '
-                            'perlengkapan yang perlu dibawa',
+                      decoration: InputDecoration(
+                        labelText: tr('Deskripsi', 'Description'),
+                        hintText: tr(
+                          'Materi, tingkat kemampuan, usia peserta, '
+                              'perlengkapan yang perlu dibawa',
+                          'Material, skill level, participant age, equipment to bring',
+                        ),
                         alignLabelWithHint: true,
                       ),
                     ),
@@ -1210,13 +1310,19 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
 
                 // ── Jadwal ──
                 _BagianForm(
-                  judul: 'Jadwal latihan',
-                  keterangan: 'Hari latihan rutin setiap minggu.',
+                  judul: tr('Jadwal latihan', 'Practice schedule'),
+                  keterangan: tr(
+                    'Hari latihan rutin setiap minggu.',
+                    'Regular weekly practice days.',
+                  ),
                   children: [
                     FormField<void>(
                       key: _kunciHari,
                       validator: (_) => _hari.isEmpty
-                          ? 'Pilih minimal satu hari latihan'
+                          ? tr(
+                              'Pilih minimal satu hari latihan',
+                              'Select at least one practice day',
+                            )
                           : null,
                       builder: (field) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1253,7 +1359,7 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                             children: [
                               Expanded(
                                 child: _KolomJam(
-                                  label: 'Mulai',
+                                  label: tr('Mulai', 'Start'),
                                   jam: _jamMulai,
                                   galat: field.hasError,
                                   onTap: () => _pilihJam(mulai: true),
@@ -1263,7 +1369,7 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: _KolomJam(
-                                  label: 'Selesai',
+                                  label: tr('Selesai', 'End'),
                                   jam: _jamSelesai,
                                   galat: field.hasError,
                                   onTap: () => _pilihJam(mulai: false),
@@ -1275,8 +1381,11 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                           if (field.hasError)
                             _TeksGalat(field.errorText!)
                           else
-                            const _TeksBantu(
-                              'Opsional. Kosongkan bila jam latihan menyesuaikan.',
+                            _TeksBantu(
+                              tr(
+                                'Opsional. Kosongkan bila jam latihan menyesuaikan.',
+                                'Optional. Leave empty if practice hours are flexible.',
+                              ),
                             ),
                         ],
                       ),
@@ -1286,7 +1395,7 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
 
                 // ── Paket & harga ──
                 _BagianForm(
-                  judul: 'Paket & harga',
+                  judul: tr('Paket & harga', 'Package & price'),
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1312,10 +1421,13 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                               }
                             },
                             decoration: InputDecoration(
-                              labelText: 'Pertemuan',
+                              labelText: tr('Pertemuan', 'Sessions'),
                               suffixIcon: _pertemuanManual
                                   ? IconButton(
-                                      tooltip: 'Hitung otomatis',
+                                      tooltip: tr(
+                                        'Hitung otomatis',
+                                        'Calculate automatically',
+                                      ),
                                       icon: const Icon(
                                         Icons.autorenew_rounded,
                                         size: 20,
@@ -1329,7 +1441,9 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                             ),
                             validator: (v) {
                               final n = int.tryParse(v ?? '') ?? 0;
-                              return n < 1 ? 'Minimal 1' : null;
+                              return n < 1
+                                  ? tr('Minimal 1', 'Minimum 1')
+                                  : null;
                             },
                           ),
                         ),
@@ -1337,9 +1451,15 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                     ),
                     _TeksBantu(
                       _pertemuanManual
-                          ? 'Jumlah pertemuan diisi manual.'
-                          : 'Otomatis: $perHari× seminggu × 4 minggu × '
-                                '$_durasi bulan.',
+                          ? tr(
+                              'Jumlah pertemuan diisi manual.',
+                              'Number of sessions entered manually.',
+                            )
+                          : tr(
+                              'Otomatis: $perHari× seminggu × 4 minggu × '
+                                  '$_durasi bulan.',
+                              'Automatic: $perHari× a week × 4 weeks × $_durasi months.',
+                            ),
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -1352,17 +1472,23 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                         color: AppColors.ink,
                       ),
                       decoration: InputDecoration(
-                        labelText: 'Harga paket',
+                        labelText: tr('Harga paket', 'Package price'),
                         prefixText: 'Rp ',
                         prefixStyle: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: AppColors.inkSoft,
                         ),
-                        helperText: 'Harga untuk seluruh paket $_durasi bulan.',
+                        helperText: tr(
+                          'Harga untuk seluruh paket $_durasi bulan.',
+                          'Price for the whole $_durasi-month package.',
+                        ),
                       ),
                       validator: (v) => _FormatRibuan.nilai(v ?? '') < 1
-                          ? 'Masukkan harga paket'
+                          ? tr(
+                              'Masukkan harga paket',
+                              'Enter the package price',
+                            )
                           : null,
                     ),
                   ],
@@ -1373,22 +1499,28 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                   children: [
                     Row(
                       children: [
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Tampilkan di halaman publik',
-                                style: TextStyle(
+                                tr(
+                                  'Tampilkan di halaman publik',
+                                  'Show on public page',
+                                ),
+                                style: const TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.ink,
                                 ),
                               ),
-                              SizedBox(height: 3),
+                              const SizedBox(height: 3),
                               Text(
-                                'Matikan untuk menyimpan sebagai draf.',
-                                style: TextStyle(
+                                tr(
+                                  'Matikan untuk menyimpan sebagai draf.',
+                                  'Turn off to save as a draft.',
+                                ),
+                                style: const TextStyle(
                                   fontSize: 12.5,
                                   color: AppColors.inkSoft,
                                 ),
@@ -1420,7 +1552,7 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                         foregroundColor: AppColors.danger,
                       ),
                       icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Hapus kelas ini'),
+                      label: Text(tr('Hapus kelas ini', 'Delete this class')),
                     ),
                   ),
               ],
@@ -1442,7 +1574,9 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
                 height: 52,
                 width: double.infinity,
                 child: Text(
-                  _baru ? 'Simpan Kelas' : 'Simpan Perubahan',
+                  _baru
+                      ? tr('Simpan Kelas', 'Save Class')
+                      : tr('Simpan Perubahan', 'Save Changes'),
                   style: const TextStyle(fontSize: 15),
                 ),
               ),
@@ -1537,27 +1671,33 @@ class _PemilihSampul extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.lg),
                   border: Border.all(color: AppColors.orangeSoft, width: 1.4),
                 ),
-                child: const Column(
+                child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.add_photo_alternate_outlined,
                       size: 30,
                       color: AppColors.orangeDeep,
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Text(
-                      'Tambah foto sampul',
-                      style: TextStyle(
+                      tr('Tambah foto sampul', 'Add cover photo'),
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppColors.orangeDeep,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Opsional · tampil di kartu kelas',
-                      style: TextStyle(fontSize: 12, color: AppColors.inkSoft),
+                      tr(
+                        'Opsional · tampil di kartu kelas',
+                        'Optional · shown on the class card',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkSoft,
+                      ),
                     ),
                   ],
                 ),
@@ -1574,13 +1714,13 @@ class _PemilihSampul extends StatelessWidget {
                   children: [
                     _TombolFoto(
                       ikon: Icons.photo_library_outlined,
-                      label: 'Ganti',
+                      label: tr('Ganti', 'Change'),
                       onTap: onPilih,
                     ),
                     const SizedBox(width: 8),
                     _TombolFoto(
                       ikon: Icons.delete_outline_rounded,
-                      label: 'Hapus',
+                      label: tr('Hapus', 'Delete'),
                       onTap: onHapus,
                     ),
                   ],
@@ -1712,7 +1852,7 @@ class _KolomJam extends StatelessWidget {
           suffixIcon: jam == null
               ? null
               : IconButton(
-                  tooltip: 'Hapus jam',
+                  tooltip: tr('Hapus jam', 'Remove time'),
                   onPressed: onHapus,
                   icon: const Icon(Icons.close_rounded, size: 18),
                 ),
@@ -1742,22 +1882,22 @@ class _PenghitungBulan extends StatelessWidget {
   Widget build(BuildContext context) {
     final ubah = onUbah;
     return InputDecorator(
-      decoration: const InputDecoration(
-        labelText: 'Durasi',
-        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: InputDecoration(
+        labelText: tr('Durasi', 'Duration'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       ),
       child: Row(
         children: [
           _TombolBulat(
             ikon: Icons.remove_rounded,
-            tooltip: 'Kurangi',
+            tooltip: tr('Kurangi', 'Decrease'),
             onTap: ubah == null || nilai <= 1 ? null : () => ubah(nilai - 1),
           ),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                '$nilai bulan',
+                tr('$nilai bulan', '$nilai months'),
                 maxLines: 1,
                 style: const TextStyle(
                   fontSize: 15,
@@ -1769,7 +1909,7 @@ class _PenghitungBulan extends StatelessWidget {
           ),
           _TombolBulat(
             ikon: Icons.add_rounded,
-            tooltip: 'Tambah',
+            tooltip: tr('Tambah', 'Increase'),
             onTap: ubah == null || nilai >= _maks
                 ? null
                 : () => ubah(nilai + 1),

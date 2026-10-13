@@ -5,6 +5,7 @@ import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 
 import '../services/keranjang_service.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ADMIN: KONFIRMASI PEMBAYARAN
@@ -90,9 +91,13 @@ class _AdminKonfirmasiPembayaranScreenState
 
       setState(() => loading = false);
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat pesanan: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal memuat pesanan: $e', 'Failed to load orders: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -108,22 +113,25 @@ class _AdminKonfirmasiPembayaranScreenState
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Konfirmasi pembayaran?'),
+        title: Text(tr('Konfirmasi pembayaran?', 'Confirm payment?')),
         content: Text(
-          'Pesanan ${group['order_code']} akan ditandai sebagai sudah '
-          'dibayar dan diteruskan ke sanggar terkait.',
+          tr(
+            'Pesanan ${group['order_code']} akan ditandai sebagai sudah '
+                'dibayar dan diteruskan ke sanggar terkait.',
+            'Order ${group['order_code']} will be marked as paid and forwarded to the related studio.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            child: const Text(
-              'Konfirmasi',
-              style: TextStyle(color: Colors.white),
+            child: Text(
+              tr('Konfirmasi', 'Confirm'),
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ],
@@ -137,9 +145,11 @@ class _AdminKonfirmasiPembayaranScreenState
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal konfirmasi: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal konfirmasi: $e', 'Confirmation failed: $e')),
+        ),
+      );
     }
   }
 
@@ -149,23 +159,26 @@ class _AdminKonfirmasiPembayaranScreenState
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tolak pembayaran?'),
+        title: Text(tr('Tolak pembayaran?', 'Reject payment?')),
         content: TextField(
           controller: alasanController,
-          decoration: const InputDecoration(
-            labelText: 'Alasan penolakan',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: tr('Alasan penolakan', 'Rejection reason'),
+            border: const OutlineInputBorder(),
           ),
           maxLines: 2,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Tolak', style: TextStyle(color: Colors.red)),
+            child: Text(
+              tr('Tolak', 'Reject'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -181,9 +194,11 @@ class _AdminKonfirmasiPembayaranScreenState
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menolak: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menolak: $e', 'Failed to reject: $e')),
+        ),
+      );
     }
   }
 
@@ -191,22 +206,25 @@ class _AdminKonfirmasiPembayaranScreenState
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Tandai pesanan selesai?'),
+        title: Text(tr('Tandai pesanan selesai?', 'Mark order as completed?')),
         content: Text(
-          'Pesanan ${group['order_code']} akan ditandai selesai dan '
-          'pelanggan dapat memberikan ulasan.',
+          tr(
+            'Pesanan ${group['order_code']} akan ditandai selesai dan '
+                'pelanggan dapat memberikan ulasan.',
+            'Order ${group['order_code']} will be marked as completed and the customer can leave a review.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: orange),
-            child: const Text(
-              'Tandai Selesai',
-              style: TextStyle(color: Colors.white),
+            child: Text(
+              tr('Tandai Selesai', 'Mark Completed'),
+              style: const TextStyle(color: Colors.white),
             ),
           ),
         ],
@@ -220,9 +238,13 @@ class _AdminKonfirmasiPembayaranScreenState
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menandai selesai: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal menandai selesai: $e', 'Failed to mark as completed: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -253,23 +275,30 @@ class _AdminKonfirmasiPembayaranScreenState
         backgroundColor: const Color(0xFFFFFAF4),
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: const Text('Konfirmasi Pembayaran'),
+        title: Text(tr('Konfirmasi Pembayaran', 'Payment Confirmation')),
         bottom: TabBar(
           controller: _tabController,
           labelColor: orange,
           indicatorColor: orange,
-          tabs: const [
-            Tab(text: 'Menunggu'),
-            Tab(text: 'Disetujui'),
-            Tab(text: 'Selesai'),
-            Tab(text: 'Ditolak'),
+          tabs: [
+            Tab(text: tr('Menunggu', 'Pending')),
+            Tab(text: tr('Disetujui', 'Approved')),
+            Tab(text: tr('Selesai', 'Completed')),
+            Tab(text: tr('Ditolak', 'Rejected')),
           ],
         ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))
           : items.isEmpty
-          ? const Center(child: Text('Belum ada pesanan di kategori ini'))
+          ? Center(
+              child: Text(
+                tr(
+                  'Belum ada pesanan di kategori ini',
+                  'No orders in this category yet',
+                ),
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView.builder(
@@ -323,9 +352,12 @@ class _AdminKonfirmasiPembayaranScreenState
             return Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(
-                '${item['sanggar']?['nama_sanggar'] ?? '-'} - '
-                'Paket ${item['jumlah_tarian']} Tarian '
-                '(${tarianList.map((t) => t['nama_tarian']).join(', ')})',
+                tr(
+                  '${item['sanggar']?['nama_sanggar'] ?? '-'} - '
+                      'Paket ${item['jumlah_tarian']} Tarian '
+                      '(${tarianList.map((t) => t['nama_tarian']).join(', ')})',
+                  '${item['sanggar']?['nama_sanggar'] ?? '-'} - ${item['jumlah_tarian']}-Dance Package (${tarianList.map((t) => t['nama_tarian']).join(', ')})',
+                ),
                 style: const TextStyle(fontSize: 12),
               ),
             );
@@ -335,7 +367,7 @@ class _AdminKonfirmasiPembayaranScreenState
             TextButton.icon(
               onPressed: () => _lihatBukti(group['bukti_transfer_url']),
               icon: const Icon(Icons.image_outlined, size: 18),
-              label: const Text('Lihat Bukti Transfer'),
+              label: Text(tr('Lihat Bukti Transfer', 'View Transfer Receipt')),
             ),
           if (status == 'menunggu_konfirmasi')
             Row(
@@ -346,7 +378,7 @@ class _AdminKonfirmasiPembayaranScreenState
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red,
                     ),
-                    child: const Text('Tolak'),
+                    child: Text(tr('Tolak', 'Reject')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -357,7 +389,7 @@ class _AdminKonfirmasiPembayaranScreenState
                       backgroundColor: Colors.green,
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text('Konfirmasi'),
+                    child: Text(tr('Konfirmasi', 'Confirm')),
                   ),
                 ),
               ],
@@ -368,7 +400,7 @@ class _AdminKonfirmasiPembayaranScreenState
               child: ElevatedButton.icon(
                 onPressed: () => _tandaiSelesai(group),
                 icon: const Icon(Icons.task_alt_rounded, size: 18),
-                label: const Text('Tandai Selesai'),
+                label: Text(tr('Tandai Selesai', 'Mark Completed')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: orange,
                   foregroundColor: Colors.white,

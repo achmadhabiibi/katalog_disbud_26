@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // LOGIN GOOGLE NATIVE (Android & iOS)
@@ -97,9 +98,12 @@ class GoogleAuthService {
     // Web tidak sampai ke sini (AuthService.signInWithGoogle memakai
     // OAuth); hanya desktop yang belum didukung.
     if (!nativeAktif) {
-      throw const LoginGoogleGagal(
-        'Masuk dengan Google belum didukung di perangkat ini. '
-        'Silakan masuk dengan email.',
+      throw LoginGoogleGagal(
+        tr(
+          'Masuk dengan Google belum didukung di perangkat ini. '
+              'Silakan masuk dengan email.',
+          'Google sign-in is not supported on this device yet. Please sign in with email.',
+        ),
       );
     }
 
@@ -135,8 +139,11 @@ class GoogleAuthService {
     final idToken = akun.authentication.idToken;
     if (idToken == null) {
       _log('idToken kosong untuk ${akun.email} — cek webClientId.');
-      throw const LoginGoogleGagal(
-        'Google tidak mengirim token masuk. Silakan coba lagi.',
+      throw LoginGoogleGagal(
+        tr(
+          'Google tidak mengirim token masuk. Silakan coba lagi.',
+          'Google did not send a sign-in token. Please try again.',
+        ),
       );
     }
 
@@ -162,9 +169,12 @@ class GoogleAuthService {
       _log('signInWithIdToken gagal: ${e.statusCode} ${e.code} ${e.message}');
       // Jangan biarkan akun Google "menempel" bila sesi Supabase gagal.
       await _keluarDiam();
-      throw const LoginGoogleGagal(
-        'Akun Google tidak dapat digunakan untuk masuk saat ini. '
-        'Silakan coba lagi atau masuk dengan email.',
+      throw LoginGoogleGagal(
+        tr(
+          'Akun Google tidak dapat digunakan untuk masuk saat ini. '
+              'Silakan coba lagi atau masuk dengan email.',
+          'This Google account cannot be used to sign in right now. Please try again or sign in with email.',
+        ),
       );
     }
 
@@ -196,14 +206,23 @@ class GoogleAuthService {
     switch (code) {
       case GoogleSignInExceptionCode.clientConfigurationError:
       case GoogleSignInExceptionCode.providerConfigurationError:
-        return 'Login Google belum dapat digunakan di perangkat ini. '
-            'Silakan masuk dengan email.';
+        return tr(
+          'Login Google belum dapat digunakan di perangkat ini. '
+              'Silakan masuk dengan email.',
+          'Google sign-in cannot be used on this device yet. Please sign in with email.',
+        );
       case GoogleSignInExceptionCode.interrupted:
       case GoogleSignInExceptionCode.uiUnavailable:
-        return 'Proses masuk dengan Google terputus. Silakan coba lagi.';
+        return tr(
+          'Proses masuk dengan Google terputus. Silakan coba lagi.',
+          'The Google sign-in process was interrupted. Please try again.',
+        );
       default:
-        return 'Gagal masuk dengan Google. Periksa koneksi internet Anda '
-            'lalu coba lagi.';
+        return tr(
+          'Gagal masuk dengan Google. Periksa koneksi internet Anda '
+              'lalu coba lagi.',
+          'Google sign-in failed. Check your internet connection and try again.',
+        );
     }
   }
 }

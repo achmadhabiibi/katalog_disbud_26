@@ -9,6 +9,7 @@ import '../widgets/gambar_jaringan.dart';
 import '../pengelola/kelola_kursus_screen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
+import '../l10n/localized_text.dart';
 
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
@@ -158,9 +159,13 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -183,7 +188,14 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih foto pimpinan: $e')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Gagal memilih foto pimpinan: $e',
+              'Failed to select leader photo: $e',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -224,7 +236,11 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
     try {
       final sanggarId = widget.sanggar['id'];
-      if (sanggarId == null) throw Exception('ID Sanggar tidak ditemukan');
+      if (sanggarId == null) {
+        throw Exception(
+          tr('ID Sanggar tidak ditemukan', 'Studio ID not found'),
+        );
+      }
 
       String? fotoUtamaUrl = _existingFotoUtamaUrl;
       if (_fotoUtamaBytes != null) {
@@ -273,8 +289,13 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Perubahan data sanggar berhasil disimpan!'),
+        SnackBar(
+          content: Text(
+            tr(
+              'Perubahan data sanggar berhasil disimpan!',
+              'Studio data changes saved successfully!',
+            ),
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -283,7 +304,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyimpan perubahan: $e'),
+          content: Text(
+            tr('Gagal menyimpan perubahan: $e', 'Failed to save changes: $e'),
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -297,9 +320,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     return Scaffold(
       backgroundColor: background,
       appBar: AppBar(
-        title: const Text(
-          'Edit Data Sanggar',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          tr('Edit Data Sanggar', 'Edit Studio Data'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         backgroundColor: Colors.white,
         foregroundColor: const Color(0xFF1F1A16),
@@ -311,14 +334,20 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
           padding: const EdgeInsets.all(20),
           children: [
             _buildSectionCard(
-              title: 'Informasi Utama',
+              title: tr('Informasi Utama', 'Main Information'),
               children: [
                 _buildTextField(
                   controller: _namaController,
-                  label: 'Nama Sanggar *',
-                  hintText: 'Contoh: Sanggar Ayodya Pala',
+                  label: tr('Nama Sanggar *', 'Studio Name *'),
+                  hintText: tr(
+                    'Contoh: Sanggar Ayodya Pala',
+                    'Example: Sanggar Ayodya Pala',
+                  ),
                   validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Nama sanggar wajib diisi'
+                      ? tr(
+                          'Nama sanggar wajib diisi',
+                          'Studio name is required',
+                        )
                       : null,
                 ),
                 const SizedBox(height: 14),
@@ -329,57 +358,77 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 const SizedBox(height: 14),
                 _buildTextField(
                   controller: _taglineController,
-                  label: 'Tagline / Slogan',
-                  hintText:
-                      'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                  label: tr('Tagline / Slogan', 'Tagline / Slogan'),
+                  hintText: tr(
+                    'Contoh: Melestarikan Budaya dan Seni Tari Nusantara',
+                    'Example: Preserving Indonesian Culture and Dance',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _buildTextField(
                   controller: _hargaLabelController,
-                  label: 'Harga (teks tampilan)',
+                  label: tr('Harga (teks tampilan)', 'Price (display text)'),
                   hintText: HargaBawaan.label,
                 ),
               ],
             ),
             const SizedBox(height: 16),
             _buildSectionCard(
-              title: 'Pimpinan & Kontak PIC',
+              title: tr('Pimpinan & Kontak PIC', 'Leader & PIC Contact'),
               children: [
                 _buildTextField(
                   controller: _ketuaController,
-                  label: 'Nama Ketua / Pimpinan Sanggar',
-                  hintText: 'Contoh: Hj. Budi Hartati',
+                  label: tr(
+                    'Nama Ketua / Pimpinan Sanggar',
+                    'Studio Leader Name',
+                  ),
+                  hintText: tr(
+                    'Contoh: Hj. Budi Hartati',
+                    'Example: Hj. Budi Hartati',
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _buildTextField(
                   controller: _namaPicController,
-                  label: 'Nama PIC / Admin',
-                  hintText: 'Contoh: Rina Kusuma',
+                  label: tr('Nama PIC / Admin', 'PIC / Admin Name'),
+                  hintText: tr('Contoh: Rina Kusuma', 'Example: Rina Kusuma'),
                 ),
                 const SizedBox(height: 14),
                 _buildTextField(
                   controller: _nomorPicController,
-                  label: 'Nomor WhatsApp / Kontak',
-                  hintText: 'Contoh: 081234567890',
+                  label: tr(
+                    'Nomor WhatsApp / Kontak',
+                    'WhatsApp / Contact Number',
+                  ),
+                  hintText: tr('Contoh: 081234567890', 'Example: 081234567890'),
                   keyboardType: TextInputType.phone,
                 ),
               ],
             ),
             const SizedBox(height: 16),
             _buildSectionCard(
-              title: 'Alamat & Lokasi',
+              title: tr('Alamat & Lokasi', 'Address & Location'),
               children: [
                 _buildTextField(
                   controller: _alamatSanggarController,
-                  label: 'Alamat Sanggar / Sekretariat',
-                  hintText: 'Alamat lengkap kantor sanggar...',
+                  label: tr(
+                    'Alamat Sanggar / Sekretariat',
+                    'Studio / Secretariat Address',
+                  ),
+                  hintText: tr(
+                    'Alamat lengkap kantor sanggar...',
+                    'Full address of the studio office...',
+                  ),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 14),
                 _buildTextField(
                   controller: _alamatLatihanController,
-                  label: 'Alamat Tempat Latihan',
-                  hintText: 'Alamat studio / gedung tempat latihan...',
+                  label: tr('Alamat Tempat Latihan', 'Rehearsal Venue Address'),
+                  hintText: tr(
+                    'Alamat studio / gedung tempat latihan...',
+                    'Address of the studio / rehearsal building...',
+                  ),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 14),
@@ -391,20 +440,31 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             ),
             const SizedBox(height: 16),
             _buildSectionCard(
-              title: 'Deskripsi & Layanan',
+              title: tr('Deskripsi & Layanan', 'Description & Services'),
               children: [
                 _buildTextField(
                   controller: _deskripsiController,
-                  label: 'Deskripsi / Profil Sanggar',
-                  hintText: 'Profil singkat, visi misi, sejarah sanggar...',
+                  label: tr(
+                    'Deskripsi / Profil Sanggar',
+                    'Studio Description / Profile',
+                  ),
+                  hintText: tr(
+                    'Profil singkat, visi misi, sejarah sanggar...',
+                    'Short profile, vision & mission, studio history...',
+                  ),
                   maxLines: 4,
                 ),
                 const SizedBox(height: 14),
                 _buildTextField(
                   controller: _layananController,
-                  label: 'Daftar Layanan / Jasa Seni',
-                  hintText:
-                      'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
+                  label: tr(
+                    'Daftar Layanan / Jasa Seni',
+                    'List of Services / Art Services',
+                  ),
+                  hintText: tr(
+                    'Contoh: Pentas Tari Tradisional, Tari Kreasi, Sewa Kostum, Pelatihan Tari',
+                    'Example: Traditional Dance Performances, Creative Dance, Costume Rental, Dance Training',
+                  ),
                   maxLines: 2,
                 ),
                 const SizedBox(height: 14),
@@ -413,7 +473,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 OutlinedButton.icon(
                   onPressed: _bukaKelolaKursus,
                   icon: const Icon(Icons.school_outlined),
-                  label: const Text('Kelola Daftar Kursus'),
+                  label: Text(tr('Kelola Daftar Kursus', 'Manage Course List')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: orange,
                     side: const BorderSide(color: orange),
@@ -424,10 +484,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             ),
             const SizedBox(height: 16),
             _buildSectionCard(
-              title: 'Foto & Gambar',
+              title: tr('Foto & Gambar', 'Photos & Images'),
               children: [
                 _buildImagePickerRow(
-                  label: 'Foto Utama / Banner',
+                  label: tr('Foto Utama / Banner', 'Main Photo / Banner'),
                   fileName: _fotoUtamaFileName,
                   bytes: _fotoUtamaBytes,
                   existingUrl: _existingFotoUtamaUrl,
@@ -435,7 +495,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 ),
                 const Divider(height: 28),
                 _buildImagePickerRow(
-                  label: 'Foto Ketua / Pimpinan',
+                  label: tr('Foto Ketua / Pimpinan', 'Leader Photo'),
                   fileName: _fotoKetuaFileName,
                   bytes: _fotoKetuaBytes,
                   existingUrl: _existingFotoKetuaUrl,
@@ -447,9 +507,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
             TombolGradien(
               memuat: _isLoading,
               onPressed: _simpan,
-              child: const Text(
-                'Simpan Perubahan',
-                style: TextStyle(
+              child: Text(
+                tr('Simpan Perubahan', 'Save Changes'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
                   fontSize: 14,
@@ -572,9 +632,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Grade Sanggar',
-          style: TextStyle(
+        Text(
+          tr('Grade Sanggar', 'Studio Grade'),
+          style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: Color(0xFF4B423B),
@@ -607,9 +667,12 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
-                '(Ditetapkan oleh Dinas Kebudayaan)',
-                style: TextStyle(fontSize: 12, color: Color(0xFFA39A92)),
+              Text(
+                tr(
+                  '(Ditetapkan oleh Dinas Kebudayaan)',
+                  '(Set by the Culture Office)',
+                ),
+                style: const TextStyle(fontSize: 12, color: Color(0xFFA39A92)),
               ),
             ],
           ),
@@ -622,9 +685,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Grade Sanggar *',
-          style: TextStyle(
+        Text(
+          tr('Grade Sanggar *', 'Studio Grade *'),
+          style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: Color(0xFF4B423B),
@@ -653,18 +716,25 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               borderSide: const BorderSide(color: orange, width: 1.5),
             ),
           ),
-          items: const [
+          items: [
             DropdownMenuItem(
               value: 'A',
-              child: Text('Grade A (Tingkat Utama)'),
+              child: Text(tr('Grade A (Tingkat Utama)', 'Grade A (Top Level)')),
             ),
             DropdownMenuItem(
               value: 'B',
-              child: Text('Grade B (Tingkat Menengah)'),
+              child: Text(
+                tr(
+                  'Grade B (Tingkat Menengah)',
+                  'Grade B (Intermediate Level)',
+                ),
+              ),
             ),
             DropdownMenuItem(
               value: 'C',
-              child: Text('Grade C (Tingkat Dasar)'),
+              child: Text(
+                tr('Grade C (Tingkat Dasar)', 'Grade C (Basic Level)'),
+              ),
             ),
           ],
           onChanged: (val) {
@@ -731,8 +801,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
               Text(
                 fileName ??
                     (existingUrl != null && existingUrl.isNotEmpty
-                        ? 'Foto saat ini tersimpan'
-                        : 'Belum ada foto'),
+                        ? tr('Foto saat ini tersimpan', 'Current photo saved')
+                        : tr('Belum ada foto', 'No photo yet')),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: Color(0xFFA39A92)),
@@ -742,7 +812,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 onPressed: onPick,
                 icon: const Icon(Icons.photo_library_outlined, size: 16),
                 label: Text(
-                  existingUrl != null ? 'Ganti Foto' : 'Pilih Foto',
+                  existingUrl != null
+                      ? tr('Ganti Foto', 'Change Photo')
+                      : tr('Pilih Foto', 'Select Photo'),
                   style: const TextStyle(fontSize: 12),
                 ),
                 style: OutlinedButton.styleFrom(

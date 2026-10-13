@@ -161,7 +161,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Pengaturan',
+            tooltip: tr('Pengaturan', 'Settings'),
             onPressed: () async {
               await Navigator.push(
                 context,
@@ -334,7 +334,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () async {
                 if (!await pastikanLogin(
                   context,
-                  alasan: 'Masuk untuk melihat keranjangmu.',
+                  alasan: tr(
+                    'Masuk untuk melihat keranjangmu.',
+                    'Sign in to see your cart.',
+                  ),
                 )) {
                   return;
                 }
@@ -356,7 +359,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () async {
                 if (!await pastikanLogin(
                   context,
-                  alasan: 'Masuk untuk melihat booking kamu.',
+                  alasan: tr(
+                    'Masuk untuk melihat booking kamu.',
+                    'Sign in to see your bookings.',
+                  ),
                 )) {
                   return;
                 }
@@ -386,7 +392,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () async {
                 if (!await pastikanLogin(
                   context,
-                  alasan: 'Masuk untuk memantau pesananmu.',
+                  alasan: tr(
+                    'Masuk untuk memantau pesananmu.',
+                    'Sign in to track your orders.',
+                  ),
                 )) {
                   return;
                 }
@@ -411,7 +420,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () async {
                 if (!await pastikanLogin(
                   context,
-                  alasan: 'Masuk untuk melihat ulasanmu.',
+                  alasan: tr(
+                    'Masuk untuk melihat ulasanmu.',
+                    'Sign in to see your reviews.',
+                  ),
                 )) {
                   return;
                 }
@@ -430,8 +442,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (!sudahLogin)
               _menuCard(
                 icon: Icons.storefront_outlined,
-                title: 'Klaim Sanggar',
-                subtitle: 'Kelola sanggar Anda di Katalog Disbud',
+                title: tr('Klaim Sanggar', 'Claim Studio'),
+                subtitle: tr(
+                  'Kelola sanggar Anda di Katalog Disbud',
+                  'Manage your studio on Katalog Disbud',
+                ),
                 onTap: () {
                   Navigator.push(
                     context,
@@ -484,9 +499,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Selamat datang',
-            style: TextStyle(
+          Text(
+            tr('Selamat datang', 'Welcome'),
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
               color: AppColors.dark,
@@ -494,10 +509,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Masuk untuk memesan pertunjukan, menyimpan keranjang, '
-            'memantau pesanan, dan memberi ulasan.',
-            style: TextStyle(
+          Text(
+            tr(
+              'Masuk untuk memesan pertunjukan, menyimpan keranjang, '
+                  'memantau pesanan, dan memberi ulasan.',
+              'Sign in to book performances, save your cart, track orders and write reviews.',
+            ),
+            style: const TextStyle(
               fontSize: 13.5,
               color: AppColors.grey,
               height: 1.55,
@@ -506,12 +524,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 22),
           ElevatedButton(
             onPressed: () => bukaLogin(context),
-            child: const Text('Masuk'),
+            child: Text(tr('Masuk', 'Sign In')),
           ),
           const SizedBox(height: 10),
           OutlinedButton(
             onPressed: () => bukaLogin(context, daftar: true),
-            child: const Text('Daftar Akun Baru'),
+            child: Text(tr('Daftar Akun Baru', 'Create New Account')),
           ),
         ],
       ),

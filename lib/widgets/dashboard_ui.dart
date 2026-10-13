@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../utils/harga.dart';
 import '../utils/tren_dashboard.dart';
 import 'ornamen_budaya.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KOMPONEN DASHBOARD (ADMIN PUSAT & PENGELOLA SANGGAR)
@@ -439,8 +440,14 @@ class _LencanaLiveState extends State<LencanaLive>
 
     return Tooltip(
       message: widget.aktif
-          ? 'Pesanan baru langsung terhitung'
-          : 'Menghubungkan pembaruan otomatis',
+          ? tr(
+              'Pesanan baru langsung terhitung',
+              'New orders are counted instantly',
+            )
+          : tr(
+              'Menghubungkan pembaruan otomatis',
+              'Connecting automatic updates',
+            ),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         padding: const EdgeInsets.fromLTRB(6, 3, 8, 3),
@@ -486,7 +493,7 @@ class _LencanaLiveState extends State<LencanaLive>
             ),
             const SizedBox(width: 4),
             Text(
-              widget.aktif ? 'Live' : 'Menyambung',
+              widget.aktif ? 'Live' : tr('Menyambung', 'Connecting'),
               style: TextStyle(
                 color: warna,
                 fontSize: 10.5,
@@ -742,14 +749,14 @@ class GrafikTren extends StatefulWidget {
   const GrafikTren({
     super.key,
     required this.transaksi,
-    this.keteranganPendapatan = 'Pembayaran terkonfirmasi',
-    this.keteranganPesanan = 'Semua checkout',
+    this.keteranganPendapatan,
+    this.keteranganPesanan,
   });
 
   /// Sejak [PeriodeTren.awalData]; yang lebih lama diabaikan.
   final List<TransaksiTren> transaksi;
-  final String keteranganPendapatan;
-  final String keteranganPesanan;
+  final String? keteranganPendapatan;
+  final String? keteranganPesanan;
 
   @override
   State<GrafikTren> createState() => _GrafikTrenState();
@@ -803,9 +810,15 @@ class _GrafikTrenState extends State<GrafikTren> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    const Text(
-                      'Ketuk grafik untuk detail',
-                      style: TextStyle(fontSize: 11, color: AppColors.muted),
+                    Text(
+                      tr(
+                        'Ketuk grafik untuk detail',
+                        'Tap the chart for details',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -824,9 +837,11 @@ class _GrafikTrenState extends State<GrafikTren> {
             children: [
               Expanded(
                 child: _TabMetrik(
-                  label: 'Pendapatan',
+                  label: tr('Pendapatan', 'Revenue'),
                   nilai: IndonesianCurrencyFormatter.format(totalPendapatan),
-                  keterangan: widget.keteranganPendapatan,
+                  keterangan:
+                      widget.keteranganPendapatan ??
+                      tr('Pembayaran terkonfirmasi', 'Confirmed payments'),
                   aktif: pendapatan,
                   onTap: () => setState(() => _metrik = MetrikTren.pendapatan),
                 ),
@@ -834,9 +849,11 @@ class _GrafikTrenState extends State<GrafikTren> {
               const SizedBox(width: 10),
               Expanded(
                 child: _TabMetrik(
-                  label: 'Pesanan',
+                  label: tr('Pesanan', 'Orders'),
                   nilai: '$totalPesanan',
-                  keterangan: widget.keteranganPesanan,
+                  keterangan:
+                      widget.keteranganPesanan ??
+                      tr('Semua checkout', 'All checkouts'),
                   aktif: !pendapatan,
                   onTap: () => setState(() => _metrik = MetrikTren.pesanan),
                 ),
@@ -889,12 +906,17 @@ class _GrafikTrenState extends State<GrafikTren> {
         .map((t) {
           final angka = _metrik == MetrikTren.pendapatan
               ? IndonesianCurrencyFormatter.format(t.pendapatan)
-              : '${t.pesanan} pesanan';
+              : tr('${t.pesanan} pesanan', '${t.pesanan} orders');
           return '${labelTitikLengkap(t, _periode)}: $angka';
         })
         .join('; ');
-    final judul = _metrik == MetrikTren.pendapatan ? 'Pendapatan' : 'Pesanan';
-    return 'Grafik $judul ${_periode.rentang}. $nilai';
+    final judul = _metrik == MetrikTren.pendapatan
+        ? tr('Pendapatan', 'Revenue')
+        : tr('Pesanan', 'Orders');
+    return tr(
+      'Grafik $judul ${_periode.rentang}. $nilai',
+      '$judul chart ${_periode.rentang}. $nilai',
+    );
   }
 }
 
@@ -1015,9 +1037,12 @@ class _PesanKosongGrafik extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.line),
       ),
-      child: const Text(
-        'Belum ada transaksi pada periode ini',
-        style: TextStyle(
+      child: Text(
+        tr(
+          'Belum ada transaksi pada periode ini',
+          'No transactions in this period',
+        ),
+        style: const TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.inkSoft,
@@ -1260,7 +1285,10 @@ class _GrafikBatang extends StatelessWidget {
                 fitInsideHorizontally: true,
                 fitInsideVertically: true,
                 getTooltipItem: (grup, i, _, _) => BarTooltipItem(
-                  '${titik[i].pesanan} pesanan',
+                  tr(
+                    '${titik[i].pesanan} pesanan',
+                    '${titik[i].pesanan} orders',
+                  ),
                   _gayaTooltip,
                   children: [_keteranganTooltip(titik[i], periode)],
                 ),
@@ -1406,14 +1434,14 @@ class _LencanaBeres extends StatelessWidget {
         color: _hijau.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.check_circle_rounded, size: 14, color: _hijau),
-          SizedBox(width: 4),
+          const Icon(Icons.check_circle_rounded, size: 14, color: _hijau),
+          const SizedBox(width: 4),
           Text(
-            'Beres',
-            style: TextStyle(
+            tr('Beres', 'All done'),
+            style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,
               color: _hijau,

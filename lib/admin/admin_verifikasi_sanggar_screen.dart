@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/lokasi.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ADMIN PUSAT: VERIFIKASI KLAIM SANGGAR
@@ -83,7 +84,7 @@ class _AdminVerifikasiSanggarScreenState
         _memuat = false;
         _galat =
             PengajuanSanggarService.pesanGalat(e) ??
-            'Pengajuan gagal dimuat: $e';
+            tr('Pengajuan gagal dimuat: $e', 'Failed to load requests: $e');
       });
     }
   }
@@ -97,12 +98,14 @@ class _AdminVerifikasiSanggarScreenState
   static String _id(Map<String, dynamic> p) => p['id'].toString();
 
   static String _namaSanggar(Map<String, dynamic> p) =>
-      (p['sanggar'] as Map?)?['nama_sanggar']?.toString() ?? 'Sanggar';
+      (p['sanggar'] as Map?)?['nama_sanggar']?.toString() ??
+      tr('Sanggar', 'Studio');
 
   static String _pemohon(Map<String, dynamic> p) =>
       p['pemohon_nama']?.toString().trim().isNotEmpty == true
       ? '${p['pemohon_nama']} (${p['pemohon_email'] ?? '-'})'
-      : p['pemohon_email']?.toString() ?? 'Akun tanpa email';
+      : p['pemohon_email']?.toString() ??
+            tr('Akun tanpa email', 'Account without email');
 
   // ------------------------------------------------------------
   // Aksi
@@ -110,7 +113,9 @@ class _AdminVerifikasiSanggarScreenState
 
   Future<void> _bukaDokumen(Map<String, dynamic> p) async {
     final path = p['dokumen_url']?.toString() ?? '';
-    if (path.isEmpty) return _info('Dokumen tidak ditemukan.');
+    if (path.isEmpty) {
+      return _info(tr('Dokumen tidak ditemukan.', 'Document not found.'));
+    }
 
     final id = _id(p);
     setState(() => _sibuk.add(id));
@@ -120,10 +125,17 @@ class _AdminVerifikasiSanggarScreenState
         Uri.parse(url),
         mode: LaunchMode.externalApplication,
       );
-      if (!terbuka) _info('Dokumen tidak dapat dibuka di perangkat ini.');
+      if (!terbuka) {
+        _info(
+          tr(
+            'Dokumen tidak dapat dibuka di perangkat ini.',
+            'The document cannot be opened on this device.',
+          ),
+        );
+      }
     } catch (e) {
       debugPrint('[VerifikasiSanggar] buka dokumen: $e');
-      _info('Dokumen gagal dibuka: $e');
+      _info(tr('Dokumen gagal dibuka: $e', 'Failed to open document: $e'));
     } finally {
       if (mounted) setState(() => _sibuk.remove(id));
     }
@@ -133,24 +145,27 @@ class _AdminVerifikasiSanggarScreenState
     final ya = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Setujui klaim sanggar?'),
+        title: Text(tr('Setujui klaim sanggar?', 'Approve studio claim?')),
         content: Text(
-          '${_pemohon(p)} akan menjadi pengelola ${_namaSanggar(p)} dan '
-          'dapat membuka Dashboard Sanggar untuk mengubah profil, tarian, '
-          'paket, dan pesanan sanggar ini.',
+          tr(
+            '${_pemohon(p)} akan menjadi pengelola ${_namaSanggar(p)} dan '
+                'dapat membuka Dashboard Sanggar untuk mengubah profil, tarian, '
+                'paket, dan pesanan sanggar ini.',
+            '${_pemohon(p)} will become the manager of ${_namaSanggar(p)} and can open the Studio Dashboard to edit this studio\'s profile, dances, packages and orders.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF15803D),
             ),
-            child: const Text('Setujui'),
+            child: Text(tr('Setujui', 'Approve')),
           ),
         ],
       ),
@@ -184,15 +199,24 @@ class _AdminVerifikasiSanggarScreenState
       if (!mounted) return;
       _info(
         setuju
-            ? '${_namaSanggar(p)} kini dikelola ${p['pemohon_email'] ?? 'pengaju'}.'
-            : 'Pengajuan ditolak.',
+            ? tr(
+                '${_namaSanggar(p)} kini dikelola ${p['pemohon_email'] ?? 'pengaju'}.',
+                '${_namaSanggar(p)} is now managed by ${p['pemohon_email'] ?? 'the applicant'}.',
+              )
+            : tr('Pengajuan ditolak.', 'Request rejected.'),
       );
     } on TimeoutException {
-      _info('Server tidak merespons. Periksa koneksi, lalu coba lagi.');
+      _info(
+        tr(
+          'Server tidak merespons. Periksa koneksi, lalu coba lagi.',
+          'The server is not responding. Check your connection, then try again.',
+        ),
+      );
     } catch (e) {
       debugPrint('[VerifikasiSanggar] putuskan gagal: $e');
       _info(
-        PengajuanSanggarService.pesanGalat(e) ?? 'Keputusan gagal disimpan: $e',
+        PengajuanSanggarService.pesanGalat(e) ??
+            tr('Keputusan gagal disimpan: $e', 'Failed to save decision: $e'),
       );
     } finally {
       if (mounted) setState(() => _sibuk.remove(id));
@@ -212,7 +236,9 @@ class _AdminVerifikasiSanggarScreenState
       appBar: AppBar(
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
-        title: const Text('Verifikasi Klaim Sanggar'),
+        title: Text(
+          tr('Verifikasi Klaim Sanggar', 'Studio Claim Verification'),
+        ),
         bottom: TabBar(
           controller: _tab,
           labelColor: AppColors.orangeDeep,
@@ -236,12 +262,18 @@ class _AdminVerifikasiSanggarScreenState
                     _Kosong(_galat!)
                   else if (_daftar.isEmpty)
                     _Kosong(switch (_status) {
-                      StatusPengajuan.pending =>
+                      StatusPengajuan.pending => tr(
                         'Tidak ada klaim sanggar yang menunggu verifikasi.',
-                      StatusPengajuan.approved =>
+                        'No studio claims awaiting verification.',
+                      ),
+                      StatusPengajuan.approved => tr(
                         'Belum ada klaim yang disetujui.',
-                      StatusPengajuan.rejected =>
+                        'No approved claims yet.',
+                      ),
+                      StatusPengajuan.rejected => tr(
                         'Belum ada klaim yang ditolak.',
+                        'No rejected claims yet.',
+                      ),
                     })
                   else
                     for (final p in _daftar) ...[
@@ -281,7 +313,9 @@ class _KartuPengajuan extends StatelessWidget {
 
   static String _waktu(Object? nilai) {
     final w = DateTime.tryParse(nilai?.toString() ?? '')?.toLocal();
-    return w == null ? '-' : DateFormat('d MMM y, HH:mm', 'id_ID').format(w);
+    return w == null
+        ? '-'
+        : DateFormat('d MMM y, HH:mm', lokalTanggal).format(w);
   }
 
   @override
@@ -290,7 +324,9 @@ class _KartuPengajuan extends StatelessWidget {
     final status = StatusPengajuan.dari(p['status']);
     final sanggar = (p['sanggar'] as Map?) ?? const {};
     final lokasi = lokasiSingkat(sanggar['alamat_sanggar']);
-    final namaDokumen = p['nama_dokumen']?.toString() ?? 'Dokumen Profil';
+    final namaDokumen =
+        p['nama_dokumen']?.toString() ??
+        tr('Dokumen Profil', 'Profile Document');
     final pdf = namaDokumen.toLowerCase().endsWith('.pdf');
     final catatan = p['catatan']?.toString().trim() ?? '';
     final alasan = p['alasan_penolakan']?.toString().trim() ?? '';
@@ -307,7 +343,7 @@ class _KartuPengajuan extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            sanggar['nama_sanggar']?.toString() ?? 'Sanggar',
+            sanggar['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'),
             style: const TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
@@ -323,7 +359,10 @@ class _KartuPengajuan extends StatelessWidget {
           _Baris(ikon: Icons.person_outline_rounded, teks: pemohon),
           _Baris(
             ikon: Icons.schedule_rounded,
-            teks: 'Diajukan ${_waktu(p['created_at'])}',
+            teks: tr(
+              'Diajukan ${_waktu(p['created_at'])}',
+              'Submitted ${_waktu(p['created_at'])}',
+            ),
           ),
           if (catatan.isNotEmpty)
             _Baris(ikon: Icons.notes_rounded, teks: catatan),
@@ -373,9 +412,12 @@ class _KartuPengajuan extends StatelessWidget {
                               color: AppColors.ink,
                             ),
                           ),
-                          const Text(
-                            'Lihat / unduh Dokumen Profil Sanggar',
-                            style: TextStyle(
+                          Text(
+                            tr(
+                              'Lihat / unduh Dokumen Profil Sanggar',
+                              'View / download Studio Profile Document',
+                            ),
+                            style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.orangeDeep,
                               fontWeight: FontWeight.w600,
@@ -421,7 +463,7 @@ class _KartuPengajuan extends StatelessWidget {
                         foregroundColor: AppColors.danger,
                         side: const BorderSide(color: AppColors.danger),
                       ),
-                      child: const Text('Tolak'),
+                      child: Text(tr('Tolak', 'Reject')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -431,7 +473,7 @@ class _KartuPengajuan extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF15803D),
                       ),
-                      child: const Text('Setujui'),
+                      child: Text(tr('Setujui', 'Approve')),
                     ),
                   ),
                 ],
@@ -524,13 +566,16 @@ class _DialogTolakState extends State<_DialogTolak> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Tolak klaim sanggar?'),
+      title: Text(tr('Tolak klaim sanggar?', 'Reject studio claim?')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Alasan dikirim ke pengaju klaim ${widget.namaSanggar}.',
+            tr(
+              'Alasan dikirim ke pengaju klaim ${widget.namaSanggar}.',
+              'The reason will be sent to the claimant of ${widget.namaSanggar}.',
+            ),
             style: const TextStyle(fontSize: 13, color: AppColors.inkSoft),
           ),
           const SizedBox(height: 12),
@@ -543,9 +588,14 @@ class _DialogTolakState extends State<_DialogTolak> {
               if (_kosong) setState(() => _kosong = false);
             },
             decoration: InputDecoration(
-              labelText: 'Alasan penolakan',
-              hintText: 'Mis. dokumen tidak memuat daftar tarian',
-              errorText: _kosong ? 'Alasan wajib diisi' : null,
+              labelText: tr('Alasan penolakan', 'Rejection reason'),
+              hintText: tr(
+                'Mis. dokumen tidak memuat daftar tarian',
+                'E.g. the document does not include the list of dances',
+              ),
+              errorText: _kosong
+                  ? tr('Alasan wajib diisi', 'Reason is required')
+                  : null,
             ),
           ),
         ],
@@ -554,12 +604,12 @@ class _DialogTolakState extends State<_DialogTolak> {
         TextButton(
           onPressed: () => Navigator.pop(context),
           style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
-          child: const Text('Batal'),
+          child: Text(tr('Batal', 'Cancel')),
         ),
         FilledButton(
           onPressed: _kirim,
           style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
-          child: const Text('Tolak'),
+          child: Text(tr('Tolak', 'Reject')),
         ),
       ],
     );

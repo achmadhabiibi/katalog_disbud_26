@@ -553,7 +553,7 @@ class AppLocalizations {
       'emptyMusician': 'No musician data yet',
 
       // COMMUNITY (HOME)
-      'communityTitle': 'Music Community',
+      'communityTitle': 'Music Communities',
 
       'communitySubtitle': 'Music and arts communities in Jakarta',
 

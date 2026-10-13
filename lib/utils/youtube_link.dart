@@ -1,3 +1,5 @@
+import '../l10n/localized_text.dart';
+
 /// Merapikan tautan YouTube yang diketik admin.
 ///
 /// Mengembalikan `null` bila kosong, URL https lengkap bila valid,
@@ -16,8 +18,11 @@ String? normalizeYoutubeUrl(String? input) {
       host.endsWith('.youtube.com');
 
   if (uri == null || !isYoutube) {
-    throw const FormatException(
-      'Tautan video harus dari YouTube (youtube.com atau youtu.be).',
+    throw FormatException(
+      tr(
+        'Tautan video harus dari YouTube (youtube.com atau youtu.be).',
+        'The video link must be from YouTube (youtube.com or youtu.be).',
+      ),
     );
   }
 

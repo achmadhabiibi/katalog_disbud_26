@@ -3,6 +3,7 @@ import '../auth/auth_guard.dart';
 
 import '../screens/keranjang_screen.dart';
 import '../services/keranjang_service.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // CART ICON BUTTON
@@ -85,7 +86,10 @@ class _CartIconButtonState extends State<CartIconButton>
   Future<void> _bukaKeranjang() async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk untuk melihat keranjangmu.',
+      alasan: tr(
+        'Masuk untuk melihat keranjangmu.',
+        'Sign in to see your cart.',
+      ),
     )) {
       return;
     }

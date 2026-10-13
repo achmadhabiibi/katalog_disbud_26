@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' show TimeOfDay;
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // MODEL: KURSUS & LATIHAN SANGGAR
@@ -45,24 +46,24 @@ class KursusSanggar {
   final String? fotoUrl;
   final bool isAktif;
 
-  static const namaHari = [
-    'Senin',
-    'Selasa',
-    'Rabu',
-    'Kamis',
-    'Jumat',
-    'Sabtu',
-    'Minggu',
+  static List<String> get namaHari => [
+    tr('Senin', 'Monday'),
+    tr('Selasa', 'Tuesday'),
+    tr('Rabu', 'Wednesday'),
+    tr('Kamis', 'Thursday'),
+    tr('Jumat', 'Friday'),
+    tr('Sabtu', 'Saturday'),
+    tr('Minggu', 'Sunday'),
   ];
 
-  static const namaHariPendek = [
-    'Sen',
-    'Sel',
-    'Rab',
-    'Kam',
-    'Jum',
-    'Sab',
-    'Min',
+  static List<String> get namaHariPendek => [
+    tr('Sen', 'Mon'),
+    tr('Sel', 'Tue'),
+    tr('Rab', 'Wed'),
+    tr('Kam', 'Thu'),
+    tr('Jum', 'Fri'),
+    tr('Sab', 'Sat'),
+    tr('Min', 'Sun'),
   ];
 
   factory KursusSanggar.fromMap(Map<String, dynamic> map) {
@@ -70,7 +71,9 @@ class KursusSanggar {
     return KursusSanggar(
       id: map['id']?.toString(),
       sanggarId: map['sanggar_id']?.toString() ?? '',
-      nama: map['nama_paket']?.toString() ?? 'Paket $durasi Bulan',
+      nama:
+          map['nama_paket']?.toString() ??
+          tr('Paket $durasi Bulan', '$durasi-Month Package'),
       deskripsi: _teks(map['deskripsi'] ?? map['keterangan']),
       pelatih: _teks(map['pelatih']),
       hariLatihan: [
@@ -98,7 +101,7 @@ class KursusSanggar {
     ])
       KursusSanggar(
         sanggarId: sanggarId,
-        nama: 'Paket $bulan Bulan',
+        nama: tr('Paket $bulan Bulan', '$bulan-Month Package'),
         durasiBulan: bulan,
         jumlahPertemuan: pertemuan,
         harga: harga,
@@ -146,7 +149,7 @@ class KursusSanggar {
   static String ringkasHari(Iterable<int> hari) {
     final urut = hari.where((h) => h >= 1 && h <= 7).toSet().toList()..sort();
     if (urut.isEmpty) return '';
-    if (urut.length == 7) return 'Setiap hari';
+    if (urut.length == 7) return tr('Setiap hari', 'Every day');
     if (urut.length == 1) return namaHari[urut.first - 1];
 
     final bagian = <String>[];

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/kursus_sanggar.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KURSUS & LATIHAN UNTUK PENGELOLA SANGGAR
@@ -125,7 +126,10 @@ class KursusSanggarService {
   static void _pastikanBerubah(List<dynamic> baris) {
     if (baris.isEmpty) {
       throw StateError(
-        'Kelas tidak ditemukan atau akun ini tidak berhak mengubahnya.',
+        tr(
+          'Kelas tidak ditemukan atau akun ini tidak berhak mengubahnya.',
+          'Class not found or this account is not allowed to change it.',
+        ),
       );
     }
   }

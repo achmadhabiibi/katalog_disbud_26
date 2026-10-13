@@ -15,6 +15,7 @@ import 'keranjang_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/rute_ringan.dart';
+import '../l10n/localized_text.dart';
 
 class BookingPemusikScreen extends StatefulWidget {
   final String providerId;
@@ -234,7 +235,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     final time = await pilihJam24(
       context,
       initialTime: waktuAcara ?? const TimeOfDay(hour: 19, minute: 0),
-      helpText: 'Jam Acara (WIB)',
+      helpText: tr('Jam Acara (WIB)', 'Event Time (WIB)'),
     );
 
     if (time != null && mounted) {
@@ -251,7 +252,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   Future<void> _submit() async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk memesan layanan musik.',
+      alasan: tr(
+        'Masuk dulu untuk memesan layanan musik.',
+        'Sign in first to order music services.',
+      ),
     )) {
       return;
     }
@@ -261,9 +265,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     }
 
     if (tanggalAcara == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Pilih tanggal acara dulu')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Pilih tanggal acara dulu', 'Select the event date first'),
+          ),
+        ),
+      );
 
       return;
     }
@@ -365,9 +373,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
         return;
       }
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menambah pesanan: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal menambah pesanan: $error', 'Failed to add order: $error'),
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -391,7 +403,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
       appBar: AppBar(
         title: Text(
-          adaProduk ? 'Pesan ${widget.produkNama}' : 'Pesan ${widget.nama}',
+          adaProduk
+              ? tr('Pesan ${widget.produkNama}', 'Order ${widget.produkNama}')
+              : tr('Pesan ${widget.nama}', 'Order ${widget.nama}'),
         ),
         backgroundColor: const Color(0xFFFFFAF4),
         surfaceTintColor: Colors.transparent,
@@ -441,9 +455,12 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Produk yang dipilih',
-                            style: TextStyle(fontSize: 11, color: Colors.grey),
+                          Text(
+                            tr('Produk yang dipilih', 'Selected product'),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey,
+                            ),
                           ),
 
                           const SizedBox(height: 3),
@@ -461,8 +478,11 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                             Padding(
                               padding: const EdgeInsets.only(top: 3),
                               child: Text(
-                                'Instrumen: '
-                                '${widget.produkInstrumen}',
+                                tr(
+                                  'Instrumen: '
+                                      '${widget.produkInstrumen}',
+                                  'Instrument: ${widget.produkInstrumen}',
+                                ),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: Colors.grey.shade700,
@@ -480,7 +500,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // JUDUL
             // ==================================================
             Text(
-              'Detail acara',
+              tr('Detail acara', 'Event details'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -491,14 +511,14 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // ==================================================
             // NAMA
             // ==================================================
-            _field(namaController, 'Nama pemesan'),
+            _field(namaController, tr('Nama pemesan', 'Booker name')),
 
             // ==================================================
             // WHATSAPP
             // ==================================================
             _field(
               nomorController,
-              'Nomor WhatsApp',
+              tr('Nomor WhatsApp', 'WhatsApp number'),
               keyboard: TextInputType.phone,
             ),
 
@@ -527,7 +547,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // ==================================================
             _field(
               catatanController,
-              'Catatan tambahan',
+              tr('Catatan tambahan', 'Additional notes'),
               required: false,
               maxLines: 3,
             ),
@@ -543,16 +563,23 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                 color: const Color(0xFFFFF4E9),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Row(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.info_outline, size: 18, color: Color(0xFFFF7A00)),
-                  SizedBox(width: 8),
+                  const Icon(
+                    Icons.info_outline,
+                    size: 18,
+                    color: Color(0xFFFF7A00),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Harga dan ketersediaan akan '
-                      'dikonfirmasi oleh penyedia jasa.',
-                      style: TextStyle(fontSize: 11, height: 1.4),
+                      tr(
+                        'Harga dan ketersediaan akan '
+                            'dikonfirmasi oleh penyedia jasa.',
+                        'Price and availability will be confirmed by the service provider.',
+                      ),
+                      style: const TextStyle(fontSize: 11, height: 1.4),
                     ),
                   ),
                 ],
@@ -578,8 +605,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                 ),
                 label: Text(
                   widget.langsungKeKeranjang
-                      ? 'Pesan Sekarang'
-                      : 'Tambahkan ke Keranjang',
+                      ? tr('Pesan Sekarang', 'Order Now')
+                      : tr('Tambahkan ke Keranjang', 'Add to Cart'),
                   style: const TextStyle(fontSize: 15),
                 ),
               ),
@@ -608,14 +635,17 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Lokasi acara',
-            style: TextStyle(fontSize: 12, color: Colors.grey),
+          Text(
+            tr('Lokasi acara', 'Event location'),
+            style: const TextStyle(fontSize: 12, color: Colors.grey),
           ),
           const SizedBox(height: 7),
           Text(
             lokasi.isEmpty
-                ? 'Belum ada lokasi. Pilih lokasi acara di peta.'
+                ? tr(
+                    'Belum ada lokasi. Pilih lokasi acara di peta.',
+                    'No location yet. Select the event location on the map.',
+                  )
                 : lokasi,
             maxLines: 4,
             overflow: TextOverflow.ellipsis,
@@ -639,14 +669,23 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                 ),
               ),
               child: Text(
-                lokasi.isEmpty ? 'Pilih Lokasi di Peta' : 'Ubah Lokasi di Peta',
+                lokasi.isEmpty
+                    ? tr('Pilih Lokasi di Peta', 'Select Location on Map')
+                    : tr('Ubah Lokasi di Peta', 'Change Location on Map'),
               ),
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Lokasi default dari Profil otomatis dipakai. Untuk acara di tempat lain, ubah lokasi di sini.',
-            style: TextStyle(fontSize: 10, color: Colors.grey, height: 1.35),
+          Text(
+            tr(
+              'Lokasi default dari Profil otomatis dipakai. Untuk acara di tempat lain, ubah lokasi di sini.',
+              'The default location from your Profile is used automatically. For events elsewhere, change the location here.',
+            ),
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.grey,
+              height: 1.35,
+            ),
           ),
         ],
       ),
@@ -669,7 +708,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
         validator: required
             ? (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return '$label wajib diisi';
+                  return tr('$label wajib diisi', '$label is required');
                 }
 
                 return null;
@@ -706,8 +745,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       icon: const Icon(Icons.calendar_month_outlined),
       label: Text(
         tanggalAcara == null
-            ? 'Tanggal acara'
-            : DateFormat('d MMM y', 'id_ID').format(tanggalAcara!),
+            ? tr('Tanggal acara', 'Event date')
+            : DateFormat('d MMM y', lokalTanggal).format(tanggalAcara!),
         overflow: TextOverflow.ellipsis,
       ),
       style: OutlinedButton.styleFrom(
@@ -728,7 +767,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       onPressed: _pickTime,
       icon: const Icon(Icons.schedule_outlined),
       label: Text(
-        waktuAcara == null ? 'Jam acara' : formatJamWib(waktuAcara!),
+        waktuAcara == null
+            ? tr('Jam acara', 'Event time')
+            : formatJamWib(waktuAcara!),
         overflow: TextOverflow.ellipsis,
       ),
       style: OutlinedButton.styleFrom(

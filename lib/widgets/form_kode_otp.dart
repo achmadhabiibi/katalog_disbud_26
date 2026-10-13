@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pinput/pinput.dart';
 
 import '../services/auth_service.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // FORM KODE OTP (6 DIGIT)
@@ -22,7 +23,7 @@ class FormKodeOtp extends StatefulWidget {
     required this.onVerifikasi,
     required this.onKirimUlang,
     required this.pesanTerkirim,
-    this.labelTombol = 'Verifikasi',
+    this.labelTombol,
   });
 
   /// Melempar galat bila kode ditolak. Bila berhasil, tombol tetap
@@ -35,7 +36,7 @@ class FormKodeOtp extends StatefulWidget {
   /// SnackBar setelah kode baru terkirim.
   final String pesanTerkirim;
 
-  final String labelTombol;
+  final String? labelTombol;
 
   static const panjang = 6;
 
@@ -96,7 +97,10 @@ class _FormKodeOtpState extends State<FormKodeOtp> {
     final kode = _kode.text.trim();
     if (_memuat.value) return;
     if (kode.length != FormKodeOtp.panjang) {
-      _galat.value = 'Masukkan ${FormKodeOtp.panjang} digit kode dari email.';
+      _galat.value = tr(
+        'Masukkan ${FormKodeOtp.panjang} digit kode dari email.',
+        'Enter the ${FormKodeOtp.panjang}-digit code from the email.',
+      );
       return;
     }
 
@@ -262,7 +266,7 @@ class _FormKodeOtpState extends State<FormKodeOtp> {
                     ),
                   )
                 : Text(
-                    widget.labelTombol,
+                    widget.labelTombol ?? tr('Verifikasi', 'Verify'),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -283,7 +287,7 @@ class _FormKodeOtpState extends State<FormKodeOtp> {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'Kirim ulang kode dalam ${sisa}s',
+              tr('Kirim ulang kode dalam ${sisa}s', 'Resend code in ${sisa}s'),
               style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
             ),
           );
@@ -293,7 +297,9 @@ class _FormKodeOtpState extends State<FormKodeOtp> {
           builder: (context, mengirim, _) => TextButton(
             onPressed: mengirim ? null : _kirimUlang,
             child: Text(
-              mengirim ? 'Mengirim...' : 'Kirim ulang kode',
+              mengirim
+                  ? tr('Mengirim...', 'Sending...')
+                  : tr('Kirim ulang kode', 'Resend code'),
               style: const TextStyle(
                 color: _orange,
                 fontWeight: FontWeight.w700,

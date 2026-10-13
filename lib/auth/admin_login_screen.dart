@@ -8,6 +8,7 @@ import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/ornamen_budaya.dart';
+import '../l10n/localized_text.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -36,7 +37,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     final password = passwordController.text;
 
     if (email.isEmpty || password.isEmpty) {
-      showMessage('Email dan kata sandi wajib diisi');
+      showMessage(
+        tr(
+          'Email dan kata sandi wajib diisi',
+          'Email and password are required',
+        ),
+      );
       return;
     }
 
@@ -68,18 +74,30 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         showMessage(switch (StatusPengajuan.dari(klaim?['status'])) {
           _ when klaim == null =>
             kDebugMode
-                ? 'Akun ini tidak memiliki akses pengelola. ${cek.alasan}'
-                : 'Akun ini tidak memiliki akses pengelola.',
-          StatusPengajuan.pending =>
+                ? tr(
+                    'Akun ini tidak memiliki akses pengelola. ${cek.alasan}',
+                    'This account does not have manager access. ${cek.alasan}',
+                  )
+                : tr(
+                    'Akun ini tidak memiliki akses pengelola.',
+                    'This account does not have manager access.',
+                  ),
+          StatusPengajuan.pending => tr(
             'Klaim sanggar Anda masih menunggu verifikasi Admin Pusat. '
                 'Anda bisa masuk ke Dashboard Sanggar setelah disetujui.',
-          StatusPengajuan.rejected =>
+            'Your studio claim is still awaiting Central Admin verification. You can sign in to the Studio Dashboard once it is approved.',
+          ),
+          StatusPengajuan.rejected => tr(
             'Klaim sanggar Anda ditolak'
                 '${alasanTolak == null || alasanTolak.isEmpty ? '' : ': $alasanTolak'}. '
                 'Ajukan ulang dari Profil > Klaim Sanggar.',
+            'Your studio claim was rejected${alasanTolak == null || alasanTolak.isEmpty ? '' : ': $alasanTolak'}. Resubmit from Profile > Claim Studio.',
+          ),
           // Disetujui tetapi peran belum terbaca: coba masuk lagi.
-          StatusPengajuan.approved =>
+          StatusPengajuan.approved => tr(
             'Klaim sanggar Anda sudah disetujui. Silakan coba masuk lagi.',
+            'Your studio claim has been approved. Please try signing in again.',
+          ),
         });
         return;
       }
@@ -97,8 +115,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         pesanGagalAuth(
           e,
           umum: kDebugMode
-              ? 'Gagal masuk: $e'
-              : 'Gagal masuk. Silakan coba beberapa saat lagi.',
+              ? tr('Gagal masuk: $e', 'Sign-in failed: $e')
+              : tr(
+                  'Gagal masuk. Silakan coba beberapa saat lagi.',
+                  'Sign-in failed. Please try again in a moment.',
+                ),
         ),
       );
     } finally {
@@ -163,7 +184,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          tooltip: 'Kembali',
+          tooltip: tr('Kembali', 'Back'),
           icon: const Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
@@ -237,10 +258,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     const SizedBox(height: 26),
     const Center(child: GarisOrnamen(lebar: 112)),
     const SizedBox(height: 22),
-    const Text(
-      'PORTAL PENGELOLA',
+    Text(
+      tr('PORTAL PENGELOLA', 'MANAGER PORTAL'),
       textAlign: TextAlign.center,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w700,
         letterSpacing: 3,
@@ -248,10 +269,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       ),
     ),
     const SizedBox(height: 10),
-    const Text(
-      'Masuk ke Panel',
+    Text(
+      tr('Masuk ke Panel', 'Sign In to Panel'),
       textAlign: TextAlign.center,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w800,
         color: AppColors.ink,
@@ -259,11 +280,18 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       ),
     ),
     const SizedBox(height: 8),
-    const Text(
-      'Khusus admin Dinas dan pengelola sanggar mitra '
-      'untuk mengelola katalog, jadwal, dan pesanan.',
+    Text(
+      tr(
+        'Khusus admin Dinas dan pengelola sanggar mitra '
+            'untuk mengelola katalog, jadwal, dan pesanan.',
+        'For Culture Office admins and partner studio managers to manage the catalog, schedules and orders.',
+      ),
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 13.5, height: 1.55, color: AppColors.inkSoft),
+      style: const TextStyle(
+        fontSize: 13.5,
+        height: 1.55,
+        color: AppColors.inkSoft,
+      ),
     ),
   ];
 
@@ -281,7 +309,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       decoration: dekorasiIsian(hint: 'nama@email.com'),
     ),
     const SizedBox(height: 20),
-    const LabelIsian('Kata Sandi'),
+    LabelIsian(tr('Kata Sandi', 'Password')),
     // Tampil/sembunyikan sandi: hanya isian ini yang dibangun ulang.
     ValueListenableBuilder<bool>(
       valueListenable: _sandiTersembunyi,
@@ -292,21 +320,24 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         autofillHints: const [AutofillHints.password],
         onSubmitted: (_) => loginAdmin(),
         style: gayaIsian,
-        decoration: dekorasiIsian(hint: 'Masukkan kata sandi').copyWith(
-          suffixIcon: IconButton(
-            tooltip: tersembunyi
-                ? 'Perlihatkan kata sandi'
-                : 'Sembunyikan kata sandi',
-            onPressed: () => _sandiTersembunyi.value = !tersembunyi,
-            icon: Icon(
-              tersembunyi
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              color: AppColors.muted,
-              size: 20,
+        decoration:
+            dekorasiIsian(
+              hint: tr('Masukkan kata sandi', 'Enter password'),
+            ).copyWith(
+              suffixIcon: IconButton(
+                tooltip: tersembunyi
+                    ? tr('Perlihatkan kata sandi', 'Show password')
+                    : tr('Sembunyikan kata sandi', 'Hide password'),
+                onPressed: () => _sandiTersembunyi.value = !tersembunyi,
+                icon: Icon(
+                  tersembunyi
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: AppColors.muted,
+                  size: 20,
+                ),
+              ),
             ),
-          ),
-        ),
       ),
     ),
   ];
@@ -316,17 +347,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   List<Widget> _buildTombol() => [
     ValueListenableBuilder<bool>(
       valueListenable: _memuat,
-      builder: (_, memuat, _) =>
-          TombolGradasi(label: 'Masuk', memuat: memuat, onTap: loginAdmin),
+      builder: (_, memuat, _) => TombolGradasi(
+        label: tr('Masuk', 'Sign In'),
+        memuat: memuat,
+        onTap: loginAdmin,
+      ),
     ),
     const SizedBox(height: 18),
     Center(
       child: TextButton(
         onPressed: () => Navigator.pop(context),
         style: TextButton.styleFrom(foregroundColor: AppColors.orangeDeep),
-        child: const Text(
-          'Kembali ke halaman masuk pengguna',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        child: Text(
+          tr('Kembali ke halaman masuk pengguna', 'Back to user sign-in'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
     ),

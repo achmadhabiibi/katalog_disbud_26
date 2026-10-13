@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/localized_data.dart';
 import 'kelola_paket_sanggar_screen.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ADMIN: PILIH SANGGAR UNTUK KELOLA PAKET
@@ -82,9 +83,13 @@ class _AdminPaketScreenState extends State<AdminPaketScreen> {
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal memuat sanggar: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('Gagal memuat sanggar: $e', 'Failed to load studios: $e'),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => loading = false);

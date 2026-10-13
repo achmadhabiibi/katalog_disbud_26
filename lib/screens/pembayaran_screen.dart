@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../l10n/localized_text.dart';
 
 class PembayaranScreen extends StatefulWidget {
   final String snapUrl;
@@ -44,7 +45,10 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     if (widget.snapUrl.trim().isEmpty) {
       hasError = true;
       isLoading = false;
-      errorMessage = 'Link pembayaran tidak ditemukan.';
+      errorMessage = tr(
+        'Link pembayaran tidak ditemukan.',
+        'Payment link not found.',
+      );
       return;
     }
 
@@ -81,8 +85,10 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             setState(() {
               isLoading = false;
               hasError = true;
-              errorMessage =
-                  'Gagal memuat halaman pembayaran. Periksa koneksi internet Anda.';
+              errorMessage = tr(
+                'Gagal memuat halaman pembayaran. Periksa koneksi internet Anda.',
+                'Failed to load the payment page. Check your internet connection.',
+              );
             });
           },
         ),
@@ -105,7 +111,14 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gagal membuka link pembayaran.')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Gagal membuka link pembayaran.',
+              'Failed to open the payment link.',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -119,9 +132,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
         backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          'Pembayaran',
-          style: TextStyle(fontWeight: FontWeight.w800, color: textDark),
+        title: Text(
+          tr('Pembayaran', 'Payment'),
+          style: const TextStyle(fontWeight: FontWeight.w800, color: textDark),
         ),
       ),
 
@@ -147,10 +160,12 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
     if (!_isWebViewSupported) {
       return _errorState(
         icon: Icons.desktop_windows_rounded,
-        title: 'Tidak Bisa Ditampilkan di Sini',
-        message:
-            'Halaman pembayaran belum bisa ditampilkan langsung di aplikasi '
-            'desktop ini. Silakan lanjutkan pembayaran melalui browser.',
+        title: tr('Tidak Bisa Ditampilkan di Sini', 'Cannot Be Displayed Here'),
+        message: tr(
+          'Halaman pembayaran belum bisa ditampilkan langsung di aplikasi '
+              'desktop ini. Silakan lanjutkan pembayaran melalui browser.',
+          'The payment page cannot be displayed directly in this desktop app yet. Please continue the payment in your browser.',
+        ),
         showOpenBrowser: true,
       );
     }
@@ -183,15 +198,18 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
         if (isLoading)
           Container(
             color: bg,
-            child: const Center(
+            child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: orange),
-                  SizedBox(height: 16),
+                  const CircularProgressIndicator(color: orange),
+                  const SizedBox(height: 16),
                   Text(
-                    'Memuat halaman pembayaran...',
-                    style: TextStyle(color: textGrey, fontSize: 13),
+                    tr(
+                      'Memuat halaman pembayaran...',
+                      'Loading payment page...',
+                    ),
+                    style: const TextStyle(color: textGrey, fontSize: 13),
                   ),
                 ],
               ),
@@ -204,7 +222,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
   Widget _errorState({
     required IconData icon,
     required String message,
-    String title = 'Terjadi Kendala',
+    String? title,
     bool showOpenBrowser = false,
     VoidCallback? onRetry,
   }) {
@@ -227,7 +245,7 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
             const SizedBox(height: 20),
 
             Text(
-              title,
+              title ?? tr('Terjadi Kendala', 'Something Went Wrong'),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 18,
@@ -263,9 +281,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.open_in_new_rounded),
-                  label: const Text(
-                    'Buka di Browser',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  label: Text(
+                    tr('Buka di Browser', 'Open in Browser'),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -283,9 +301,9 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: const Text(
-                    'Coba Lagi',
-                    style: TextStyle(
+                  child: Text(
+                    tr('Coba Lagi', 'Try Again'),
+                    style: const TextStyle(
                       color: orange,
                       fontWeight: FontWeight.w700,
                     ),

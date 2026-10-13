@@ -6,6 +6,7 @@ import '../models/media_ulasan.dart';
 import '../utils/image_compress_helper.dart';
 import 'bukti_transfer.dart';
 import 'kontak_profil.dart';
+import '../l10n/localized_text.dart';
 
 class KeranjangService {
   final SupabaseClient supabase = Supabase.instance.client;
@@ -245,7 +246,9 @@ class KeranjangService {
 
     if (items.isEmpty) {
       throw Exception(
-        itemIds == null ? 'Keranjang kosong' : 'Tidak ada item yang dipilih',
+        itemIds == null
+            ? tr('Keranjang kosong', 'Cart is empty')
+            : tr('Tidak ada item yang dipilih', 'No items selected'),
       );
     }
 
@@ -416,10 +419,7 @@ class KeranjangService {
     // '<user_id>/<pesanan_group_id>.jpg': folder akun sendiri (RLS
     // bucket privat) dan nama berkas = id pesanan, agar pengelola
     // sanggar pada pesanan ini ikut bisa melihatnya.
-    final path = await BuktiTransfer.unggah(
-      '$_uid/$pesananGroupId.jpg',
-      bytes,
-    );
+    final path = await BuktiTransfer.unggah('$_uid/$pesananGroupId.jpg', bytes);
 
     // Path, bukan URL: signed URL dibuat saat data dimuat.
     await supabase
@@ -566,7 +566,12 @@ class KeranjangService {
 
     // RLS yang menolak update tidak melempar error, hanya 0 baris.
     if (updated.isEmpty) {
-      throw Exception('Pesanan tidak dapat diperbarui.');
+      throw Exception(
+        tr(
+          'Pesanan tidak dapat diperbarui.',
+          'The order could not be updated.',
+        ),
+      );
     }
 
     // Status item hanya pelengkap (StatusPesanan membaca status group),

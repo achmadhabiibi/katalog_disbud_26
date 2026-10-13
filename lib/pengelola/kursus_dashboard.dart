@@ -8,6 +8,7 @@ import '../models/kursus_sanggar.dart';
 import '../services/kursus_sanggar_service.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KURSUS & LATIHAN DI DASHBOARD SANGGAR
@@ -80,28 +81,35 @@ class _KursusDashboardState extends State<KursusDashboard> {
     );
     if (tersimpan != true || !mounted) return;
     _segarkan();
-    _info(awal == null ? 'Kelas ditambahkan.' : 'Perubahan kelas disimpan.');
+    _info(
+      awal == null
+          ? tr('Kelas ditambahkan.', 'Class added.')
+          : tr('Perubahan kelas disimpan.', 'Class changes saved.'),
+    );
   }
 
   Future<void> _hapus(KursusSanggar k) async {
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus kelas ini?'),
+        title: Text(tr('Hapus kelas ini?', 'Delete this class?')),
         content: Text(
-          '"${k.nama}" beserta foto sampulnya akan dihapus permanen dan '
-          'tidak tampil lagi di halaman sanggar.',
+          tr(
+            '"${k.nama}" beserta foto sampulnya akan dihapus permanen dan '
+                'tidak tampil lagi di halaman sanggar.',
+            '"${k.nama}" and its cover photo will be permanently deleted and no longer shown on the studio page.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             style: TextButton.styleFrom(foregroundColor: _Warna.inkSoft),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: _Warna.bahaya),
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -112,11 +120,16 @@ class _KursusDashboardState extends State<KursusDashboard> {
     try {
       await KursusSanggarService.hapus(k);
       if (!mounted) return;
-      _info('"${k.nama}" dihapus.');
+      _info(tr('"${k.nama}" dihapus.', '"${k.nama}" deleted.'));
       _segarkan();
     } catch (e) {
       debugPrint('[KursusDashboard] hapus gagal: $e');
-      _info('Kelas gagal dihapus. Coba lagi.');
+      _info(
+        tr(
+          'Kelas gagal dihapus. Coba lagi.',
+          'The class failed to delete. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _memproses.remove(k.id));
     }
@@ -133,11 +146,21 @@ class _KursusDashboardState extends State<KursusDashboard> {
         KursusSanggar.paketStandar(widget.sanggarId),
       );
       if (!mounted) return;
-      _info('3 paket standar ditambahkan. Atur hari latihan & fotonya.');
+      _info(
+        tr(
+          '3 paket standar ditambahkan. Atur hari latihan & fotonya.',
+          '3 standard packages added. Set the practice days & photos.',
+        ),
+      );
       _segarkan();
     } catch (e) {
       debugPrint('[KursusDashboard] paket standar gagal: $e');
-      _info('Paket standar gagal ditambahkan. Coba lagi.');
+      _info(
+        tr(
+          'Paket standar gagal ditambahkan. Coba lagi.',
+          'Standard packages failed to add. Please try again.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _menambahStandar = false);
     }
@@ -158,8 +181,11 @@ class _KursusDashboardState extends State<KursusDashboard> {
         if (snap.hasError) {
           debugPrint('[KursusDashboard] aliran gagal: ${snap.error}');
           return _Pesan(
-            teks: 'Kelas gagal dimuat. Periksa koneksi, lalu coba lagi.',
-            aksi: 'Coba Lagi',
+            teks: tr(
+              'Kelas gagal dimuat. Periksa koneksi, lalu coba lagi.',
+              'Classes failed to load. Check your connection, then try again.',
+            ),
+            aksi: tr('Coba Lagi', 'Try Again'),
             onAksi: _segarkan,
           );
         }
@@ -208,7 +234,7 @@ class _KursusDashboardState extends State<KursusDashboard> {
             TextButton.icon(
               onPressed: () => _bukaForm(),
               icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Tambah Kelas'),
+              label: Text(tr('Tambah Kelas', 'Add Class')),
               style: TextButton.styleFrom(
                 foregroundColor: _Warna.oranye,
                 minimumSize: const Size.fromHeight(50),
@@ -278,15 +304,20 @@ class _KartuKursus extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     _Tag(
-                      '${k.durasiBulan} Bulan · ${k.pertemuan} Pertemuan',
+                      tr(
+                        '${k.durasiBulan} Bulan · ${k.pertemuan} Pertemuan',
+                        '${k.durasiBulan} Months · ${k.pertemuan} Sessions',
+                      ),
                       aksen: true,
                     ),
-                    if (!k.isAktif) const _Tag('Disembunyikan'),
+                    if (!k.isAktif) _Tag(tr('Disembunyikan', 'Hidden')),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  hari.isEmpty ? 'Hari latihan belum diatur' : hari,
+                  hari.isEmpty
+                      ? tr('Hari latihan belum diatur', 'Practice days not set')
+                      : hari,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -316,7 +347,7 @@ class _KartuKursus extends StatelessWidget {
             )
           else ...[
             IconButton(
-              tooltip: 'Ubah kelas',
+              tooltip: tr('Ubah kelas', 'Edit class'),
               onPressed: onUbah,
               icon: const Icon(
                 Icons.edit_outlined,
@@ -325,7 +356,7 @@ class _KartuKursus extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Hapus kelas',
+              tooltip: tr('Hapus kelas', 'Delete class'),
               onPressed: onHapus,
               icon: const Icon(
                 Icons.delete_outline_rounded,
@@ -416,20 +447,23 @@ class _Ajakan extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Belum ada kelas',
-            style: TextStyle(
+          Text(
+            tr('Belum ada kelas', 'No classes yet'),
+            style: const TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
               color: _Warna.ink,
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Buka kelas tari & latihan rutin: atur nama kelas, durasi, hari '
-            'latihan, harga, dan foto. Kelas langsung tampil di halaman '
-            'sanggar.',
-            style: TextStyle(
+          Text(
+            tr(
+              'Buka kelas tari & latihan rutin: atur nama kelas, durasi, hari '
+                  'latihan, harga, dan foto. Kelas langsung tampil di halaman '
+                  'sanggar.',
+              'Open dance classes & regular practice: set the class name, duration, practice days, price and photo. Classes appear immediately on the studio page.',
+            ),
+            style: const TextStyle(
               fontSize: 12.5,
               color: _Warna.inkSoft,
               height: 1.45,
@@ -441,7 +475,7 @@ class _Ajakan extends StatelessWidget {
             height: 46,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             icon: const Icon(Icons.add_rounded, size: 20),
-            label: const Text('Tambah Kelas'),
+            label: Text(tr('Tambah Kelas', 'Add Class')),
           ),
           const SizedBox(height: 14),
           // Paket standar: tiga paket siap pakai yang bisa diubah setelahnya.
@@ -454,23 +488,29 @@ class _Ajakan extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Mulai dari paket standar',
-                        style: TextStyle(
+                        tr(
+                          'Mulai dari paket standar',
+                          'Start from standard packages',
+                        ),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: _Warna.ink,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        '1 Bulan Rp 300.000 · 2 Bulan Rp 550.000 · '
-                        '3 Bulan Rp 750.000. Bisa diubah kapan saja.',
-                        style: TextStyle(
+                        tr(
+                          '1 Bulan Rp 300.000 · 2 Bulan Rp 550.000 · '
+                              '3 Bulan Rp 750.000. Bisa diubah kapan saja.',
+                          '1 Month Rp 300,000 · 2 Months Rp 550,000 · 3 Months Rp 750,000. Can be changed anytime.',
+                        ),
+                        style: const TextStyle(
                           fontSize: 12,
                           height: 1.4,
                           color: _Warna.inkSoft,
@@ -494,7 +534,7 @@ class _Ajakan extends StatelessWidget {
                       foregroundColor: _Warna.oranye,
                       textStyle: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    child: const Text('Pakai'),
+                    child: Text(tr('Pakai', 'Use')),
                   ),
               ],
             ),
@@ -620,7 +660,14 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
         _galat = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _galat = 'Foto gagal dipilih: $e');
+      if (mounted) {
+        setState(
+          () => _galat = tr(
+            'Foto gagal dipilih: $e',
+            'Failed to select photo: $e',
+          ),
+        );
+      }
     }
   }
 
@@ -628,7 +675,12 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     if (_hari.isEmpty) {
-      setState(() => _galat = 'Pilih minimal satu hari latihan.');
+      setState(
+        () => _galat = tr(
+          'Pilih minimal satu hari latihan.',
+          'Select at least one practice day.',
+        ),
+      );
       return;
     }
 
@@ -691,9 +743,15 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
       setState(() {
         _menyimpan = false;
         _galat = e is StorageException
-            ? 'Foto gagal diunggah. Pastikan migrasi kursus_images sudah '
-                  'dijalankan, lalu coba lagi.'
-            : 'Kelas gagal disimpan. Periksa koneksi, lalu coba lagi.';
+            ? tr(
+                'Foto gagal diunggah. Pastikan migrasi kursus_images sudah '
+                    'dijalankan, lalu coba lagi.',
+                'The photo failed to upload. Make sure the kursus_images migration has been run, then try again.',
+              )
+            : tr(
+                'Kelas gagal disimpan. Periksa koneksi, lalu coba lagi.',
+                'The class failed to save. Check your connection, then try again.',
+              );
       });
     }
   }
@@ -733,7 +791,9 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                     children: [
                       Expanded(
                         child: Text(
-                          _baru ? 'Tambah Kelas' : 'Ubah Kelas',
+                          _baru
+                              ? tr('Tambah Kelas', 'Add Class')
+                              : tr('Ubah Kelas', 'Edit Class'),
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -742,7 +802,7 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Tutup',
+                        tooltip: tr('Tutup', 'Close'),
                         onPressed: _menyimpan
                             ? null
                             : () => Navigator.pop(context),
@@ -762,19 +822,27 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                   children: [
                     _pemilihFoto(),
                     const SizedBox(height: 18),
-                    const _Label('Nama Kelas / Paket'),
+                    _Label(tr('Nama Kelas / Paket', 'Class / Package Name')),
                     TextFormField(
                       controller: _nama,
                       enabled: !_menyimpan,
                       maxLength: 80,
                       textCapitalization: TextCapitalization.words,
-                      decoration: _dekorasi('Contoh: Kelas Tari Jaipong Anak'),
+                      decoration: _dekorasi(
+                        tr(
+                          'Contoh: Kelas Tari Jaipong Anak',
+                          'Example: Jaipong Dance Class for Kids',
+                        ),
+                      ),
                       validator: (v) => (v ?? '').trim().isEmpty
-                          ? 'Nama kelas wajib diisi'
+                          ? tr(
+                              'Nama kelas wajib diisi',
+                              'Class name is required',
+                            )
                           : null,
                     ),
                     const SizedBox(height: 6),
-                    const _Label('Durasi Paket'),
+                    _Label(tr('Durasi Paket', 'Package Duration')),
                     DropdownButtonFormField<int>(
                       initialValue: _pilihanDurasi.contains(_durasi)
                           ? _durasi
@@ -784,7 +852,10 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                           ..._pilihanDurasi,
                           _durasi,
                         }.toList()..sort())
-                          DropdownMenuItem(value: d, child: Text('$d Bulan')),
+                          DropdownMenuItem(
+                            value: d,
+                            child: Text(tr('$d Bulan', '$d Months')),
+                          ),
                       ],
                       onChanged: _menyimpan
                           ? null
@@ -792,7 +863,7 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                       decoration: _dekorasi(''),
                     ),
                     const SizedBox(height: 18),
-                    const _Label('Hari Latihan'),
+                    _Label(tr('Hari Latihan', 'Practice Days')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -829,7 +900,7 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                       ],
                     ),
                     const SizedBox(height: 18),
-                    const _Label('Harga Paket'),
+                    _Label(tr('Harga Paket', 'Package Price')),
                     TextFormField(
                       controller: _harga,
                       enabled: !_menyimpan,
@@ -837,14 +908,19 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                       inputFormatters: [_FormatRibuan()],
                       decoration: _dekorasi('0').copyWith(
                         prefixText: 'Rp ',
-                        helperText: 'Harga untuk seluruh durasi paket',
+                        helperText: tr(
+                          'Harga untuk seluruh durasi paket',
+                          'Price for the whole package duration',
+                        ),
                       ),
                       validator: (v) => _FormatRibuan.nilai(v ?? '') <= 0
-                          ? 'Harga wajib diisi'
+                          ? tr('Harga wajib diisi', 'Price is required')
                           : null,
                     ),
                     const SizedBox(height: 18),
-                    const _Label('Deskripsi (Opsional)'),
+                    _Label(
+                      tr('Deskripsi (Opsional)', 'Description (Optional)'),
+                    ),
                     TextFormField(
                       controller: _deskripsi,
                       enabled: !_menyimpan,
@@ -853,7 +929,10 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                       maxLength: 400,
                       textCapitalization: TextCapitalization.sentences,
                       decoration: _dekorasi(
-                        'Materi, usia peserta, atau perlengkapan yang dibawa',
+                        tr(
+                          'Materi, usia peserta, atau perlengkapan yang dibawa',
+                          'Material, participant age, or equipment to bring',
+                        ),
                       ),
                     ),
                     if (_galat != null) ...[
@@ -884,7 +963,9 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                     height: 50,
                     width: double.infinity,
                     child: Text(
-                      _baru ? 'Simpan Kelas' : 'Simpan Perubahan',
+                      _baru
+                          ? tr('Simpan Kelas', 'Save Class')
+                          : tr('Simpan Perubahan', 'Save Changes'),
                       style: const TextStyle(fontSize: 15),
                     ),
                   ),
@@ -929,13 +1010,13 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                         children: [
                           _TombolFoto(
                             ikon: Icons.photo_library_outlined,
-                            label: 'Ganti',
+                            label: tr('Ganti', 'Change'),
                             onTap: _menyimpan ? null : _pilihFoto,
                           ),
                           const SizedBox(width: 8),
                           _TombolFoto(
                             ikon: Icons.delete_outline_rounded,
-                            label: 'Hapus',
+                            label: tr('Hapus', 'Delete'),
                             onTap: _menyimpan
                                 ? null
                                 : () => setState(() {
@@ -948,18 +1029,21 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
                     ),
                   ],
                 )
-              : const Column(
+              : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.add_photo_alternate_outlined,
                       size: 30,
                       color: _Warna.oranye,
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
-                      'Pilih foto sampul dari galeri',
-                      style: TextStyle(
+                      tr(
+                        'Pilih foto sampul dari galeri',
+                        'Select a cover photo from the gallery',
+                      ),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: _Warna.inkSoft,

@@ -5,6 +5,7 @@ import '../screens/detail_pemusik_screen.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../screens/tambah_pemusik_screen.dart';
 import 'admin_upload_gambar_pemusik_screen.dart';
+import '../l10n/localized_text.dart';
 
 class AdminPemusikScreen extends StatefulWidget {
   const AdminPemusikScreen({super.key});
@@ -70,7 +71,10 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         isLoading = false;
       });
 
-      _showMessage('Gagal mengambil data pemusik.', error: true);
+      _showMessage(
+        tr('Gagal mengambil data pemusik.', 'Failed to fetch musician data.'),
+        error: true,
+      );
     }
   }
 
@@ -124,7 +128,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
   Future<void> _openFoto(Map<String, dynamic> item) async {
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
-        : 'Pemusik';
+        : tr('Pemusik', 'Musician');
 
     await Navigator.push(
       context,
@@ -157,26 +161,26 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleSpacing: 20,
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Pemusik',
-              style: TextStyle(
+              tr('Pemusik', 'Musicians'),
+              style: const TextStyle(
                 color: textDark,
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
               ),
             ),
             Text(
-              'Data seniman dan pemusik',
-              style: TextStyle(color: textGrey, fontSize: 11),
+              tr('Data seniman dan pemusik', 'Artist and musician data'),
+              style: const TextStyle(color: textGrey, fontSize: 11),
             ),
           ],
         ),
         actions: [
           IconButton(
-            tooltip: 'Muat ulang',
+            tooltip: tr('Muat ulang', 'Reload'),
             onPressed: isLoading ? null : () => loadPemusik(),
             icon: const Icon(Icons.refresh_rounded),
           ),
@@ -188,9 +192,9 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         onPressed: _bukaTambah,
         backgroundColor: orange,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text(
-          'Tambah Pemusik',
-          style: TextStyle(color: Colors.white),
+        label: Text(
+          tr('Tambah Pemusik', 'Add Musician'),
+          style: const TextStyle(color: Colors.white),
         ),
       ),
 
@@ -209,7 +213,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
               },
 
               decoration: InputDecoration(
-                hintText: 'Cari nama pemusik...',
+                hintText: tr('Cari nama pemusik...', 'Search musician name...'),
                 hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
 
                 prefixIcon: const Icon(Icons.search_rounded, color: orange),
@@ -256,7 +260,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
             child: Row(
               children: [
                 Text(
-                  '${data.length} pemusik',
+                  tr('${data.length} pemusik', '${data.length} musicians'),
                   style: const TextStyle(
                     color: textDark,
                     fontSize: 13,
@@ -268,7 +272,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
                 if (search.isNotEmpty)
                   Text(
-                    'Hasil pencarian',
+                    tr('Hasil pencarian', 'Search results'),
                     style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
                   ),
               ],
@@ -310,7 +314,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
   Widget _pemusikCard(Map<String, dynamic> item) {
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
-        : 'Pemusik';
+        : tr('Pemusik', 'Musician');
 
     final panggung = item['nama_panggung']?.toString().trim() ?? '';
 
@@ -404,7 +408,10 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
                           ],
                           const SizedBox(height: 10),
                           Text(
-                            'Ketuk untuk melihat detail',
+                            tr(
+                              'Ketuk untuk melihat detail',
+                              'Tap to see details',
+                            ),
                             style: TextStyle(
                               color: Colors.grey.shade500,
                               fontSize: 10,
@@ -435,9 +442,9 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text(
-                  'Kelola Foto Pemusik',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  tr('Kelola Foto Pemusik', 'Manage Musician Photos'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -567,9 +574,9 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
             const SizedBox(height: 18),
 
-            const Text(
-              'Belum ada data pemusik',
-              style: TextStyle(
+            Text(
+              tr('Belum ada data pemusik', 'No musician data yet'),
+              style: const TextStyle(
                 color: textDark,
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
@@ -580,8 +587,14 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
             Text(
               search.isEmpty
-                  ? 'Tekan tombol "Tambah Pemusik" untuk menambahkan data baru.'
-                  : 'Tidak ada pemusik yang cocok dengan pencarian.',
+                  ? tr(
+                      'Tekan tombol "Tambah Pemusik" untuk menambahkan data baru.',
+                      'Press the "Add Musician" button to add new data.',
+                    )
+                  : tr(
+                      'Tidak ada pemusik yang cocok dengan pencarian.',
+                      'No musicians match the search.',
+                    ),
 
               textAlign: TextAlign.center,
 
@@ -599,7 +612,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
               icon: const Icon(Icons.refresh_rounded),
 
-              label: const Text('Muat ulang'),
+              label: Text(tr('Muat ulang', 'Reload')),
             ),
           ],
         ),

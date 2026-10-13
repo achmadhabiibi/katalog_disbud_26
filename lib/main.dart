@@ -153,13 +153,30 @@ class EtalaseAppState extends State<EtalaseApp> {
       return;
     }
 
+    kodeBahasaAktif = locale.languageCode;
+
     setState(() {
       _locale = locale;
     });
 
+    _bangunUlangSemua();
+
     final prefs = await SharedPreferences.getInstance();
 
     await prefs.setString('language_code', locale.languageCode);
+  }
+
+  /// tr() membaca [kodeBahasaAktif] tanpa BuildContext, jadi widget yang
+  /// hanya memakai tr() tidak ikut dibangun ulang saat locale berganti.
+  /// Tandai seluruh pohon (termasuk halaman di bawah rute aktif) agar
+  /// semua teks langsung berganti tanpa memulai ulang aplikasi.
+  void _bangunUlangSemua() {
+    void tandai(Element el) {
+      el.markNeedsBuild();
+      el.visitChildren(tandai);
+    }
+
+    (context as Element).visitChildren(tandai);
   }
 
   // =========================================================

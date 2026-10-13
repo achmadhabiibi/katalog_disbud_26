@@ -26,6 +26,7 @@ import 'detail_pemusik_screen.dart';
 import 'pemusik_screen.dart';
 import 'profile_screen.dart' show LanguageScreen;
 import 'sanggar_screen.dart';
+import '../l10n/localized_text.dart';
 
 class _T {
   static const bg = Color(0xFFFFF8F1);
@@ -380,7 +381,10 @@ class _HomeHeader extends StatelessWidget {
         onPressed: () async {
           if (!await pastikanLogin(
             context,
-            alasan: 'Masuk dulu untuk melihat chat dengan sanggar.',
+            alasan: tr(
+              'Masuk dulu untuk melihat chat dengan sanggar.',
+              'Sign in first to see chats with studios.',
+            ),
           )) {
             return;
           }
@@ -1100,27 +1104,42 @@ class _PromoBannerState extends State<_PromoBanner> {
   static const _jarakTepi = 20.0;
   static const _jedaGeser = Duration(seconds: 5);
 
-  static const _bawaan = [
+  static List<_BannerData> get _bawaan => [
     _BannerData(
-      tag: 'ETALASE BUDAYA JAKARTA',
-      title: 'Lestarikan Seni,\nSemarakkan Acaramu!',
-      subtitle:
-          'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
+      tag: tr('ETALASE BUDAYA JAKARTA', 'JAKARTA CULTURAL SHOWCASE'),
+      title: tr(
+        'Lestarikan Seni,\nSemarakkan Acaramu!',
+        'Preserve the Arts,\nLiven Up Your Event!',
+      ),
+      subtitle: tr(
+        'Sewa sanggar tari Betawi resmi & terpercaya langsung dari sanggar pilihan.',
+        'Book official, trusted Betawi dance studios directly.',
+      ),
       asetLokal: 'assets/images/iklan1.jpg',
-      fokus: Alignment(-0.2, -0.45),
+      fokus: const Alignment(-0.2, -0.45),
     ),
     _BannerData(
-      tag: 'MUSIK TRADISIONAL BETAWI',
-      title: 'Meriahkan Momen Spesial\ndengan Gambang Kromong!',
-      subtitle:
-          'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
+      tag: tr('MUSIK TRADISIONAL BETAWI', 'BETAWI TRADITIONAL MUSIC'),
+      title: tr(
+        'Meriahkan Momen Spesial\ndengan Gambang Kromong!',
+        'Make Special Moments Lively\nwith Gambang Kromong!',
+      ),
+      subtitle: tr(
+        'Hadirkan nuansa budaya autentik untuk pernikahan, festival & pentas.',
+        'Bring an authentic cultural touch to weddings, festivals & performances.',
+      ),
       asetLokal: 'assets/images/iklan2.jpg',
     ),
     _BannerData(
-      tag: 'BOOKING PRAKTIS & AMAN',
-      title: 'Pesan Jasa Seni Kapan Saja\n& Transparan',
-      subtitle:
-          'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
+      tag: tr('BOOKING PRAKTIS & AMAN', 'EASY & SECURE BOOKING'),
+      title: tr(
+        'Pesan Jasa Seni Kapan Saja\n& Transparan',
+        'Book Art Services Anytime\n& Transparently',
+      ),
+      subtitle: tr(
+        'Cek ulasan publik, pilih tanggal pertunjukan, dan bayar dengan mudah.',
+        'Check public reviews, pick a performance date, and pay easily.',
+      ),
       asetLokal: 'assets/images/iklan3.jpg',
     ),
   ];
@@ -1192,7 +1211,11 @@ class _PromoBannerState extends State<_PromoBanner> {
     }
     if (!terbuka && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tautan tidak dapat dibuka.')),
+        SnackBar(
+          content: Text(
+            tr('Tautan tidak dapat dibuka.', 'The link could not be opened.'),
+          ),
+        ),
       );
     }
   }
@@ -2380,7 +2403,10 @@ Widget _errorBox(String text, {VoidCallback? onRetry}) {
           const SizedBox(height: 8),
           Text(text, style: const TextStyle(color: _T.muted)),
           if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Coba lagi')),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(tr('Coba lagi', 'Try again')),
+            ),
         ],
       ),
     ),

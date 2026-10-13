@@ -25,3 +25,7 @@ String tr(String id, String en) => kodeBahasaAktif == 'en' ? en : id;
 String tx(BuildContext context, String key, {Map<String, String>? args}) {
   return AppLocalizations.of(context).translate(key, args: args);
 }
+
+/// Locale intl untuk format tanggal (nama hari/bulan) sesuai bahasa
+/// aplikasi. Format angka/Rupiah tetap memakai 'id_ID'.
+String get lokalTanggal => kodeBahasaAktif == 'en' ? 'en_US' : 'id_ID';

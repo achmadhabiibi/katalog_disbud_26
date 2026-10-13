@@ -325,13 +325,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     }
 
     // 1. Foto Utama Sanggar
-    addCollection('Utama', [sanggar!['foto_url']]);
+    addCollection(tr('Utama', 'Main'), [sanggar!['foto_url']]);
 
     // 2. Foto Grup Tari
-    addCollection('Grup Tari', [sanggar!['foto_grup_url']]);
+    addCollection(tr('Grup Tari', 'Dance Group'), [sanggar!['foto_grup_url']]);
 
     // 3. Foto Ketua Sanggar
-    addCollection('Ketua Sanggar', [sanggar!['foto_ketua_url']]);
+    addCollection(tr('Ketua Sanggar', 'Studio Leader'), [
+      sanggar!['foto_ketua_url'],
+    ]);
 
     // 4. Foto Galeri Beranda
     final berandaUrls = <String>[];
@@ -341,7 +343,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         berandaUrls.add(item['foto_url']);
       }
     }
-    addCollection('Aktivitas', berandaUrls);
+    addCollection(tr('Aktivitas', 'Activities'), berandaUrls);
 
     // 5. Foto Tarian
     for (final item in karya) {
@@ -352,7 +354,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         item,
         idKeys: const ['nama_karya', 'nama_tari', 'nama'],
         enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
-        fallback: 'Tari',
+        fallback: tr('Tari', 'Dance'),
       ).toString().trim();
 
       final urls = <String>[];
@@ -361,7 +363,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       if (cover.isNotEmpty && urls.isEmpty) {
         urls.add(cover);
       }
-      addCollection(nama.isEmpty ? 'Tari' : nama, urls);
+      addCollection(nama.isEmpty ? tr('Tari', 'Dance') : nama, urls);
     }
 
     return collections;
@@ -395,7 +397,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   }) async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk memesan paket tarian.',
+      alasan: tr(
+        'Masuk dulu untuk memesan paket tarian.',
+        'Sign in first to order a dance package.',
+      ),
     )) {
       return;
     }
@@ -405,7 +410,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       sanggar!,
       idKeys: const ['nama_sanggar'],
       enKeys: const ['nama_sanggar_en', 'english_name'],
-      fallback: 'Sanggar',
+      fallback: tr('Sanggar', 'Studio'),
     );
 
     // Tanpa setState di layar ini; rute ringan (geser tanpa fade halaman
@@ -430,7 +435,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     if (_membukaChat || sanggar == null) return;
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk chat dengan sanggar.',
+      alasan: tr(
+        'Masuk dulu untuk chat dengan sanggar.',
+        'Sign in first to chat with the studio.',
+      ),
     )) {
       return;
     }
@@ -441,7 +449,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       sanggar!,
       idKeys: const ['nama_sanggar'],
       enKeys: const ['nama_sanggar_en', 'english_name'],
-      fallback: 'Sanggar',
+      fallback: tr('Sanggar', 'Studio'),
     );
 
     setState(() => _membukaChat = true);
@@ -467,14 +475,28 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       debugPrint('[Chat] mulai_chat_sanggar gagal: ${e.message}');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Chat belum dapat dibuka: ${e.message}')),
+          SnackBar(
+            content: Text(
+              tr(
+                'Chat belum dapat dibuka: ${e.message}',
+                'Chat could not be opened: ${e.message}',
+              ),
+            ),
+          ),
         );
       }
     } catch (e) {
       debugPrint('[Chat] mulai_chat_sanggar gagal: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Chat belum dapat dibuka. Coba lagi.')),
+          SnackBar(
+            content: Text(
+              tr(
+                'Chat belum dapat dibuka. Coba lagi.',
+                'Chat could not be opened. Please try again.',
+              ),
+            ),
+          ),
         );
       }
     } finally {
@@ -485,7 +507,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   void _hubungiWhatsApp({String? topik}) async {
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk menghubungi sanggar.',
+      alasan: tr(
+        'Masuk dulu untuk menghubungi sanggar.',
+        'Sign in first to contact the studio.',
+      ),
     )) {
       return;
     }
@@ -495,7 +520,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       sanggar!,
       idKeys: const ['nama_sanggar'],
       enKeys: const ['nama_sanggar_en', 'english_name'],
-      fallback: 'Sanggar',
+      fallback: tr('Sanggar', 'Studio'),
     );
 
     final namaPic =
@@ -638,7 +663,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            tooltip: 'Tutup',
+                            tooltip: tr('Tutup', 'Close'),
                             onPressed: () => Navigator.of(dialogContext).pop(),
                             icon: const Icon(
                               Icons.close_rounded,
@@ -749,7 +774,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       sanggar!,
       idKeys: const ['nama_sanggar'],
       enKeys: const ['nama_sanggar_en', 'nama_sanggar_english', 'english_name'],
-      fallback: 'Sanggar',
+      fallback: tr('Sanggar', 'Studio'),
     );
 
     final tagline = localizedDataValue(
@@ -964,8 +989,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 itemBuilder: (context, index) {
                   final url = photos[index];
                   return GestureDetector(
-                    onTap: () =>
-                        _showFullGallery(photos, 'Galeri Sanggar', index),
+                    onTap: () => _showFullGallery(
+                      photos,
+                      tr('Galeri Sanggar', 'Studio Gallery'),
+                      index,
+                    ),
                     child: GambarJaringan(
                       url,
                       saatGagal: const ColoredBox(
@@ -1017,8 +1045,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               top: 12,
               right: 14,
               child: InkWell(
-                onTap: () =>
-                    _showFullGallery(photos, 'Galeri Sanggar', indeksTampil()),
+                onTap: () => _showFullGallery(
+                  photos,
+                  tr('Galeri Sanggar', 'Studio Gallery'),
+                  indeksTampil(),
+                ),
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -1049,7 +1080,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               itemBuilder: (context, index) {
                 final col = collections[index];
                 final isSelected = index == _selectedCategoryIndex;
-                final title = col['title']?.toString() ?? 'Foto';
+                final title = col['title']?.toString() ?? tr('Foto', 'Photo');
                 final urls = List<String>.from(col['urls'] as List);
 
                 return InkWell(
@@ -1201,14 +1232,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   color: _primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.verified, size: 13, color: _primary),
-                    SizedBox(width: 3),
+                    const Icon(Icons.verified, size: 13, color: _primary),
+                    const SizedBox(width: 3),
                     Text(
-                      'Mitra Resmi DisBud',
-                      style: TextStyle(
+                      tr('Mitra Resmi DisBud', 'Official DisBud Partner'),
+                      style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: _primary,
@@ -1276,9 +1307,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  const Text(
-                    'Peta',
-                    style: TextStyle(
+                  Text(
+                    tr('Peta', 'Map'),
+                    style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: _primary,
@@ -1372,22 +1403,28 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    namaPic.isNotEmpty ? 'Ketua: $namaPic' : 'Kota Depok',
+                    namaPic.isNotEmpty
+                        ? tr('Ketua: $namaPic', 'Leader: $namaPic')
+                        : 'Kota Depok',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: _textMuted),
                   ),
                   const SizedBox(height: 2),
-                  const Row(
+                  Row(
                     children: [
-                      Icon(Icons.shield_outlined, size: 12, color: _primary),
-                      SizedBox(width: 3),
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 12,
+                        color: _primary,
+                      ),
+                      const SizedBox(width: 3),
                       Flexible(
                         child: Text(
-                          'Terverifikasi & Aktif',
+                          tr('Terverifikasi & Aktif', 'Verified & Active'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: _primary,
@@ -1445,14 +1482,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: _borderColor),
           ),
-          child: const Row(
+          child: Row(
             children: [
-              Icon(Icons.music_note_outlined, color: _textMuted),
-              SizedBox(width: 10),
+              const Icon(Icons.music_note_outlined, color: _textMuted),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Belum ada tarian unggulan yang ditambahkan.',
-                  style: TextStyle(color: _textMuted, fontSize: 13),
+                  tr(
+                    'Belum ada tarian unggulan yang ditambahkan.',
+                    'No featured dances have been added yet.',
+                  ),
+                  style: const TextStyle(color: _textMuted, fontSize: 13),
                 ),
               ),
             ],
@@ -1478,9 +1518,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Karya & Tarian Unggulan',
-                      style: TextStyle(
+                    Text(
+                      tr('Karya & Tarian Unggulan', 'Featured Works & Dances'),
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: _textDark,
@@ -1488,7 +1528,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${karya.length} karya tari siap dipesan',
+                      tr(
+                        '${karya.length} karya tari siap dipesan',
+                        '${karya.length} dance works ready to book',
+                      ),
                       style: const TextStyle(fontSize: 12, color: _textMuted),
                     ),
                   ],
@@ -1500,8 +1543,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   onTap: () => setState(() => showAllKarya = !showAllKarya),
                   child: Text(
                     showAllKarya
-                        ? 'Sembunyikan'
-                        : 'Lihat Semua (${karya.length})',
+                        ? tr('Sembunyikan', 'Hide')
+                        : tr(
+                            'Lihat Semua (${karya.length})',
+                            'See All (${karya.length})',
+                          ),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -1524,7 +1570,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 item,
                 idKeys: const ['nama_karya', 'nama_tari', 'nama'],
                 enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
-                fallback: 'Tari Tradisional',
+                fallback: tr('Tari Tradisional', 'Traditional Dance'),
               );
 
               final deskripsi = localizedDataValue(
@@ -1678,11 +1724,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 2,
                                       ),
-                                      child: const FittedBox(
+                                      child: FittedBox(
                                         fit: BoxFit.scaleDown,
                                         child: Text(
-                                          'Pesan',
-                                          style: TextStyle(fontSize: 10),
+                                          tr('Pesan', 'Order'),
+                                          style: const TextStyle(fontSize: 10),
                                         ),
                                       ),
                                     ),
@@ -1803,15 +1849,22 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
 
   /// Kelas umum yang ditawarkan saat sanggar belum mengisi paket_kursus.
-  static const _kursusUmum = [
+  static List<({String nama, String deskripsi, IconData ikon})>
+  get _kursusUmum => [
     (
-      nama: 'Tari Tradisional Betawi',
-      deskripsi: 'Gerak dasar & tarian khas Betawi untuk anak dan dewasa.',
+      nama: tr('Tari Tradisional Betawi', 'Betawi Traditional Dance'),
+      deskripsi: tr(
+        'Gerak dasar & tarian khas Betawi untuk anak dan dewasa.',
+        'Basic movements & signature Betawi dances for children and adults.',
+      ),
       ikon: Icons.accessibility_new_rounded,
     ),
     (
-      nama: 'Seni Musik Tradisional',
-      deskripsi: 'Latihan alat musik pengiring tari tradisional.',
+      nama: tr('Seni Musik Tradisional', 'Traditional Music'),
+      deskripsi: tr(
+        'Latihan alat musik pengiring tari tradisional.',
+        'Practice of instruments that accompany traditional dance.',
+      ),
       ikon: Icons.music_note_rounded,
     ),
   ];
@@ -1824,19 +1877,22 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kursus & Latihan Tari',
-            style: TextStyle(
+          Text(
+            tr('Kursus & Latihan Tari', 'Dance Courses & Training'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: _textDark,
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
-            'Jadwal kelas belum dipasang. Tanyakan jadwal & biaya kelas '
-            'berikut langsung ke sanggar.',
-            style: TextStyle(fontSize: 12, color: _textMuted),
+          Text(
+            tr(
+              'Jadwal kelas belum dipasang. Tanyakan jadwal & biaya kelas '
+                  'berikut langsung ke sanggar.',
+              'Class schedules have not been posted yet. Ask the studio directly about the schedule & fees for the classes below.',
+            ),
+            style: const TextStyle(fontSize: 12, color: _textMuted),
           ),
           const SizedBox(height: 12),
           for (final kursus in _kursusUmum) ...[
@@ -1906,7 +1962,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    child: const Text('Daftar Kursus'),
+                    child: Text(tr('Daftar Kursus', 'Register for Course')),
                   ),
                 ],
               ),
@@ -1926,22 +1982,25 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Kursus & Latihan Tari',
-                      style: TextStyle(
+                      tr('Kursus & Latihan Tari', 'Dance Courses & Training'),
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: _textDark,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Paket belajar tari rutin bersama pelatih profesional',
-                      style: TextStyle(fontSize: 12, color: _textMuted),
+                      tr(
+                        'Paket belajar tari rutin bersama pelatih profesional',
+                        'Regular dance learning packages with professional instructors',
+                      ),
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
                     ),
                   ],
                 ),
@@ -1953,9 +2012,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   color: _primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
-                  'Kelas Rutin',
-                  style: TextStyle(
+                child: Text(
+                  tr('Kelas Rutin', 'Regular Class'),
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: _primary,
@@ -1990,7 +2049,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final durasi = p['durasi_bulan'] ?? 1;
     final pertemuan = p['jumlah_pertemuan'] ?? (durasi * 8);
     final harga = (p['harga'] as num?)?.toDouble() ?? 0;
-    final namaPaket = p['nama_paket']?.toString() ?? 'Paket $durasi Bulan';
+    final namaPaket =
+        p['nama_paket']?.toString() ??
+        tr('Paket $durasi Bulan', '$durasi-Month Package');
     final deskripsi =
         (p['deskripsi'] ?? p['keterangan'])?.toString().trim() ?? '';
     final jadwal = KursusSanggar.fromMap(p).jadwal;
@@ -2044,7 +2105,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        '$durasi Bulan',
+                        tr('$durasi Bulan', '$durasi Months'),
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
@@ -2096,7 +2157,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       child: _TeksPengisi(
                         deskripsi.isNotEmpty
                             ? deskripsi
-                            : '$pertemuan Pertemuan • Bimbingan Intensif',
+                            : tr(
+                                '$pertemuan Pertemuan • Bimbingan Intensif',
+                                '$pertemuan Sessions • Intensive Coaching',
+                              ),
                         gaya: _gayaDeskripsiKartu,
                       ),
                     ),
@@ -2155,11 +2219,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                             radius: 6,
                             ringkas: true,
                             padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: const FittedBox(
+                            child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                'Daftar',
-                                style: TextStyle(fontSize: 10),
+                                tr('Daftar', 'Register'),
+                                style: const TextStyle(fontSize: 10),
                               ),
                             ),
                           ),
@@ -2218,9 +2282,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Layanan & Fasilitas Sanggar',
-            style: TextStyle(
+          Text(
+            tr('Layanan & Fasilitas Sanggar', 'Studio Services & Facilities'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: _textDark,
@@ -2234,9 +2298,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               warnaTeks: _textDark,
             )
           else
-            const Text(
-              'Layanan belum dicantumkan.',
-              style: TextStyle(fontSize: 12, color: _textMuted),
+            Text(
+              tr('Layanan belum dicantumkan.', 'No services listed yet.'),
+              style: const TextStyle(fontSize: 12, color: _textMuted),
             ),
         ],
       ),
@@ -2257,9 +2321,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tentang Sanggar',
-            style: TextStyle(
+          Text(
+            tr('Tentang Sanggar', 'About the Studio'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: _textDark,
@@ -2268,7 +2332,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           const SizedBox(height: 8),
           ExpandableReadMoreText(
             text: deskripsi.isEmpty
-                ? 'Sanggar seni dan tari tradisional terverifikasi resmi oleh Dinas Kebudayaan Kota Depok.'
+                ? tr(
+                    'Sanggar seni dan tari tradisional terverifikasi resmi oleh Dinas Kebudayaan Kota Depok.',
+                    'An arts and traditional dance studio officially verified by the Depok City Culture Office.',
+                  )
                 : deskripsi,
             trimLines: 4,
             linkColor: _primaryDark,
@@ -2291,9 +2358,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Prestasi & Penghargaan',
-                style: TextStyle(
+              Text(
+                tr('Prestasi & Penghargaan', 'Achievements & Awards'),
+                style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: _textDark,
@@ -2305,8 +2372,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       setState(() => showAllPrestasi = !showAllPrestasi),
                   child: Text(
                     showAllPrestasi
-                        ? 'Tutup'
-                        : 'Lihat Semua (${prestasi.length})',
+                        ? tr('Tutup', 'Close')
+                        : tr(
+                            'Lihat Semua (${prestasi.length})',
+                            'See All (${prestasi.length})',
+                          ),
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -2351,7 +2421,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       p,
       idKeys: const ['judul', 'nama_prestasi', 'prestasi', 'nama'],
       enKeys: const ['judul_en', 'nama_prestasi_en', 'prestasi_en', 'nama_en'],
-      fallback: 'Penghargaan Sanggar',
+      fallback: tr('Penghargaan Sanggar', 'Studio Award'),
     );
     final tahun = p['tahun']?.toString().trim() ?? '';
 
@@ -2539,9 +2609,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Kontak & Media Sosial',
-            style: TextStyle(
+          Text(
+            tr('Kontak & Media Sosial', 'Contact & Social Media'),
+            style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: _textDark,
@@ -2560,7 +2630,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 _contactTile(
                   Icons.chat_bubble_outline_rounded,
                   'WhatsApp',
-                  'Chat langsung dengan pengurus sanggar',
+                  tr(
+                    'Chat langsung dengan pengurus sanggar',
+                    'Chat directly with the studio management',
+                  ),
                   onTap: _hubungiWhatsApp,
                   isAction: true,
                 ),
@@ -2568,7 +2641,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 _contactTile(
                   Icons.location_on_outlined,
                   'Google Maps',
-                  'Buka peta & petunjuk arah langsung',
+                  tr(
+                    'Buka peta & petunjuk arah langsung',
+                    'Open the map & get directions',
+                  ),
                   onTap: () => MapsLauncherHelper.openMapByQuery(
                     context: context,
                     query: alamatSanggar,
@@ -2594,7 +2670,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   const Divider(height: 16),
                   _contactTile(
                     Icons.language_outlined,
-                    'Website Resmi',
+                    tr('Website Resmi', 'Official Website'),
                     website,
                   ),
                 ],
@@ -2690,7 +2766,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               // 1. Chat: ikon polos slate, tanpa bingkai; spinner saat
               //    ruang chat sedang dibuka.
               IconButton(
-                tooltip: 'Chat dengan sanggar',
+                tooltip: tr('Chat dengan sanggar', 'Chat with the studio'),
                 onPressed: _membukaChat ? null : _bukaChat,
                 style: IconButton.styleFrom(
                   foregroundColor: _slate,
@@ -2729,12 +2805,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                       minimumSize: const Size(0, 44),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const FittedBox(
+                    child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        '+ Keranjang',
+                        tr('+ Keranjang', '+ Cart'),
                         maxLines: 1,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2751,12 +2827,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 child: TombolGradien(
                   onPressed: () => _bukaPaketTari(null, langsungPesan: true),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: const FittedBox(
+                  child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      'Pesan Tarian',
+                      tr('Pesan Tarian', 'Order Dance'),
                       maxLines: 1,
-                      style: TextStyle(fontSize: 13.5, letterSpacing: 0.2),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
                 ),
@@ -2778,7 +2857,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       item,
       idKeys: const ['nama_karya', 'nama_tari', 'nama'],
       enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
-      fallback: 'Tari Tradisional',
+      fallback: tr('Tari Tradisional', 'Traditional Dance'),
     ).toString();
 
     final deskripsi = localizedDataValue(
@@ -2809,7 +2888,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       sanggar!,
       idKeys: const ['nama_sanggar'],
       enKeys: const ['nama_sanggar_en', 'nama_sanggar_english', 'english_name'],
-      fallback: 'Sanggar',
+      fallback: tr('Sanggar', 'Studio'),
     );
 
     showModalBottomSheet<void>(
@@ -2988,18 +3067,21 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       color: const Color(0xFFFEF3C7),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Row(
+                                    child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
+                                        const Icon(
                                           Icons.star_rounded,
                                           size: 13,
                                           color: Color(0xFFD97706),
                                         ),
-                                        SizedBox(width: 3),
+                                        const SizedBox(width: 3),
                                         Text(
-                                          'Tarian Unggulan',
-                                          style: TextStyle(
+                                          tr(
+                                            'Tarian Unggulan',
+                                            'Featured Dance',
+                                          ),
+                                          style: const TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
                                             color: Color(0xFFB45309),
@@ -3029,9 +3111,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                             const SizedBox(height: 14),
 
                             // Deskripsi / Sinopsis Tarian dengan ExpandableReadMoreText
-                            const Text(
-                              'Sinopsis & Deskripsi Tarian',
-                              style: TextStyle(
+                            Text(
+                              tr(
+                                'Sinopsis & Deskripsi Tarian',
+                                'Dance Synopsis & Description',
+                              ),
+                              style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
                                 color: _textDark,
@@ -3041,7 +3126,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                             ExpandableReadMoreText(
                               text: deskripsi.isNotEmpty
                                   ? deskripsi
-                                  : 'Tarian tradisional khas dipersembahkan oleh $namaSanggar dengan koreografi autentik dan busana adat lengkap.',
+                                  : tr(
+                                      'Tarian tradisional khas dipersembahkan oleh $namaSanggar dengan koreografi autentik dan busana adat lengkap.',
+                                      'A signature traditional dance presented by $namaSanggar with authentic choreography and complete traditional costumes.',
+                                    ),
                               trimLines: 4,
                               linkColor: _primaryDark,
                               style: const TextStyle(
@@ -3077,7 +3165,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          'Dikelola langsung oleh $namaSanggar',
+                                          tr(
+                                            'Dikelola langsung oleh $namaSanggar',
+                                            'Managed directly by $namaSanggar',
+                                          ),
                                           style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
@@ -3089,8 +3180,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                         // asli, bukan harga awal bawaan.
                                         Text(
                                           harga != null
-                                              ? 'Harga terkunci & dijamin resmi oleh DisBud Depok'
-                                              : 'Harga perkiraan, dikonfirmasi saat pemesanan',
+                                              ? tr(
+                                                  'Harga terkunci & dijamin resmi oleh DisBud Depok',
+                                                  'Price locked & officially guaranteed by DisBud Depok',
+                                                )
+                                              : tr(
+                                                  'Harga perkiraan, dikonfirmasi saat pemesanan',
+                                                  'Estimated price, confirmed upon booking',
+                                                ),
                                           style: const TextStyle(
                                             fontSize: 11,
                                             color: _textMuted,
@@ -3130,9 +3227,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       tapTargetSize:
                                           MaterialTapTargetSize.shrinkWrap,
                                     ),
-                                    child: const Text(
-                                      '+ Keranjang',
-                                      style: TextStyle(
+                                    child: Text(
+                                      tr('+ Keranjang', '+ Cart'),
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -3148,9 +3245,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                       _bukaPaketTari(item, langsungPesan: true);
                                     },
                                     height: 46,
-                                    child: const Text(
-                                      'Beli Langsung',
-                                      style: TextStyle(fontSize: 13.5),
+                                    child: Text(
+                                      tr('Beli Langsung', 'Buy Now'),
+                                      style: const TextStyle(fontSize: 13.5),
                                     ),
                                   ),
                                 ),
@@ -3178,7 +3275,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final durasi = paket['durasi_bulan'] ?? 1;
     final pertemuan = paket['jumlah_pertemuan'] ?? (durasi * 8);
     final harga = (paket['harga'] as num?)?.toDouble() ?? 0;
-    final namaPaket = paket['nama_paket']?.toString() ?? 'Paket $durasi Bulan';
+    final namaPaket =
+        paket['nama_paket']?.toString() ??
+        tr('Paket $durasi Bulan', '$durasi-Month Package');
     final keterangan =
         (paket['deskripsi'] ?? paket['keterangan'])?.toString().trim() ?? '';
     final kelas = KursusSanggar.fromMap(paket);
@@ -3224,7 +3323,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '$durasi Bulan',
+                        tr('$durasi Bulan', '$durasi Months'),
                         style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -3234,7 +3333,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      '$pertemuan Pertemuan',
+                      tr('$pertemuan Pertemuan', '$pertemuan Sessions'),
                       style: const TextStyle(
                         fontSize: 12,
                         color: _textMuted,
@@ -3281,21 +3380,30 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     children: [
                       _detailPaketRow(
                         Icons.event_repeat_outlined,
-                        '$pertemuan kali pertemuan selama $durasi bulan',
+                        tr(
+                          '$pertemuan kali pertemuan selama $durasi bulan',
+                          '$pertemuan sessions over $durasi months',
+                        ),
                       ),
                       const SizedBox(height: 6),
                       _detailPaketRow(
                         Icons.person_outline,
                         pelatih != null
-                            ? 'Pelatih: $pelatih'
-                            : 'Bimbingan intensif bersama pelatih tari profesional',
+                            ? tr('Pelatih: $pelatih', 'Instructor: $pelatih')
+                            : tr(
+                                'Bimbingan intensif bersama pelatih tari profesional',
+                                'Intensive coaching with professional dance instructors',
+                              ),
                       ),
                       const SizedBox(height: 6),
                       _detailPaketRow(
                         Icons.calendar_month_outlined,
                         jadwal != null
-                            ? 'Latihan $jadwal'
-                            : 'Jadwal latihan dikonfirmasi langsung dengan sanggar',
+                            ? tr('Latihan $jadwal', 'Practice $jadwal')
+                            : tr(
+                                'Jadwal latihan dikonfirmasi langsung dengan sanggar',
+                                'Practice schedule confirmed directly with the studio',
+                              ),
                       ),
                     ],
                   ),
@@ -3307,9 +3415,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     Navigator.pop(context);
                     _daftarKursus(namaPaket, pertemuan);
                   },
-                  child: const Text(
-                    'Daftar Kursus Ini',
-                    style: TextStyle(fontSize: 14),
+                  child: Text(
+                    tr('Daftar Kursus Ini', 'Register for This Course'),
+                    style: const TextStyle(fontSize: 14),
                   ),
                 ),
               ],

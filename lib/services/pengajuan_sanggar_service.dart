@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KLAIM SANGGAR (PENGAJUAN PENGELOLA)
@@ -15,13 +16,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // ============================================================
 
 enum StatusPengajuan {
-  pending('Menunggu Verifikasi'),
-  approved('Disetujui'),
-  rejected('Ditolak');
+  pending('Menunggu Verifikasi', 'Pending Verification'),
+  approved('Disetujui', 'Approved'),
+  rejected('Ditolak', 'Rejected');
 
-  const StatusPengajuan(this.label);
+  const StatusPengajuan(this._labelId, this._labelEn);
 
-  final String label;
+  final String _labelId, _labelEn;
+
+  String get label => tr(_labelId, _labelEn);
 
   static StatusPengajuan dari(Object? nilai) => switch (nilai?.toString()) {
     'approved' => StatusPengajuan.approved,
@@ -70,14 +73,21 @@ class PengajuanSanggarService {
   static String? pesanGalat(Object e) {
     if (e is PostgrestException) {
       return switch (e.code) {
-        '23505' =>
+        '23505' => tr(
           'Kamu sudah punya pengajuan yang menunggu verifikasi untuk '
               'sanggar ini.',
-        'PGRST205' || 'PGRST202' || '42P01' =>
+          'You already have a request awaiting verification for this studio.',
+        ),
+        'PGRST205' || 'PGRST202' || '42P01' => tr(
           'Fitur klaim sanggar belum aktif di server. Hubungi Admin Pusat.',
+          'The studio claim feature is not active on the server yet. Contact the Central Admin.',
+        ),
         '42501' =>
           e.message.contains('row-level security')
-              ? 'Akun ini tidak dapat mengajukan klaim sanggar.'
+              ? tr(
+                  'Akun ini tidak dapat mengajukan klaim sanggar.',
+                  'This account cannot submit a studio claim.',
+                )
               : e.message,
         'P0001' || 'P0002' || '22023' => e.message,
         _ => null,
@@ -85,13 +95,22 @@ class PengajuanSanggarService {
     }
     if (e is StorageException) {
       if (e.statusCode == '413' || e.message.contains('size')) {
-        return 'Ukuran dokumen melebihi 10 MB.';
+        return tr(
+          'Ukuran dokumen melebihi 10 MB.',
+          'The document size exceeds 10 MB.',
+        );
       }
       if (e.message.toLowerCase().contains('bucket not found')) {
-        return 'Fitur klaim sanggar belum aktif di server. Hubungi Admin '
-            'Pusat.';
+        return tr(
+          'Fitur klaim sanggar belum aktif di server. Hubungi Admin '
+              'Pusat.',
+          'The studio claim feature is not active on the server yet. Contact the Central Admin.',
+        );
       }
-      return 'Dokumen gagal diunggah: ${e.message}';
+      return tr(
+        'Dokumen gagal diunggah: ${e.message}',
+        'The document failed to upload: ${e.message}',
+      );
     }
     return null;
   }
@@ -140,7 +159,7 @@ class PengajuanSanggarService {
     String? catatan,
   }) async {
     final uid = _db.auth.currentUser?.id;
-    if (uid == null) throw StateError('Belum login.');
+    if (uid == null) throw StateError(tr('Belum login.', 'Not signed in.'));
 
     final tipe = tipeKonten(dokumen.ekstensi);
     if (tipe == null) {

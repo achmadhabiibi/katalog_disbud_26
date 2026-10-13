@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_flutter/youtube_player_flutter.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // PEMUTAR VIDEO YOUTUBE DI DALAM APLIKASI
@@ -72,7 +73,14 @@ Future<void> bukaVideoYoutube(
 
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Video YouTube tidak dapat dibuka.')),
+    SnackBar(
+      content: Text(
+        tr(
+          'Video YouTube tidak dapat dibuka.',
+          'The YouTube video could not be opened.',
+        ),
+      ),
+    ),
   );
 }
 
@@ -143,7 +151,9 @@ class _InAppYoutubePlayerWidgetState extends State<InAppYoutubePlayerWidget> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        title.isEmpty ? 'Video Tarian' : title,
+                        title.isEmpty
+                            ? tr('Video Tarian', 'Dance Video')
+                            : title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -159,7 +169,7 @@ class _InAppYoutubePlayerWidgetState extends State<InAppYoutubePlayerWidget> {
                         Icons.close_rounded,
                         color: Colors.white70,
                       ),
-                      tooltip: 'Tutup',
+                      tooltip: tr('Tutup', 'Close'),
                     ),
                   ],
                 ),

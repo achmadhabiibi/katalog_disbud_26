@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import '../l10n/localized_text.dart';
 
 /// Helper untuk kompresi dan resizing gambar sebelum diunggah ke Supabase Storage.
 /// Mencegah StorageException 413 (Payload too large).
@@ -17,7 +18,12 @@ class ImageCompressHelper {
   }) async {
     if (rawBytes.isEmpty) {
       // Jangan unggah file 0 byte; pemanggil menampilkan pesan ini.
-      throw const GambarTidakValid('File gambar kosong atau tidak terbaca.');
+      throw GambarTidakValid(
+        tr(
+          'File gambar kosong atau tidak terbaca.',
+          'The image file is empty or unreadable.',
+        ),
+      );
     }
 
     return compute(
@@ -36,8 +42,11 @@ class ImageCompressHelper {
     if (image == null) {
       // Bukan gambar yang bisa dibaca: jangan unggah bytes asli (bisa
       // berkas apa saja yang hanya berlabel image/jpeg).
-      throw const GambarTidakValid(
-        'Format gambar tidak didukung atau berkas rusak.',
+      throw GambarTidakValid(
+        tr(
+          'Format gambar tidak didukung atau berkas rusak.',
+          'Unsupported image format or corrupted file.',
+        ),
       );
     }
 

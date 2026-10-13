@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/paket_service.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ADMIN: KELOLA PAKET SATU SANGGAR
@@ -97,9 +98,13 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal memuat paket: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr('Gagal memuat paket: $e', 'Failed to load packages: $e'),
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -124,7 +129,12 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
         final harga = _parseHarga(hargaText);
 
         if (harga == null) {
-          throw Exception('Harga paket $jumlah tarian tidak valid');
+          throw Exception(
+            tr(
+              'Harga paket $jumlah tarian tidak valid',
+              'Invalid price for the $jumlah-dance package',
+            ),
+          );
         }
 
         await _service.simpanPaket(
@@ -143,17 +153,23 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Paket berhasil disimpan')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Paket berhasil disimpan', 'Package saved successfully'),
+          ),
+        ),
+      );
 
       await _load();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menyimpan: $e', 'Failed to save: $e')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -166,16 +182,24 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus paket?'),
-        content: Text('Hapus paket $jumlah tarian dari sanggar ini?'),
+        title: Text(tr('Hapus paket?', 'Delete package?')),
+        content: Text(
+          tr(
+            'Hapus paket $jumlah tarian dari sanggar ini?',
+            'Delete the $jumlah-dance package from this studio?',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+            child: Text(
+              tr('Hapus', 'Delete'),
+              style: const TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -192,9 +216,11 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
       await _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menghapus: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menghapus: $e', 'Failed to delete: $e')),
+        ),
+      );
     }
   }
 
@@ -206,18 +232,26 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
         backgroundColor: const Color(0xFFFFFAF4),
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: Text('Paket - ${widget.namaSanggar}'),
+        title: Text(
+          tr(
+            'Paket - ${widget.namaSanggar}',
+            'Packages - ${widget.namaSanggar}',
+          ),
+        ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: orange))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Text(
-                  'Tentukan harga tetap untuk tiap paket. Harga ini '
-                  'yang akan dikunci saat pelanggan memesan -- tidak ada '
-                  'negosiasi di aplikasi.',
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                Text(
+                  tr(
+                    'Tentukan harga tetap untuk tiap paket. Harga ini '
+                        'yang akan dikunci saat pelanggan memesan -- tidak ada '
+                        'negosiasi di aplikasi.',
+                    'Set a fixed price for each package. This price is locked when customers order -- there is no negotiation in the app.',
+                  ),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 const SizedBox(height: 16),
                 ...[1, 2, 3].map(_buildPaketForm),
@@ -228,9 +262,9 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
                     onPressed: _simpanSemua,
                     memuat: saving,
                     height: 50,
-                    child: const Text(
-                      'Simpan Semua Paket',
-                      style: TextStyle(fontSize: 15),
+                    child: Text(
+                      tr('Simpan Semua Paket', 'Save All Packages'),
+                      style: const TextStyle(fontSize: 15),
                     ),
                   ),
                 ),
@@ -255,13 +289,15 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Paket $jumlah Tarian',
+                tr('Paket $jumlah Tarian', '$jumlah-Dance Package'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               Row(
                 children: [
                   Text(
-                    aktifMap[jumlah] == true ? 'Aktif' : 'Nonaktif',
+                    aktifMap[jumlah] == true
+                        ? tr('Aktif', 'Active')
+                        : tr('Nonaktif', 'Inactive'),
                     style: const TextStyle(fontSize: 12, color: Colors.grey),
                   ),
                   Switch(
@@ -276,22 +312,24 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
           TextField(
             controller: hargaControllers[jumlah],
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Harga (Rp)',
-              hintText: 'Contoh: 2000000',
-              helperText:
-                  'Kosongkan bila belum ada paket ini. Tanpa paket berharga, '
-                  'katalog menampilkan teks harga sanggar.',
+            decoration: InputDecoration(
+              labelText: tr('Harga (Rp)', 'Price (Rp)'),
+              hintText: tr('Contoh: 2000000', 'Example: 2000000'),
+              helperText: tr(
+                'Kosongkan bila belum ada paket ini. Tanpa paket berharga, '
+                    'katalog menampilkan teks harga sanggar.',
+                'Leave empty if this package does not exist yet. Without a priced package, the catalog shows the studio\'s price text.',
+              ),
               helperMaxLines: 2,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: keteranganControllers[jumlah],
-            decoration: const InputDecoration(
-              labelText: 'Keterangan (opsional)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr('Keterangan (opsional)', 'Notes (optional)'),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 10),
@@ -313,9 +351,9 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
                   color: Colors.red,
                   size: 18,
                 ),
-                label: const Text(
-                  'Hapus Paket',
-                  style: TextStyle(color: Colors.red),
+                label: Text(
+                  tr('Hapus Paket', 'Delete Package'),
+                  style: const TextStyle(color: Colors.red),
                 ),
               ),
             ),

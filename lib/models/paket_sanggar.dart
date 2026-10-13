@@ -1,3 +1,4 @@
+import '../l10n/localized_text.dart';
 // ============================================================
 // MODEL: PAKET SANGGAR
 // ============================================================
@@ -50,5 +51,6 @@ class PaketSanggar {
     };
   }
 
-  String get labelPaket => 'Paket $jumlahTarian Tarian';
+  String get labelPaket =>
+      tr('Paket $jumlahTarian Tarian', '$jumlahTarian-Dance Package');
 }

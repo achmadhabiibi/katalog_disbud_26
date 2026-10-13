@@ -13,6 +13,7 @@ import 'register_screen.dart';
 import 'lupa_password_screen.dart';
 import 'verify_email_screen.dart';
 import 'admin_login_screen.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // LAYAR MASUK PENGGUNA
@@ -211,8 +212,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _showError(
         pesanGagalAuth(
           e,
-          umum:
-              'Terjadi kesalahan saat login. Silakan coba beberapa saat lagi.',
+          umum: tr(
+            'Terjadi kesalahan saat login. Silakan coba beberapa saat lagi.',
+            'An error occurred while signing in. Please try again in a moment.',
+          ),
         ),
       );
     } finally {
@@ -300,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
               automaticallyImplyLeading: false,
               actions: [
                 IconButton(
-                  tooltip: 'Tutup',
+                  tooltip: tr('Tutup', 'Close'),
                   onPressed: () => _kembali(false),
                   icon: const Icon(Icons.close_rounded, color: AppColors.ink),
                 ),
@@ -377,10 +380,10 @@ class _LoginScreenState extends State<LoginScreen> {
     const SizedBox(height: 22),
     const Center(child: GarisOrnamen(lebar: 104)),
     const SizedBox(height: 20),
-    const Text(
-      'KATALOG SENI & BUDAYA',
+    Text(
+      tr('KATALOG SENI & BUDAYA', 'ARTS & CULTURE CATALOG'),
       textAlign: TextAlign.center,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w700,
         letterSpacing: 3,
@@ -388,10 +391,10 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ),
     const SizedBox(height: 10),
-    const Text(
-      'Selamat Datang',
+    Text(
+      tr('Selamat Datang', 'Welcome'),
       textAlign: TextAlign.center,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w800,
         color: AppColors.ink,
@@ -401,7 +404,10 @@ class _LoginScreenState extends State<LoginScreen> {
     const SizedBox(height: 8),
     Text(
       widget.alasan ??
-          'Masuk untuk memesan pertunjukan sanggar dan karya tari pilihan.',
+          tr(
+            'Masuk untuk memesan pertunjukan sanggar dan karya tari pilihan.',
+            'Sign in to book studio performances and featured dance works.',
+          ),
       textAlign: TextAlign.center,
       style: const TextStyle(
         fontSize: 13.5,
@@ -422,22 +428,25 @@ class _LoginScreenState extends State<LoginScreen> {
       textInputAction: TextInputAction.next,
       autofillHints: const [AutofillHints.email],
       style: gayaIsian,
-      decoration: dekorasiIsian(hint: 'nama@email.com'),
+      decoration: dekorasiIsian(hint: tr('nama@email.com', 'name@email.com')),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
-          return 'Silakan isi alamat email Anda';
+          return tr(
+            'Silakan isi alamat email Anda',
+            'Please enter your email address',
+          );
         }
         if (!value.contains('@') || !value.contains('.')) {
-          return 'Format email tidak valid';
+          return tr('Format email tidak valid', 'Invalid email format');
         }
         return null;
       },
     ),
     const SizedBox(height: 20),
     LabelIsian(
-      'Kata Sandi',
+      tr('Kata Sandi', 'Password'),
       aksi: TautanJingga(
-        label: 'Lupa sandi?',
+        label: tr('Lupa sandi?', 'Forgot password?'),
         ukuran: 12,
         onTap: () => Navigator.push(
           context,
@@ -455,24 +464,27 @@ class _LoginScreenState extends State<LoginScreen> {
         autofillHints: const [AutofillHints.password],
         onFieldSubmitted: (_) => login(),
         style: gayaIsian,
-        decoration: dekorasiIsian(hint: 'Masukkan kata sandi').copyWith(
-          suffixIcon: IconButton(
-            tooltip: tersembunyi
-                ? 'Perlihatkan kata sandi'
-                : 'Sembunyikan kata sandi',
-            onPressed: () => _sandiTersembunyi.value = !tersembunyi,
-            icon: Icon(
-              tersembunyi
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined,
-              color: AppColors.muted,
-              size: 20,
+        decoration:
+            dekorasiIsian(
+              hint: tr('Masukkan kata sandi', 'Enter password'),
+            ).copyWith(
+              suffixIcon: IconButton(
+                tooltip: tersembunyi
+                    ? tr('Perlihatkan kata sandi', 'Show password')
+                    : tr('Sembunyikan kata sandi', 'Hide password'),
+                onPressed: () => _sandiTersembunyi.value = !tersembunyi,
+                icon: Icon(
+                  tersembunyi
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  color: AppColors.muted,
+                  size: 20,
+                ),
+              ),
             ),
-          ),
-        ),
         validator: (value) {
           if (value == null || value.isEmpty) {
-            return 'Silakan isi kata sandi';
+            return tr('Silakan isi kata sandi', 'Please enter your password');
           }
           return null;
         },
@@ -485,8 +497,11 @@ class _LoginScreenState extends State<LoginScreen> {
   List<Widget> _buildTombol() => [
     ValueListenableBuilder<bool>(
       valueListenable: _memuatEmail,
-      builder: (_, memuat, _) =>
-          TombolGradasi(label: 'Masuk ke Akun', memuat: memuat, onTap: login),
+      builder: (_, memuat, _) => TombolGradasi(
+        label: tr('Masuk ke Akun', 'Sign In'),
+        memuat: memuat,
+        onTap: login,
+      ),
     ),
     const SizedBox(height: 22),
     const Row(
@@ -528,13 +543,13 @@ class _LoginScreenState extends State<LoginScreen> {
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        const Text(
-          'Belum punya akun?',
-          style: TextStyle(color: AppColors.inkSoft, fontSize: 13.5),
+        Text(
+          tr('Belum punya akun?', 'Don\'t have an account?'),
+          style: const TextStyle(color: AppColors.inkSoft, fontSize: 13.5),
         ),
         const SizedBox(width: 2),
         TautanJingga(
-          label: 'Daftar sekarang',
+          label: tr('Daftar sekarang', 'Sign up now'),
           ukuran: 13.5,
           onTap: _bukaDaftar,
         ),
@@ -551,9 +566,9 @@ class _LoginScreenState extends State<LoginScreen> {
             foregroundColor: AppColors.ink,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           ),
-          child: const Text(
-            'Jelajahi tanpa masuk',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          child: Text(
+            tr('Jelajahi tanpa masuk', 'Explore without signing in'),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
           ),
         ),
       ),
@@ -566,9 +581,9 @@ class _LoginScreenState extends State<LoginScreen> {
           foregroundColor: AppColors.muted,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         ),
-        child: const Text(
-          'Masuk sebagai Pengelola / Admin',
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        child: Text(
+          tr('Masuk sebagai Pengelola / Admin', 'Sign in as Manager / Admin'),
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
       ),
     ),

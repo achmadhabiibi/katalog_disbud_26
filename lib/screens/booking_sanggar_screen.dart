@@ -8,6 +8,7 @@ import '../services/booking_events.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import 'upload_bukti_booking_screen.dart';
 import 'location_picker_screen.dart';
+import '../l10n/localized_text.dart';
 
 class BookingSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -177,7 +178,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
           .maybeSingle();
 
       if (schedule == null) {
-        throw Exception('Jadwal tidak ditemukan.');
+        throw Exception(tr('Jadwal tidak ditemukan.', 'Schedule not found.'));
       }
 
       final scheduleStatus = schedule['status']?.toString().toLowerCase();
@@ -254,7 +255,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     try {
       final date = DateTime.parse(value.toString());
 
-      return DateFormat('EEEE, dd MMMM yyyy', 'id_ID').format(date);
+      return DateFormat('EEEE, dd MMMM yyyy', lokalTanggal).format(date);
     } catch (_) {
       return value.toString();
     }
@@ -358,10 +359,12 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     final jam = minutes ~/ 60;
     final menit = minutes % 60;
 
-    if (jam > 0 && menit > 0) return '$jam jam $menit menit';
-    if (jam > 0) return '$jam jam';
+    if (jam > 0 && menit > 0) {
+      return tr('$jam jam $menit menit', '$jam hr $menit min');
+    }
+    if (jam > 0) return tr('$jam jam', '$jam hr');
 
-    return '$menit menit';
+    return tr('$menit menit', '$menit min');
   }
 
   // ============================================================
@@ -420,7 +423,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     final picked = await pilihJam24(
       context,
       initialTime: selectedJamMulai ?? jadwalJamMulai!,
-      helpText: 'Jam Mulai (WIB)',
+      helpText: tr('Jam Mulai (WIB)', 'Start Time (WIB)'),
     );
 
     if (picked == null || !mounted) return;
@@ -435,16 +438,22 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     if (pickedMinutes < batasAwalMinutes ||
         pickedMinutes >= batasAkhirMinutes) {
       _showError(
-        'Jam mulai harus di antara ${_formatTimeOfDay(jadwalJamMulai)} '
-        'dan ${_formatTimeOfDay(jadwalJamSelesai)}.',
+        tr(
+          'Jam mulai harus di antara ${_formatTimeOfDay(jadwalJamMulai)} '
+              'dan ${_formatTimeOfDay(jadwalJamSelesai)}.',
+          'Start time must be between ${_formatTimeOfDay(jadwalJamMulai)} and ${_formatTimeOfDay(jadwalJamSelesai)}.',
+        ),
       );
       return;
     }
 
     if (pickedMinutes >= selesaiMinutes) {
       _showError(
-        'Jam mulai harus lebih kecil dari jam selesai '
-        '(${_formatTimeOfDay(selectedJamSelesai)}).',
+        tr(
+          'Jam mulai harus lebih kecil dari jam selesai '
+              '(${_formatTimeOfDay(selectedJamSelesai)}).',
+          'Start time must be earlier than the end time (${_formatTimeOfDay(selectedJamSelesai)}).',
+        ),
       );
       return;
     }
@@ -464,7 +473,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     final picked = await pilihJam24(
       context,
       initialTime: selectedJamSelesai ?? jadwalJamSelesai!,
-      helpText: 'Jam Selesai (WIB)',
+      helpText: tr('Jam Selesai (WIB)', 'End Time (WIB)'),
     );
 
     if (picked == null || !mounted) return;
@@ -477,16 +486,22 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
     if (pickedMinutes <= mulaiMinutes) {
       _showError(
-        'Jam selesai harus lebih besar dari jam mulai '
-        '(${_formatTimeOfDay(selectedJamMulai)}).',
+        tr(
+          'Jam selesai harus lebih besar dari jam mulai '
+              '(${_formatTimeOfDay(selectedJamMulai)}).',
+          'End time must be later than the start time (${_formatTimeOfDay(selectedJamMulai)}).',
+        ),
       );
       return;
     }
 
     if (pickedMinutes > maksimalMinutes) {
       _showError(
-        'Jam selesai tidak boleh melebihi jadwal asli '
-        '(${_formatTimeOfDay(jadwalJamSelesai)}).',
+        tr(
+          'Jam selesai tidak boleh melebihi jadwal asli '
+              '(${_formatTimeOfDay(jadwalJamSelesai)}).',
+          'End time cannot exceed the original schedule (${_formatTimeOfDay(jadwalJamSelesai)}).',
+        ),
       );
       return;
     }
@@ -507,7 +522,10 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk mengirim booking.',
+      alasan: tr(
+        'Masuk dulu untuk mengirim booking.',
+        'Sign in first to send a booking.',
+      ),
     )) {
       return;
     }
@@ -518,7 +536,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     final jadwalId = widget.jadwal['id'];
 
     if (jadwalId == null) {
-      _showError('ID jadwal tidak ditemukan.');
+      _showError(tr('ID jadwal tidak ditemukan.', 'Schedule ID not found.'));
       return;
     }
 
@@ -531,7 +549,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
         : int.tryParse(jadwalId.toString());
 
     if (parsedJadwalId == null) {
-      _showError('ID jadwal tidak valid.');
+      _showError(tr('ID jadwal tidak valid.', 'Invalid schedule ID.'));
       return;
     }
 
@@ -542,7 +560,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
     final sanggarId = widget.sanggarId.trim();
 
     if (sanggarId.isEmpty) {
-      _showError('ID sanggar tidak ditemukan.');
+      _showError(tr('ID sanggar tidak ditemukan.', 'Studio ID not found.'));
       return;
     }
 
@@ -612,33 +630,38 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
         barrierDismissible: false,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.check_circle, color: Colors.orange),
-                SizedBox(width: 10),
-                Expanded(child: Text('Pemesanan Berhasil')),
+                const Icon(Icons.check_circle, color: Colors.orange),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(tr('Pemesanan Berhasil', 'Booking Successful')),
+                ),
               ],
             ),
-            content: const Text(
-              'Permintaan pemesanan sudah berhasil '
-              'dikirim. Jadwal tersebut sekarang '
-              'tidak dapat dipesan oleh pengguna lain '
-              'sampai pemesanan dibatalkan atau '
-              'diselesaikan.\n\n'
-              'Lanjutkan dengan mengunggah bukti transfer '
-              'supaya admin bisa segera mengonfirmasi.',
+            content: Text(
+              tr(
+                'Permintaan pemesanan sudah berhasil '
+                    'dikirim. Jadwal tersebut sekarang '
+                    'tidak dapat dipesan oleh pengguna lain '
+                    'sampai pemesanan dibatalkan atau '
+                    'diselesaikan.\n\n'
+                    'Lanjutkan dengan mengunggah bukti transfer '
+                    'supaya admin bisa segera mengonfirmasi.',
+                'Your booking request has been sent. This schedule can no longer be booked by other users until the booking is cancelled or completed.\n\nContinue by uploading your transfer receipt so the admin can confirm it quickly.',
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Nanti Saja'),
+                child: Text(tr('Nanti Saja', 'Later')),
               ),
               ElevatedButton(
                 onPressed: () => Navigator.pop(dialogContext, true),
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
-                child: const Text(
-                  'Upload Bukti Transfer',
-                  style: TextStyle(color: Colors.white),
+                child: Text(
+                  tr('Upload Bukti Transfer', 'Upload Transfer Receipt'),
+                  style: const TextStyle(color: Colors.white),
                 ),
               ),
             ],
@@ -677,7 +700,11 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
       if (!mounted) return;
 
-      _showError(e.message.isNotEmpty ? e.message : 'Gagal membuat pemesanan.');
+      _showError(
+        e.message.isNotEmpty
+            ? e.message
+            : tr('Gagal membuat pemesanan.', 'Failed to create booking.'),
+      );
     } catch (e) {
       debugPrint('Booking error: $e');
 
@@ -717,7 +744,9 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final paket = widget.jadwal['nama_paket']?.toString() ?? 'Sewa Sanggar';
+    final paket =
+        widget.jadwal['nama_paket']?.toString() ??
+        tr('Sewa Sanggar', 'Studio Rental');
 
     final deskripsi = widget.jadwal['deskripsi']?.toString() ?? '';
 
@@ -727,9 +756,9 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFFFFFAF4),
         elevation: 0,
-        title: const Text(
-          'Ajukan Pemesanan',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          tr('Ajukan Pemesanan', 'Submit Booking'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
 
@@ -748,9 +777,9 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
                     const SizedBox(height: 24),
 
-                    const Text(
-                      'Data Pemesan',
-                      style: TextStyle(
+                    Text(
+                      tr('Data Pemesan', 'Booker Details'),
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
@@ -765,8 +794,11 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       controller: namaController,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
-                        labelText: 'Nama Pemesan',
-                        hintText: 'Masukkan nama lengkap',
+                        labelText: tr('Nama Pemesan', 'Booker Name'),
+                        hintText: tr(
+                          'Masukkan nama lengkap',
+                          'Enter full name',
+                        ),
                         prefixIcon: const Icon(Icons.person_outline),
                         filled: true,
                         fillColor: Colors.white,
@@ -776,7 +808,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Nama wajib diisi';
+                          return tr('Nama wajib diisi', 'Name is required');
                         }
 
                         return null;
@@ -793,8 +825,11 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.next,
                       decoration: InputDecoration(
-                        labelText: 'Nomor Telepon',
-                        hintText: 'Contoh: 081234567890',
+                        labelText: tr('Nomor Telepon', 'Phone Number'),
+                        hintText: tr(
+                          'Contoh: 081234567890',
+                          'Example: 081234567890',
+                        ),
                         prefixIcon: const Icon(Icons.phone_outlined),
                         filled: true,
                         fillColor: Colors.white,
@@ -804,11 +839,17 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Nomor telepon wajib diisi';
+                          return tr(
+                            'Nomor telepon wajib diisi',
+                            'Phone number is required',
+                          );
                         }
 
                         if (value.trim().length < 8) {
-                          return 'Nomor telepon tidak valid';
+                          return tr(
+                            'Nomor telepon tidak valid',
+                            'Invalid phone number',
+                          );
                         }
 
                         return null;
@@ -826,9 +867,12 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       maxLines: 3,
                       onTap: _pickEventLocation,
                       decoration: InputDecoration(
-                        labelText: 'Alamat Acara',
-                        hintText: 'Pilih alamat acara di peta',
-                        suffixText: 'Pilih',
+                        labelText: tr('Alamat Acara', 'Event Address'),
+                        hintText: tr(
+                          'Pilih alamat acara di peta',
+                          'Select the event address on the map',
+                        ),
+                        suffixText: tr('Pilih', 'Select'),
                         suffixStyle: const TextStyle(
                           color: Colors.orange,
                           fontWeight: FontWeight.w700,
@@ -849,16 +893,22 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Alamat acara wajib dipilih';
+                          return tr(
+                            'Alamat acara wajib dipilih',
+                            'Event address is required',
+                          );
                         }
 
                         return null;
                       },
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Alamat default dari Profil digunakan otomatis. Ketuk kolom untuk memilih atau mengganti lokasi acara di peta.',
-                      style: TextStyle(
+                    Text(
+                      tr(
+                        'Alamat default dari Profil digunakan otomatis. Ketuk kolom untuk memilih atau mengganti lokasi acara di peta.',
+                        'The default address from your Profile is used automatically. Tap the field to select or change the event location on the map.',
+                      ),
+                      style: const TextStyle(
                         fontSize: 11.5,
                         height: 1.4,
                         color: Colors.black54,
@@ -875,8 +925,11 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                       minLines: 4,
                       maxLines: 6,
                       decoration: InputDecoration(
-                        labelText: 'Catatan',
-                        hintText: 'Contoh: digunakan untuk latihan tari...',
+                        labelText: tr('Catatan', 'Notes'),
+                        hintText: tr(
+                          'Contoh: digunakan untuk latihan tari...',
+                          'Example: used for dance rehearsal...',
+                        ),
                         alignLabelWithHint: true,
                         prefixIcon: const Padding(
                           padding: EdgeInsets.only(bottom: 60),
@@ -895,9 +948,9 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                     // ==================================================
                     // DURASI & HARGA
                     // ==================================================
-                    const Text(
-                      'Durasi & Harga',
-                      style: TextStyle(
+                    Text(
+                      tr('Durasi & Harga', 'Duration & Price'),
+                      style: const TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
                       ),
@@ -918,19 +971,22 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                         color: const Color(0xFFFFF5E8),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Row(
+                      child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.info_outline, color: Colors.orange),
-                          SizedBox(width: 10),
+                          const Icon(Icons.info_outline, color: Colors.orange),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Harga di atas sudah final, ditentukan oleh sanggar '
-                              'dan tidak bisa dinego lewat aplikasi. Pembayaran '
-                              'belum dilakukan melalui aplikasi -- setelah '
-                              'pemesanan dikonfirmasi, silakan hubungi sanggar '
-                              'langsung untuk proses pembayaran.',
-                              style: TextStyle(fontSize: 13, height: 1.5),
+                              tr(
+                                'Harga di atas sudah final, ditentukan oleh sanggar '
+                                    'dan tidak bisa dinego lewat aplikasi. Pembayaran '
+                                    'belum dilakukan melalui aplikasi -- setelah '
+                                    'pemesanan dikonfirmasi, silakan hubungi sanggar '
+                                    'langsung untuk proses pembayaran.',
+                                'The price above is final, set by the studio, and cannot be negotiated in the app. Payment is not made through the app -- once the booking is confirmed, please contact the studio directly to arrange payment.',
+                              ),
+                              style: const TextStyle(fontSize: 13, height: 1.5),
                             ),
                           ),
                         ],
@@ -957,7 +1013,9 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                               )
                             : const Icon(Icons.send_rounded),
                         label: Text(
-                          isSubmitting ? 'Mengirim...' : 'Ajukan Pemesanan',
+                          isSubmitting
+                              ? tr('Mengirim...', 'Sending...')
+                              : tr('Ajukan Pemesanan', 'Submit Booking'),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.orange,
@@ -999,12 +1057,15 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                         borderRadius: BorderRadius.circular(10),
                         onTap: _pickJamMulai,
                         child: _infoBlock(
-                          'Jam Mulai',
+                          tr('Jam Mulai', 'Start Time'),
                           _formatTimeOfDay(selectedJamMulai),
                           editable: true,
                         ),
                       )
-                    : _infoBlock('Jam Mulai', _formatTimeOfDay(jadwalJamMulai)),
+                    : _infoBlock(
+                        tr('Jam Mulai', 'Start Time'),
+                        _formatTimeOfDay(jadwalJamMulai),
+                      ),
               ),
 
               const SizedBox(width: 12),
@@ -1015,13 +1076,13 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                         borderRadius: BorderRadius.circular(10),
                         onTap: _pickJamSelesai,
                         child: _infoBlock(
-                          'Jam Selesai',
+                          tr('Jam Selesai', 'End Time'),
                           _formatTimeOfDay(selectedJamSelesai),
                           editable: true,
                         ),
                       )
                     : _infoBlock(
-                        'Jam Selesai',
+                        tr('Jam Selesai', 'End Time'),
                         _formatTimeOfDay(jadwalJamSelesai),
                       ),
               ),
@@ -1032,16 +1093,21 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
           Row(
             children: [
-              Expanded(child: _infoBlock('Durasi', _formatDurasi(durasiMenit))),
+              Expanded(
+                child: _infoBlock(
+                  tr('Durasi', 'Duration'),
+                  _formatDurasi(durasiMenit),
+                ),
+              ),
 
               const SizedBox(width: 12),
 
               Expanded(
                 child: _infoBlock(
-                  'Tarif / Menit',
+                  tr('Tarif / Menit', 'Rate / Minute'),
                   tarifPerMenit != null
                       ? formatRupiah(tarifPerMenit)
-                      : 'Tidak tersedia',
+                      : tr('Tidak tersedia', 'Not available'),
                 ),
               ),
             ],
@@ -1052,12 +1118,18 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
             Text(
               isJadwalDisesuaikan
-                  ? 'Jam booking sudah disesuaikan dari jadwal asli '
-                        '(${_formatTimeOfDay(jadwalJamMulai)} - '
-                        '${_formatTimeOfDay(jadwalJamSelesai)}). Harga '
-                        'dihitung dari durasi × tarif per menit.'
-                  : 'Ketuk "Jam Mulai" atau "Jam Selesai" untuk '
-                        'menyesuaikan durasi sesuai kebutuhan acara Anda.',
+                  ? tr(
+                      'Jam booking sudah disesuaikan dari jadwal asli '
+                          '(${_formatTimeOfDay(jadwalJamMulai)} - '
+                          '${_formatTimeOfDay(jadwalJamSelesai)}). Harga '
+                          'dihitung dari durasi × tarif per menit.',
+                      'Booking hours have been adjusted from the original schedule (${_formatTimeOfDay(jadwalJamMulai)} - ${_formatTimeOfDay(jadwalJamSelesai)}). The price is calculated from duration × rate per minute.',
+                    )
+                  : tr(
+                      'Ketuk "Jam Mulai" atau "Jam Selesai" untuk '
+                          'menyesuaikan durasi sesuai kebutuhan acara Anda.',
+                      'Tap "Start Time" or "End Time" to adjust the duration to your event needs.',
+                    ),
               style: const TextStyle(
                 fontSize: 12,
                 color: Colors.black54,
@@ -1067,10 +1139,13 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
           ] else ...[
             const SizedBox(height: 10),
 
-            const Text(
-              'Jadwal ini belum memiliki tarif per menit, sehingga jam '
-              'booking mengikuti jadwal penuh dengan harga paket.',
-              style: TextStyle(
+            Text(
+              tr(
+                'Jadwal ini belum memiliki tarif per menit, sehingga jam '
+                    'booking mengikuti jadwal penuh dengan harga paket.',
+                'This schedule has no per-minute rate yet, so the booking follows the full schedule at the package price.',
+              ),
+              style: const TextStyle(
                 fontSize: 12,
                 color: Colors.black54,
                 height: 1.4,
@@ -1082,10 +1157,13 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Total Estimasi',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  tr('Total Estimasi', 'Estimated Total'),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               Text(
@@ -1179,21 +1257,24 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
 
             const SizedBox(height: 20),
 
-            const Text(
-              'Jadwal Tidak Tersedia',
+            Text(
+              tr('Jadwal Tidak Tersedia', 'Schedule Unavailable'),
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
 
-            const Text(
-              'Jadwal ini sudah dipesan atau '
-              'sudah tidak dapat digunakan. '
-              'Silakan kembali dan pilih '
-              'jadwal lainnya.',
+            Text(
+              tr(
+                'Jadwal ini sudah dipesan atau '
+                    'sudah tidak dapat digunakan. '
+                    'Silakan kembali dan pilih '
+                    'jadwal lainnya.',
+                'This schedule has already been booked or can no longer be used. Please go back and choose another schedule.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54, height: 1.5),
+              style: const TextStyle(color: Colors.black54, height: 1.5),
             ),
 
             const SizedBox(height: 25),
@@ -1212,7 +1293,7 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Text('Kembali ke Jadwal'),
+                child: Text(tr('Kembali ke Jadwal', 'Back to Schedule')),
               ),
             ),
           ],
@@ -1239,42 +1320,50 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Ringkasan Pemesanan',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            tr('Ringkasan Pemesanan', 'Booking Summary'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
 
           const SizedBox(height: 16),
 
           _summaryRow(
             Icons.theater_comedy_outlined,
-            'Sanggar',
+            tr('Sanggar', 'Studio'),
             widget.namaSanggar,
           ),
 
           _summaryRow(
             Icons.calendar_month_outlined,
-            'Tanggal',
+            tr('Tanggal', 'Date'),
             formatTanggal(widget.jadwal['tanggal']),
           ),
 
           _summaryRow(
             Icons.access_time,
-            'Jam',
+            tr('Jam', 'Time'),
             '${_formatTimeOfDay(selectedJamMulai)} - '
-                '${_formatTimeOfDay(selectedJamSelesai)}'
-                '${isJadwalDisesuaikan ? ' (disesuaikan)' : ''}',
+            '${_formatTimeOfDay(selectedJamSelesai)}'
+            '${isJadwalDisesuaikan ? ' (disesuaikan)' : ''}',
           ),
 
-          _summaryRow(Icons.inventory_2_outlined, 'Paket', paket),
+          _summaryRow(
+            Icons.inventory_2_outlined,
+            tr('Paket', 'Package'),
+            paket,
+          ),
 
           if (deskripsi.trim().isNotEmpty)
-            _summaryRow(Icons.info_outline, 'Keterangan', deskripsi),
+            _summaryRow(
+              Icons.info_outline,
+              tr('Keterangan', 'Description'),
+              deskripsi,
+            ),
 
           if (tempatController.text.trim().isNotEmpty)
             _summaryRow(
               Icons.place_outlined,
-              'Tempat',
+              tr('Tempat', 'Venue'),
               tempatController.text.trim(),
             ),
 

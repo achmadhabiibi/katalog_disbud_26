@@ -896,7 +896,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error GPS: $e'),
+            content: Text(tr('Error GPS: $e', 'GPS error: $e')),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1456,12 +1456,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                 borderRadius: BorderRadius.circular(16),
                 elevation: 4,
                 shadowColor: const Color(0x1F000000),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
+                      const SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
@@ -1469,10 +1472,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                           color: _accent,
                         ),
                       ),
-                      SizedBox(width: 12),
+                      const SizedBox(width: 12),
                       Text(
-                        'Mencari lokasi...',
-                        style: TextStyle(
+                        tr('Mencari lokasi...', 'Searching location...'),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: _textDark,

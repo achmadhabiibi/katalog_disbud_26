@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/localized_text.dart';
+
 class ExpandableReadMoreText extends StatefulWidget {
   final String text;
   final int trimLines;
   final TextStyle? style;
   final TextStyle? linkStyle;
   final Color? linkColor;
-  final String readMoreText;
-  final String readLessText;
+  final String? readMoreText;
+  final String? readLessText;
 
   const ExpandableReadMoreText({
     super.key,
@@ -16,8 +18,8 @@ class ExpandableReadMoreText extends StatefulWidget {
     this.style,
     this.linkStyle,
     this.linkColor,
-    this.readMoreText = 'Lihat Selengkapnya',
-    this.readLessText = 'Sembunyikan',
+    this.readMoreText,
+    this.readLessText,
   });
 
   @override
@@ -88,7 +90,11 @@ class _ExpandableReadMoreTextState extends State<ExpandableReadMoreText> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _isExpanded ? widget.readLessText : widget.readMoreText,
+                      _isExpanded
+                          ? widget.readLessText ??
+                                tr('Sembunyikan', 'Show less')
+                          : widget.readMoreText ??
+                                tr('Lihat Selengkapnya', 'Read more'),
                       style: effectiveLinkStyle,
                     ),
                     const SizedBox(width: 3),

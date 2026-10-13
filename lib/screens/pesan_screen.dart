@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import 'detail_pemusik_screen.dart';
 import 'detail_sanggar_screen.dart';
+import '../l10n/localized_text.dart';
 
 class PesanScreen extends StatefulWidget {
   const PesanScreen({super.key});
@@ -27,7 +28,7 @@ class _PesanScreenState extends State<PesanScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFFFFAF4),
       appBar: AppBar(
-        title: const Text('Pesan'),
+        title: Text(tr('Pesan', 'Messages')),
         backgroundColor: const Color(0xFFFFFAF4),
         elevation: 0,
       ),
@@ -36,9 +37,12 @@ class _PesanScreenState extends State<PesanScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
             child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Sanggar')),
-                ButtonSegment(value: 1, label: Text('Pemusik')),
+              segments: [
+                ButtonSegment(value: 0, label: Text(tr('Sanggar', 'Studios'))),
+                ButtonSegment(
+                  value: 1,
+                  label: Text(tr('Pemusik', 'Musicians')),
+                ),
               ],
               selected: {selectedTab},
               onSelectionChanged: (values) => setState(() {
@@ -52,7 +56,10 @@ class _PesanScreenState extends State<PesanScreen> {
             child: TextField(
               onChanged: (value) => setState(() => search = value.trim()),
               decoration: InputDecoration(
-                hintText: 'Cari sanggar atau pemusik...',
+                hintText: tr(
+                  'Cari sanggar atau pemusik...',
+                  'Search studios or musicians...',
+                ),
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.white,
@@ -74,12 +81,21 @@ class _PesanScreenState extends State<PesanScreen> {
                   );
                 }
                 if (snapshot.hasError) {
-                  return const Center(child: Text('Gagal memuat daftar.'));
+                  return Center(
+                    child: Text(
+                      tr('Gagal memuat daftar.', 'Failed to load the list.'),
+                    ),
+                  );
                 }
                 final items = snapshot.data ?? [];
                 if (items.isEmpty) {
-                  return const Center(
-                    child: Text('Belum ada pilihan yang ditemukan.'),
+                  return Center(
+                    child: Text(
+                      tr(
+                        'Belum ada pilihan yang ditemukan.',
+                        'No options found yet.',
+                      ),
+                    ),
                   );
                 }
                 return ListView.separated(
@@ -89,10 +105,11 @@ class _PesanScreenState extends State<PesanScreen> {
                   itemBuilder: (context, index) {
                     final item = items[index];
                     final name = selectedTab == 0
-                        ? item['nama_sanggar']?.toString() ?? 'Sanggar'
+                        ? item['nama_sanggar']?.toString() ??
+                              tr('Sanggar', 'Studio')
                         : item['nama_musisi']?.toString() ??
                               item['nama_panggung']?.toString() ??
-                              'Pemusik';
+                              tr('Pemusik', 'Musician');
                     return ListTile(
                       tileColor: Colors.white,
                       shape: RoundedRectangleBorder(
@@ -127,7 +144,12 @@ class _PesanScreenState extends State<PesanScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: const Text('Buka detail dan kirim pesan'),
+                      subtitle: Text(
+                        tr(
+                          'Buka detail dan kirim pesan',
+                          'Open details and send a message',
+                        ),
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () {
                         Navigator.push(

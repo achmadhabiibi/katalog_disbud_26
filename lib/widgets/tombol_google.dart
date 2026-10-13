@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../services/google_auth_service.dart' show GoogleAuthService;
 import '../theme/app_theme.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // TOMBOL MASUK DENGAN GOOGLE
@@ -25,7 +26,7 @@ class TombolMasukGoogle extends StatefulWidget {
     required this.onBerhasil,
     required this.onGagal,
     this.onDibatalkan,
-    this.label = 'Lanjutkan dengan Google',
+    this.label,
     this.aktif = true,
     this.memuat = false,
   });
@@ -33,7 +34,7 @@ class TombolMasukGoogle extends StatefulWidget {
   final Future<void> Function() onBerhasil;
   final void Function(String pesan) onGagal;
   final VoidCallback? onDibatalkan;
-  final String label;
+  final String? label;
 
   /// false saat proses lain (mis. login email) sedang berjalan.
   final bool aktif;
@@ -83,7 +84,10 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
       debugPrint('[GoogleAuth] Error tak terduga: $e');
       if (mounted) {
         widget.onGagal(
-          'Gagal menghubungkan ke Google. Periksa koneksi internet Anda.',
+          tr(
+            'Gagal menghubungkan ke Google. Periksa koneksi internet Anda.',
+            'Failed to connect to Google. Check your internet connection.',
+          ),
         );
       }
     } finally {
@@ -143,7 +147,11 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
                     const SizedBox(width: 10),
                     Flexible(
                       child: Text(
-                        widget.label,
+                        widget.label ??
+                            tr(
+                              'Lanjutkan dengan Google',
+                              'Continue with Google',
+                            ),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 14,

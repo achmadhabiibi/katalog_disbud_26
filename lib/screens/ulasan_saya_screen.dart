@@ -87,7 +87,9 @@ class _UlasanSayaScreenState extends State<UlasanSayaScreen> {
     setState(() {
       _ulasan = semua;
       _memuat = false;
-      _galat = semua.isEmpty && adaGagal ? 'Gagal memuat ulasan.' : null;
+      _galat = semua.isEmpty && adaGagal
+          ? tr('Gagal memuat ulasan.', 'Failed to load reviews.')
+          : null;
     });
   }
 
@@ -227,7 +229,11 @@ class _KartuUlasanSaya extends StatelessWidget {
     final teks = ulasan['ulasan']?.toString().trim() ?? '';
     final media = MediaUlasan.dariUlasan(ulasan);
     final tanggal = _tanggal(context);
-    final jenis = ulasan['_jenis_penyedia']?.toString() ?? 'Sanggar';
+    final jenis = switch (ulasan['_jenis_penyedia']) {
+      'Pemusik' => t(context, 'Pemusik', 'Musician'),
+      'Komunitas' => t(context, 'Komunitas', 'Community'),
+      _ => t(context, 'Sanggar', 'Studio'),
+    };
     final nama = ulasan['_nama_penyedia']?.toString().trim();
     final dariBooking = ulasan['_sumber'] == 'booking';
 

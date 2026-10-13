@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // DAFTAR FASILITAS / LAYANAN
@@ -72,8 +73,11 @@ class _DaftarFasilitasState extends State<DaftarFasilitas> {
               iconAlignment: IconAlignment.end,
               label: Text(
                 _terbuka
-                    ? 'Sembunyikan'
-                    : 'Lihat Selengkapnya (+$sisa ${widget.satuan} lainnya)',
+                    ? tr('Sembunyikan', 'Hide')
+                    : tr(
+                        'Lihat Selengkapnya (+$sisa ${widget.satuan} lainnya)',
+                        'See More (+$sisa more ${widget.satuan})',
+                      ),
               ),
               style: TextButton.styleFrom(
                 foregroundColor: widget.warna,

@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/catatan_pesanan.dart';
 import '../models/status_pesanan.dart';
 import 'bukti_transfer.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // PESANAN UNTUK PENGELOLA SANGGAR
@@ -118,15 +119,22 @@ class PesananSanggarService {
 enum KeputusanSanggar {
   // "Menunggu Keputusan": yang ditunggu adalah keputusan pengelola,
   // bukan konfirmasi pihak lain.
-  menunggu('Menunggu Keputusan', 'Menunggu'),
-  disetujui('Disetujui', 'Disetujui'),
-  ditolak('Ditolak', 'Ditolak'),
-  selesai('Selesai', 'Selesai');
+  menunggu('Menunggu Keputusan', 'Awaiting Decision', 'Menunggu', 'Waiting'),
+  disetujui('Disetujui', 'Approved', 'Disetujui', 'Approved'),
+  ditolak('Ditolak', 'Rejected', 'Ditolak', 'Rejected'),
+  selesai('Selesai', 'Completed', 'Selesai', 'Completed');
 
-  const KeputusanSanggar(this.label, this.labelPendek);
+  const KeputusanSanggar(
+    this._labelId,
+    this._labelEn,
+    this._pendekId,
+    this._pendekEn,
+  );
 
-  final String label;
-  final String labelPendek;
+  final String _labelId, _labelEn, _pendekId, _pendekEn;
+
+  String get label => tr(_labelId, _labelEn);
+  String get labelPendek => tr(_pendekId, _pendekEn);
 }
 
 extension PesananSanggarX on Map<String, dynamic> {
@@ -180,12 +188,16 @@ extension PesananSanggarX on Map<String, dynamic> {
 
   /// Keadaan pembayaran yang mudah dibaca pengelola.
   String get statusPembayaran => switch (statusMentah) {
-    'menunggu_pembayaran' => 'Belum dibayar',
-    'menunggu_konfirmasi' when buktiUrl != null => 'Bukti transfer diunggah',
-    'menunggu_konfirmasi' => 'Bayar di tempat',
-    'dibayar' => 'Terkonfirmasi',
-    'ditolak' => 'Bukti ditolak admin',
-    'selesai' || 'completed' => 'Lunas · pesanan selesai',
+    'menunggu_pembayaran' => tr('Belum dibayar', 'Unpaid'),
+    'menunggu_konfirmasi' when buktiUrl != null => tr(
+      'Bukti transfer diunggah',
+      'Transfer receipt uploaded',
+    ),
+    'menunggu_konfirmasi' => tr('Bayar di tempat', 'Pay on site'),
+    'dibayar' => tr('Terkonfirmasi', 'Confirmed'),
+    'ditolak' => tr('Bukti ditolak admin', 'Receipt rejected by admin'),
+    'selesai' ||
+    'completed' => tr('Lunas · pesanan selesai', 'Paid · order completed'),
     _ => statusMentah.isEmpty ? '—' : statusMentah,
   };
 
@@ -235,7 +247,7 @@ extension PesananSanggarX on Map<String, dynamic> {
     final waktu = this['waktu_acara']?.toString() ?? '';
     return waktu.length >= 5
         ? '${waktu.substring(0, 5)} WIB'
-        : 'Jam belum diatur';
+        : tr('Jam belum diatur', 'Time not set');
   }
 
   bool get sudahLewat {
@@ -252,11 +264,11 @@ String labelRelatifHari(DateTime hari) {
   final hariIni = DateTime(kini.year, kini.month, kini.day);
   final selisih = hari.difference(hariIni).inDays;
   return switch (selisih) {
-    0 => 'Hari ini',
-    1 => 'Besok',
-    -1 => 'Kemarin',
-    > 1 => '$selisih hari lagi',
-    _ => '${-selisih} hari lalu',
+    0 => tr('Hari ini', 'Today'),
+    1 => tr('Besok', 'Tomorrow'),
+    -1 => tr('Kemarin', 'Yesterday'),
+    > 1 => tr('$selisih hari lagi', 'In $selisih days'),
+    _ => tr('${-selisih} hari lalu', '${-selisih} days ago'),
   };
 }
 
@@ -265,18 +277,22 @@ String labelRelatifHari(DateTime hari) {
 String labelDipesan(DateTime waktu, {DateTime? sekarang}) {
   final kini = sekarang ?? DateTime.now();
   final selisih = kini.difference(waktu);
-  if (selisih.inMinutes < 1) return 'Baru saja';
-  if (selisih.inHours < 1) return '${selisih.inMinutes} mnt lalu';
+  if (selisih.inMinutes < 1) return tr('Baru saja', 'Just now');
+  if (selisih.inHours < 1) {
+    return tr('${selisih.inMinutes} mnt lalu', '${selisih.inMinutes} min ago');
+  }
 
   final hariIni = DateTime(kini.year, kini.month, kini.day);
   final hari = DateTime(waktu.year, waktu.month, waktu.day);
   final hariLalu = hariIni.difference(hari).inDays;
-  if (hariLalu == 0) return '${selisih.inHours} jam lalu';
-  if (hariLalu == 1) return 'Kemarin';
-  if (hariLalu < 7) return '$hariLalu hari lalu';
+  if (hariLalu == 0) {
+    return tr('${selisih.inHours} jam lalu', '${selisih.inHours} hr ago');
+  }
+  if (hariLalu == 1) return tr('Kemarin', 'Yesterday');
+  if (hariLalu < 7) return tr('$hariLalu hari lalu', '$hariLalu days ago');
   return DateFormat(
     waktu.year == kini.year ? 'd MMM' : 'd MMM y',
-    'id_ID',
+    lokalTanggal,
   ).format(waktu);
 }
 

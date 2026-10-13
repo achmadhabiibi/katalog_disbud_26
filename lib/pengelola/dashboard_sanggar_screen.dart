@@ -26,6 +26,7 @@ import '../widgets/kartu_pesanan_hari_ini.dart';
 import '../widgets/tombol_gradien.dart';
 import 'kelola_kursus_screen.dart';
 import 'kursus_dashboard.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // DASHBOARD PENGELOLA SANGGAR
@@ -86,14 +87,17 @@ String _rupiah(num value) {
 };
 
 String _waktuLengkap(DateTime waktu) =>
-    DateFormat('EEE, d MMM y · HH:mm', 'id_ID').format(waktu);
+    DateFormat('EEE, d MMM y · HH:mm', lokalTanggal).format(waktu);
 
 String _ringkas(Map<String, dynamic> item) {
   final tarian = List<dynamic>.from(item['pesanan_item_tarian'] ?? [])
       .map((t) => t['nama_tarian']?.toString() ?? '')
       .where((nama) => nama.isNotEmpty)
       .toList();
-  final paket = 'Paket ${item['jumlah_tarian'] ?? tarian.length} Tarian';
+  final paket = tr(
+    'Paket ${item['jumlah_tarian'] ?? tarian.length} Tarian',
+    '${item['jumlah_tarian'] ?? tarian.length}-Dance Package',
+  );
   return tarian.isEmpty ? paket : '$paket · ${tarian.join(', ')}';
 }
 
@@ -107,16 +111,16 @@ Future<void> _keluar(BuildContext context) async {
   final ya = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Keluar dari dashboard?'),
+      title: Text(tr('Keluar dari dashboard?', 'Sign out of the dashboard?')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
           style: TextButton.styleFrom(foregroundColor: _Ui.inkSoft),
-          child: const Text('Batal'),
+          child: Text(tr('Batal', 'Cancel')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Keluar'),
+          child: Text(tr('Keluar', 'Sign Out')),
         ),
       ],
     ),
@@ -195,7 +199,8 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
   RealtimeChannel? _chatChannel;
 
   String get _sanggarId => sanggar!['id'].toString();
-  String get _nama => sanggar?['nama_sanggar']?.toString() ?? 'Sanggar';
+  String get _nama =>
+      sanggar?['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio');
 
   @override
   void initState() {
@@ -271,7 +276,10 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
       if (!mounted) return;
       setState(() {
         loading = false;
-        errorMessage = 'Dashboard gagal dimuat: ${_detail(e)}';
+        errorMessage = tr(
+          'Dashboard gagal dimuat: ${_detail(e)}',
+          'The dashboard failed to load: ${_detail(e)}',
+        );
       });
     }
   }
@@ -296,7 +304,12 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     } catch (e) {
       _log('Pesanan gagal dimuat: ${_detail(e)}');
       if (mounted) {
-        setState(() => errorPesanan = 'Pesanan gagal dimuat: ${_detail(e)}');
+        setState(
+          () => errorPesanan = tr(
+            'Pesanan gagal dimuat: ${_detail(e)}',
+            'Orders failed to load: ${_detail(e)}',
+          ),
+        );
       }
     }
   }
@@ -330,14 +343,21 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     final String teks;
     if (baru.length == 1) {
       final i = baru.first;
-      teks =
-          'Pesanan baru dari ${i['nama_pemesan'] ?? 'pelanggan'} · '
-          '${DateFormat('EEE, d MMM', 'id_ID').format(i.hariAcara ?? DateTime.now())}';
+      teks = tr(
+        'Pesanan baru dari ${i['nama_pemesan'] ?? 'pelanggan'} · '
+            '${DateFormat('EEE, d MMM', lokalTanggal).format(i.hariAcara ?? DateTime.now())}',
+        'New order from ${i['nama_pemesan'] ?? 'a customer'} · ${DateFormat('EEE, d MMM', 'en_US').format(i.hariAcara ?? DateTime.now())}',
+      );
     } else if (baru.length > 1) {
-      teks = '${baru.length} pesanan baru masuk';
+      teks = tr(
+        '${baru.length} pesanan baru masuk',
+        '${baru.length} new orders received',
+      );
     } else {
-      teks =
-          '${bukti.first['nama_pemesan'] ?? 'Pemesan'} mengunggah bukti transfer';
+      teks = tr(
+        '${bukti.first['nama_pemesan'] ?? 'Pemesan'} mengunggah bukti transfer',
+        '${bukti.first['nama_pemesan'] ?? 'A booker'} uploaded a transfer receipt',
+      );
     }
 
     ScaffoldMessenger.of(context)
@@ -346,7 +366,10 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         SnackBar(
           content: Text(teks),
           duration: const Duration(seconds: 5),
-          action: SnackBarAction(label: 'Lihat', onPressed: _bukaPesanan),
+          action: SnackBarAction(
+            label: tr('Lihat', 'View'),
+            onPressed: _bukaPesanan,
+          ),
         ),
       );
   }
@@ -405,7 +428,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
             ),
           TextButton(
             onPressed: () => _keluar(context),
-            child: const Text('Keluar'),
+            child: Text(tr('Keluar', 'Sign Out')),
           ),
           const SizedBox(width: 8),
         ],
@@ -414,19 +437,21 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
           ? const Center(child: CircularProgressIndicator(color: _Ui.orange))
           : aksesDitolak
           ? _Kosong(
-              judul: 'Akses ditolak',
-              pesan:
-                  'Dashboard ini khusus pengelola sanggar mitra. Akun ini '
-                  'tidak terdaftar sebagai pengelola sanggar.'
-                  '${kDebugMode && alasanDitolak != null ? '\n\n$alasanDitolak' : ''}',
-              aksi: 'Keluar',
+              judul: tr('Akses ditolak', 'Access denied'),
+              pesan: tr(
+                'Dashboard ini khusus pengelola sanggar mitra. Akun ini '
+                    'tidak terdaftar sebagai pengelola sanggar.'
+                    '${kDebugMode && alasanDitolak != null ? '\n\n$alasanDitolak' : ''}',
+                'This dashboard is only for partner studio managers. This account is not registered as a studio manager.${kDebugMode && alasanDitolak != null ? '\n\n$alasanDitolak' : ''}',
+              ),
+              aksi: tr('Keluar', 'Sign Out'),
               onAksi: () => _keluar(context),
             )
           : errorMessage != null
           ? _Kosong(
-              judul: 'Terjadi kendala',
+              judul: tr('Terjadi kendala', 'Something went wrong'),
               pesan: errorMessage!,
-              aksi: 'Coba Lagi',
+              aksi: tr('Coba Lagi', 'Try Again'),
               onAksi: _load,
             )
           : RefreshIndicator(
@@ -494,16 +519,19 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         padding: paddingDashboard(box.maxWidth, atas: 4, bawah: 40),
         children: [
           HeroDashboard(
-            label: 'Dashboard Sanggar',
+            label: tr('Dashboard Sanggar', 'Studio Dashboard'),
             judul: _nama,
             subjudul: alamat,
-            lencana: const ChipHero('Mitra Disbud'),
+            lencana: ChipHero(tr('Mitra Disbud', 'Disbud Partner')),
           ),
 
           // ── Ringkasan kinerja (pesanan hari ini real-time) ──
-          const JudulBagianDashboard(
-            'Ringkasan Kinerja',
-            keterangan: 'Diperbarui otomatis setiap ada pesanan',
+          JudulBagianDashboard(
+            tr('Ringkasan Kinerja', 'Performance Summary'),
+            keterangan: tr(
+              'Diperbarui otomatis setiap ada pesanan',
+              'Updated automatically with every order',
+            ),
           ),
           _buildKpiGrid(
             pendapatan: pesanan
@@ -515,15 +543,21 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
 
           // ── Tren penjualan ──
           JudulBagianDashboard(
-            'Tren Penjualan',
-            keterangan: 'Pendapatan & pesanan untuk $_nama',
+            tr('Tren Penjualan', 'Sales Trend'),
+            keterangan: tr(
+              'Pendapatan & pesanan untuk $_nama',
+              'Revenue & orders for $_nama',
+            ),
           ),
           _buildRevenueChart(),
 
           // ── Perlu diproses ──
-          const JudulBagianDashboard(
-            'Perlu Diproses',
-            keterangan: 'Tindak lanjuti agar pelanggan tidak menunggu',
+          JudulBagianDashboard(
+            tr('Perlu Diproses', 'Needs Action'),
+            keterangan: tr(
+              'Tindak lanjuti agar pelanggan tidak menunggu',
+              'Follow up so customers are not kept waiting',
+            ),
           ),
           _buildPendingActionList(
             perluDiputuskan: jumlah(KeputusanSanggar.menunggu),
@@ -532,13 +566,16 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
 
           // ── Jadwal tampil ──
           JudulBagianDashboard(
-            'Jadwal Berikutnya',
-            aksi: jadwal.isEmpty ? null : 'Lihat semua',
+            tr('Jadwal Berikutnya', 'Upcoming Schedule'),
+            aksi: jadwal.isEmpty ? null : tr('Lihat semua', 'See all'),
             onAksi: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
           ),
           daftarRingkas(
             jadwal,
-            'Belum ada jadwal tampil mendatang.',
+            tr(
+              'Belum ada jadwal tampil mendatang.',
+              'No upcoming performances yet.',
+            ),
             (item, baru) => _BarisJadwal(
               item: item,
               baru: baru,
@@ -548,21 +585,21 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
 
           // ── Pesanan terbaru ──
           JudulBagianDashboard(
-            'Pesanan Terbaru',
-            aksi: pesanan.isEmpty ? null : 'Lihat semua',
+            tr('Pesanan Terbaru', 'Latest Orders'),
+            aksi: pesanan.isEmpty ? null : tr('Lihat semua', 'See all'),
             onAksi: _bukaPesanan,
           ),
           daftarRingkas(
             terbaru,
-            'Belum ada pesanan masuk.',
+            tr('Belum ada pesanan masuk.', 'No orders received yet.'),
             (item, baru) =>
                 _BarisTerbaru(item: item, baru: baru, onTap: _bukaPesanan),
           ),
 
           // ── Kursus & latihan (daftar hidup + formulir bottom sheet) ──
           JudulBagianDashboard(
-            'Kursus & Latihan',
-            aksi: 'Kelola semua',
+            tr('Kursus & Latihan', 'Courses & Training'),
+            aksi: tr('Kelola semua', 'Manage all'),
             onAksi: _bukaKursus,
           ),
           _Kartu(
@@ -576,21 +613,27 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
           ),
 
           // ── Kelola ──
-          const JudulBagianDashboard('Kelola Sanggar'),
+          JudulBagianDashboard(tr('Kelola Sanggar', 'Manage Studio')),
           _Kartu(
             padding: EdgeInsets.zero,
             child: Column(
               children: [
                 _MenuRow(
-                  judul: 'Profil Sanggar',
-                  keterangan: 'Nama, alamat, kontak, dan deskripsi',
+                  judul: tr('Profil Sanggar', 'Studio Profile'),
+                  keterangan: tr(
+                    'Nama, alamat, kontak, dan deskripsi',
+                    'Name, address, contact and description',
+                  ),
                   onTap: () => _buka(
                     EditSanggarScreen(sanggar: sanggar!, bolehUbahGrade: false),
                   ),
                 ),
                 _MenuRow(
-                  judul: 'Tarian & Karya',
-                  keterangan: 'Katalog tarian yang bisa dipesan',
+                  judul: tr('Tarian & Karya', 'Dances & Works'),
+                  keterangan: tr(
+                    'Katalog tarian yang bisa dipesan',
+                    'Bookable dance catalog',
+                  ),
                   onTap: () => _buka(
                     KelolaKaryaScreen(
                       sanggarId: _sanggarId,
@@ -599,8 +642,11 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
                   ),
                 ),
                 _MenuRow(
-                  judul: 'Paket Harga',
-                  keterangan: 'Harga paket 1, 2, dan 3 tarian',
+                  judul: tr('Paket Harga', 'Price Packages'),
+                  keterangan: tr(
+                    'Harga paket 1, 2, dan 3 tarian',
+                    'Prices for 1-, 2- and 3-dance packages',
+                  ),
                   onTap: () => _buka(
                     KelolaPaketSanggarScreen(
                       sanggarId: _sanggarId,
@@ -609,8 +655,11 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
                   ),
                 ),
                 _MenuRow(
-                  judul: 'Foto & Galeri',
-                  keterangan: 'Foto profil, galeri, dan foto tarian',
+                  judul: tr('Foto & Galeri', 'Photos & Gallery'),
+                  keterangan: tr(
+                    'Foto profil, galeri, dan foto tarian',
+                    'Profile photo, gallery and dance photos',
+                  ),
                   onTap: () => _buka(
                     AdminUploadGambarSanggarScreen(
                       sanggarId: _sanggarId,
@@ -619,8 +668,11 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
                   ),
                 ),
                 _MenuRow(
-                  judul: 'Prestasi',
-                  keterangan: 'Penghargaan dan pencapaian sanggar',
+                  judul: tr('Prestasi', 'Achievements'),
+                  keterangan: tr(
+                    'Penghargaan dan pencapaian sanggar',
+                    'Studio awards and accomplishments',
+                  ),
                   onTap: () => _buka(
                     KelolaPrestasiScreen(
                       sanggarId: _sanggarId,
@@ -629,8 +681,11 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
                   ),
                 ),
                 _MenuRow(
-                  judul: 'Lihat Halaman Publik',
-                  keterangan: 'Tampilan sanggar di katalog pelanggan',
+                  judul: tr('Lihat Halaman Publik', 'View Public Page'),
+                  keterangan: tr(
+                    'Tampilan sanggar di katalog pelanggan',
+                    'How the studio appears in the customer catalog',
+                  ),
                   terakhir: true,
                   onTap: () =>
                       _buka(DetailSanggarScreen(sanggarId: _sanggarId)),
@@ -657,9 +712,12 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         KartuKpi(
           ikon: Icons.account_balance_wallet_rounded,
           gradien: GradienDashboard.emas,
-          label: 'Total Pendapatan',
+          label: tr('Total Pendapatan', 'Total Revenue'),
           nilai: _rupiah(pendapatan),
-          keterangan: 'Pesanan disetujui & selesai',
+          keterangan: tr(
+            'Pesanan disetujui & selesai',
+            'Approved & completed orders',
+          ),
         ),
         if (_pesananHariIni case final data?)
           // Hanya kartu ini yang dibangun ulang saat pesanan baru masuk.
@@ -668,9 +726,9 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
             builder: (context, _) => KartuKpi(
               ikon: Icons.receipt_long_rounded,
               gradien: GradienDashboard.jingga,
-              label: 'Pesanan Masuk Hari Ini',
+              label: tr('Pesanan Masuk Hari Ini', 'Orders Received Today'),
               nilai: data.jumlah?.toString() ?? '–',
-              keterangan: 'Sejak pukul 00.00',
+              keterangan: tr('Sejak pukul 00.00', 'Since 00:00'),
               lencana: LencanaLive(aktif: data.tersambung),
               onTap: _bukaPesanan,
             ),
@@ -678,17 +736,20 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         KartuKpi(
           ikon: Icons.theater_comedy_rounded,
           gradien: GradienDashboard.terakota,
-          label: 'Pentas Selesai',
+          label: tr('Pentas Selesai', 'Performances Completed'),
           nilai: '$selesai',
-          keterangan: 'dari ${pesanan.length} pesanan',
+          keterangan: tr(
+            'dari ${pesanan.length} pesanan',
+            'of ${pesanan.length} orders',
+          ),
           onTap: () => _bukaPesanan(saringan: SaringanPesanan.selesai),
         ),
         KartuKpi(
           ikon: Icons.event_available_rounded,
           gradien: GradienDashboard.sage,
-          label: 'Jadwal Aktif',
+          label: tr('Jadwal Aktif', 'Active Schedules'),
           nilai: '$jadwalAktif',
-          keterangan: 'Pentas mendatang',
+          keterangan: tr('Pentas mendatang', 'Upcoming performances'),
           onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
         ),
       ],
@@ -698,8 +759,8 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
   Widget _buildRevenueChart() {
     return GrafikTren(
       transaksi: _tren,
-      keteranganPendapatan: 'Disetujui & selesai',
-      keteranganPesanan: 'Semua pesanan masuk',
+      keteranganPendapatan: tr('Disetujui & selesai', 'Approved & completed'),
+      keteranganPesanan: tr('Semua pesanan masuk', 'All incoming orders'),
     );
   }
 
@@ -725,32 +786,53 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         KartuTindakan(
           ikon: Icons.fact_check_rounded,
           gradien: GradienDashboard.jingga,
-          judul: 'Verifikasi Pembayaran',
+          judul: tr('Verifikasi Pembayaran', 'Payment Verification'),
           keterangan: perluDiputuskan == 0
-              ? 'Tidak ada pesanan yang menunggu keputusan'
+              ? tr(
+                  'Tidak ada pesanan yang menunggu keputusan',
+                  'No orders awaiting a decision',
+                )
               : bukti > 0
-              ? '$bukti bukti transfer siap diperiksa, lalu setujui atau tolak'
-              : 'Periksa pembayaran, lalu setujui atau tolak',
+              ? tr(
+                  '$bukti bukti transfer siap diperiksa, lalu setujui atau tolak',
+                  '$bukti transfer receipts ready to check, then approve or reject',
+                )
+              : tr(
+                  'Periksa pembayaran, lalu setujui atau tolak',
+                  'Check payments, then approve or reject',
+                ),
           jumlah: perluDiputuskan,
           onTap: () => _bukaPesanan(saringan: SaringanPesanan.menunggu),
         ),
         KartuTindakan(
           ikon: Icons.event_available_rounded,
           gradien: GradienDashboard.terakota,
-          judul: 'Konfirmasi Jadwal Pentas',
+          judul: tr(
+            'Konfirmasi Jadwal Pentas',
+            'Confirm Performance Schedules',
+          ),
           keterangan: terdekat == null
-              ? 'Tidak ada pentas dalam $_hariPentas hari ke depan'
-              : 'Terdekat: ${_ringkasPentas(terdekat)}',
+              ? tr(
+                  'Tidak ada pentas dalam $_hariPentas hari ke depan',
+                  'No performances in the next $_hariPentas days',
+                )
+              : tr(
+                  'Terdekat: ${_ringkasPentas(terdekat)}',
+                  'Nearest: ${_ringkasPentas(terdekat)}',
+                ),
           jumlah: pekanIni.length,
           onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
         ),
         KartuTindakan(
           ikon: Icons.chat_bubble_rounded,
           gradien: GradienDashboard.sage,
-          judul: 'Chat Pelanggan',
+          judul: tr('Chat Pelanggan', 'Customer Chats'),
           keterangan: chatBelumDibaca > 0
-              ? 'Pesan pelanggan menunggu balasan'
-              : 'Tidak ada pesan baru',
+              ? tr(
+                  'Pesan pelanggan menunggu balasan',
+                  'Customer messages awaiting a reply',
+                )
+              : tr('Tidak ada pesan baru', 'No new messages'),
           jumlah: chatBelumDibaca,
           onTap: () => _buka(ChatInboxScreen(sanggarId: _sanggarId)),
         ),
@@ -764,8 +846,8 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     final relatif = labelRelatifHari(hari);
     final kapan = relatif == 'Hari ini' || relatif == 'Besok'
         ? relatif
-        : DateFormat('EEE, d MMM', 'id_ID').format(hari);
-    return '$kapan · ${item.jamTampil} · ${item['nama_pemesan'] ?? 'Pemesan'}';
+        : DateFormat('EEE, d MMM', lokalTanggal).format(hari);
+    return '$kapan · ${item.jamTampil} · ${item['nama_pemesan'] ?? tr('Pemesan', 'Booker')}';
   }
 }
 
@@ -786,25 +868,29 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
 // ============================================================
 
 enum TampilanPesanan {
-  terbaru('Pesanan Terbaru'),
-  jadwal('Jadwal Tampil');
+  terbaru('Pesanan Terbaru', 'Latest Orders'),
+  jadwal('Jadwal Tampil', 'Performance Schedule');
 
-  const TampilanPesanan(this.label);
+  const TampilanPesanan(this._labelId, this._labelEn);
 
-  final String label;
+  final String _labelId, _labelEn;
+
+  String get label => tr(_labelId, _labelEn);
 }
 
 /// Saringan status di tampilan Pesanan Terbaru.
 enum SaringanPesanan {
-  semua('Semua'),
-  menunggu('Menunggu'),
-  disetujui('Disetujui'),
-  ditolak('Ditolak'),
-  selesai('Selesai');
+  semua('Semua', 'All'),
+  menunggu('Menunggu', 'Pending'),
+  disetujui('Disetujui', 'Approved'),
+  ditolak('Ditolak', 'Rejected'),
+  selesai('Selesai', 'Completed');
 
-  const SaringanPesanan(this.label);
+  const SaringanPesanan(this._labelId, this._labelEn);
 
-  final String label;
+  final String _labelId, _labelEn;
+
+  String get label => tr(_labelId, _labelEn);
 
   static SaringanPesanan dariKeputusan(KeputusanSanggar k) => switch (k) {
     KeputusanSanggar.menunggu => SaringanPesanan.menunggu,
@@ -899,7 +985,10 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       if (!mounted) return;
       setState(() {
         loading = false;
-        errorMessage = 'Pesanan gagal dimuat: $e';
+        errorMessage = tr(
+          'Pesanan gagal dimuat: $e',
+          'Orders failed to load: $e',
+        );
       });
     }
   }
@@ -914,14 +1003,21 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
   Future<void> _hubungi(Map<String, dynamic> item) async {
     final tanggal = item.hariAcara == null
         ? ''
-        : DateFormat('d MMMM y', 'id_ID').format(item.hariAcara!);
+        : DateFormat('d MMMM y', lokalTanggal).format(item.hariAcara!);
     final berhasil = await WhatsAppHelper.open(
       nomor: item['nomor_telepon']?.toString(),
       pesan:
           'Halo ${item['nama_pemesan'] ?? ''}, kami dari ${widget.namaSanggar} '
           'terkait pesanan ${item.kodePesanan} untuk acara $tanggal.',
     );
-    if (!berhasil) _info('Nomor pemesan tidak dapat dibuka di WhatsApp.');
+    if (!berhasil) {
+      _info(
+        tr(
+          'Nomor pemesan tidak dapat dibuka di WhatsApp.',
+          'The booker\'s number cannot be opened in WhatsApp.',
+        ),
+      );
+    }
   }
 
   // ------------------------------------------------------------
@@ -932,22 +1028,25 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
     final tanpaBukti =
         item.buktiUrl == null && item.statusMentah == 'menunggu_pembayaran';
     final tanggal = item.hariAcara == null
-        ? 'acara ini'
-        : DateFormat('EEEE, d MMMM y', 'id_ID').format(item.hariAcara!);
+        ? tr('acara ini', 'this event')
+        : DateFormat('EEEE, d MMMM y', lokalTanggal).format(item.hariAcara!);
 
     final ya = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Setujui pesanan ini?'),
+        title: Text(tr('Setujui pesanan ini?', 'Approve this order?')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Pesanan ${item.kodePesanan} dari '
-              '${item['nama_pemesan'] ?? 'pelanggan'} untuk $tanggal akan '
-              'dikonfirmasi. Pelanggan langsung melihat status '
-              '"Disetujui Sanggar".',
+              tr(
+                'Pesanan ${item.kodePesanan} dari '
+                    '${item['nama_pemesan'] ?? 'pelanggan'} untuk $tanggal akan '
+                    'dikonfirmasi. Pelanggan langsung melihat status '
+                    '"Disetujui Sanggar".',
+                'Order ${item.kodePesanan} from ${item['nama_pemesan'] ?? 'the customer'} for $tanggal will be confirmed. The customer will immediately see the status "Approved by Studio".',
+              ),
             ),
             if (tanpaBukti) ...[
               const SizedBox(height: 14),
@@ -957,9 +1056,12 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
                   color: _Ui.orangeTint,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'Pelanggan belum mengunggah bukti transfer.',
-                  style: TextStyle(
+                child: Text(
+                  tr(
+                    'Pelanggan belum mengunggah bukti transfer.',
+                    'The customer has not uploaded a transfer receipt yet.',
+                  ),
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: _Ui.orangeDeep,
@@ -973,11 +1075,11 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             style: TextButton.styleFrom(foregroundColor: _Ui.inkSoft),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Setujui'),
+            child: Text(tr('Setujui', 'Approve')),
           ),
         ],
       ),
@@ -1033,8 +1135,11 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
           'item=${diServer['status']} group=${diServer.statusMentah}',
         );
         _info(
-          'Keputusan belum tercatat di server '
-          '(status: ${diServer['status'] ?? 'kosong'}). Coba lagi.',
+          tr(
+            'Keputusan belum tercatat di server '
+                '(status: ${diServer['status'] ?? 'kosong'}). Coba lagi.',
+            'The decision was not recorded on the server (status: ${diServer['status'] ?? 'empty'}). Please try again.',
+          ),
         );
         return;
       }
@@ -1043,9 +1148,11 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
           ? SaringanPesanan.disetujui
           : SaringanPesanan.ditolak;
       _info(
-        setuju ? 'Pesanan berhasil disetujui' : 'Pesanan berhasil ditolak',
+        setuju
+            ? tr('Pesanan berhasil disetujui', 'Order approved successfully')
+            : tr('Pesanan berhasil ditolak', 'Order rejected successfully'),
         aksi: SnackBarAction(
-          label: 'Lihat',
+          label: tr('Lihat', 'View'),
           onPressed: () {
             if (!mounted) return;
             setState(() {
@@ -1061,18 +1168,28 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       );
       _info(
         e.code == 'PGRST202'
-            ? 'Fitur persetujuan belum aktif di server. Hubungi admin.'
+            ? tr(
+                'Fitur persetujuan belum aktif di server. Hubungi admin.',
+                'The approval feature is not active on the server yet. Contact the admin.',
+              )
             : e.message,
       );
       // Mis. "sudah diputuskan" dari perangkat lain: samakan tampilan.
       await _load();
     } on TimeoutException {
       debugPrint('[PesananSanggar] putuskan $id: server tidak merespons');
-      _info('Server tidak merespons. Periksa koneksi, lalu coba lagi.');
+      _info(
+        tr(
+          'Server tidak merespons. Periksa koneksi, lalu coba lagi.',
+          'The server is not responding. Check your connection, then try again.',
+        ),
+      );
       await _load();
     } catch (e) {
       debugPrint('[PesananSanggar] putuskan gagal: $e');
-      _info('Keputusan belum tersimpan: $e');
+      _info(
+        tr('Keputusan belum tersimpan: $e', 'The decision was not saved: $e'),
+      );
     } finally {
       if (mounted) setState(() => _memproses.remove(id));
     }
@@ -1175,9 +1292,12 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
         ..add(
           _KepalaKelompok(
             judul: hari == null
-                ? 'Waktu pesan tidak tercatat'
-                : 'Dipesan ${_labelHariPesan(hari).toLowerCase()}',
-            keterangan: '${grup.length} pesanan',
+                ? tr('Waktu pesan tidak tercatat', 'Order time not recorded')
+                : tr(
+                    'Dipesan ${_labelHariPesan(hari).toLowerCase()}',
+                    'Ordered ${_labelHariPesan(hari).toLowerCase()}',
+                  ),
+            keterangan: tr('${grup.length} pesanan', '${grup.length} orders'),
           ),
         )
         ..add(_grup(grup, tampilkanTanggal: true));
@@ -1203,7 +1323,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       }
 
       if (lewat && !sudahAdaPemisah && hasil.isNotEmpty) {
-        hasil.add(const _PemisahDaftar('Acara yang sudah lewat'));
+        hasil.add(_PemisahDaftar(tr('Acara yang sudah lewat', 'Past events')));
         sudahAdaPemisah = true;
       }
 
@@ -1228,15 +1348,23 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       tampil = pesanan.where(saringan.cocok).toList()..sort(urutanTerbaru);
       isi = _daftarTerbaru(tampil);
       pesanKosong = saringan == SaringanPesanan.semua
-          ? 'Belum ada pesanan untuk ${widget.namaSanggar}. '
-                'Pesanan baru akan muncul di sini secara otomatis.'
-          : 'Belum ada pesanan berstatus "${saringan.label}".';
+          ? tr(
+              'Belum ada pesanan untuk ${widget.namaSanggar}. '
+                  'Pesanan baru akan muncul di sini secara otomatis.',
+              'No orders for ${widget.namaSanggar} yet. New orders will appear here automatically.',
+            )
+          : tr(
+              'Belum ada pesanan berstatus "${saringan.label}".',
+              'No orders with status "${saringan.label}" yet.',
+            );
     } else {
       tampil = pesanan.where(_masukJadwal).toList()..sort(urutanJadwal);
       isi = _daftarJadwal(tampil);
-      pesanKosong =
-          'Belum ada jadwal tampil. Pesanan yang disetujui atau masih '
-          'menunggu akan tersusun di sini menurut tanggal acaranya.';
+      pesanKosong = tr(
+        'Belum ada jadwal tampil. Pesanan yang disetujui atau masih '
+            'menunggu akan tersusun di sini menurut tanggal acaranya.',
+        'No performance schedule yet. Approved or pending orders will be arranged here by event date.',
+      );
     }
 
     final jumlahMendatang = pesanan.where(_mendatang).length;
@@ -1247,7 +1375,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
         backgroundColor: _Ui.canvas,
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        title: const Text('Pesanan & Jadwal'),
+        title: Text(tr('Pesanan & Jadwal', 'Orders & Schedule')),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(50),
           child: _TabTeks<TampilanPesanan>(
@@ -1265,9 +1393,9 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
           ? const Center(child: CircularProgressIndicator(color: _Ui.orange))
           : errorMessage != null
           ? _Kosong(
-              judul: 'Terjadi kendala',
+              judul: tr('Terjadi kendala', 'Something went wrong'),
               pesan: errorMessage!,
-              aksi: 'Coba Lagi',
+              aksi: tr('Coba Lagi', 'Try Again'),
               onAksi: _load,
             )
           : RefreshIndicator(
@@ -1288,12 +1416,15 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
                         onPilih: (s) => setState(() => saringan = s),
                       )
                     else
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(4, 6, 4, 0),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
                         child: Text(
-                          'Disusun menurut tanggal & jam tampil. Pesanan yang '
-                          'ditolak tidak ditampilkan.',
-                          style: TextStyle(
+                          tr(
+                            'Disusun menurut tanggal & jam tampil. Pesanan yang '
+                                'ditolak tidak ditampilkan.',
+                            'Arranged by performance date & time. Rejected orders are not shown.',
+                          ),
+                          style: const TextStyle(
                             fontSize: 12.5,
                             color: _Ui.muted,
                             height: 1.45,
@@ -1303,10 +1434,10 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
                     if (tampil.isEmpty)
                       _Kosong(
                         judul: tampilan == TampilanPesanan.terbaru
-                            ? 'Tidak ada pesanan'
-                            : 'Tidak ada jadwal',
+                            ? tr('Tidak ada pesanan', 'No orders')
+                            : tr('Tidak ada jadwal', 'No schedule'),
                         pesan: pesanKosong,
-                        aksi: 'Muat Ulang',
+                        aksi: tr('Muat Ulang', 'Reload'),
                         onAksi: _load,
                       )
                     else
@@ -1324,11 +1455,11 @@ String _labelHariPesan(DateTime hari) {
   final kini = DateTime.now();
   final hariIni = DateTime(kini.year, kini.month, kini.day);
   final selisih = hariIni.difference(hari).inDays;
-  if (selisih == 0) return 'Hari ini';
-  if (selisih == 1) return 'Kemarin';
+  if (selisih == 0) return tr('Hari ini', 'Today');
+  if (selisih == 1) return tr('Kemarin', 'Yesterday');
   return DateFormat(
     hari.year == kini.year ? 'EEEE, d MMMM' : 'EEEE, d MMMM y',
-    'id_ID',
+    lokalTanggal,
   ).format(hari);
 }
 
@@ -1381,7 +1512,10 @@ class _BarisJadwal extends StatelessWidget {
                   ),
                   if (hari != null)
                     Text(
-                      DateFormat('MMM', 'id_ID').format(hari).toUpperCase(),
+                      DateFormat(
+                        'MMM',
+                        lokalTanggal,
+                      ).format(hari).toUpperCase(),
                       style: const TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
@@ -1405,7 +1539,8 @@ class _BarisJadwal extends StatelessWidget {
                       ],
                       Flexible(
                         child: Text(
-                          item['nama_pemesan']?.toString() ?? 'Pemesan',
+                          item['nama_pemesan']?.toString() ??
+                              tr('Pemesan', 'Booker'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1454,8 +1589,11 @@ class _BarisTerbaru extends StatelessWidget {
     final dipesan = item.dipesanPada;
     final hari = item.hariAcara;
     final acara = hari == null
-        ? 'Tanggal acara belum diatur'
-        : 'Acara ${DateFormat('EEE, d MMM', 'id_ID').format(hari)}';
+        ? tr('Tanggal acara belum diatur', 'Event date not set')
+        : tr(
+            'Acara ${DateFormat('EEE, d MMM', lokalTanggal).format(hari)}',
+            'Event ${DateFormat('EEE, d MMM', 'en_US').format(hari)}',
+          );
 
     return InkWell(
       onTap: onTap,
@@ -1475,7 +1613,8 @@ class _BarisTerbaru extends StatelessWidget {
                       ],
                       Flexible(
                         child: Text(
-                          item['nama_pemesan']?.toString() ?? 'Pemesan',
+                          item['nama_pemesan']?.toString() ??
+                              tr('Pemesan', 'Booker'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -1543,10 +1682,10 @@ class _KepalaTanggal extends StatelessWidget {
           Expanded(
             child: Text(
               h == null
-                  ? 'Tanggal belum diatur'
+                  ? tr('Tanggal belum diatur', 'Date not set')
                   : DateFormat(
                       tahunIni ? 'EEEE, d MMMM' : 'EEEE, d MMMM y',
-                      'id_ID',
+                      lokalTanggal,
                     ).format(h),
               style: TextStyle(
                 fontSize: 14,
@@ -1606,9 +1745,12 @@ class _BarisPesanan extends StatelessWidget {
     final waktuAcara = !tampilkanTanggal
         ? item.jamTampil
         : hari == null
-        ? 'Tanggal acara belum diatur'
-        : 'Acara ${DateFormat('EEE, d MMM', 'id_ID').format(hari)} · '
-              '${item.jamTampil}';
+        ? tr('Tanggal acara belum diatur', 'Event date not set')
+        : tr(
+            'Acara ${DateFormat('EEE, d MMM', lokalTanggal).format(hari)} · '
+                '${item.jamTampil}',
+            'Event ${DateFormat('EEE, d MMM', 'en_US').format(hari)} · ${item.jamTampil}',
+          );
 
     return InkWell(
       onTap: onDetail,
@@ -1641,7 +1783,7 @@ class _BarisPesanan extends StatelessWidget {
                 if (baru) ...[const _TitikBaru(), const SizedBox(width: 8)],
                 Expanded(
                   child: Text(
-                    item['nama_pemesan']?.toString() ?? 'Pemesan',
+                    item['nama_pemesan']?.toString() ?? tr('Pemesan', 'Booker'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1708,7 +1850,7 @@ class _BarisPesanan extends StatelessWidget {
                 if (adaBukti) ...[
                   const SizedBox(width: 10),
                   _AksiTeks(
-                    label: 'Lihat bukti',
+                    label: tr('Lihat bukti', 'View receipt'),
                     redup: true,
                     onTap: onLihatBukti,
                   ),
@@ -1730,7 +1872,10 @@ class _BarisPesanan extends StatelessWidget {
                 item.alasanTolak != null) ...[
               const SizedBox(height: 10),
               Text(
-                'Alasan: ${item.alasanTolak}',
+                tr(
+                  'Alasan: ${item.alasanTolak}',
+                  'Reason: ${item.alasanTolak}',
+                ),
                 style: const TextStyle(
                   fontSize: 12.5,
                   color: _Ui.inkSoft,
@@ -1777,7 +1922,7 @@ class _TombolKeputusan extends StatelessWidget {
               ),
               textStyle: gayaLabel,
             ),
-            child: const Text('Tolak'),
+            child: Text(tr('Tolak', 'Reject')),
           ),
         ),
         const SizedBox(width: 10),
@@ -1787,9 +1932,9 @@ class _TombolKeputusan extends StatelessWidget {
             onPressed: onSetujui,
             memuat: memproses,
             height: 50,
-            child: const Text(
-              'Setujui Pesanan',
-              style: TextStyle(fontSize: 15),
+            child: Text(
+              tr('Setujui Pesanan', 'Approve Order'),
+              style: const TextStyle(fontSize: 15),
             ),
           ),
         ),
@@ -1851,7 +1996,7 @@ class _TitikBaru extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Baru',
+      label: tr('Baru', 'New'),
       child: Container(
         width: 8,
         height: 8,
@@ -1881,8 +2026,8 @@ class _KepalaDetail extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           hari == null
-              ? 'Tanggal belum diatur'
-              : DateFormat('EEEE, d MMMM y', 'id_ID').format(hari),
+              ? tr('Tanggal belum diatur', 'Date not set')
+              : DateFormat('EEEE, d MMMM y', lokalTanggal).format(hari),
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -2029,10 +2174,10 @@ class _DetailPesanan extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 10, 10, 0),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Detail Pesanan',
-                      style: TextStyle(
+                      tr('Detail Pesanan', 'Order Details'),
+                      style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: _Ui.ink,
@@ -2040,7 +2185,7 @@ class _DetailPesanan extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Tutup',
+                    tooltip: tr('Tutup', 'Close'),
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -2053,56 +2198,87 @@ class _DetailPesanan extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
                 children: [
                   _KepalaDetail(item: item),
-                  const _JudulDetail('Pemesan'),
-                  _BarisDetail('Nama', item['nama_pemesan']?.toString() ?? '—'),
+                  _JudulDetail(tr('Pemesan', 'Booker')),
+                  _BarisDetail(
+                    tr('Nama', 'Name'),
+                    item['nama_pemesan']?.toString() ?? '—',
+                  ),
                   _BarisDetail(
                     'WhatsApp',
                     nomor.isEmpty ? '—' : nomor,
                     aksi: nomor.isEmpty
                         ? null
-                        : _AksiTeks(label: 'Hubungi', onTap: onHubungi),
+                        : _AksiTeks(
+                            label: tr('Hubungi', 'Contact'),
+                            onTap: onHubungi,
+                          ),
                   ),
-                  const _JudulDetail('Rincian Pesanan'),
-                  _BarisDetail('No. Pesanan', item.kodePesanan),
-                  if (catatan.tujuanAcara case final tujuan?)
-                    _BarisDetail('Tujuan Acara', tujuan),
+                  _JudulDetail(tr('Rincian Pesanan', 'Order Details')),
                   _BarisDetail(
-                    'Paket',
-                    'Paket ${item['jumlah_tarian'] ?? '-'} Tarian',
+                    tr('No. Pesanan', 'Order No.'),
+                    item.kodePesanan,
                   ),
-                  if (tarian.isNotEmpty) _BarisDetail('Tarian', tarian),
-                  _BarisDetail('Lokasi', lokasi.isEmpty ? '—' : lokasi),
+                  if (catatan.tujuanAcara case final tujuan?)
+                    _BarisDetail(tr('Tujuan Acara', 'Event Purpose'), tujuan),
+                  _BarisDetail(
+                    tr('Paket', 'Package'),
+                    tr(
+                      'Paket ${item['jumlah_tarian'] ?? '-'} Tarian',
+                      '${item['jumlah_tarian'] ?? '-'}-Dance Package',
+                    ),
+                  ),
+                  if (tarian.isNotEmpty)
+                    _BarisDetail(tr('Tarian', 'Dances'), tarian),
+                  _BarisDetail(
+                    tr('Lokasi', 'Location'),
+                    lokasi.isEmpty ? '—' : lokasi,
+                  ),
                   if (catatan.patokanLokasi case final patokan?)
-                    _BarisDetail('Patokan', patokan),
+                    _BarisDetail(tr('Patokan', 'Landmark'), patokan),
                   if (catatan.penanggungJawabLokasi case final pj?)
-                    _BarisDetail('Kontak Lokasi', pj),
-                  _BarisDetail('Catatan', catatan.catatan ?? '—'),
-                  const _JudulDetail('Pembayaran'),
-                  _BarisDetail('Metode', catatan.metodePembayaran ?? '—'),
+                    _BarisDetail(tr('Kontak Lokasi', 'Location Contact'), pj),
+                  _BarisDetail(tr('Catatan', 'Notes'), catatan.catatan ?? '—'),
+                  _JudulDetail(tr('Pembayaran', 'Payment')),
+                  _BarisDetail(
+                    tr('Metode', 'Method'),
+                    catatan.metodePembayaran ?? '—',
+                  ),
                   _BarisDetail('Status', item.statusPembayaran),
                   _BarisDetail(
-                    'Total',
+                    tr('Total', 'Total'),
                     _rupiah((item['harga'] as num?) ?? 0),
                     tebal: true,
                   ),
-                  _BarisDetail('Dipesan', waktu(item.dipesanPada)),
-                  _BarisDetail('Bukti diunggah', waktu(item.buktiDiunggahPada)),
+                  _BarisDetail(
+                    tr('Dipesan', 'Ordered'),
+                    waktu(item.dipesanPada),
+                  ),
+                  _BarisDetail(
+                    tr('Bukti diunggah', 'Receipt uploaded'),
+                    waktu(item.buktiDiunggahPada),
+                  ),
                   if (item.dikonfirmasiPada != null)
-                    _BarisDetail('Dikonfirmasi', waktu(item.dikonfirmasiPada)),
+                    _BarisDetail(
+                      tr('Dikonfirmasi', 'Confirmed'),
+                      waktu(item.dikonfirmasiPada),
+                    ),
                   if (item.diputuskanPada != null)
                     _BarisDetail(
                       item.keputusan == KeputusanSanggar.ditolak
-                          ? 'Ditolak'
-                          : 'Disetujui',
+                          ? tr('Ditolak', 'Rejected')
+                          : tr('Disetujui', 'Approved'),
                       waktu(item.diputuskanPada),
                     ),
                   if (item.alasanTolak != null)
-                    _BarisDetail('Alasan', item.alasanTolak!),
-                  const _JudulDetail('Bukti Transfer'),
+                    _BarisDetail(tr('Alasan', 'Reason'), item.alasanTolak!),
+                  _JudulDetail(tr('Bukti Transfer', 'Transfer Receipt')),
                   if (url == null)
-                    const Text(
-                      'Pelanggan belum mengunggah bukti transfer.',
-                      style: TextStyle(fontSize: 13, color: _Ui.inkSoft),
+                    Text(
+                      tr(
+                        'Pelanggan belum mengunggah bukti transfer.',
+                        'The customer has not uploaded a transfer receipt yet.',
+                      ),
+                      style: const TextStyle(fontSize: 13, color: _Ui.inkSoft),
                     )
                   else
                     GestureDetector(
@@ -2120,9 +2296,12 @@ class _DetailPesanan extends StatelessWidget {
                             saatGagal: Container(
                               color: _Ui.canvas,
                               alignment: Alignment.center,
-                              child: const Text(
-                                'Bukti transfer tidak dapat ditampilkan',
-                                style: TextStyle(color: _Ui.muted),
+                              child: Text(
+                                tr(
+                                  'Bukti transfer tidak dapat ditampilkan',
+                                  'Transfer receipt cannot be displayed',
+                                ),
+                                style: const TextStyle(color: _Ui.muted),
                               ),
                             ),
                           ),
@@ -2275,9 +2454,9 @@ class _FormTolakState extends State<_FormTolak> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Text(
-                  'Tolak pesanan',
-                  style: TextStyle(
+                Text(
+                  tr('Tolak pesanan', 'Reject order'),
+                  style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: _Ui.ink,
@@ -2285,9 +2464,12 @@ class _FormTolakState extends State<_FormTolak> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${widget.item.kodePesanan} · '
-                  '${widget.item['nama_pemesan'] ?? 'Pemesan'}. '
-                  'Alasan ini ditampilkan kepada pelanggan.',
+                  tr(
+                    '${widget.item.kodePesanan} · '
+                        '${widget.item['nama_pemesan'] ?? 'Pemesan'}. '
+                        'Alasan ini ditampilkan kepada pelanggan.',
+                    '${widget.item.kodePesanan} · ${widget.item['nama_pemesan'] ?? 'Booker'}. This reason is shown to the customer.',
+                  ),
                   style: const TextStyle(
                     fontSize: 13,
                     color: _Ui.inkSoft,
@@ -2319,8 +2501,11 @@ class _FormTolakState extends State<_FormTolak> {
                   maxLines: 4,
                   maxLength: 300,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis alasan penolakan',
+                  decoration: InputDecoration(
+                    hintText: tr(
+                      'Tulis alasan penolakan',
+                      'Write the rejection reason',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -2336,7 +2521,7 @@ class _FormTolakState extends State<_FormTolak> {
                         alpha: 0.35,
                       ),
                     ),
-                    child: const Text('Tolak Pesanan'),
+                    child: Text(tr('Tolak Pesanan', 'Reject Order')),
                   ),
                 ),
               ],
@@ -2365,16 +2550,16 @@ class _PenampilBukti extends StatelessWidget {
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         leading: IconButton(
-          tooltip: 'Tutup',
+          tooltip: tr('Tutup', 'Close'),
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.close_rounded),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Bukti Transfer',
-              style: TextStyle(
+            Text(
+              tr('Bukti Transfer', 'Transfer Receipt'),
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -2400,9 +2585,12 @@ class _PenampilBukti extends StatelessWidget {
             fit: BoxFit.contain,
             latar: Colors.black,
             skalaDecode: 2,
-            saatGagal: const Text(
-              'Bukti transfer tidak dapat ditampilkan',
-              style: TextStyle(color: Colors.white70),
+            saatGagal: Text(
+              tr(
+                'Bukti transfer tidak dapat ditampilkan',
+                'Transfer receipt cannot be displayed',
+              ),
+              style: const TextStyle(color: Colors.white70),
             ),
           ),
         ),
@@ -2421,8 +2609,14 @@ class _IndikatorSinkron extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: aktif
-          ? 'Pesanan baru muncul otomatis'
-          : 'Menghubungkan pembaruan otomatis',
+          ? tr(
+              'Pesanan baru muncul otomatis',
+              'New orders appear automatically',
+            )
+          : tr(
+              'Menghubungkan pembaruan otomatis',
+              'Connecting automatic updates',
+            ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
@@ -2439,7 +2633,7 @@ class _IndikatorSinkron extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              aktif ? 'Langsung' : 'Menghubungkan',
+              aktif ? 'Langsung' : tr('Menghubungkan', 'Connecting'),
               style: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,

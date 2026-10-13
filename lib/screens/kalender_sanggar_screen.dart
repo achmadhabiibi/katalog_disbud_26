@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import 'booking_sanggar_screen.dart';
+import '../l10n/localized_text.dart';
 
 class KalenderSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -47,7 +48,10 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
   static int _kunciHari(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
   static final _formatTanggalDb = DateFormat('yyyy-MM-dd');
-  static final _formatJudulTanggal = DateFormat('EEEE, dd MMMM yyyy', 'id_ID');
+  static DateFormat get _formatJudulTanggal => DateFormat(
+    'EEEE, dd MMMM yyyy',
+    lokalTanggal,
+  );
   static final _rupiah = NumberFormat.currency(
     locale: 'id_ID',
     symbol: 'Rp ',
@@ -204,7 +208,14 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memuat jadwal sanggar: $e')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Gagal memuat jadwal sanggar: $e',
+              'Failed to load studio schedule: $e',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -222,21 +233,34 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
     // Cegah booking jika sudah ada booking aktif.
     if (isScheduleBooked(schedule)) {
-      _showMessage('Jadwal ini sudah dipesan oleh pengguna lain.');
+      _showMessage(
+        tr(
+          'Jadwal ini sudah dipesan oleh pengguna lain.',
+          'This schedule has already been booked by another user.',
+        ),
+      );
 
       return;
     }
 
     // Cegah booking jika jadwal tidak tersedia.
     if (!isScheduleAvailable(schedule)) {
-      _showMessage('Jadwal ini tidak tersedia untuk dipesan.');
+      _showMessage(
+        tr(
+          'Jadwal ini tidak tersedia untuk dipesan.',
+          'This schedule is not available for booking.',
+        ),
+      );
 
       return;
     }
 
     if (!await pastikanLogin(
       context,
-      alasan: 'Masuk dulu untuk membooking jadwal sanggar.',
+      alasan: tr(
+        'Masuk dulu untuk membooking jadwal sanggar.',
+        'Sign in first to book a studio schedule.',
+      ),
     )) {
       return;
     }
@@ -456,16 +480,16 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
   String statusLabel(String status) {
     switch (status) {
       case 'available':
-        return 'Tersedia';
+        return tr('Tersedia', 'Available');
 
       case 'booked':
-        return 'Sudah disewa';
+        return tr('Sudah disewa', 'Already booked');
 
       case 'unavailable':
-        return 'Tidak tersedia';
+        return tr('Tidak tersedia', 'Unavailable');
 
       case 'expired':
-        return 'Sudah lewat';
+        return tr('Sudah lewat', 'Past');
 
       default:
         return status;
@@ -523,9 +547,9 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Jadwal Sanggar',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              tr('Jadwal Sanggar', 'Studio Schedule'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
 
             Text(
@@ -691,15 +715,24 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
       child: Row(
         children: [
-          _legendItem(color: Colors.green, text: 'Ada jadwal'),
+          _legendItem(
+            color: Colors.green,
+            text: tr('Ada jadwal', 'Has schedule'),
+          ),
 
           const SizedBox(width: 18),
 
-          _legendItem(color: Colors.red, text: 'Sudah disewa'),
+          _legendItem(
+            color: Colors.red,
+            text: tr('Sudah disewa', 'Already booked'),
+          ),
 
           const SizedBox(width: 18),
 
-          _legendItem(color: Colors.grey, text: 'Tidak tersedia'),
+          _legendItem(
+            color: Colors.grey,
+            text: tr('Tidak tersedia', 'Unavailable'),
+          ),
         ],
       ),
     );
@@ -760,12 +793,24 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
                 final expiredCount = schedules.where(_isScheduleExpired).length;
 
                 final message = availableCount > 0
-                    ? '$availableCount jadwal tersedia'
+                    ? tr(
+                        '$availableCount jadwal tersedia',
+                        '$availableCount schedules available',
+                      )
                     : bookedCount == schedules.length
-                    ? 'Semua jadwal sudah disewa'
+                    ? tr(
+                        'Semua jadwal sudah disewa',
+                        'All schedules are already booked',
+                      )
                     : expiredCount == schedules.length
-                    ? 'Semua jadwal pada hari ini sudah lewat'
-                    : 'Tidak ada slot yang dapat dipesan';
+                    ? tr(
+                        'Semua jadwal pada hari ini sudah lewat',
+                        'All schedules for today have passed',
+                      )
+                    : tr(
+                        'Tidak ada slot yang dapat dipesan',
+                        'No bookable slots',
+                      );
 
                 final color = availableCount > 0
                     ? Colors.green
@@ -798,8 +843,14 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
     if (selectedSchedules.isEmpty) {
       return _emptyState(
         icon: Icons.event_busy_outlined,
-        title: 'Tidak ada jadwal pada tanggal ini.',
-        subtitle: 'Silakan pilih tanggal lain.',
+        title: tr(
+          'Tidak ada jadwal pada tanggal ini.',
+          'No schedules on this date.',
+        ),
+        subtitle: tr(
+          'Silakan pilih tanggal lain.',
+          'Please choose another date.',
+        ),
       );
     }
 
@@ -911,7 +962,8 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
                   children: [
                     Text(
-                      item['nama_paket']?.toString() ?? 'Sewa Sanggar',
+                      item['nama_paket']?.toString() ??
+                          tr('Sewa Sanggar', 'Studio Rental'),
 
                       style: const TextStyle(
                         fontSize: 16,
@@ -1004,7 +1056,7 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
 
                 icon: const Icon(Icons.calendar_month),
 
-                label: const Text('Pilih Jadwal'),
+                label: Text(tr('Pilih Jadwal', 'Select Schedule')),
 
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.orange,
@@ -1032,17 +1084,17 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
 
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
 
                 children: [
-                  Icon(Icons.lock_outline, size: 17, color: Colors.red),
+                  const Icon(Icons.lock_outline, size: 17, color: Colors.red),
 
-                  SizedBox(width: 7),
+                  const SizedBox(width: 7),
 
                   Text(
-                    'Jadwal sudah disewa',
-                    style: TextStyle(
+                    tr('Jadwal sudah disewa', 'Schedule already booked'),
+                    style: const TextStyle(
                       color: Colors.red,
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
@@ -1065,17 +1117,24 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
 
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
 
                 children: [
-                  Icon(Icons.history_toggle_off, size: 17, color: Colors.grey),
+                  const Icon(
+                    Icons.history_toggle_off,
+                    size: 17,
+                    color: Colors.grey,
+                  ),
 
-                  SizedBox(width: 7),
+                  const SizedBox(width: 7),
 
                   Text(
-                    'Waktu jadwal ini sudah lewat',
-                    style: TextStyle(
+                    tr(
+                      'Waktu jadwal ini sudah lewat',
+                      'This schedule time has passed',
+                    ),
+                    style: const TextStyle(
                       color: Colors.grey,
                       fontWeight: FontWeight.w700,
                       fontSize: 12,

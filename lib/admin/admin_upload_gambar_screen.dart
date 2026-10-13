@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
+import '../l10n/localized_text.dart';
 
 class AdminUploadGambarScreen extends StatefulWidget {
   final String? pemusikId;
@@ -47,18 +48,27 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
         imageBytes = bytes;
       });
     } catch (e) {
-      _showMessage('Gagal memilih gambar: $e', error: true);
+      _showMessage(
+        tr('Gagal memilih gambar: $e', 'Failed to select image: $e'),
+        error: true,
+      );
     }
   }
 
   Future<void> _upload() async {
     if (widget.pemusikId == null || widget.pemusikId!.trim().isEmpty) {
-      _showMessage('ID pemusik tidak ditemukan.', error: true);
+      _showMessage(
+        tr('ID pemusik tidak ditemukan.', 'Musician ID not found.'),
+        error: true,
+      );
       return;
     }
 
     if (imageBytes == null) {
-      _showMessage('Pilih gambar terlebih dahulu.', error: true);
+      _showMessage(
+        tr('Pilih gambar terlebih dahulu.', 'Select an image first.'),
+        error: true,
+      );
       return;
     }
 
@@ -97,15 +107,22 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Foto berhasil diupload.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Foto berhasil diupload.', 'Photo uploaded successfully.'),
+          ),
+        ),
+      );
 
       Navigator.pop(context, publicUrl);
     } catch (e) {
       if (!mounted) return;
 
-      _showMessage('Gagal upload foto: $e', error: true);
+      _showMessage(
+        tr('Gagal upload foto: $e', 'Failed to upload photo: $e'),
+        error: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -125,9 +142,9 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
 
-        title: const Text(
-          'Upload Foto Pemusik',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Upload Foto Pemusik', 'Upload Musician Photo'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
 
@@ -173,9 +190,9 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
 
                         const SizedBox(height: 16),
 
-                        const Text(
-                          'Pilih Foto',
-                          style: TextStyle(
+                        Text(
+                          tr('Pilih Foto', 'Select Photo'),
+                          style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
                           ),
@@ -184,7 +201,7 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
                         const SizedBox(height: 6),
 
                         Text(
-                          'JPG atau PNG',
+                          tr('JPG atau PNG', 'JPG or PNG'),
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 13,
@@ -207,7 +224,11 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
 
             icon: const Icon(Icons.photo_library_outlined),
 
-            label: Text(imageBytes == null ? 'Pilih Foto' : 'Ganti Foto'),
+            label: Text(
+              imageBytes == null
+                  ? tr('Pilih Foto', 'Select Photo')
+                  : tr('Ganti Foto', 'Change Photo'),
+            ),
 
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
@@ -238,7 +259,9 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
                     ),
 
               label: Text(
-                loading ? 'Mengupload...' : 'Upload Foto',
+                loading
+                    ? tr('Mengupload...', 'Uploading...')
+                    : tr('Upload Foto', 'Upload Photo'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,

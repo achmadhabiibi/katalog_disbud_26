@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 class AdminBookingPemusikScreen extends StatefulWidget {
   const AdminBookingPemusikScreen({super.key});
@@ -58,7 +59,13 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
-      _snack('Gagal memuat pemesanan pemusik: $e', error: true);
+      _snack(
+        tr(
+          'Gagal memuat pemesanan pemusik: $e',
+          'Failed to load musician bookings: $e',
+        ),
+        error: true,
+      );
     }
   }
 
@@ -69,11 +76,14 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
           .update({'status': status})
           .eq('id', booking['id']);
       if (!mounted) return;
-      _snack('Status pemesanan diperbarui.');
+      _snack(tr('Status pemesanan diperbarui.', 'Booking status updated.'));
       await loadBookings();
     } catch (e) {
       if (!mounted) return;
-      _snack('Gagal memperbarui status: $e', error: true);
+      _snack(
+        tr('Gagal memperbarui status: $e', 'Failed to update status: $e'),
+        error: true,
+      );
     }
   }
 
@@ -81,17 +91,22 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus pemesanan?'),
-        content: const Text('Data pemesanan ini akan dihapus.'),
+        title: Text(tr('Hapus pemesanan?', 'Delete booking?')),
+        content: Text(
+          tr(
+            'Data pemesanan ini akan dihapus.',
+            'This booking data will be deleted.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -101,11 +116,16 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
     try {
       await supabase.from('pesanan_item').delete().eq('id', booking['id']);
       if (!mounted) return;
-      _snack('Pemesanan berhasil dihapus.');
+      _snack(
+        tr('Pemesanan berhasil dihapus.', 'Booking deleted successfully.'),
+      );
       await loadBookings();
     } catch (e) {
       if (!mounted) return;
-      _snack('Gagal menghapus pemesanan: $e', error: true);
+      _snack(
+        tr('Gagal menghapus pemesanan: $e', 'Failed to delete booking: $e'),
+        error: true,
+      );
     }
   }
 
@@ -116,9 +136,9 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
       appBar: AppBar(
         backgroundColor: background,
         elevation: 0,
-        title: const Text(
-          'Pemesanan Pemusik',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Pemesanan Pemusik', 'Musician Bookings'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: loading
@@ -127,9 +147,16 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
               onRefresh: loadBookings,
               child: bookings.isEmpty
                   ? ListView(
-                      children: const [
-                        SizedBox(height: 180),
-                        Center(child: Text('Belum ada pemesanan pemusik.')),
+                      children: [
+                        const SizedBox(height: 180),
+                        Center(
+                          child: Text(
+                            tr(
+                              'Belum ada pemesanan pemusik.',
+                              'No musician bookings yet.',
+                            ),
+                          ),
+                        ),
                       ],
                     )
                   : ListView.builder(
@@ -166,7 +193,8 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    pemusik['nama_musisi']?.toString() ?? 'Pemusik',
+                    pemusik['nama_musisi']?.toString() ??
+                        tr('Pemusik', 'Musician'),
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
@@ -178,7 +206,8 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
             ),
             const SizedBox(height: 5),
             Text(
-              karya['judul_karya']?.toString() ?? 'Jasa musik',
+              karya['judul_karya']?.toString() ??
+                  tr('Jasa musik', 'Music service'),
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             if (_arrayToString(karya['instrumen']).isNotEmpty)
@@ -187,17 +216,20 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
                 style: TextStyle(color: Colors.grey.shade600),
               ),
             const Divider(height: 22),
-            _row('Pemesan', b['nama_pemesan']?.toString() ?? '-'),
-            _row('Telepon', b['nomor_telepon']?.toString() ?? '-'),
-            _row('Tanggal', tanggal ?? '-'),
-            _row('Waktu', waktu ?? '-'),
-            _row('Lokasi', b['lokasi_acara']?.toString() ?? '-'),
-            _row('Harga', _formatRupiah(harga)),
+            _row(tr('Pemesan', 'Booker'), b['nama_pemesan']?.toString() ?? '-'),
+            _row(tr('Telepon', 'Phone'), b['nomor_telepon']?.toString() ?? '-'),
+            _row(tr('Tanggal', 'Date'), tanggal ?? '-'),
+            _row(tr('Waktu', 'Time'), waktu ?? '-'),
+            _row(
+              tr('Lokasi', 'Location'),
+              b['lokasi_acara']?.toString() ?? '-',
+            ),
+            _row(tr('Harga', 'Price'), _formatRupiah(harga)),
             if ((b['catatan']?.toString() ?? '').trim().isNotEmpty)
-              _row('Catatan', b['catatan'].toString()),
+              _row(tr('Catatan', 'Notes'), b['catatan'].toString()),
             if (created != null)
               _row(
-                'Dibuat',
+                tr('Dibuat', 'Created'),
                 DateFormat('dd/MM/yyyy HH:mm').format(created.toLocal()),
               ),
             const SizedBox(height: 12),
@@ -206,14 +238,14 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => _chooseStatus(b),
-                    child: const Text('Ubah Status'),
+                    child: Text(tr('Ubah Status', 'Change Status')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () => deleteBooking(b),
                   style: TextButton.styleFrom(foregroundColor: Colors.red),
-                  child: const Text('Hapus'),
+                  child: Text(tr('Hapus', 'Delete')),
                 ),
               ],
             ),
@@ -229,7 +261,7 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Status pemesanan'),
+        title: Text(tr('Status pemesanan', 'Booking status')),
         children: statuses
             .map(
               (status) => SimpleDialogOption(
@@ -238,9 +270,9 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
                   children: [
                     Expanded(child: Text(status)),
                     if (status == current)
-                      const Text(
-                        'Saat ini',
-                        style: TextStyle(
+                      Text(
+                        tr('Saat ini', 'Current'),
+                        style: const TextStyle(
                           color: orange,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

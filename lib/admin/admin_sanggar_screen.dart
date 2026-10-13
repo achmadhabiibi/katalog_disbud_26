@@ -7,6 +7,7 @@ import 'edit_sanggar_screen.dart';
 import 'kelola_prestasi_screen.dart';
 import 'kelola_karya_screen.dart';
 import 'admin_upload_gambar_sanggar_screen.dart';
+import '../l10n/localized_text.dart';
 
 class AdminSanggarScreen extends StatefulWidget {
   const AdminSanggarScreen({super.key});
@@ -90,7 +91,13 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
         loading = false;
       });
 
-      _message('Gagal mengambil data sanggar: $e', error: true);
+      _message(
+        tr(
+          'Gagal mengambil data sanggar: $e',
+          'Failed to fetch studio data: $e',
+        ),
+        error: true,
+      );
     }
   }
 
@@ -145,7 +152,8 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       MaterialPageRoute(
         builder: (_) => AdminUploadGambarSanggarScreen(
           sanggarId: item['id'].toString(),
-          namaSanggar: item['nama_sanggar']?.toString() ?? 'Sanggar',
+          namaSanggar:
+              item['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'),
         ),
       ),
     );
@@ -161,7 +169,8 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       MaterialPageRoute(
         builder: (_) => KelolaKaryaScreen(
           sanggarId: item['id'].toString(),
-          namaSanggar: item['nama_sanggar']?.toString() ?? 'Sanggar',
+          namaSanggar:
+              item['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'),
         ),
       ),
     );
@@ -174,10 +183,13 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       await loadSanggar();
 
       if (mounted) {
-        _message('Sanggar berhasil dihapus');
+        _message(tr('Sanggar berhasil dihapus', 'Studio deleted successfully'));
       }
     } catch (e) {
-      _message('Gagal menghapus sanggar: $e', error: true);
+      _message(
+        tr('Gagal menghapus sanggar: $e', 'Failed to delete studio: $e'),
+        error: true,
+      );
     }
   }
 
@@ -186,20 +198,28 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Hapus Sanggar?'),
-          content: Text('Data ${item['nama_sanggar'] ?? ''} akan dihapus.'),
+          title: Text(tr('Hapus Sanggar?', 'Delete Studio?')),
+          content: Text(
+            tr(
+              'Data ${item['nama_sanggar'] ?? ''} akan dihapus.',
+              '${item['nama_sanggar'] ?? ''} will be deleted.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext, false);
               },
-              child: const Text('Batal'),
+              child: Text(tr('Batal', 'Cancel')),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text('Hapus', style: TextStyle(color: Colors.red)),
+              child: Text(
+                tr('Hapus', 'Delete'),
+                style: const TextStyle(color: Colors.red),
+              ),
             ),
           ],
         );
@@ -234,9 +254,9 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
 
-        title: const Text(
-          'Kelola Sanggar',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          tr('Kelola Sanggar', 'Manage Studios'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
 
@@ -252,9 +272,9 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
           }
         },
         backgroundColor: orange,
-        label: const Text(
-          'Tambah Sanggar',
-          style: TextStyle(color: Colors.white),
+        label: Text(
+          tr('Tambah Sanggar', 'Add Studio'),
+          style: const TextStyle(color: Colors.white),
         ),
       ),
 
@@ -270,7 +290,10 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                     textInputAction: TextInputAction.search,
 
                     decoration: InputDecoration(
-                      hintText: 'Cari nama sanggar, grade, atau alamat',
+                      hintText: tr(
+                        'Cari nama sanggar, grade, atau alamat',
+                        'Search studio name, grade or address',
+                      ),
 
                       filled: true,
                       fillColor: const Color(0xFFF5F5F5),
@@ -299,7 +322,7 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                           ? null
                           : TextButton(
                               onPressed: _searchController.clear,
-                              child: const Text('Hapus'),
+                              child: Text(tr('Hapus', 'Delete')),
                             ),
                     ),
                   ),
@@ -319,8 +342,14 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                               Center(
                                 child: Text(
                                   sanggar.isEmpty
-                                      ? 'Belum ada data sanggar'
-                                      : 'Sanggar tidak ditemukan',
+                                      ? tr(
+                                          'Belum ada data sanggar',
+                                          'No studio data yet',
+                                        )
+                                      : tr(
+                                          'Sanggar tidak ditemukan',
+                                          'Studio not found',
+                                        ),
 
                                   style: TextStyle(color: Colors.grey.shade600),
                                 ),
@@ -445,7 +474,7 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                 Expanded(
                   child: _CardActionButton(
                     icon: Icons.photo_library_outlined,
-                    label: 'Foto Sanggar',
+                    label: tr('Foto Sanggar', 'Studio Photos'),
                     onTap: () => _openFoto(item),
                   ),
                 ),
@@ -455,7 +484,7 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                 Expanded(
                   child: _CardActionButton(
                     icon: Icons.palette_outlined,
-                    label: 'Karya / Tarian',
+                    label: tr('Karya / Tarian', 'Works / Dances'),
                     onTap: () => _openKarya(item),
                   ),
                 ),
@@ -518,7 +547,7 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
 
   Widget _buildMenu(Map<String, dynamic> item) {
     return PopupMenuButton<String>(
-      tooltip: 'Aksi lainnya',
+      tooltip: tr('Aksi lainnya', 'More actions'),
       icon: const Icon(Icons.more_vert_rounded, color: slateMuted, size: 20),
       color: Colors.white,
       surfaceTintColor: Colors.transparent,
@@ -542,7 +571,13 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                 .eq('id', item['id'])
                 .single();
           } catch (e) {
-            _message('Gagal membuka data sanggar: $e', error: true);
+            _message(
+              tr(
+                'Gagal membuka data sanggar: $e',
+                'Failed to open studio data: $e',
+              ),
+              error: true,
+            );
             return;
           }
           if (!mounted) return;
@@ -577,18 +612,26 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       },
 
       itemBuilder: (_) => [
-        _menuItem('edit', Icons.edit_outlined, 'Edit Data'),
+        _menuItem('edit', Icons.edit_outlined, tr('Edit Data', 'Edit Data')),
 
-        _menuItem('karya', Icons.palette_outlined, 'Kelola Karya / Tarian'),
+        _menuItem(
+          'karya',
+          Icons.palette_outlined,
+          tr('Kelola Karya / Tarian', 'Manage Works / Dances'),
+        ),
 
-        _menuItem('prestasi', Icons.emoji_events_outlined, 'Kelola Prestasi'),
+        _menuItem(
+          'prestasi',
+          Icons.emoji_events_outlined,
+          tr('Kelola Prestasi', 'Manage Achievements'),
+        ),
 
         const PopupMenuDivider(height: 8),
 
         _menuItem(
           'hapus',
           Icons.delete_outline_rounded,
-          'Hapus',
+          tr('Hapus', 'Delete'),
           color: Colors.red.shade700,
         ),
       ],

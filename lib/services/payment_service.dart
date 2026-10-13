@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 class PaymentService {
   final SupabaseClient supabase = Supabase.instance.client;
@@ -22,17 +23,19 @@ class PaymentService {
     );
 
     if (response.data == null) {
-      throw Exception('Gagal membuat pembayaran');
+      throw Exception(
+        tr('Gagal membuat pembayaran', 'Failed to create payment'),
+      );
     }
 
-    final data =
-        Map<String, dynamic>.from(response.data);
+    final data = Map<String, dynamic>.from(response.data);
 
-    final snapToken =
-        data['snap_token']?.toString();
+    final snapToken = data['snap_token']?.toString();
 
     if (snapToken == null || snapToken.isEmpty) {
-      throw Exception('Snap token tidak tersedia');
+      throw Exception(
+        tr('Snap token tidak tersedia', 'Snap token not available'),
+      );
     }
 
     return snapToken;

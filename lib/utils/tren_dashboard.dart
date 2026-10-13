@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:intl/intl.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // TREN DASHBOARD (pendapatan & pesanan per minggu / bulan)
@@ -20,13 +21,21 @@ import 'package:intl/intl.dart';
 typedef TransaksiTren = ({DateTime waktu, num pendapatan});
 
 enum PeriodeTren {
-  mingguan('Mingguan', '8 minggu terakhir', 8),
-  bulanan('Bulanan', '6 bulan terakhir', 6);
+  mingguan('Mingguan', 'Weekly', '8 minggu terakhir', 'last 8 weeks', 8),
+  bulanan('Bulanan', 'Monthly', '6 bulan terakhir', 'last 6 months', 6);
 
-  const PeriodeTren(this.label, this.rentang, this.jumlahTitik);
+  const PeriodeTren(
+    this._labelId,
+    this._labelEn,
+    this._rentangId,
+    this._rentangEn,
+    this.jumlahTitik,
+  );
 
-  final String label;
-  final String rentang;
+  final String _labelId, _labelEn, _rentangId, _rentangEn;
+
+  String get label => tr(_labelId, _labelEn);
+  String get rentang => tr(_rentangId, _rentangEn);
   final int jumlahTitik;
 
   /// Awal periode ke-[i] (0 = paling lama) yang berakhir di [sekarang].
@@ -115,16 +124,16 @@ List<TitikTren> susunTren(
 /// Label sumbu-x: "14/9" (mingguan) atau "Sep" (bulanan).
 String labelTitik(TitikTren titik, PeriodeTren periode) => switch (periode) {
   PeriodeTren.mingguan => '${titik.awal.day}/${titik.awal.month}',
-  PeriodeTren.bulanan => DateFormat('MMM', 'id_ID').format(titik.awal),
+  PeriodeTren.bulanan => DateFormat('MMM', lokalTanggal).format(titik.awal),
 };
 
 /// Label tooltip: "14 - 20 Sep" (mingguan) atau "September 2026".
 String labelTitikLengkap(TitikTren titik, PeriodeTren periode) {
   if (periode == PeriodeTren.bulanan) {
-    return DateFormat('MMMM y', 'id_ID').format(titik.awal);
+    return DateFormat('MMMM y', lokalTanggal).format(titik.awal);
   }
   final terakhir = titik.akhir.subtract(const Duration(days: 1));
-  final bulan = DateFormat('MMM', 'id_ID');
+  final bulan = DateFormat('MMM', lokalTanggal);
   return titik.awal.month == terakhir.month
       ? '${titik.awal.day} - ${terakhir.day} ${bulan.format(terakhir)}'
       : '${titik.awal.day} ${bulan.format(titik.awal)} - '
@@ -136,8 +145,18 @@ String angkaRingkas(num nilai) {
   final format = NumberFormat('#,##0.#', 'id_ID');
   final mutlak = nilai.abs();
   if (mutlak >= 1e9) return '${format.format(nilai / 1e9)} M';
-  if (mutlak >= 1e6) return '${format.format(nilai / 1e6)} jt';
-  if (mutlak >= 1e3) return '${format.format(nilai / 1e3)} rb';
+  if (mutlak >= 1e6) {
+    return tr(
+      '${format.format(nilai / 1e6)} jt',
+      '${format.format(nilai / 1e6)}M',
+    );
+  }
+  if (mutlak >= 1e3) {
+    return tr(
+      '${format.format(nilai / 1e3)} rb',
+      '${format.format(nilai / 1e3)}K',
+    );
+  }
   return format.format(nilai);
 }
 

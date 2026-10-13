@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../widgets/rute_ringan.dart';
 import 'verify_email_screen.dart';
+import '../l10n/localized_text.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -53,27 +54,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
   // ---------------------------------------------------------
 
   static String? _validasiNama(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Nama wajib diisi';
+    if (value == null || value.trim().isEmpty) {
+      return tr('Nama wajib diisi', 'Name is required');
+    }
     return null;
   }
 
   static String? _validasiEmail(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Email wajib diisi';
-    if (!value.contains('@')) return 'Format email tidak valid';
+    if (value == null || value.trim().isEmpty) {
+      return tr('Email wajib diisi', 'Email is required');
+    }
+    if (!value.contains('@')) {
+      return tr('Format email tidak valid', 'Invalid email format');
+    }
     return null;
   }
 
   static String? _validasiSandi(String? value) {
-    if (value == null || value.isEmpty) return 'Password wajib diisi';
-    if (value.length < 6) return 'Minimal 6 karakter';
+    if (value == null || value.isEmpty) {
+      return tr('Password wajib diisi', 'Password is required');
+    }
+    if (value.length < 6) {
+      return tr('Minimal 6 karakter', 'At least 6 characters');
+    }
     return null;
   }
 
   String? _validasiKonfirmasi(String? value) {
     if (value == null || value.isEmpty) {
-      return 'Konfirmasi password wajib diisi';
+      return tr(
+        'Konfirmasi password wajib diisi',
+        'Password confirmation is required',
+      );
     }
-    if (value != passwordController.text) return 'Password tidak sama';
+    if (value != passwordController.text) {
+      return tr('Password tidak sama', 'Passwords do not match');
+    }
     return null;
   }
 
@@ -101,8 +117,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!perluVerifikasiEmail(response)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Pendaftaran berhasil. Selamat datang!'),
+          SnackBar(
+            content: Text(
+              tr(
+                'Pendaftaran berhasil. Selamat datang!',
+                'Registration successful. Welcome!',
+              ),
+            ),
             backgroundColor: Colors.green,
           ),
         );
@@ -143,7 +164,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (!mounted) return;
 
       _showError(
-        pesanGagalAuth(e, umum: 'Pendaftaran gagal. Silakan coba lagi.'),
+        pesanGagalAuth(
+          e,
+          umum: tr(
+            'Pendaftaran gagal. Silakan coba lagi.',
+            'Registration failed. Please try again.',
+          ),
+        ),
       );
     } finally {
       if (mounted && !_tungguNavigasi) _memuat.value = false;
@@ -171,9 +198,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(
         backgroundColor: background,
         elevation: 0,
-        title: const Text(
-          'Buat Akun',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Buat Akun', 'Create Account'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: SafeArea(
@@ -184,28 +211,34 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Daftar akun baru',
-                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                Text(
+                  tr('Daftar akun baru', 'Create a new account'),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
 
                 const SizedBox(height: 8),
 
                 Text(
-                  'Buat akun untuk melakukan pemesanan '
-                  'dan menikmati fitur katalog budaya.',
+                  tr(
+                    'Buat akun untuk melakukan pemesanan '
+                        'dan menikmati fitur katalog budaya.',
+                    'Create an account to make bookings and enjoy the culture catalog features.',
+                  ),
                   style: TextStyle(color: Colors.grey.shade600, height: 1.5),
                 ),
 
                 const SizedBox(height: 30),
 
-                const _Label('Nama'),
+                _Label(tr('Nama', 'Name')),
 
                 TextFormField(
                   controller: namaController,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
-                    'Masukkan nama lengkap',
+                    tr('Masukkan nama lengkap', 'Enter full name'),
                     Icons.person_outline,
                   ),
                   validator: _validasiNama,
@@ -220,7 +253,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
-                    'Masukkan email',
+                    tr('Masukkan email', 'Enter email'),
                     Icons.email_outlined,
                   ),
                   validator: _validasiEmail,
@@ -234,7 +267,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: passwordController,
                   tersembunyi: _sandiTersembunyi,
                   decoration: _decoration(
-                    'Minimal 6 karakter',
+                    tr('Minimal 6 karakter', 'At least 6 characters'),
                     Icons.lock_outline,
                   ),
                   validator: _validasiSandi,
@@ -242,13 +275,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 16),
 
-                const _Label('Konfirmasi Password'),
+                _Label(tr('Konfirmasi Password', 'Confirm Password')),
 
                 _IsianSandi(
                   controller: confirmController,
                   tersembunyi: _konfirmasiTersembunyi,
                   decoration: _decoration(
-                    'Masukkan kembali password',
+                    tr('Masukkan kembali password', 'Re-enter password'),
                     Icons.lock_reset_outlined,
                   ),
                   validator: _validasiKonfirmasi,
@@ -287,9 +320,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   strokeWidth: 2.5,
                                 ),
                               )
-                            : const Text(
-                                'Daftar',
-                                style: TextStyle(
+                            : Text(
+                                tr('Daftar', 'Sign Up'),
+                                style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -306,9 +339,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onPressed: () {
                       Navigator.pop(context);
                     },
-                    child: const Text(
-                      'Sudah punya akun? Masuk',
-                      style: TextStyle(
+                    child: Text(
+                      tr(
+                        'Sudah punya akun? Masuk',
+                        'Already have an account? Sign in',
+                      ),
+                      style: const TextStyle(
                         color: orange,
                         fontWeight: FontWeight.w700,
                       ),
@@ -383,7 +419,9 @@ class _IsianSandi extends StatelessWidget {
         obscureText: sembunyi,
         decoration: decoration.copyWith(
           suffixIcon: IconButton(
-            tooltip: sembunyi ? 'Tampilkan password' : 'Sembunyikan password',
+            tooltip: sembunyi
+                ? tr('Tampilkan password', 'Show password')
+                : tr('Sembunyikan password', 'Hide password'),
             onPressed: () => tersembunyi.value = !sembunyi,
             icon: Icon(
               sembunyi

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../services/booking_payment_service.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../services/whatsapp_helper.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // UPLOAD BUKTI BOOKING (SEWA SANGGAR)
@@ -58,9 +59,13 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => isLoading = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memuat booking: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal memuat booking: $e', 'Failed to load booking: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -105,16 +110,25 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bukti transfer terkirim. Menunggu konfirmasi admin.'),
+        SnackBar(
+          content: Text(
+            tr(
+              'Bukti transfer terkirim. Menunggu konfirmasi admin.',
+              'Transfer receipt sent. Awaiting admin confirmation.',
+            ),
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengunggah bukti: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal mengunggah bukti: $e', 'Failed to upload receipt: $e'),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => isUploading = false);
     }
@@ -128,12 +142,14 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
         backgroundColor: _background,
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: const Text('Upload Bukti Transfer'),
+        title: Text(tr('Upload Bukti Transfer', 'Upload Transfer Receipt')),
       ),
       body: isLoading
           ? const Center(child: CircularProgressIndicator(color: _orange))
           : booking == null
-          ? const Center(child: Text('Booking tidak ditemukan'))
+          ? Center(
+              child: Text(tr('Booking tidak ditemukan', 'Booking not found')),
+            )
           : _buildBody(),
     );
   }
@@ -214,10 +230,16 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
               const SizedBox(height: 4),
               Text(
                 sudahDikonfirmasi
-                    ? 'Pembayaran sudah dikonfirmasi admin'
+                    ? tr(
+                        'Pembayaran sudah dikonfirmasi admin',
+                        'Payment confirmed by admin',
+                      )
                     : sudahUpload
-                    ? 'Bukti transfer terkirim - menunggu konfirmasi admin'
-                    : 'Menunggu pembayaran',
+                    ? tr(
+                        'Bukti transfer terkirim - menunggu konfirmasi admin',
+                        'Transfer receipt sent - awaiting admin confirmation',
+                      )
+                    : tr('Menunggu pembayaran', 'Awaiting payment'),
                 style: TextStyle(
                   fontSize: 12,
                   color: sudahDikonfirmasi
@@ -229,7 +251,7 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Total Transfer'),
+                  Text(tr('Total Transfer', 'Transfer Total')),
                   Text(
                     formatRupiah(totalHarga),
                     style: const TextStyle(
@@ -251,9 +273,9 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
         const SizedBox(height: 20),
 
         if (!sudahUpload) ...[
-          const Text(
-            'Bukti Transfer',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          Text(
+            tr('Bukti Transfer', 'Transfer Receipt'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           InkWell(
@@ -267,13 +289,22 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
                 border: Border.all(color: Colors.grey.shade300),
               ),
               child: buktiBytes == null
-                  ? const Center(
+                  ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.upload_file, color: Colors.grey, size: 32),
-                          SizedBox(height: 8),
-                          Text('Ketuk untuk pilih foto bukti transfer'),
+                          const Icon(
+                            Icons.upload_file,
+                            color: Colors.grey,
+                            size: 32,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr(
+                              'Ketuk untuk pilih foto bukti transfer',
+                              'Tap to choose a transfer receipt photo',
+                            ),
+                          ),
                         ],
                       ),
                     )
@@ -301,7 +332,9 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
                     )
                   : const Icon(Icons.check),
               label: Text(
-                isUploading ? 'Mengunggah...' : 'Kirim Bukti Transfer',
+                isUploading
+                    ? tr('Mengunggah...', 'Uploading...')
+                    : tr('Kirim Bukti Transfer', 'Send Transfer Receipt'),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _orange,
@@ -314,9 +347,9 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
             ),
           ),
         ] else if (buktiUrl != null && buktiUrl.isNotEmpty) ...[
-          const Text(
-            'Bukti Transfer',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          Text(
+            tr('Bukti Transfer', 'Transfer Receipt'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           ClipRRect(
@@ -332,7 +365,12 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
                 saatGagal: Container(
                   color: Colors.grey.shade100,
                   alignment: Alignment.center,
-                  child: const Text('Bukti transfer tidak dapat ditampilkan'),
+                  child: Text(
+                    tr(
+                      'Bukti transfer tidak dapat ditampilkan',
+                      'Transfer receipt cannot be displayed',
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -361,9 +399,12 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Untuk pembayaran, silakan hubungi WhatsApp sanggar terlebih dahulu.',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          Text(
+            tr(
+              'Untuk pembayaran, silakan hubungi WhatsApp sanggar terlebih dahulu.',
+              'For payment, please contact the studio via WhatsApp first.',
+            ),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -380,8 +421,11 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
               icon: const Icon(Icons.chat_outlined),
               label: Text(
                 adaNomor
-                    ? 'Hubungi $namaSanggar'
-                    : 'Nomor WhatsApp belum tersedia',
+                    ? tr('Hubungi $namaSanggar', 'Contact $namaSanggar')
+                    : tr(
+                        'Nomor WhatsApp belum tersedia',
+                        'WhatsApp number not available yet',
+                      ),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.green.shade700,

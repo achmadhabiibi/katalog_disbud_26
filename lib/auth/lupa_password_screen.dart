@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import '../widgets/rute_ringan.dart';
 import 'reset_password_screen.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // LUPA PASSWORD
@@ -62,7 +63,13 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
       if (!mounted) return;
       setState(() => isLoading = false);
       _showError(
-        pesanGagalAuth(e, umum: 'Gagal mengirim kode reset password.'),
+        pesanGagalAuth(
+          e,
+          umum: tr(
+            'Gagal mengirim kode reset password.',
+            'Failed to send the password reset code.',
+          ),
+        ),
       );
       return;
     }
@@ -143,8 +150,11 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
                 const SizedBox(height: 8),
 
                 Text(
-                  'Masukkan email akun kamu. Kami akan mengirimkan '
-                  'kode 6 digit untuk membuat password baru.',
+                  tr(
+                    'Masukkan email akun kamu. Kami akan mengirimkan '
+                        'kode 6 digit untuk membuat password baru.',
+                    'Enter your account email. We will send a 6-digit code to create a new password.',
+                  ),
                   style: TextStyle(
                     color: Colors.grey.shade600,
                     fontSize: 14,
@@ -174,16 +184,19 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
                   textInputAction: TextInputAction.done,
                   onFieldSubmitted: (_) => sendResetEmail(),
                   decoration: _inputDecoration(
-                    hint: 'nama@email.com',
+                    hint: tr('nama@email.com', 'name@email.com'),
                     icon: Icons.mail_outline_rounded,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Email wajib diisi';
+                      return tr('Email wajib diisi', 'Email is required');
                     }
 
                     if (!value.contains('@')) {
-                      return 'Format email tidak valid';
+                      return tr(
+                        'Format email tidak valid',
+                        'Invalid email format',
+                      );
                     }
 
                     return null;
@@ -206,9 +219,12 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Kode hanya bisa dipakai sekali dan berlaku '
-                        'terbatas. Jangan berikan kode ini kepada siapa '
-                        'pun; kami tidak pernah memintanya.',
+                        tr(
+                          'Kode hanya bisa dipakai sekali dan berlaku '
+                              'terbatas. Jangan berikan kode ini kepada siapa '
+                              'pun; kami tidak pernah memintanya.',
+                          'The code can only be used once and is valid for a limited time. Do not share this code with anyone; we will never ask for it.',
+                        ),
                         style: TextStyle(
                           color: Colors.grey.shade500,
                           fontSize: 11.5,
@@ -248,9 +264,9 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
                               strokeWidth: 2.5,
                             ),
                           )
-                        : const Text(
-                            'Kirim Kode',
-                            style: TextStyle(
+                        : Text(
+                            tr('Kirim Kode', 'Send Code'),
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
@@ -265,9 +281,9 @@ class _LupaPasswordScreenState extends State<LupaPasswordScreen> {
                     onPressed: () {
                       Navigator.pop(context);
                     },
-                    child: const Text(
-                      'Kembali ke Login',
-                      style: TextStyle(
+                    child: Text(
+                      tr('Kembali ke Login', 'Back to Sign In'),
+                      style: const TextStyle(
                         color: orange,
                         fontWeight: FontWeight.w700,
                       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../widgets/form_kode_otp.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // RESET PASSWORD (KODE OTP DI APLIKASI)
@@ -119,13 +120,13 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     switch (_passwordScore) {
       case 0:
       case 1:
-        return 'Lemah';
+        return tr('Lemah', 'Weak');
       case 2:
-        return 'Cukup';
+        return tr('Cukup', 'Fair');
       case 3:
-        return 'Kuat';
+        return tr('Kuat', 'Strong');
       default:
-        return 'Sangat kuat';
+        return tr('Sangat kuat', 'Very strong');
     }
   }
 
@@ -192,18 +193,24 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Password Diperbarui',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                    tr('Password Diperbarui', 'Password Updated'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                    ),
                   ),
                 ),
               ],
             ),
-            content: const Text(
-              'Password kamu berhasil diperbarui. Silakan login '
-              'kembali menggunakan password baru.',
-              style: TextStyle(height: 1.5),
+            content: Text(
+              tr(
+                'Password kamu berhasil diperbarui. Silakan login '
+                    'kembali menggunakan password baru.',
+                'Your password has been updated. Please sign in again with your new password.',
+              ),
+              style: const TextStyle(height: 1.5),
             ),
             actions: [
               ElevatedButton(
@@ -218,7 +225,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 onPressed: () {
                   Navigator.pop(dialogContext);
                 },
-                child: const Text('Masuk Sekarang'),
+                child: Text(tr('Masuk Sekarang', 'Sign In Now')),
               ),
             ],
           );
@@ -237,7 +244,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       debugPrint('[ResetSandi] Gagal: $e');
       if (!mounted) return;
 
-      _showError(pesanGagalAuth(e, umum: 'Gagal mengubah password.'));
+      _showError(
+        pesanGagalAuth(
+          e,
+          umum: tr('Gagal mengubah password.', 'Failed to change password.'),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -283,9 +295,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Buat Password Baru',
-                  style: TextStyle(
+                Text(
+                  tr('Buat Password Baru', 'Create New Password'),
+                  style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w900,
                     color: ink,
@@ -296,8 +308,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 const SizedBox(height: 8),
 
                 Text(
-                  'Pastikan password barumu berbeda dari password '
-                  'sebelumnya dan tidak dipakai di layanan lain.',
+                  tr(
+                    'Pastikan password barumu berbeda dari password '
+                        'sebelumnya dan tidak dipakai di layanan lain.',
+                    'Make sure your new password is different from your previous one and not used on other services.',
+                  ),
                   style: TextStyle(
                     color: Colors.grey.shade600,
                     fontSize: 14,
@@ -311,7 +326,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 // PASSWORD BARU
                 // =================================================
                 Text(
-                  'Password baru',
+                  tr('Password baru', 'New password'),
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -326,7 +341,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   obscureText: obscurePassword,
                   decoration:
                       _decoration(
-                        'Minimal 6 karakter',
+                        tr('Minimal 6 karakter', 'At least 6 characters'),
                         Icons.lock_outline_rounded,
                       ).copyWith(
                         suffixIcon: IconButton(
@@ -345,11 +360,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
-                      return 'Password wajib diisi';
+                      return tr('Password wajib diisi', 'Password is required');
                     }
 
                     if (value.length < 6) {
-                      return 'Minimal 6 karakter';
+                      return tr('Minimal 6 karakter', 'At least 6 characters');
                     }
 
                     return null;
@@ -403,7 +418,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 // KONFIRMASI PASSWORD
                 // =================================================
                 Text(
-                  'Konfirmasi password',
+                  tr('Konfirmasi password', 'Confirm password'),
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 13,
@@ -418,7 +433,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   obscureText: obscureConfirm,
                   decoration:
                       _decoration(
-                        'Masukkan kembali password',
+                        tr('Masukkan kembali password', 'Re-enter password'),
                         Icons.lock_reset_rounded,
                       ).copyWith(
                         suffixIcon: IconButton(
@@ -437,11 +452,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
-                      return 'Konfirmasi password wajib diisi';
+                      return tr(
+                        'Konfirmasi password wajib diisi',
+                        'Password confirmation is required',
+                      );
                     }
 
                     if (value != passwordController.text) {
-                      return 'Password tidak sama';
+                      return tr(
+                        'Password tidak sama',
+                        'Passwords do not match',
+                      );
                     }
 
                     return null;
@@ -464,9 +485,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Setelah diperbarui, kamu perlu login ulang. '
-                        'Gunakan kombinasi huruf besar, kecil, dan '
-                        'angka untuk keamanan lebih baik.',
+                        tr(
+                          'Setelah diperbarui, kamu perlu login ulang. '
+                              'Gunakan kombinasi huruf besar, kecil, dan '
+                              'angka untuk keamanan lebih baik.',
+                          'After updating, you will need to sign in again. Use a mix of uppercase, lowercase and numbers for better security.',
+                        ),
                         style: TextStyle(
                           color: Colors.grey.shade500,
                           fontSize: 11.5,
@@ -506,9 +530,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                               strokeWidth: 2.5,
                             ),
                           )
-                        : const Text(
-                            'Simpan Password Baru',
-                            style: TextStyle(
+                        : Text(
+                            tr('Simpan Password Baru', 'Save New Password'),
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
                             ),
@@ -538,9 +562,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Masukkan Kode',
-                style: TextStyle(
+              Text(
+                tr('Masukkan Kode', 'Enter Code'),
+                style: const TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
                   color: ink,
@@ -552,9 +576,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
               Text.rich(
                 TextSpan(
-                  text:
-                      'Masukkan ${FormKodeOtp.panjang} digit kode reset '
-                      'password yang kami kirim ke ',
+                  text: tr(
+                    'Masukkan ${FormKodeOtp.panjang} digit kode reset '
+                        'password yang kami kirim ke ',
+                    'Enter the ${FormKodeOtp.panjang}-digit password reset code we sent to ',
+                  ),
                   children: [
                     TextSpan(
                       text: email,
@@ -575,17 +601,23 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               const SizedBox(height: 30),
 
               FormKodeOtp(
-                labelTombol: 'Lanjutkan',
+                labelTombol: tr('Lanjutkan', 'Continue'),
                 onVerifikasi: _verifikasiKode,
                 onKirimUlang: () =>
                     _authService.sendPasswordResetEmail(email: email),
-                pesanTerkirim: 'Kode baru telah dikirim ke $email.',
+                pesanTerkirim: tr(
+                  'Kode baru telah dikirim ke $email.',
+                  'A new code has been sent to $email.',
+                ),
               ),
 
               const SizedBox(height: 22),
 
               Text(
-                'Tidak menerima email? Periksa folder spam atau promosi.',
+                tr(
+                  'Tidak menerima email? Periksa folder spam atau promosi.',
+                  'Didn\'t receive the email? Check your spam or promotions folder.',
+                ),
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontSize: 13,
@@ -598,9 +630,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               TextButton(
                 onPressed: () => Navigator.pop(context),
                 style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                child: const Text(
-                  'Salah email? Ubah alamat email',
-                  style: TextStyle(color: orange, fontWeight: FontWeight.w700),
+                child: Text(
+                  tr(
+                    'Salah email? Ubah alamat email',
+                    'Wrong email? Change email address',
+                  ),
+                  style: const TextStyle(
+                    color: orange,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],

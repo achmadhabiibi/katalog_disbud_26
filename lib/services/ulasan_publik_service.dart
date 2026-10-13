@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'kontak_profil.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ULASAN PUBLIK SANGGAR / PEMUSIK / KOMUNITAS
@@ -109,10 +110,12 @@ class UlasanPublikService {
 
     // 2. Batch resolve nama/avatar dari tabel profiles bila belum ada di baris ulasan
     final userIdsPerluProfil = semua
-        .where((u) =>
-            (u['user_name'] == null ||
-                u['user_name'].toString().trim().isEmpty) &&
-            u['user_id'] != null)
+        .where(
+          (u) =>
+              (u['user_name'] == null ||
+                  u['user_name'].toString().trim().isEmpty) &&
+              u['user_id'] != null,
+        )
         .map((u) => u['user_id'].toString())
         .toSet()
         .toList();
@@ -123,10 +126,7 @@ class UlasanPublikService {
             .from('profiles')
             .select('id, user_name, avatar_url')
             .inFilter('id', userIdsPerluProfil);
-        final profileMap = {
-          for (final p in profilesRes)
-            p['id'].toString(): p,
-        };
+        final profileMap = {for (final p in profilesRes) p['id'].toString(): p};
         for (final u in semua) {
           final id = u['user_id']?.toString();
           if (id != null && profileMap.containsKey(id)) {
@@ -184,17 +184,24 @@ class UlasanPublikService {
   }) async {
     final user = _db.auth.currentUser;
     if (user == null) {
-      throw Exception('Harus login untuk memberikan ulasan.');
+      throw Exception(
+        tr(
+          'Harus login untuk memberikan ulasan.',
+          'You must sign in to write a review.',
+        ),
+      );
     }
 
     final meta = user.userMetadata;
-    final userName = KontakProfil.nama ??
+    final userName =
+        KontakProfil.nama ??
         meta?['nama']?.toString().trim() ??
         meta?['name']?.toString().trim() ??
         meta?['full_name']?.toString().trim() ??
         user.email?.split('@').first ??
         'Pengguna';
-    final avatarUrl = meta?['avatar_url']?.toString().trim() ??
+    final avatarUrl =
+        meta?['avatar_url']?.toString().trim() ??
         meta?['picture']?.toString().trim() ??
         '';
 
@@ -238,9 +245,7 @@ class UlasanPublikService {
   }
 
   /// Langganan realtime untuk perubahan tabel ulasan_pesanan & ulasan_booking.
-  static RealtimeChannel langgananRealtime({
-    required VoidCallback onBerubah,
-  }) {
+  static RealtimeChannel langgananRealtime({required VoidCallback onBerubah}) {
     final channelName = 'ulasan-live-${DateTime.now().microsecondsSinceEpoch}';
     return _db
         .channel(channelName)
@@ -259,4 +264,3 @@ class UlasanPublikService {
         .subscribe();
   }
 }
-

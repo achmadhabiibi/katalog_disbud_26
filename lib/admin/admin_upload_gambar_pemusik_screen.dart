@@ -7,6 +7,7 @@ import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 class AdminUploadGambarPemusikScreen extends StatefulWidget {
   final String pemusikId;
@@ -83,7 +84,10 @@ class _AdminUploadGambarPemusikScreenState
       if (!mounted) return;
       setState(() => isLoading = false);
 
-      _showMessage('Gagal memuat foto: $e', error: true);
+      _showMessage(
+        tr('Gagal memuat foto: $e', 'Failed to load photos: $e'),
+        error: true,
+      );
     }
   }
 
@@ -126,7 +130,10 @@ class _AdminUploadGambarPemusikScreenState
 
       setState(() {
         isUploading = true;
-        uploadMessage = 'Mengupload foto utama...';
+        uploadMessage = tr(
+          'Mengupload foto utama...',
+          'Uploading main photo...',
+        );
       });
 
       final url = await _uploadBinary(bytes, 'utama');
@@ -139,9 +146,19 @@ class _AdminUploadGambarPemusikScreenState
       setState(() {
         fotoUtamaUrl = url;
       });
-      _showMessage('Foto utama berhasil diperbarui.');
+      _showMessage(
+        tr(
+          'Foto utama berhasil diperbarui.',
+          'Main photo updated successfully.',
+        ),
+      );
     } catch (e) {
-      if (mounted) _showMessage('Gagal upload foto utama: $e', error: true);
+      if (mounted) {
+        _showMessage(
+          tr('Gagal upload foto utama: $e', 'Failed to upload main photo: $e'),
+          error: true,
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
@@ -154,8 +171,11 @@ class _AdminUploadGambarPemusikScreenState
 
   Future<void> _hapusFotoUtama() async {
     final confirmed = await _confirmDialog(
-      'Hapus Foto Utama',
-      'Apakah Anda yakin ingin menghapus foto utama ini?',
+      tr('Hapus Foto Utama', 'Delete Main Photo'),
+      tr(
+        'Apakah Anda yakin ingin menghapus foto utama ini?',
+        'Are you sure you want to delete this main photo?',
+      ),
     );
     if (!confirmed) return;
 
@@ -169,9 +189,19 @@ class _AdminUploadGambarPemusikScreenState
       setState(() {
         fotoUtamaUrl = null;
       });
-      _showMessage('Foto utama berhasil dihapus.');
+      _showMessage(
+        tr('Foto utama berhasil dihapus.', 'Main photo deleted successfully.'),
+      );
     } catch (e) {
-      if (mounted) _showMessage('Gagal menghapus foto utama: $e', error: true);
+      if (mounted) {
+        _showMessage(
+          tr(
+            'Gagal menghapus foto utama: $e',
+            'Failed to delete main photo: $e',
+          ),
+          error: true,
+        );
+      }
     }
   }
 
@@ -196,7 +226,10 @@ class _AdminUploadGambarPemusikScreenState
 
       setState(() {
         isUploading = true;
-        uploadMessage = 'Mengupload foto alat musik...';
+        uploadMessage = tr(
+          'Mengupload foto alat musik...',
+          'Uploading instrument photo...',
+        );
       });
 
       final url = await _uploadBinary(bytes, 'alat_musik');
@@ -220,10 +253,21 @@ class _AdminUploadGambarPemusikScreenState
       setState(() {
         fotoAlatMusikList.add(Map<String, dynamic>.from(inserted));
       });
-      _showMessage('Foto alat musik berhasil ditambahkan.');
+      _showMessage(
+        tr(
+          'Foto alat musik berhasil ditambahkan.',
+          'Instrument photo added successfully.',
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        _showMessage('Gagal upload foto alat musik: $e', error: true);
+        _showMessage(
+          tr(
+            'Gagal upload foto alat musik: $e',
+            'Failed to upload instrument photo: $e',
+          ),
+          error: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -265,18 +309,24 @@ class _AdminUploadGambarPemusikScreenState
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
-                title: const Text(
-                  'Detail Alat Musik',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                title: Text(
+                  tr('Detail Alat Musik', 'Instrument Details'),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
                 ),
                 content: SingleChildScrollView(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Nama Instrumen / Alat Musik:',
-                        style: TextStyle(
+                      Text(
+                        tr(
+                          'Nama Instrumen / Alat Musik:',
+                          'Instrument / Musical Instrument Name:',
+                        ),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -285,7 +335,10 @@ class _AdminUploadGambarPemusikScreenState
                       TextField(
                         controller: namaController,
                         decoration: InputDecoration(
-                          hintText: 'Contoh: Tehyan, Gambang, Gitar',
+                          hintText: tr(
+                            'Contoh: Tehyan, Gambang, Gitar',
+                            'Example: Tehyan, Gambang, Guitar',
+                          ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -296,9 +349,9 @@ class _AdminUploadGambarPemusikScreenState
                         ),
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        'Pilih Cepat:',
-                        style: TextStyle(
+                      Text(
+                        tr('Pilih Cepat:', 'Quick Pick:'),
+                        style: const TextStyle(
                           fontSize: 11,
                           color: Colors.grey,
                           fontWeight: FontWeight.w600,
@@ -325,9 +378,9 @@ class _AdminUploadGambarPemusikScreenState
                         }).toList(),
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'Keterangan (Opsional):',
-                        style: TextStyle(
+                      Text(
+                        tr('Keterangan (Opsional):', 'Notes (Optional):'),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -337,8 +390,10 @@ class _AdminUploadGambarPemusikScreenState
                         controller: ketController,
                         maxLines: 2,
                         decoration: InputDecoration(
-                          hintText:
-                              'Contoh: Tehyan kayu jati buatan tahun 2018',
+                          hintText: tr(
+                            'Contoh: Tehyan kayu jati buatan tahun 2018',
+                            'Example: Teak wood Tehyan made in 2018',
+                          ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -354,7 +409,7 @@ class _AdminUploadGambarPemusikScreenState
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx, null),
-                    child: const Text('Batal'),
+                    child: Text(tr('Batal', 'Cancel')),
                   ),
                   TombolGradien(
                     height: 40,
@@ -363,8 +418,13 @@ class _AdminUploadGambarPemusikScreenState
                       final nama = namaController.text.trim();
                       if (nama.isEmpty) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(
-                            content: Text('Nama alat musik wajib diisi.'),
+                          SnackBar(
+                            content: Text(
+                              tr(
+                                'Nama alat musik wajib diisi.',
+                                'Instrument name is required.',
+                              ),
+                            ),
                           ),
                         );
                         return;
@@ -374,7 +434,7 @@ class _AdminUploadGambarPemusikScreenState
                         'keterangan': ketController.text.trim(),
                       });
                     },
-                    child: const Text('Simpan'),
+                    child: Text(tr('Simpan', 'Save')),
                   ),
                 ],
               );
@@ -387,8 +447,11 @@ class _AdminUploadGambarPemusikScreenState
 
   Future<void> _hapusFotoAlatMusik(Map<String, dynamic> item) async {
     final confirmed = await _confirmDialog(
-      'Hapus Foto Alat Musik',
-      'Hapus foto ${item['keterangan']?.toString().split(' | ').first ?? 'alat musik'} ini?',
+      tr('Hapus Foto Alat Musik', 'Delete Instrument Photo'),
+      tr(
+        'Hapus foto ${item['keterangan']?.toString().split(' | ').first ?? 'alat musik'} ini?',
+        'Delete the photo of ${item['keterangan']?.toString().split(' | ').first ?? 'this instrument'}?',
+      ),
     );
     if (!confirmed) return;
 
@@ -399,10 +462,21 @@ class _AdminUploadGambarPemusikScreenState
       setState(() {
         fotoAlatMusikList.removeWhere((e) => e['id'] == item['id']);
       });
-      _showMessage('Foto alat musik berhasil dihapus.');
+      _showMessage(
+        tr(
+          'Foto alat musik berhasil dihapus.',
+          'Instrument photo deleted successfully.',
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        _showMessage('Gagal menghapus foto alat musik: $e', error: true);
+        _showMessage(
+          tr(
+            'Gagal menghapus foto alat musik: $e',
+            'Failed to delete instrument photo: $e',
+          ),
+          error: true,
+        );
       }
     }
   }
@@ -421,7 +495,10 @@ class _AdminUploadGambarPemusikScreenState
 
       setState(() {
         isUploading = true;
-        uploadMessage = 'Mengupload ${files.length} foto penampilan...';
+        uploadMessage = tr(
+          'Mengupload ${files.length} foto penampilan...',
+          'Uploading ${files.length} performance photos...',
+        );
       });
 
       final newRows = <Map<String, dynamic>>[];
@@ -449,10 +526,21 @@ class _AdminUploadGambarPemusikScreenState
       setState(() {
         fotoPenampilanList.addAll(newRows);
       });
-      _showMessage('${files.length} foto penampilan berhasil ditambahkan.');
+      _showMessage(
+        tr(
+          '${files.length} foto penampilan berhasil ditambahkan.',
+          '${files.length} performance photos added successfully.',
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        _showMessage('Gagal upload foto penampilan: $e', error: true);
+        _showMessage(
+          tr(
+            'Gagal upload foto penampilan: $e',
+            'Failed to upload performance photos: $e',
+          ),
+          error: true,
+        );
       }
     } finally {
       if (mounted) {
@@ -466,8 +554,8 @@ class _AdminUploadGambarPemusikScreenState
 
   Future<void> _hapusFotoPenampilan(Map<String, dynamic> item) async {
     final confirmed = await _confirmDialog(
-      'Hapus Foto Penampilan',
-      'Hapus foto penampilan ini?',
+      tr('Hapus Foto Penampilan', 'Delete Performance Photo'),
+      tr('Hapus foto penampilan ini?', 'Delete this performance photo?'),
     );
     if (!confirmed) return;
 
@@ -478,10 +566,21 @@ class _AdminUploadGambarPemusikScreenState
       setState(() {
         fotoPenampilanList.removeWhere((e) => e['id'] == item['id']);
       });
-      _showMessage('Foto penampilan berhasil dihapus.');
+      _showMessage(
+        tr(
+          'Foto penampilan berhasil dihapus.',
+          'Performance photo deleted successfully.',
+        ),
+      );
     } catch (e) {
       if (mounted) {
-        _showMessage('Gagal menghapus foto penampilan: $e', error: true);
+        _showMessage(
+          tr(
+            'Gagal menghapus foto penampilan: $e',
+            'Failed to delete performance photo: $e',
+          ),
+          error: true,
+        );
       }
     }
   }
@@ -500,7 +599,7 @@ class _AdminUploadGambarPemusikScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
+            child: Text(tr('Batal', 'Cancel')),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -508,7 +607,7 @@ class _AdminUploadGambarPemusikScreenState
               backgroundColor: Colors.red.shade700,
               foregroundColor: Colors.white,
             ),
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -538,9 +637,9 @@ class _AdminUploadGambarPemusikScreenState
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          'Kelola Foto Pemusik',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        title: Text(
+          tr('Kelola Foto Pemusik', 'Manage Musician Photos'),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
       ),
       body: isLoading
@@ -560,7 +659,10 @@ class _AdminUploadGambarPemusikScreenState
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Kelola foto profil utama, foto alat musik/instrumen, dan galeri penampilan panggung.',
+                      tr(
+                        'Kelola foto profil utama, foto alat musik/instrumen, dan galeri penampilan panggung.',
+                        'Manage the main profile photo, instrument photos and stage performance gallery.',
+                      ),
                       style: TextStyle(
                         color: Colors.grey.shade600,
                         fontSize: 13,
@@ -571,9 +673,11 @@ class _AdminUploadGambarPemusikScreenState
 
                     // 1. FOTO UTAMA
                     _buildSectionCard(
-                      title: 'Foto Profil Utama',
-                      subtitle:
-                          'Foto utama yang tampil di kartu dan header pemusik.',
+                      title: tr('Foto Profil Utama', 'Main Profile Photo'),
+                      subtitle: tr(
+                        'Foto utama yang tampil di kartu dan header pemusik.',
+                        'The main photo shown on the musician\'s card and header.',
+                      ),
                       child: _buildFotoUtamaContent(),
                     ),
 
@@ -581,13 +685,20 @@ class _AdminUploadGambarPemusikScreenState
 
                     // 2. FOTO ALAT MUSIK
                     _buildSectionCard(
-                      title: 'Foto Alat Musik / Instrumen',
-                      subtitle:
-                          'Foto instrumen yang dimainkan (misal: Tehyan, Gambang, Gitar).',
+                      title: tr(
+                        'Foto Alat Musik / Instrumen',
+                        'Musical Instrument Photos',
+                      ),
+                      subtitle: tr(
+                        'Foto instrumen yang dimainkan (misal: Tehyan, Gambang, Gitar).',
+                        'Photos of the instruments played (e.g. Tehyan, Gambang, Guitar).',
+                      ),
                       action: OutlinedButton.icon(
                         onPressed: isUploading ? null : _tambahFotoAlatMusik,
                         icon: const Icon(Icons.add_photo_alternate, size: 16),
-                        label: const Text('Tambah Foto Alat'),
+                        label: Text(
+                          tr('Tambah Foto Alat', 'Add Instrument Photo'),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: orangeDark,
                           side: const BorderSide(color: orangeDark),
@@ -603,13 +714,20 @@ class _AdminUploadGambarPemusikScreenState
 
                     // 3. FOTO PENAMPILAN
                     _buildSectionCard(
-                      title: 'Foto Penampilan / Aksi Panggung',
-                      subtitle:
-                          'Galeri pertunjukan langsung atau panggung untuk memperkuat portofolio.',
+                      title: tr(
+                        'Foto Penampilan / Aksi Panggung',
+                        'Performance / Stage Photos',
+                      ),
+                      subtitle: tr(
+                        'Galeri pertunjukan langsung atau panggung untuk memperkuat portofolio.',
+                        'Gallery of live or stage performances to strengthen the portfolio.',
+                      ),
                       action: OutlinedButton.icon(
                         onPressed: isUploading ? null : _tambahFotoPenampilan,
                         icon: const Icon(Icons.add_photo_alternate, size: 16),
-                        label: const Text('Tambah Foto Penampilan'),
+                        label: Text(
+                          tr('Tambah Foto Penampilan', 'Add Performance Photo'),
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: orangeDark,
                           side: const BorderSide(color: orangeDark),
@@ -650,7 +768,8 @@ class _AdminUploadGambarPemusikScreenState
                             const SizedBox(width: 16),
                             Flexible(
                               child: Text(
-                                uploadMessage ?? 'Mengupload...',
+                                uploadMessage ??
+                                    tr('Mengupload...', 'Uploading...'),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -742,7 +861,7 @@ class _AdminUploadGambarPemusikScreenState
                 OutlinedButton.icon(
                   onPressed: isUploading ? null : _pilihFotoUtama,
                   icon: const Icon(Icons.edit, size: 16),
-                  label: const Text('Ganti Foto Utama'),
+                  label: Text(tr('Ganti Foto Utama', 'Change Main Photo')),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: orangeDark,
                     side: const BorderSide(color: orangeDark),
@@ -755,7 +874,7 @@ class _AdminUploadGambarPemusikScreenState
                 TextButton.icon(
                   onPressed: isUploading ? null : _hapusFotoUtama,
                   icon: const Icon(Icons.delete_outline, size: 16),
-                  label: const Text('Hapus'),
+                  label: Text(tr('Hapus', 'Delete')),
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.red.shade700,
                   ),
@@ -770,7 +889,7 @@ class _AdminUploadGambarPemusikScreenState
     return OutlinedButton.icon(
       onPressed: isUploading ? null : _pilihFotoUtama,
       icon: const Icon(Icons.add_a_photo_outlined),
-      label: const Text('Pilih Foto Profil Utama'),
+      label: Text(tr('Pilih Foto Profil Utama', 'Select Main Profile Photo')),
       style: OutlinedButton.styleFrom(
         foregroundColor: orangeDark,
         side: const BorderSide(color: orangeDark),
@@ -790,10 +909,13 @@ class _AdminUploadGambarPemusikScreenState
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.grey.shade200),
         ),
-        child: const Text(
-          'Belum ada foto alat musik yang ditambahkan.',
+        child: Text(
+          tr(
+            'Belum ada foto alat musik yang ditambahkan.',
+            'No instrument photos have been added yet.',
+          ),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey, fontSize: 13),
+          style: const TextStyle(color: Colors.grey, fontSize: 13),
         ),
       );
     }
@@ -812,7 +934,8 @@ class _AdminUploadGambarPemusikScreenState
         final item = fotoAlatMusikList[index];
         final url = item['foto_url']?.toString() ?? '';
         final namaAlat =
-            item['keterangan']?.toString().split(' | ').first ?? 'Alat Musik';
+            item['keterangan']?.toString().split(' | ').first ??
+            tr('Alat Musik', 'Musical Instrument');
         final keterangan =
             item['keterangan']?.toString().contains(' | ') == true
             ? item['keterangan']!.toString().split(' | ').skip(1).join(' | ')
@@ -902,10 +1025,13 @@ class _AdminUploadGambarPemusikScreenState
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: Colors.grey.shade200),
         ),
-        child: const Text(
-          'Belum ada foto penampilan panggung yang ditambahkan.',
+        child: Text(
+          tr(
+            'Belum ada foto penampilan panggung yang ditambahkan.',
+            'No stage performance photos have been added yet.',
+          ),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Colors.grey, fontSize: 13),
+          style: const TextStyle(color: Colors.grey, fontSize: 13),
         ),
       );
     }

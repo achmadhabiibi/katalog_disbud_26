@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 class FavoriteService {
   static final SupabaseClient client = Supabase.instance.client;
@@ -104,7 +105,12 @@ class FavoriteService {
   ) async {
     final id = userId;
     if (id == null) {
-      throw StateError('Silakan masuk untuk menyimpan favorit.');
+      throw StateError(
+        tr(
+          'Silakan masuk untuk menyimpan favorit.',
+          'Please sign in to save favorites.',
+        ),
+      );
     }
     final favorite = await _isEntityFavorite(table, column, entityId);
     if (favorite) {

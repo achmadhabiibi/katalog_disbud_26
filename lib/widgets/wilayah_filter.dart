@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../utils/lokasi.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // FILTER WILAYAH JAKARTA
@@ -20,7 +21,7 @@ List<Widget> chipWilayah({
   return [
     for (final wilayah in <String?>[null, ...daftarWilayahJakarta])
       ChoiceChip(
-        label: Text(wilayah ?? 'Semua Wilayah'),
+        label: Text(wilayah ?? tr('Semua Wilayah', 'All Areas')),
         selected: terpilih == wilayah,
         onSelected: (_) {
           if (terpilih != wilayah) onPilih(wilayah);
@@ -62,9 +63,9 @@ class WilayahDropdownField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Wilayah',
-          style: TextStyle(
+        Text(
+          tr('Wilayah', 'Area'),
+          style: const TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: Color(0xFF4B423B),
@@ -80,15 +81,18 @@ class WilayahDropdownField extends StatelessWidget {
               horizontal: 14,
               vertical: 12,
             ),
-            helperText: 'Dipakai filter wilayah di katalog.',
+            helperText: tr(
+              'Dipakai filter wilayah di katalog.',
+              'Used by the area filter in the catalog.',
+            ),
             border: tepi(_garis),
             enabledBorder: tepi(_garis),
             focusedBorder: tepi(const Color(0xFFE87519), 1.5),
           ),
           items: [
-            const DropdownMenuItem<String?>(
+            DropdownMenuItem<String?>(
               value: null,
-              child: Text('Belum dipilih'),
+              child: Text(tr('Belum dipilih', 'Not selected')),
             ),
             for (final wilayah in daftarWilayahJakarta)
               DropdownMenuItem<String?>(value: wilayah, child: Text(wilayah)),

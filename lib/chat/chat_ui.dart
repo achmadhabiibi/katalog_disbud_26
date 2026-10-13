@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../theme/app_theme.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // KOMPONEN BERSAMA CHAT
@@ -86,12 +87,12 @@ String waktuDaftarChat(DateTime waktu) {
   final selisih = hariIni.difference(hari).inDays;
 
   if (selisih == 0) return DateFormat('HH:mm').format(waktu);
-  if (selisih == 1) return 'Kemarin';
-  if (selisih < 7) return DateFormat('EEEE', 'id_ID').format(waktu);
+  if (selisih == 1) return tr('Kemarin', 'Yesterday');
+  if (selisih < 7) return DateFormat('EEEE', lokalTanggal).format(waktu);
   if (waktu.year == sekarang.year) {
-    return DateFormat('d MMM', 'id_ID').format(waktu);
+    return DateFormat('d MMM', lokalTanggal).format(waktu);
   }
-  return DateFormat('d MMM y', 'id_ID').format(waktu);
+  return DateFormat('d MMM y', lokalTanggal).format(waktu);
 }
 
 /// Pratinjau satu baris di kotak masuk. Null bila percakapan baru
@@ -103,15 +104,15 @@ String? pratinjauChat(Map<String, dynamic> percakapan, String peranSaya) {
       .trim();
   if (pesan == null || pesan.isEmpty) return null;
   final dariSaya = percakapan['pengirim_terakhir'] == peranSaya;
-  return '${dariSaya ? 'Kamu: ' : ''}$pesan';
+  return '${dariSaya ? tr('Kamu: ', 'You: ') : ''}$pesan';
 }
 
 /// Pemisah hari di ruang chat.
 String labelHariChat(DateTime waktu) {
   final sekarang = DateTime.now();
-  if (hariSama(waktu, sekarang)) return 'Hari ini';
+  if (hariSama(waktu, sekarang)) return tr('Hari ini', 'Today');
   if (hariSama(waktu, sekarang.subtract(const Duration(days: 1)))) {
-    return 'Kemarin';
+    return tr('Kemarin', 'Yesterday');
   }
-  return DateFormat('EEEE, d MMMM y', 'id_ID').format(waktu);
+  return DateFormat('EEEE, d MMMM y', lokalTanggal).format(waktu);
 }

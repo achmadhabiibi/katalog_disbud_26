@@ -13,6 +13,7 @@ import '../admin/admin_dashboard_screen.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../main.dart'; // Untuk MainScreen
 import 'home_screen.dart' show precacheAsetBeranda;
+import '../l10n/localized_text.dart';
 
 /// ============================================================================
 /// SPLASH PAGE
@@ -304,9 +305,12 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                               child: _GarisMemuat(animasi: _memuat),
                             ),
                             const SizedBox(height: 22),
-                            const Text(
-                              'JAKARTA  ·  SENI  ·  BUDAYA',
-                              style: TextStyle(
+                            Text(
+                              tr(
+                                'JAKARTA  ·  SENI  ·  BUDAYA',
+                                'JAKARTA  ·  ARTS  ·  CULTURE',
+                              ),
+                              style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 2.6,
@@ -342,7 +346,7 @@ class _GarisMemuat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Memuat aplikasi',
+      label: tr('Memuat aplikasi', 'Loading app'),
       child: SizedBox(
         width: _lebar,
         height: 2,

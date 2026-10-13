@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/booking_events.dart';
+import '../l10n/localized_text.dart';
 
 class PesananSanggarScreen extends StatefulWidget {
   const PesananSanggarScreen({super.key});
@@ -44,7 +45,10 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
     if (user == null) {
       setState(() {
         isLoading = false;
-        errorMessage = 'Silakan login terlebih dahulu.';
+        errorMessage = tr(
+          'Silakan login terlebih dahulu.',
+          'Please sign in first.',
+        );
       });
       return;
     }
@@ -121,7 +125,10 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
 
       setState(() {
         isLoading = false;
-        errorMessage = 'Gagal memuat pesanan: $e';
+        errorMessage = tr(
+          'Gagal memuat pesanan: $e',
+          'Failed to load orders: $e',
+        );
       });
     }
   }
@@ -133,19 +140,19 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
   String statusLabel(String? status) {
     switch (status) {
       case 'pending':
-        return 'Menunggu Konfirmasi';
+        return tr('Menunggu Konfirmasi', 'Awaiting Confirmation');
 
       case 'dikonfirmasi':
-        return 'Dikonfirmasi';
+        return tr('Dikonfirmasi', 'Confirmed');
 
       case 'selesai':
-        return 'Selesai';
+        return tr('Selesai', 'Completed');
 
       case 'ditolak':
-        return 'Ditolak';
+        return tr('Ditolak', 'Rejected');
 
       default:
-        return status ?? 'Tidak diketahui';
+        return status ?? tr('Tidak diketahui', 'Unknown');
     }
   }
 
@@ -244,31 +251,46 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
 
                 const SizedBox(height: 24),
 
-                const Text(
-                  'Detail Pesanan',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                Text(
+                  tr('Detail Pesanan', 'Order Details'),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
 
                 const SizedBox(height: 20),
 
                 _detailRow(
-                  'Sanggar',
-                  sanggar?['nama_sanggar'] ?? 'Nama sanggar',
+                  tr('Sanggar', 'Studio'),
+                  sanggar?['nama_sanggar'] ?? tr('Nama sanggar', 'Studio name'),
                 ),
 
-                _detailRow('Nama Pemesan', booking['nama_pemesan'] ?? '-'),
+                _detailRow(
+                  tr('Nama Pemesan', 'Booker Name'),
+                  booking['nama_pemesan'] ?? '-',
+                ),
 
-                _detailRow('Nomor Telepon', booking['nomor_telepon'] ?? '-'),
+                _detailRow(
+                  tr('Nomor Telepon', 'Phone Number'),
+                  booking['nomor_telepon'] ?? '-',
+                ),
 
-                _detailRow('Total Harga', formatRupiah(booking['total_harga'])),
+                _detailRow(
+                  tr('Total Harga', 'Total Price'),
+                  formatRupiah(booking['total_harga']),
+                ),
 
                 _detailRow('Status', statusLabel(booking['status'])),
 
-                _detailRow('Pembayaran', booking['payment_status'] ?? 'unpaid'),
+                _detailRow(
+                  tr('Pembayaran', 'Payment'),
+                  booking['payment_status'] ?? 'unpaid',
+                ),
 
                 if (booking['catatan'] != null &&
                     booking['catatan'].toString().isNotEmpty)
-                  _detailRow('Catatan', booking['catatan']),
+                  _detailRow(tr('Catatan', 'Notes'), booking['catatan']),
 
                 const SizedBox(height: 15),
 
@@ -286,9 +308,9 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      'Tutup',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                    child: Text(
+                      tr('Tutup', 'Close'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
                 ),
@@ -336,19 +358,27 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
     final steps = [
       {
         'status': 'pending',
-        'title': 'Menunggu Konfirmasi',
-        'description':
-            'Pesanan sudah diterima dan sedang menunggu konfirmasi admin.',
+        'title': tr('Menunggu Konfirmasi', 'Awaiting Confirmation'),
+        'description': tr(
+          'Pesanan sudah diterima dan sedang menunggu konfirmasi admin.',
+          'The order has been received and is awaiting admin confirmation.',
+        ),
       },
       {
         'status': 'dikonfirmasi',
-        'title': 'Pesanan Dikonfirmasi',
-        'description': 'Pesanan kamu sudah dikonfirmasi oleh admin.',
+        'title': tr('Pesanan Dikonfirmasi', 'Order Confirmed'),
+        'description': tr(
+          'Pesanan kamu sudah dikonfirmasi oleh admin.',
+          'Your order has been confirmed by the admin.',
+        ),
       },
       {
         'status': 'selesai',
-        'title': 'Pesanan Selesai',
-        'description': 'Pemesanan sanggar telah selesai.',
+        'title': tr('Pesanan Selesai', 'Order Completed'),
+        'description': tr(
+          'Pemesanan sanggar telah selesai.',
+          'The studio booking has been completed.',
+        ),
       },
     ];
 
@@ -456,9 +486,9 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Pesanan Ditolak',
-                style: TextStyle(
+              Text(
+                tr('Pesanan Ditolak', 'Order Rejected'),
+                style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   color: Colors.red,
                 ),
@@ -467,7 +497,10 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
               const SizedBox(height: 4),
 
               Text(
-                'Pesanan kamu tidak dapat dikonfirmasi oleh admin.',
+                tr(
+                  'Pesanan kamu tidak dapat dikonfirmasi oleh admin.',
+                  'Your order could not be confirmed by the admin.',
+                ),
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
               ),
             ],
@@ -523,7 +556,7 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
 
                 Expanded(
                   child: Text(
-                    sanggar?['nama_sanggar'] ?? 'Sanggar',
+                    sanggar?['nama_sanggar'] ?? tr('Sanggar', 'Studio'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -570,9 +603,9 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
             // ===================================================
             // TRACKING
             // ===================================================
-            const Text(
-              'Tracking Pesanan',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            Text(
+              tr('Tracking Pesanan', 'Order Tracking'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 15),
@@ -592,10 +625,10 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Total Pesanan',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      tr('Total Pesanan', 'Order Total'),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
 
@@ -628,9 +661,9 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Lihat Detail Pesanan',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                child: Text(
+                  tr('Lihat Detail Pesanan', 'View Order Details'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -654,9 +687,9 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
       appBar: AppBar(
         backgroundColor: background,
         elevation: 0,
-        title: const Text(
-          'Pesanan Saya',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Pesanan Saya', 'My Orders'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
@@ -701,10 +734,10 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
 
         const SizedBox(height: 20),
 
-        const Center(
+        Center(
           child: Text(
-            'Belum ada pesanan',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            tr('Belum ada pesanan', 'No orders yet'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
         ),
 
@@ -712,7 +745,10 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
 
         Center(
           child: Text(
-            'Pesanan sanggar kamu akan muncul di sini.',
+            tr(
+              'Pesanan sanggar kamu akan muncul di sini.',
+              'Your studio orders will appear here.',
+            ),
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.grey.shade600),
           ),
@@ -750,7 +786,7 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
             backgroundColor: const Color(0xFFFF7A00),
             foregroundColor: Colors.white,
           ),
-          child: const Text('Coba Lagi'),
+          child: Text(tr('Coba Lagi', 'Try Again')),
         ),
       ],
     );

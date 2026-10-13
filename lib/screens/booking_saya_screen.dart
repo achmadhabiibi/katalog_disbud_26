@@ -10,6 +10,7 @@ import '../services/kontak_profil.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import 'upload_bukti_booking_screen.dart';
+import '../l10n/localized_text.dart';
 
 class BookingSayaScreen extends StatefulWidget {
   const BookingSayaScreen({super.key});
@@ -195,7 +196,8 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
 
   Future<void> _showReviewDialog(Map<String, dynamic> booking) async {
     final sanggar = _mapValue(booking['sanggar']);
-    final namaSanggar = sanggar['nama_sanggar']?.toString() ?? 'Sanggar';
+    final namaSanggar =
+        sanggar['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio');
     final reviewController = TextEditingController();
     var rating = 5;
     var isSaving = false;
@@ -208,20 +210,25 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text('Bagikan pengalamanmu'),
+              title: Text(tr('Bagikan pengalamanmu', 'Share your experience')),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bagaimana penampilan $namaSanggar?'),
+                    Text(
+                      tr(
+                        'Bagaimana penampilan $namaSanggar?',
+                        'How was $namaSanggar\'s performance?',
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(5, (index) {
                         final star = index + 1;
                         return IconButton(
-                          tooltip: '$star bintang',
+                          tooltip: tr('$star bintang', '$star stars'),
                           onPressed: isSaving
                               ? null
                               : () => setDialogState(() => rating = star),
@@ -241,15 +248,19 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                       enabled: !isSaving,
                       maxLines: 4,
                       maxLength: 500,
-                      decoration: const InputDecoration(
-                        labelText: 'Ulasan',
-                        hintText:
-                            'Contoh: Makasih, penampilannya terbaik dan meriah!',
-                        hintStyle: TextStyle(color: Colors.grey),
-                        helperText:
-                            'Ceritakan acara atau pengalamanmu bersama sanggar.',
-                        helperStyle: TextStyle(color: Colors.grey),
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: tr('Ulasan', 'Review'),
+                        hintText: tr(
+                          'Contoh: Makasih, penampilannya terbaik dan meriah!',
+                          'Example: Thank you, the performance was great and lively!',
+                        ),
+                        hintStyle: const TextStyle(color: Colors.grey),
+                        helperText: tr(
+                          'Ceritakan acara atau pengalamanmu bersama sanggar.',
+                          'Tell us about your event or experience with the studio.',
+                        ),
+                        helperStyle: const TextStyle(color: Colors.grey),
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -270,7 +281,12 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
-                                      content: Text('Gagal memilih foto: $e'),
+                                      content: Text(
+                                        tr(
+                                          'Gagal memilih foto: $e',
+                                          'Failed to pick photo: $e',
+                                        ),
+                                      ),
                                     ),
                                   );
                                 }
@@ -279,8 +295,11 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                       icon: const Icon(Icons.add_photo_alternate_outlined),
                       label: Text(
                         fotoBytes == null
-                            ? 'Tambahkan foto sanggar (opsional)'
-                            : 'Ganti foto sanggar',
+                            ? tr(
+                                'Tambahkan foto sanggar (opsional)',
+                                'Add a studio photo (optional)',
+                              )
+                            : tr('Ganti foto sanggar', 'Change studio photo'),
                       ),
                     ),
                     if (fotoBytes != null) ...[
@@ -297,10 +316,15 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                               (MediaQuery.sizeOf(context).width *
                                       MediaQuery.devicePixelRatioOf(context))
                                   .ceil(),
-                          errorBuilder: (_, error, _) => const SizedBox(
+                          errorBuilder: (_, error, _) => SizedBox(
                             height: 120,
                             child: Center(
-                              child: Text('Foto tidak dapat ditampilkan'),
+                              child: Text(
+                                tr(
+                                  'Foto tidak dapat ditampilkan',
+                                  'Photo cannot be displayed',
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -317,8 +341,13 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                           final review = reviewController.text.trim();
                           if (review.isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Ulasan wajib diisi.'),
+                              SnackBar(
+                                content: Text(
+                                  tr(
+                                    'Ulasan wajib diisi.',
+                                    'Review is required.',
+                                  ),
+                                ),
                               ),
                             );
                             return;
@@ -335,8 +364,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                               final storagePath = '$uid/review/$fileName';
                               // Foto ulasan tampil publik: bucket media
                               // ulasan, bukan bukti_transfer (privat).
-                              const bucket =
-                                  KeranjangService.bucketMediaUlasan;
+                              const bucket = KeranjangService.bucketMediaUlasan;
                               await supabase.storage
                                   .from(bucket)
                                   .uploadBinary(
@@ -350,7 +378,10 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                   .timeout(
                                     const Duration(seconds: 30),
                                     onTimeout: () => throw Exception(
-                                      'Upload foto terlalu lama. Periksa koneksi internet dan Storage Supabase.',
+                                      tr(
+                                        'Upload foto terlalu lama. Periksa koneksi internet dan Storage Supabase.',
+                                        'Photo upload took too long. Check your internet connection and Supabase Storage.',
+                                      ),
                                     ),
                                   );
                               fotoUrl = supabase.storage
@@ -411,8 +442,13 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                             }
                             if (mounted) {
                               ScaffoldMessenger.of(this.context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Terima kasih atas ulasanmu.'),
+                                SnackBar(
+                                  content: Text(
+                                    tr(
+                                      'Terima kasih atas ulasanmu.',
+                                      'Thank you for your review.',
+                                    ),
+                                  ),
                                 ),
                               );
                               setState(() {});
@@ -422,13 +458,22 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Gagal mengirim ulasan: $e'),
+                                  content: Text(
+                                    tr(
+                                      'Gagal mengirim ulasan: $e',
+                                      'Failed to send review: $e',
+                                    ),
+                                  ),
                                 ),
                               );
                             }
                           }
                         },
-                  child: Text(isSaving ? 'Mengirim...' : 'Kirim Ulasan'),
+                  child: Text(
+                    isSaving
+                        ? tr('Mengirim...', 'Sending...')
+                        : tr('Kirim Ulasan', 'Send Review'),
+                  ),
                 ),
               ],
             );
@@ -465,7 +510,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     try {
       final date = DateTime.parse(value.toString());
 
-      return DateFormat('dd MMMM yyyy', 'id_ID').format(date);
+      return DateFormat('dd MMMM yyyy', lokalTanggal).format(date);
     } catch (_) {
       return value.toString();
     }
@@ -479,7 +524,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     try {
       final date = DateTime.parse(value.toString());
 
-      return DateFormat('dd MMM yyyy, HH:mm', 'id_ID').format(date);
+      return DateFormat('dd MMM yyyy, HH:mm', lokalTanggal).format(date);
     } catch (_) {
       return value.toString();
     }
@@ -522,7 +567,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
         return l10n.translate('bookingApproved');
 
       case 'process':
-        return 'Sedang Diproses';
+        return tr('Sedang Diproses', 'In Progress');
 
       case 'rejected':
         return l10n.translate('bookingRejected');
@@ -702,9 +747,9 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                             ),
                           ),
 
-                          child: const Text(
-                            'Coba Lagi',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          child: Text(
+                            tr('Coba Lagi', 'Try Again'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -824,7 +869,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
         sanggar['nama_sanggar']?.toString() ??
         booking['nama_sanggar']?.toString() ??
         booking['nama_pemesan']?.toString() ??
-        'Sanggar';
+        tr('Sanggar', 'Studio');
 
     final fotoUrl = sanggar['foto_url']?.toString() ?? '';
 
@@ -1026,7 +1071,10 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                     padding: const EdgeInsets.only(bottom: 12),
 
                     child: Text(
-                      'Dipesan ${formatTanggalRingkas(createdAt)}',
+                      tr(
+                        'Dipesan ${formatTanggalRingkas(createdAt)}',
+                        'Booked ${formatTanggalRingkas(createdAt)}',
+                      ),
 
                       style: const TextStyle(
                         color: textGrey,
@@ -1069,8 +1117,11 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
 
                   _infoRow(
                     Icons.timer_outlined,
-                    'Durasi',
-                    '${booking['durasi_menit']} menit',
+                    tr('Durasi', 'Duration'),
+                    tr(
+                      '${booking['durasi_menit']} menit',
+                      '${booking['durasi_menit']} min',
+                    ),
                   ),
                 ],
 
@@ -1081,7 +1132,7 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
 
                   _infoRow(
                     Icons.location_on_outlined,
-                    'Tempat',
+                    tr('Tempat', 'Venue'),
                     booking['tempat_booking'].toString(),
                   ),
                 ],
@@ -1095,10 +1146,10 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                 // =================================================
                 // TRACKING BOOKING
                 // =================================================
-                const Text(
-                  'Status Pemesanan',
+                Text(
+                  tr('Status Pemesanan', 'Booking Status'),
 
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: textDark,
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -1179,9 +1230,12 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Ulasan kamu',
-            style: TextStyle(fontWeight: FontWeight.w800, color: textDark),
+          Text(
+            tr('Ulasan kamu', 'Your review'),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: textDark,
+            ),
           ),
           const SizedBox(height: 6),
           Row(
@@ -1257,8 +1311,11 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
       icon: const Icon(Icons.chat_outlined, size: 18),
       label: Text(
         adaNomorPic
-            ? 'Hubungi Sanggar via WhatsApp'
-            : 'Nomor WhatsApp belum tersedia',
+            ? tr('Hubungi Sanggar via WhatsApp', 'Contact Studio via WhatsApp')
+            : tr(
+                'Nomor WhatsApp belum tersedia',
+                'WhatsApp number not available yet',
+              ),
       ),
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.green.shade700,
@@ -1268,15 +1325,15 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     );
 
     if (paymentStatus == 'paid') {
-      return const Padding(
-        padding: EdgeInsets.only(top: 14),
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
         child: Row(
           children: [
-            Icon(Icons.check_circle, color: Colors.green, size: 18),
-            SizedBox(width: 6),
+            const Icon(Icons.check_circle, color: Colors.green, size: 18),
+            const SizedBox(width: 6),
             Text(
-              'Sudah dibayar',
-              style: TextStyle(
+              tr('Sudah dibayar', 'Paid'),
+              style: const TextStyle(
                 color: Colors.green,
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
@@ -1288,15 +1345,18 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     }
 
     if (paymentStatus == 'pending') {
-      return const Padding(
-        padding: EdgeInsets.only(top: 14),
+      return Padding(
+        padding: const EdgeInsets.only(top: 14),
         child: Row(
           children: [
-            Icon(Icons.pending_outlined, color: Colors.orange, size: 18),
-            SizedBox(width: 6),
+            const Icon(Icons.pending_outlined, color: Colors.orange, size: 18),
+            const SizedBox(width: 6),
             Text(
-              'Bukti transfer terkirim - menunggu konfirmasi admin',
-              style: TextStyle(
+              tr(
+                'Bukti transfer terkirim - menunggu konfirmasi admin',
+                'Transfer receipt sent - awaiting admin confirmation',
+              ),
+              style: const TextStyle(
                 color: Colors.orange,
                 fontWeight: FontWeight.w600,
                 fontSize: 12,
@@ -1328,7 +1388,9 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                 ).then((_) => loadBookings());
               },
               icon: const Icon(Icons.upload_file, size: 18),
-              label: const Text('Upload Bukti Transfer'),
+              label: Text(
+                tr('Upload Bukti Transfer', 'Upload Transfer Receipt'),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: orange,
                 side: const BorderSide(color: orange),
@@ -1360,9 +1422,9 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     // ----------------------------------------------------------
 
     if (isRejected) {
-      return const _TrackingStep(
+      return _TrackingStep(
         icon: Icons.close_rounded,
-        title: 'Booking ditolak',
+        title: tr('Booking ditolak', 'Booking rejected'),
         active: true,
         color: Colors.red,
       );
@@ -1373,9 +1435,9 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
     // ----------------------------------------------------------
 
     if (isCancelled) {
-      return const _TrackingStep(
+      return _TrackingStep(
         icon: Icons.cancel_outlined,
-        title: 'Booking dibatalkan',
+        title: tr('Booking dibatalkan', 'Booking cancelled'),
         active: true,
         color: Colors.grey,
       );
@@ -1397,34 +1459,34 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
 
     return Column(
       children: [
-        const _TrackingStep(
+        _TrackingStep(
           icon: Icons.receipt_long_outlined,
-          title: 'Permintaan dibuat',
+          title: tr('Permintaan dibuat', 'Request created'),
           active: true,
         ),
 
-        const _TrackingStep(
+        _TrackingStep(
           icon: Icons.admin_panel_settings_outlined,
-          title: 'Menunggu konfirmasi admin',
+          title: tr('Menunggu konfirmasi admin', 'Awaiting admin confirmation'),
           active: true,
         ),
 
         _TrackingStep(
           icon: Icons.verified_outlined,
-          title: 'Dikonfirmasi',
+          title: tr('Dikonfirmasi', 'Confirmed'),
           active: confirmed,
         ),
 
         _TrackingStep(
           icon: Icons.play_circle_outline,
-          title: 'Sedang diproses',
+          title: tr('Sedang diproses', 'In progress'),
           active: process,
           color: process ? orange : null,
         ),
 
         _TrackingStep(
           icon: Icons.done_all_rounded,
-          title: 'Selesai',
+          title: tr('Selesai', 'Completed'),
           active: completed,
           color: completed ? Colors.green : null,
         ),

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import 'package:katalog_disbud/utils/youtube_link.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 class TambahKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -77,9 +78,13 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -92,16 +97,22 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     final deskripsi = deskripsiController.text.trim();
 
     if (nama.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Nama tari wajib diisi')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Nama tari wajib diisi', 'Dance name is required')),
+        ),
+      );
       return;
     }
 
     if (fotoBytes == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Foto tari wajib dipilih')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Foto tari wajib dipilih', 'Dance photo is required'),
+          ),
+        ),
+      );
       return;
     }
 
@@ -192,8 +203,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tari berhasil ditambahkan'),
+        SnackBar(
+          content: Text(
+            tr('Tari berhasil ditambahkan', 'Dance added successfully'),
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -202,9 +215,13 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan tari: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Gagal menyimpan tari: $e', 'Failed to save dance: $e'),
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -227,9 +244,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
         backgroundColor: background,
         foregroundColor: Colors.black87,
         elevation: 0,
-        title: const Text(
-          'Tambah Tari',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          tr('Tambah Tari', 'Add Dance'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
 
@@ -241,9 +258,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // FOTO
             // ======================================================
-            const Text(
-              'Foto Tari',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            Text(
+              tr('Foto Tari', 'Dance Photo'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -278,13 +295,16 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                             color: orange.withValues(alpha: 0.75),
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Pilih foto tari',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                          Text(
+                            tr('Pilih foto tari', 'Select dance photo'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            'Contoh: foto sedang menampilkan tarian',
+                            tr(
+                              'Contoh: foto sedang menampilkan tarian',
+                              'Example: a photo of the dance being performed',
+                            ),
                             style: TextStyle(
                               color: Colors.grey.shade600,
                               fontSize: 12,
@@ -308,9 +328,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // NAMA TARI
             // ======================================================
-            const Text(
-              'Nama Tari',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            Text(
+              tr('Nama Tari', 'Dance Name'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -319,7 +339,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
               controller: namaController,
               textInputAction: TextInputAction.next,
               decoration: InputDecoration(
-                hintText: 'Contoh: Tari Yapong',
+                hintText: tr('Contoh: Tari Yapong', 'Example: Yapong Dance'),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -342,9 +362,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // DESKRIPSI
             // ======================================================
-            const Text(
-              'Deskripsi Tari',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            Text(
+              tr('Deskripsi Tari', 'Dance Description'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -353,8 +373,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
               controller: deskripsiController,
               maxLines: 5,
               decoration: InputDecoration(
-                hintText:
-                    'Contoh: Tari tradisional Betawi yang dibawakan oleh anggota sanggar...',
+                hintText: tr(
+                  'Contoh: Tari tradisional Betawi yang dibawakan oleh anggota sanggar...',
+                  'Example: A traditional Betawi dance performed by studio members...',
+                ),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -399,9 +421,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // VIDEO YOUTUBE
             // ======================================================
-            const Text(
-              'Tautan Video YouTube',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            Text(
+              tr('Tautan Video YouTube', 'YouTube Video Link'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -411,7 +433,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
               keyboardType: TextInputType.url,
               autocorrect: false,
               decoration: InputDecoration(
-                hintText: 'Opsional, contoh: https://youtu.be/xxxxxxx',
+                hintText: tr(
+                  'Opsional, contoh: https://youtu.be/xxxxxxx',
+                  'Optional, e.g.: https://youtu.be/xxxxxxx',
+                ),
                 prefixIcon: const Icon(
                   Icons.video_library_outlined,
                   color: orange,
@@ -438,18 +463,20 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             // ======================================================
             // HARGA (TEKS TAMPILAN)
             // ======================================================
-            const Text(
-              'Harga (teks tampilan)',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+            Text(
+              tr('Harga (teks tampilan)', 'Price (display text)'),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: hargaLabelController,
               decoration: InputDecoration(
                 hintText: HargaBawaan.label,
-                helperText:
-                    'Tampil di kartu & detail tarian bila sanggar belum '
-                    'punya harga paket. Bisa diubah bebas.',
+                helperText: tr(
+                  'Tampil di kartu & detail tarian bila sanggar belum '
+                      'punya harga paket. Bisa diubah bebas.',
+                  'Shown on dance cards & details when the studio has no package price yet. Can be changed freely.',
+                ),
                 helperMaxLines: 2,
                 prefixIcon: const Icon(Icons.payments_outlined, color: orange),
                 filled: true,
@@ -483,13 +510,16 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
               ),
               child: SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'Tari Unggulan',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                title: Text(
+                  tr('Tari Unggulan', 'Featured Dance'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: const Text(
-                  'Tampilkan tari ini sebagai tari unggulan sanggar',
-                  style: TextStyle(fontSize: 11),
+                subtitle: Text(
+                  tr(
+                    'Tampilkan tari ini sebagai tari unggulan sanggar',
+                    'Show this dance as the studio\'s featured dance',
+                  ),
+                  style: const TextStyle(fontSize: 11),
                 ),
                 value: isUnggulan,
                 activeThumbColor: orange,
@@ -516,9 +546,9 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                 memuat: isLoading,
                 height: 52,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text(
-                  'Simpan Tari',
-                  style: TextStyle(fontSize: 15),
+                label: Text(
+                  tr('Simpan Tari', 'Save Dance'),
+                  style: const TextStyle(fontSize: 15),
                 ),
               ),
             ),

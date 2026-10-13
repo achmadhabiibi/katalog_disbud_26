@@ -9,6 +9,7 @@ import '../utils/lokasi.dart';
 import 'gambar_jaringan.dart';
 import 'harga_teks.dart';
 import 'katalog_card.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // SANGGAR CARD
@@ -77,7 +78,9 @@ class SanggarCard extends StatelessWidget {
     final kartu = KatalogCard(
       fotoUrl: fotoSanggar(sanggar),
       judul: nama,
-      deskripsi: tagline.isNotEmpty ? tagline : 'Sanggar seni budaya',
+      deskripsi: tagline.isNotEmpty
+          ? tagline
+          : tr('Sanggar seni budaya', 'Arts & culture studio'),
       harga: harga,
       rating: (sanggar['rating_average'] as num?)?.toDouble() ?? 0,
       jumlahUlasan: (sanggar['rating_count'] as num?)?.toInt() ?? 0,

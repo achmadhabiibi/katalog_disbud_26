@@ -1347,7 +1347,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
-                    modeTampilan,
+                    _labelTema(modeTampilan),
                     style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -1458,6 +1458,12 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
     );
   }
 
+  String _labelTema(String mode) => switch (mode) {
+    'Terang' => t(context, 'Terang', 'Light'),
+    'Gelap' => t(context, 'Gelap', 'Dark'),
+    _ => t(context, 'Ikuti Sistem', 'Follow System'),
+  };
+
   Widget _themeOption(String title, IconData icon) {
     final selected = modeTampilan == title;
 
@@ -1465,15 +1471,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon, color: kOrange),
       title: Text(
-        t(
-          context,
-          title,
-          title == 'Terang'
-              ? 'Light'
-              : title == 'Gelap'
-              ? 'Dark'
-              : 'Follow System',
-        ),
+        _labelTema(title),
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       trailing: selected
@@ -1485,7 +1483,7 @@ class _PengaturanAplikasiScreenState extends State<PengaturanAplikasiScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${t(context, 'Mode tampilan:', 'Display mode:')} $title',
+              '${t(context, 'Mode tampilan:', 'Display mode:')} ${_labelTema(title)}',
             ),
           ),
         );

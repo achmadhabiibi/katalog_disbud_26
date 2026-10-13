@@ -7,6 +7,7 @@ import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../services/auth_service.dart' show masalahKoneksi;
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 class AdminUploadGambarSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -125,7 +126,10 @@ class _AdminUploadGambarSanggarScreenState
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
-      _message('Gagal memuat foto sanggar: $e', error: true);
+      _message(
+        tr('Gagal memuat foto sanggar: $e', 'Failed to load studio photos: $e'),
+        error: true,
+      );
     }
   }
 
@@ -174,7 +178,12 @@ class _AdminUploadGambarSanggarScreenState
       final available = maxPhotos - current;
 
       if (available <= 0) {
-        _message('Foto halaman utama sudah mencapai maksimal 10 foto.');
+        _message(
+          tr(
+            'Foto halaman utama sudah mencapai maksimal 10 foto.',
+            'Home page photos have reached the maximum of 10 photos.',
+          ),
+        );
         return;
       }
 
@@ -191,11 +200,20 @@ class _AdminUploadGambarSanggarScreenState
 
       if (files.length > available) {
         _message(
-          'Hanya $available foto yang ditambahkan karena batas 10 foto.',
+          tr(
+            'Hanya $available foto yang ditambahkan karena batas 10 foto.',
+            'Only $available photos were added because of the 10-photo limit.',
+          ),
         );
       }
     } catch (e) {
-      _message('Gagal memilih foto halaman utama: $e', error: true);
+      _message(
+        tr(
+          'Gagal memilih foto halaman utama: $e',
+          'Failed to select home page photos: $e',
+        ),
+        error: true,
+      );
     }
   }
 
@@ -206,7 +224,12 @@ class _AdminUploadGambarSanggarScreenState
       final available = maxPhotos - existing - pending;
 
       if (available <= 0) {
-        _message('Foto tarian ini sudah mencapai maksimal 10 foto.');
+        _message(
+          tr(
+            'Foto tarian ini sudah mencapai maksimal 10 foto.',
+            'This dance\'s photos have reached the maximum of 10 photos.',
+          ),
+        );
         return;
       }
 
@@ -233,11 +256,20 @@ class _AdminUploadGambarSanggarScreenState
 
       if (files.length > available) {
         _message(
-          'Hanya $available foto yang ditambahkan karena batas 10 foto.',
+          tr(
+            'Hanya $available foto yang ditambahkan karena batas 10 foto.',
+            'Only $available photos were added because of the 10-photo limit.',
+          ),
         );
       }
     } catch (e) {
-      _message('Gagal memilih foto tarian: $e', error: true);
+      _message(
+        tr(
+          'Gagal memilih foto tarian: $e',
+          'Failed to select dance photos: $e',
+        ),
+        error: true,
+      );
     }
   }
 
@@ -306,7 +338,10 @@ class _AdminUploadGambarSanggarScreenState
 
         if (updated.isEmpty) {
           throw Exception(
-            'Data sanggar tidak berubah. Periksa izin akun untuk mengubah sanggar ini.',
+            tr(
+              'Data sanggar tidak berubah. Periksa izin akun untuk mengubah sanggar ini.',
+              'The studio data did not change. Check the account permissions to edit this studio.',
+            ),
           );
         }
 
@@ -406,14 +441,19 @@ class _AdminUploadGambarSanggarScreenState
       await _load();
 
       if (!mounted) return;
-      _message('Semua foto berhasil disimpan.');
+      _message(
+        tr('Semua foto berhasil disimpan.', 'All photos saved successfully.'),
+      );
     } catch (e) {
       if (!mounted) return;
       _message(
         masalahKoneksi(e)
-            ? 'Koneksi terputus saat mengunggah foto. Foto yang sudah '
-                  'tersimpan tidak akan diunggah ulang; tekan Simpan lagi.'
-            : 'Gagal menyimpan foto: $e',
+            ? tr(
+                'Koneksi terputus saat mengunggah foto. Foto yang sudah '
+                    'tersimpan tidak akan diunggah ulang; tekan Simpan lagi.',
+                'The connection dropped while uploading photos. Photos already saved will not be uploaded again; press Save again.',
+              )
+            : tr('Gagal menyimpan foto: $e', 'Failed to save photos: $e'),
         error: true,
       );
     } finally {
@@ -428,9 +468,12 @@ class _AdminUploadGambarSanggarScreenState
       await supabase.from('sanggar_foto').delete().eq('id', item['id']);
 
       await _load();
-      _message('Foto halaman utama dihapus.');
+      _message(tr('Foto halaman utama dihapus.', 'Home page photo deleted.'));
     } catch (e) {
-      _message('Gagal menghapus foto: $e', error: true);
+      _message(
+        tr('Gagal menghapus foto: $e', 'Failed to delete photo: $e'),
+        error: true,
+      );
     }
   }
 
@@ -455,9 +498,15 @@ class _AdminUploadGambarSanggarScreenState
           .eq('id', karyaId);
 
       await _load();
-      _message('Foto tarian dihapus.');
+      _message(tr('Foto tarian dihapus.', 'Dance photo deleted.'));
     } catch (e) {
-      _message('Gagal menghapus foto tarian: $e', error: true);
+      _message(
+        tr(
+          'Gagal menghapus foto tarian: $e',
+          'Failed to delete dance photo: $e',
+        ),
+        error: true,
+      );
     }
   }
 
@@ -484,7 +533,10 @@ class _AdminUploadGambarSanggarScreenState
         }
       });
     } catch (e) {
-      _message('Gagal memilih foto: $e', error: true);
+      _message(
+        tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+        error: true,
+      );
     }
   }
 
@@ -527,9 +579,9 @@ class _AdminUploadGambarSanggarScreenState
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
-          'Kelola Foto Sanggar',
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          tr('Kelola Foto Sanggar', 'Manage Studio Photos'),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: loading
@@ -546,14 +598,20 @@ class _AdminUploadGambarSanggarScreenState
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Kelola logo, foto utama, foto ketua, foto grup, galeri sanggar, dan foto setiap tarian dari satu halaman.',
+                  tr(
+                    'Kelola logo, foto utama, foto ketua, foto grup, galeri sanggar, dan foto setiap tarian dari satu halaman.',
+                    'Manage the logo, main photo, leader photo, group photo, studio gallery and each dance\'s photos from one page.',
+                  ),
                   style: TextStyle(color: Colors.grey.shade600, height: 1.45),
                 ),
                 const SizedBox(height: 24),
 
                 _singleSection(
-                  title: 'Logo Sanggar',
-                  subtitle: '1 foto. Disarankan gambar persegi.',
+                  title: tr('Logo Sanggar', 'Studio Logo'),
+                  subtitle: tr(
+                    '1 foto. Disarankan gambar persegi.',
+                    '1 photo. A square image is recommended.',
+                  ),
                   currentUrl: logoUrl,
                   pending: logoBytes,
                   onPick: () => _replaceSingle('logo'),
@@ -562,9 +620,11 @@ class _AdminUploadGambarSanggarScreenState
                 const SizedBox(height: 16),
 
                 _singleSection(
-                  title: 'Foto Utama Sanggar',
-                  subtitle:
-                      'Foto cover/utama sanggar. Tidak otomatis masuk ke galeri.',
+                  title: tr('Foto Utama Sanggar', 'Studio Main Photo'),
+                  subtitle: tr(
+                    'Foto cover/utama sanggar. Tidak otomatis masuk ke galeri.',
+                    'The studio\'s cover/main photo. Not automatically added to the gallery.',
+                  ),
                   currentUrl: fotoUtamaUrl,
                   pending: fotoUtamaBytes,
                   onPick: () => _replaceSingle('foto_utama'),
@@ -573,8 +633,8 @@ class _AdminUploadGambarSanggarScreenState
                 const SizedBox(height: 16),
 
                 _singleSection(
-                  title: 'Foto Ketua Sanggar',
-                  subtitle: '1 foto.',
+                  title: tr('Foto Ketua Sanggar', 'Studio Leader Photo'),
+                  subtitle: tr('1 foto.', '1 photo.'),
                   currentUrl: ketuaUrl,
                   pending: ketuaBytes,
                   onPick: () => _replaceSingle('ketua'),
@@ -583,9 +643,11 @@ class _AdminUploadGambarSanggarScreenState
                 const SizedBox(height: 16),
 
                 _singleSection(
-                  title: 'Foto Grup Tari',
-                  subtitle:
-                      '1 foto grup yang mewakili sanggar. Tidak mengganti foto utama.',
+                  title: tr('Foto Grup Tari', 'Dance Group Photo'),
+                  subtitle: tr(
+                    '1 foto grup yang mewakili sanggar. Tidak mengganti foto utama.',
+                    '1 group photo representing the studio. Does not replace the main photo.',
+                  ),
                   currentUrl: grupUrl,
                   pending: grupBytes,
                   onPick: () => _replaceSingle('grup'),
@@ -605,9 +667,9 @@ class _AdminUploadGambarSanggarScreenState
                   onPressed: _save,
                   memuat: saving,
                   height: 48,
-                  child: const Text(
-                    'Simpan Semua Foto',
-                    style: TextStyle(fontSize: 15),
+                  child: Text(
+                    tr('Simpan Semua Foto', 'Save All Photos'),
+                    style: const TextStyle(fontSize: 15),
                   ),
                 ),
               ],
@@ -638,7 +700,11 @@ class _AdminUploadGambarSanggarScreenState
                 minimumSize: const Size.fromHeight(44),
                 shape: const RoundedRectangleBorder(),
               ),
-              child: Text(pending == null ? 'Pilih Foto' : 'Ganti Foto'),
+              child: Text(
+                pending == null
+                    ? tr('Pilih Foto', 'Select Photo')
+                    : tr('Ganti Foto', 'Change Photo'),
+              ),
             ),
           ),
         ],
@@ -650,9 +716,11 @@ class _AdminUploadGambarSanggarScreenState
     final total = beranda.length + berandaBytes.length;
 
     return _section(
-      title: 'Foto Halaman Utama',
-      subtitle:
-          'Galeri foto sanggar yang tampil untuk pengguna. Maksimal 10 foto. Foto yang sama tidak ditampilkan dua kali.',
+      title: tr('Foto Halaman Utama', 'Home Page Photos'),
+      subtitle: tr(
+        'Galeri foto sanggar yang tampil untuk pengguna. Maksimal 10 foto. Foto yang sama tidak ditampilkan dua kali.',
+        'The studio photo gallery shown to users. Maximum 10 photos. The same photo is not shown twice.',
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -687,13 +755,13 @@ class _AdminUploadGambarSanggarScreenState
             ),
             child: Text(
               total >= maxPhotos
-                  ? 'Maksimal 10 Foto'
-                  : 'Tambah Foto Halaman Utama',
+                  ? tr('Maksimal 10 Foto', 'Maximum 10 Photos')
+                  : tr('Tambah Foto Halaman Utama', 'Add Home Page Photo'),
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            '$total/10 foto',
+            tr('$total/10 foto', '$total/10 photos'),
             style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
           ),
         ],
@@ -703,11 +771,13 @@ class _AdminUploadGambarSanggarScreenState
 
   Widget _tarianSection() {
     return _section(
-      title: 'Foto Tarian',
-      subtitle:
-          'Setiap tarian punya galeri sendiri. Foto tarian tidak dicampur dengan galeri sanggar. Maksimal 10 foto untuk setiap tarian.',
+      title: tr('Foto Tarian', 'Dance Photos'),
+      subtitle: tr(
+        'Setiap tarian punya galeri sendiri. Foto tarian tidak dicampur dengan galeri sanggar. Maksimal 10 foto untuk setiap tarian.',
+        'Each dance has its own gallery. Dance photos are not mixed with the studio gallery. Maximum 10 photos per dance.',
+      ),
       child: tarian.isEmpty
-          ? const Text('Belum ada data tarian.')
+          ? Text(tr('Belum ada data tarian.', 'No dance data yet.'))
           : Column(
               children: [
                 for (var i = 0; i < tarian.length; i++) ...[
@@ -737,7 +807,7 @@ class _AdminUploadGambarSanggarScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    item['nama_karya']?.toString() ?? 'Tarian',
+                    item['nama_karya']?.toString() ?? tr('Tarian', 'Dance'),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
@@ -745,7 +815,9 @@ class _AdminUploadGambarSanggarScreenState
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    unggulan ? 'Tarian Unggulan' : 'Tarian',
+                    unggulan
+                        ? tr('Tarian Unggulan', 'Featured Dance')
+                        : tr('Tarian', 'Dance'),
                     style: TextStyle(
                       fontSize: 12,
                       color: unggulan ? orange : Colors.grey.shade600,
@@ -794,7 +866,9 @@ class _AdminUploadGambarSanggarScreenState
             shape: const RoundedRectangleBorder(),
           ),
           child: Text(
-            total >= maxPhotos ? 'Maksimal 10 Foto' : 'Tambah Foto Tarian',
+            total >= maxPhotos
+                ? tr('Maksimal 10 Foto', 'Maximum 10 Photos')
+                : tr('Tambah Foto Tarian', 'Add Dance Photo'),
           ),
         ),
       ],
@@ -812,7 +886,7 @@ class _AdminUploadGambarSanggarScreenState
         alignment: Alignment.center,
         color: const Color(0xFFF4F4F4),
         child: Text(
-          'Belum ada foto',
+          tr('Belum ada foto', 'No photos yet'),
           style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
         ),
       );
@@ -878,12 +952,18 @@ class _AdminUploadGambarSanggarScreenState
             ? GambarJaringan(
                 url,
                 latar: const Color(0xFFF0F0F0),
-                saatGagal: const Center(
-                  child: Text('Gagal', style: TextStyle(fontSize: 11)),
+                saatGagal: Center(
+                  child: Text(
+                    tr('Gagal', 'Failed'),
+                    style: const TextStyle(fontSize: 11),
+                  ),
                 ),
               )
-            : const Center(
-                child: Text('Belum ada', style: TextStyle(fontSize: 11)),
+            : Center(
+                child: Text(
+                  tr('Belum ada', 'None yet'),
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
       ),
     );
@@ -900,11 +980,11 @@ class _AdminUploadGambarSanggarScreenState
             color: Colors.black54,
             child: InkWell(
               onTap: saving ? null : onDelete,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 child: Text(
-                  'Hapus',
-                  style: TextStyle(color: Colors.white, fontSize: 9),
+                  tr('Hapus', 'Delete'),
+                  style: const TextStyle(color: Colors.white, fontSize: 9),
                 ),
               ),
             ),
@@ -928,11 +1008,11 @@ class _AdminUploadGambarSanggarScreenState
             color: Colors.black54,
             child: InkWell(
               onTap: saving ? null : onDelete,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 child: Text(
-                  'Batal',
-                  style: TextStyle(color: Colors.white, fontSize: 9),
+                  tr('Batal', 'Cancel'),
+                  style: const TextStyle(color: Colors.white, fontSize: 9),
                 ),
               ),
             ),

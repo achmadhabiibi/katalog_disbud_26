@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
+import '../l10n/localized_text.dart';
 
 class TambahPrestasiScreen extends StatefulWidget {
   final String sanggarId;
@@ -22,7 +23,11 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
   Future<void> simpan() async {
     if (judulController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Judul prestasi wajib diisi')),
+        SnackBar(
+          content: Text(
+            tr('Judul prestasi wajib diisi', 'Achievement title is required'),
+          ),
+        ),
       );
       return;
     }
@@ -45,9 +50,16 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
 
       Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal menyimpan prestasi: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Gagal menyimpan prestasi: $e',
+              'Failed to save achievement: $e',
+            ),
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -69,16 +81,16 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tambah Prestasi')),
+      appBar: AppBar(title: Text(tr('Tambah Prestasi', 'Add Achievement'))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             TextField(
               controller: judulController,
-              decoration: const InputDecoration(
-                labelText: 'Judul Prestasi',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Judul Prestasi', 'Achievement Title'),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -96,9 +108,9 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
             TextField(
               controller: deskripsiController,
               maxLines: 7,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi Prestasi',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Deskripsi Prestasi', 'Achievement Description'),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),
@@ -123,9 +135,9 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
                 onPressed: simpan,
                 memuat: loading,
                 height: 52,
-                child: const Text(
-                  'Simpan Prestasi',
-                  style: TextStyle(fontSize: 15),
+                child: Text(
+                  tr('Simpan Prestasi', 'Save Achievement'),
+                  style: const TextStyle(fontSize: 15),
                 ),
               ),
             ),

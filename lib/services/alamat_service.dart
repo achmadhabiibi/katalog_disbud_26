@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/alamat_user.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // ALAMAT ACARA PELANGGAN
@@ -97,7 +98,12 @@ class AlamatService {
 
   static void _pastikanBerubah(List<dynamic> baris) {
     if (baris.isEmpty) {
-      throw StateError('Alamat tidak ditemukan atau sudah dihapus.');
+      throw StateError(
+        tr(
+          'Alamat tidak ditemukan atau sudah dihapus.',
+          'Address not found or already deleted.',
+        ),
+      );
     }
   }
 }

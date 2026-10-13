@@ -9,6 +9,7 @@ import '../widgets/sanggar_card.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/wilayah_filter.dart';
 import 'detail_sanggar_screen.dart';
+import '../l10n/localized_text.dart';
 
 class SanggarScreen extends StatefulWidget {
   const SanggarScreen({super.key});
@@ -147,7 +148,7 @@ class _SanggarScreenState extends State<SanggarScreen> {
         children: [
           if (canPop)
             IconButton(
-              tooltip: 'Kembali',
+              tooltip: tr('Kembali', 'Back'),
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.arrow_back_rounded),
             ),
@@ -155,9 +156,9 @@ class _SanggarScreenState extends State<SanggarScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'ETALASE',
-                  style: TextStyle(
+                Text(
+                  tr('ETALASE', 'SHOWCASE'),
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.6,
@@ -200,12 +201,12 @@ class _SanggarScreenState extends State<SanggarScreen> {
           onChanged: _cariDenganJeda,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Cari nama sanggar',
+            hintText: tr('Cari nama sanggar', 'Search studio name'),
             fillColor: Colors.white,
             suffixIcon: nilai.text.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Hapus pencarian',
+                    tooltip: tr('Hapus pencarian', 'Clear search'),
                     onPressed: () {
                       searchController.clear();
                       _cariDenganJeda('');
@@ -225,7 +226,7 @@ class _SanggarScreenState extends State<SanggarScreen> {
     final chips = <Widget>[
       for (final grade in grades)
         ChoiceChip(
-          label: Text(grade == null ? 'Semua' : 'Grade $grade'),
+          label: Text(grade == null ? tr('Semua', 'All') : 'Grade $grade'),
           selected: selectedGrade == grade,
           onSelected: (_) {
             setState(() {
@@ -377,8 +378,16 @@ class _TampilanToggle extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          tombol(true, Icons.grid_view_rounded, 'Tampilan grid'),
-          tombol(false, Icons.view_agenda_outlined, 'Tampilan daftar'),
+          tombol(
+            true,
+            Icons.grid_view_rounded,
+            tr('Tampilan grid', 'Grid view'),
+          ),
+          tombol(
+            false,
+            Icons.view_agenda_outlined,
+            tr('Tampilan daftar', 'List view'),
+          ),
         ],
       ),
     );
@@ -506,7 +515,9 @@ class _Kosong extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(40, 72, 40, 32),
       children: [
         Text(
-          gagal ? 'Gagal memuat sanggar' : 'Sanggar tidak ditemukan',
+          gagal
+              ? tr('Gagal memuat sanggar', 'Failed to load studios')
+              : tr('Sanggar tidak ditemukan', 'Studio not found'),
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 18,
@@ -517,10 +528,19 @@ class _Kosong extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           gagal
-              ? 'Periksa koneksi internet, lalu coba lagi.'
+              ? tr(
+                  'Periksa koneksi internet, lalu coba lagi.',
+                  'Check your internet connection, then try again.',
+                )
               : adaFilter
-              ? 'Coba kata kunci lain, wilayah lain, atau tampilkan semua.'
-              : 'Katalog sanggar belum dapat dimuat.',
+              ? tr(
+                  'Coba kata kunci lain, wilayah lain, atau tampilkan semua.',
+                  'Try another keyword or area, or show all.',
+                )
+              : tr(
+                  'Katalog sanggar belum dapat dimuat.',
+                  'The studio catalog could not be loaded.',
+                ),
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 14,
@@ -532,7 +552,11 @@ class _Kosong extends StatelessWidget {
         Center(
           child: OutlinedButton(
             onPressed: adaFilter && !gagal ? onReset : onMuatUlang,
-            child: Text(adaFilter && !gagal ? 'Hapus Filter' : 'Muat Ulang'),
+            child: Text(
+              adaFilter && !gagal
+                  ? tr('Hapus Filter', 'Clear Filter')
+                  : tr('Muat Ulang', 'Reload'),
+            ),
           ),
         ),
       ],

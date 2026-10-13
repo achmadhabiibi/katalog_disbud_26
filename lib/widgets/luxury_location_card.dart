@@ -33,7 +33,7 @@ class LuxuryLocationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cleanAddress = address.trim().isEmpty
-        ? 'Kota Depok, Jawa Barat'
+        ? tr('Kota Depok, Jawa Barat', 'Depok City, West Java')
         : address.trim();
 
     return Padding(

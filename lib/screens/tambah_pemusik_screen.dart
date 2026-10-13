@@ -3,6 +3,7 @@ import 'package:katalog_disbud/utils/harga.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
+import '../l10n/localized_text.dart';
 
 class TambahPemusikScreen extends StatefulWidget {
   const TambahPemusikScreen({super.key});
@@ -50,7 +51,10 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
   Future<void> _simpan() async {
     if (namaController.text.trim().isEmpty) {
-      _showMessage('Nama musisi wajib diisi', error: true);
+      _showMessage(
+        tr('Nama musisi wajib diisi', 'Musician name is required'),
+        error: true,
+      );
       return;
     }
 
@@ -92,13 +96,19 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
       if (!mounted) return;
 
       _showMessage(
-        'Pemusik berhasil ditambahkan. Tambahkan foto lewat menu '
-        'Upload Gambar.',
+        tr(
+          'Pemusik berhasil ditambahkan. Tambahkan foto lewat menu '
+              'Upload Gambar.',
+          'Musician added successfully. Add photos via the Upload Image menu.',
+        ),
       );
 
       Navigator.pop(context);
     } catch (e) {
-      _showMessage('Gagal menyimpan: $e', error: true);
+      _showMessage(
+        tr('Gagal menyimpan: $e', 'Failed to save: $e'),
+        error: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -159,7 +169,7 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
         backgroundColor: const Color(0xFFFFFAF4),
         elevation: 0,
         foregroundColor: Colors.black87,
-        title: const Text('Tambah Pemusik'),
+        title: Text(tr('Tambah Pemusik', 'Add Musician')),
       ),
 
       body: SingleChildScrollView(
@@ -167,18 +177,18 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Informasi Pemusik',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            Text(
+              tr('Informasi Pemusik', 'Musician Information'),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 20),
 
             TextField(
               controller: namaController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Musisi',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Nama Musisi', 'Musician Name'),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -186,9 +196,12 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: panggungController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Panggung (opsional)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Nama Panggung (opsional)',
+                  'Stage Name (optional)',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -196,30 +209,38 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: hargaLabelController,
-              decoration: const InputDecoration(
-                labelText: 'Harga (teks tampilan)',
+              decoration: InputDecoration(
+                labelText: tr('Harga (teks tampilan)', 'Price (display text)'),
                 hintText: HargaBawaan.label,
-                helperText:
-                    'Teks harga di kartu & detail bila belum ada harga paket. Bisa diubah bebas.',
+                helperText: tr(
+                  'Teks harga di kartu & detail bila belum ada harga paket. Bisa diubah bebas.',
+                  'Price text on cards & details when there is no package price yet. Can be changed freely.',
+                ),
                 helperMaxLines: 2,
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
             ),
 
             const SizedBox(height: 10),
             TextField(
               controller: namaEnController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Musisi — English',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Nama Musisi — English',
+                  'Musician Name — English',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: panggungEnController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Panggung — English',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Nama Panggung — English',
+                  'Stage Name — English',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -227,10 +248,13 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: jenisController,
-              decoration: const InputDecoration(
-                labelText: 'Jenis Pemusik',
-                hintText: 'Contoh: solo, duo, band, orkes',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Jenis Pemusik', 'Musician Type'),
+                hintText: tr(
+                  'Contoh: solo, duo, band, orkes',
+                  'Example: solo, duo, band, orchestra',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -238,11 +262,13 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: genreController,
-              decoration: const InputDecoration(
-                labelText: 'Genre Musik',
-                hintText:
-                    'Pisahkan dengan koma, contoh: Keroncong, Gambang Kromong',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Genre Musik', 'Music Genre'),
+                hintText: tr(
+                  'Pisahkan dengan koma, contoh: Keroncong, Gambang Kromong',
+                  'Separate with commas, e.g.: Keroncong, Gambang Kromong',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -250,10 +276,13 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: alatController,
-              decoration: const InputDecoration(
-                labelText: 'Alat Musik',
-                hintText: 'Pisahkan dengan koma, contoh: Tehyan, Gambang',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Alat Musik', 'Musical Instruments'),
+                hintText: tr(
+                  'Pisahkan dengan koma, contoh: Tehyan, Gambang',
+                  'Separate with commas, e.g.: Tehyan, Gambang',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -262,11 +291,13 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             TextField(
               controller: layananController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Layanan',
-                hintText:
-                    'Pisahkan dengan koma, contoh: Pernikahan, Acara Kantor',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Layanan', 'Services'),
+                hintText: tr(
+                  'Pisahkan dengan koma, contoh: Pernikahan, Acara Kantor',
+                  'Separate with commas, e.g.: Weddings, Office Events',
+                ),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),
@@ -276,9 +307,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             TextField(
               controller: alamatController,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Alamat Lengkap',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Alamat Lengkap', 'Full Address'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -292,9 +323,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             TextField(
               controller: kontakController,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Kontak WhatsApp',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Kontak WhatsApp', 'WhatsApp Contact'),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -314,9 +345,12 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             TextField(
               controller: bioController,
               maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Deskripsi / Biografi',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Deskripsi / Biografi',
+                  'Description / Biography',
+                ),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),
@@ -336,9 +370,12 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             TextField(
               controller: prestasiController,
               maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Prestasi / Penghargaan',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Prestasi / Penghargaan',
+                  'Achievements / Awards',
+                ),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),
@@ -347,9 +384,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: instagramController,
-              decoration: const InputDecoration(
-                labelText: 'Link Instagram',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Link Instagram', 'Instagram Link'),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -357,9 +394,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: youtubeController,
-              decoration: const InputDecoration(
-                labelText: 'Link YouTube',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Link YouTube', 'YouTube Link'),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -367,9 +404,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
 
             TextField(
               controller: tiktokController,
-              decoration: const InputDecoration(
-                labelText: 'Link TikTok',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Link TikTok', 'TikTok Link'),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -393,9 +430,12 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Foto pemusik belum bisa diunggah di sini. Setelah data '
-                      'disimpan, tambahkan fotonya lewat menu "Upload Gambar" '
-                      'di halaman admin (pilih jenis "Logo/Foto Pemusik").',
+                      tr(
+                        'Foto pemusik belum bisa diunggah di sini. Setelah data '
+                            'disimpan, tambahkan fotonya lewat menu "Upload Gambar" '
+                            'di halaman admin (pilih jenis "Logo/Foto Pemusik").',
+                        'Musician photos cannot be uploaded here yet. After saving the data, add the photo via the "Upload Image" menu on the admin page (choose the "Musician Logo/Photo" type).',
+                      ),
                       style: TextStyle(
                         color: Colors.blue.shade900,
                         fontSize: 12.5,
@@ -415,9 +455,9 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
                 onPressed: _simpan,
                 memuat: loading,
                 height: 52,
-                child: const Text(
-                  'Simpan Pemusik',
-                  style: TextStyle(fontSize: 15),
+                child: Text(
+                  tr('Simpan Pemusik', 'Save Musician'),
+                  style: const TextStyle(fontSize: 15),
                 ),
               ),
             ),
