@@ -18,7 +18,6 @@ import '../admin/admin_upload_gambar_pemusik_screen.dart';
 import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
-import '../widgets/luxury_location_card.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/ulasan_publik_section.dart';
@@ -895,16 +894,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   (_) => _buildPrestasiSection(prestasi),
                 ],
 
-                // ── Lokasi Musisi & Petunjuk Arah Google Maps (Luxury Edition) ──
+                // ── Lokasi Pemusik & Petunjuk Arah Google Maps ──
                 (_) => _dividerSpacer(),
-                (_) => LuxuryLocationCard(
-                  title: nama,
-                  address: alamat,
-                  latitude: (item['latitude'] as num?)?.toDouble(),
-                  longitude: (item['longitude'] as num?)?.toDouble(),
-                  primaryColor: orange,
-                  isSanggar: false,
-                ),
+                (_) => _buildLokasiSection(nama, alamat),
 
                 // ── 11. Kontak & Media Sosial ──
                 (_) => _dividerSpacer(),
@@ -1996,14 +1988,139 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    prestasi,
+                  child: ExpandableReadMoreText(
+                    text: prestasi,
+                    trimLines: 3,
+                    linkColor: _primaryDark,
+                    readMoreText: t(context, 'Lihat Selengkapnya', 'Read More'),
+                    readLessText: t(context, 'Tutup', 'Show Less'),
                     style: const TextStyle(
                       fontSize: 13,
                       height: 1.45,
                       color: textDark,
                     ),
                   ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // LOKASI PEMUSIK (sama dengan Lokasi Sanggar)
+  // ============================================================
+  //
+  // Tanpa kartu: judul, alamat dengan ikon pin, lalu tautan teks ke
+  // Google Maps (dan salin alamat).
+
+  Widget _buildLokasiSection(String namaPemusik, String alamatPemusik) {
+    final alamat = alamatPemusik.trim().isEmpty
+        ? t(context, 'Kota Depok, Jawa Barat', 'Depok City, West Java')
+        : alamatPemusik.trim();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            t(context, 'Lokasi Pemusik', 'Musician Location'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.location_on_outlined,
+                  size: 18,
+                  color: orange,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      namaPemusik,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      alamat,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: _textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Padding(
+            // Sejajar dengan teks alamat (lebar ikon pin + jarak).
+            padding: const EdgeInsets.only(left: 26),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => MapsLauncherHelper.openMapByQuery(
+                    context: context,
+                    query: alamat,
+                    label: namaPemusik,
+                    latitude: (item['latitude'] as num?)?.toDouble(),
+                    longitude: (item['longitude'] as num?)?.toDouble(),
+                  ),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+                  label: Text(
+                    t(context, 'Lihat di Google Maps', 'View on Google Maps'),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _primaryDark,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 18),
+                TextButton(
+                  onPressed: () => MapsLauncherHelper.copyAddress(
+                    context: context,
+                    address: alamat,
+                    title: namaPemusik,
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: _textMuted,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(t(context, 'Salin alamat', 'Copy address')),
                 ),
               ],
             ),
