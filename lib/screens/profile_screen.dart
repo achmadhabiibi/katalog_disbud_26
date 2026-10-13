@@ -399,19 +399,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
 
             // Pengelola sanggar mengklaim sanggarnya lewat dokumen profil.
-            // Tamu tidak diminta masuk dulu: layar klaim sekaligus
-            // formulir daftar akun baru (ada tautan "Masuk" di sana).
-            _menuCard(
-              icon: Icons.storefront_outlined,
-              title: 'Klaim Sanggar',
-              subtitle: 'Kelola sanggar Anda di Katalog Disbud',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const SanggarClaimScreen()),
-                );
-              },
-            ),
+            // Hanya untuk tamu: layar klaim sekaligus formulir daftar akun
+            // baru (ada tautan "Masuk" di sana). Akun pelanggan yang sudah
+            // login tidak melihat menu ini.
+            if (!sudahLogin)
+              _menuCard(
+                icon: Icons.storefront_outlined,
+                title: 'Klaim Sanggar',
+                subtitle: 'Kelola sanggar Anda di Katalog Disbud',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SanggarClaimScreen(),
+                    ),
+                  );
+                },
+              ),
 
             const SizedBox(height: 22),
 
