@@ -751,12 +751,16 @@ class GrafikTren extends StatefulWidget {
     required this.transaksi,
     this.keteranganPendapatan,
     this.keteranganPesanan,
+    this.polos = false,
   });
 
   /// Sejak [PeriodeTren.awalData]; yang lebih lama diabaikan.
   final List<TransaksiTren> transaksi;
   final String? keteranganPendapatan;
   final String? keteranganPesanan;
+
+  /// Tanpa garis tepi (dashboard eksekutif admin).
+  final bool polos;
 
   @override
   State<GrafikTren> createState() => _GrafikTrenState();
@@ -791,6 +795,7 @@ class _GrafikTrenState extends State<GrafikTren> {
     final kosong = pendapatan ? totalPendapatan == 0 : totalPesanan == 0;
 
     return KartuDashboard(
+      warnaGaris: widget.polos ? Colors.transparent : null,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
