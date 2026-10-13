@@ -19,6 +19,7 @@ import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/kartu_kontak.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/ulasan_publik_section.dart';
 import '../widgets/terjual_teks.dart';
@@ -2143,13 +2144,62 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     required String youtube,
     required String tiktok,
   }) {
+    final lintang = (item['latitude'] as num?)?.toDouble();
+    final bujur = (item['longitude'] as num?)?.toDouble();
+    final adaLokasi = alamat.isNotEmpty || (lintang != null && bujur != null);
+
+    final items = <ItemKontak>[
+      if (kontak.isNotEmpty)
+        ItemKontak(
+          ikon: Icons.chat_bubble_outline_rounded,
+          judul: 'WhatsApp',
+          subjudul: t(
+            context,
+            'Chat langsung dengan pemusik',
+            'Chat directly with the musician',
+          ),
+          sorot: true,
+          onTap: () => _hubungiWhatsApp(kontak),
+        ),
+      if (adaLokasi)
+        ItemKontak(
+          ikon: Icons.location_on_outlined,
+          judul: 'Google Maps',
+          subjudul: t(
+            context,
+            'Buka peta & petunjuk arah langsung',
+            'Open the map & get directions',
+          ),
+          sorot: true,
+          onTap: () => MapsLauncherHelper.openMapByQuery(
+            context: context,
+            query: alamat.isNotEmpty ? alamat : nama,
+            label: nama,
+            latitude: lintang,
+            longitude: bujur,
+          ),
+        ),
+      ..._itemTautan([
+        (Icons.email_outlined, 'Email', TautanSosial.email(email)),
+        (
+          Icons.camera_alt_outlined,
+          'Instagram',
+          TautanSosial.instagram(instagram),
+        ),
+        (Icons.play_circle_outline, 'YouTube', TautanSosial.youtube(youtube)),
+        (Icons.music_note_outlined, 'TikTok', TautanSosial.tiktok(tiktok)),
+      ]),
+    ];
+
+    if (items.isEmpty) return const SizedBox.shrink();
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('Kontak & Media Sosial', 'Contact & Social Media'),
+            t(context, 'Kontak & Media Sosial', 'Contact & Social Media'),
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -2157,120 +2207,29 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _borderColor, width: 0.8),
-            ),
-            child: Column(
-              children: [
-                if (kontak.isNotEmpty)
-                  _contactTile(
-                    Icons.chat_bubble_outline_rounded,
-                    'WhatsApp',
-                    tr(
-                      'Chat langsung dengan pemusik',
-                      'Chat directly with the musician',
-                    ),
-                    onTap: () => _hubungiWhatsApp(kontak),
-                    isAction: true,
-                  ),
-                if (kontak.isNotEmpty) const Divider(height: 16),
-                _contactTile(
-                  Icons.location_on_outlined,
-                  'Google Maps',
-                  tr(
-                    'Buka peta & petunjuk arah langsung',
-                    'Open the map & get directions',
-                  ),
-                  onTap: () => MapsLauncherHelper.openMapByQuery(
-                    context: context,
-                    query: alamat.isNotEmpty
-                        ? alamat
-                        : 'Kota Depok, Jawa Barat',
-                    label: nama,
-                    latitude: (item['latitude'] as num?)?.toDouble(),
-                    longitude: (item['longitude'] as num?)?.toDouble(),
-                  ),
-                  isAction: true,
-                ),
-                if (email.isNotEmpty) ...[
-                  const Divider(height: 16),
-                  _contactTile(Icons.email_outlined, 'Email', email),
-                ],
-                if ((kontak.isNotEmpty || email.isNotEmpty) &&
-                    (instagram.isNotEmpty ||
-                        youtube.isNotEmpty ||
-                        tiktok.isNotEmpty))
-                  const Divider(height: 16),
-                if (instagram.isNotEmpty)
-                  _contactTile(
-                    Icons.camera_alt_outlined,
-                    'Instagram',
-                    instagram,
-                  ),
-                if (instagram.isNotEmpty &&
-                    (youtube.isNotEmpty || tiktok.isNotEmpty))
-                  const Divider(height: 16),
-                if (youtube.isNotEmpty)
-                  _contactTile(Icons.play_circle_outline, 'YouTube', youtube),
-                if (youtube.isNotEmpty && tiktok.isNotEmpty)
-                  const Divider(height: 16),
-                if (tiktok.isNotEmpty)
-                  _contactTile(Icons.music_note_outlined, 'TikTok', tiktok),
-              ],
-            ),
+          KartuKontak(
+            items: items,
+            warnaUtama: orange,
+            warnaTeks: textDark,
+            warnaMuted: _textMuted,
+            warnaGaris: _borderColor,
           ),
         ],
       ),
     );
   }
 
-  Widget _contactTile(
-    IconData icon,
-    String title,
-    String subtitle, {
-    VoidCallback? onTap,
-    bool isAction = false,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: isAction ? orange : orange),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: textDark,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: isAction ? orange : _textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (isAction)
-            const Icon(Icons.arrow_forward_ios, size: 12, color: orange),
-        ],
-      ),
-    );
-  }
+  /// Baris kontak untuk tautan yang datanya ada (yang kosong dilewati).
+  List<ItemKontak> _itemTautan(List<(IconData, String, Tautan?)> daftar) => [
+    for (final (ikon, judul, tautan) in daftar)
+      if (tautan != null)
+        ItemKontak(
+          ikon: ikon,
+          judul: judul,
+          subjudul: tautan.pratinjau,
+          onTap: () => TautanSosial.buka(context, tautan.uri),
+        ),
+  ];
 
   // ============================================================
   // DETAIL PRODUK BOTTOM SHEET

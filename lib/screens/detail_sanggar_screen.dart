@@ -23,6 +23,7 @@ import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
+import '../widgets/kartu_kontak.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/rute_ringan.dart';
 
@@ -2600,9 +2601,89 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // ============================================================
 
   Widget _buildKontakSection(String namaSanggar, String alamatSanggar) {
-    final instagram = sanggar!['instagram_url']?.toString() ?? '';
-    final youtube = sanggar!['youtube_url']?.toString() ?? '';
-    final website = sanggar!['website_url']?.toString() ?? '';
+    String? isian(List<String> kolom) =>
+        WhatsAppHelper.firstAvailable([for (final k in kolom) sanggar![k]]);
+
+    final nomorWa = isian([
+      'nomor_pic',
+      'whatsapp_url',
+      'whatsapp',
+      'no_telepon',
+      'telepon',
+    ]);
+    final alamat = alamatSanggar.trim();
+    final lintang = (sanggar!['latitude'] as num?)?.toDouble();
+    final bujur = (sanggar!['longitude'] as num?)?.toDouble();
+    final adaLokasi = alamat.isNotEmpty || (lintang != null && bujur != null);
+
+    final items = <ItemKontak>[
+      if (nomorWa != null)
+        ItemKontak(
+          ikon: Icons.chat_bubble_outline_rounded,
+          judul: 'WhatsApp',
+          subjudul: t(
+            context,
+            'Chat langsung dengan pengurus sanggar',
+            'Chat directly with the studio management',
+          ),
+          sorot: true,
+          onTap: _hubungiWhatsApp,
+        ),
+      if (adaLokasi)
+        ItemKontak(
+          ikon: Icons.location_on_outlined,
+          judul: 'Google Maps',
+          subjudul: t(
+            context,
+            'Buka peta & petunjuk arah langsung',
+            'Open the map & get directions',
+          ),
+          sorot: true,
+          onTap: () => MapsLauncherHelper.openMapByQuery(
+            context: context,
+            query: alamat.isNotEmpty ? alamat : namaSanggar,
+            label: namaSanggar,
+            latitude: lintang,
+            longitude: bujur,
+          ),
+        ),
+      for (final (ikon, judul, tautan) in [
+        (
+          Icons.email_outlined,
+          'Email',
+          TautanSosial.email(isian(['email', 'email_sanggar'])),
+        ),
+        (
+          Icons.camera_alt_outlined,
+          'Instagram',
+          TautanSosial.instagram(isian(['instagram_url', 'instagram'])),
+        ),
+        (
+          Icons.play_circle_outline,
+          'YouTube',
+          TautanSosial.youtube(isian(['youtube_url', 'youtube'])),
+        ),
+        (
+          Icons.music_note_outlined,
+          'TikTok',
+          TautanSosial.tiktok(isian(['tiktok_url', 'tiktok'])),
+        ),
+        (
+          Icons.language_outlined,
+          t(context, 'Website Resmi', 'Official Website'),
+          TautanSosial.website(isian(['website_url', 'website'])),
+        ),
+      ])
+        if (tautan != null)
+          ItemKontak(
+            ikon: ikon,
+            judul: judul,
+            subjudul: tautan.pratinjau,
+            onTap: () => TautanSosial.buka(context, tautan.uri),
+          ),
+    ];
+
+    if (items.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -2610,7 +2691,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('Kontak & Media Sosial', 'Contact & Social Media'),
+            t(context, 'Kontak & Media Sosial', 'Contact & Social Media'),
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -2618,109 +2699,13 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             ),
           ),
           const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _borderColor, width: 0.8),
-            ),
-            child: Column(
-              children: [
-                _contactTile(
-                  Icons.chat_bubble_outline_rounded,
-                  'WhatsApp',
-                  tr(
-                    'Chat langsung dengan pengurus sanggar',
-                    'Chat directly with the studio management',
-                  ),
-                  onTap: _hubungiWhatsApp,
-                  isAction: true,
-                ),
-                const Divider(height: 16),
-                _contactTile(
-                  Icons.location_on_outlined,
-                  'Google Maps',
-                  tr(
-                    'Buka peta & petunjuk arah langsung',
-                    'Open the map & get directions',
-                  ),
-                  onTap: () => MapsLauncherHelper.openMapByQuery(
-                    context: context,
-                    query: alamatSanggar,
-                    label: namaSanggar,
-                    latitude: (sanggar!['latitude'] as num?)?.toDouble(),
-                    longitude: (sanggar!['longitude'] as num?)?.toDouble(),
-                  ),
-                  isAction: true,
-                ),
-                if (instagram.isNotEmpty) ...[
-                  const Divider(height: 16),
-                  _contactTile(
-                    Icons.camera_alt_outlined,
-                    'Instagram',
-                    instagram,
-                  ),
-                ],
-                if (youtube.isNotEmpty) ...[
-                  const Divider(height: 16),
-                  _contactTile(Icons.play_circle_outline, 'YouTube', youtube),
-                ],
-                if (website.isNotEmpty) ...[
-                  const Divider(height: 16),
-                  _contactTile(
-                    Icons.language_outlined,
-                    tr('Website Resmi', 'Official Website'),
-                    website,
-                  ),
-                ],
-              ],
-            ),
+          KartuKontak(
+            items: items,
+            warnaUtama: _primary,
+            warnaTeks: _textDark,
+            warnaMuted: _textMuted,
+            warnaGaris: _borderColor,
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _contactTile(
-    IconData icon,
-    String title,
-    String subtitle, {
-    VoidCallback? onTap,
-    bool isAction = false,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: _primary),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: _textDark,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: isAction ? _primary : _textMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (isAction)
-            const Icon(Icons.arrow_forward_ios, size: 12, color: _primary),
         ],
       ),
     );
