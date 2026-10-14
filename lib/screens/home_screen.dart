@@ -111,7 +111,10 @@ class HomeScreen extends StatelessWidget {
 
               const SliverToBoxAdapter(child: SizedBox(height: 18)),
 
-              const SliverToBoxAdapter(child: _PromoBanner()),
+              // Banner bergeser & Ken Burns tiap frame: layer sendiri.
+              const SliverToBoxAdapter(
+                child: RepaintBoundary(child: _PromoBanner()),
+              ),
 
               const SliverToBoxAdapter(child: SizedBox(height: 22)),
 
@@ -151,7 +154,10 @@ class HomeScreen extends StatelessWidget {
 
               const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
-              const SliverToBoxAdapter(child: _SanggarHorizontal()),
+              // Spinner / gulir horizontal tidak melukis ulang Beranda.
+              const SliverToBoxAdapter(
+                child: RepaintBoundary(child: _SanggarHorizontal()),
+              ),
 
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
 
@@ -174,7 +180,9 @@ class HomeScreen extends StatelessWidget {
 
               const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
-              const SliverToBoxAdapter(child: _PemusikHorizontal()),
+              const SliverToBoxAdapter(
+                child: RepaintBoundary(child: _PemusikHorizontal()),
+              ),
 
               const SliverToBoxAdapter(child: SizedBox(height: 32)),
 
@@ -200,7 +208,9 @@ class HomeScreen extends StatelessWidget {
 
               const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
-              const SliverToBoxAdapter(child: _KomunitasHorizontal()),
+              const SliverToBoxAdapter(
+                child: RepaintBoundary(child: _KomunitasHorizontal()),
+              ),
 
               const SliverToBoxAdapter(child: SizedBox(height: 36)),
             ],
@@ -1949,6 +1959,28 @@ Widget _barisKartu(
 // Bagian horizontal di bawah menyimpan Future-nya di State: query
 // berjalan sekali saat bagian dibuat, bukan di setiap build (ganti
 // bahasa / rebuild induk tidak memicu query & spinner ulang).
+//
+// Query katalog berjalan SESUDAH banner (data ringan, dimuat di
+// initState-nya): menunggu transisi masuk Beranda (mis. dari Login)
+// tuntas dan satu frame tergambar, lalu bergiliran per [_jedaBagian].
+// Tiga respons + decode foto kartu tidak lagi menumpuk di tengah
+// animasi atau jatuh di frame yang sama.
+const _jedaBagian = Duration(milliseconds: 150);
+
+Future<T> _muatSetelahTransisi<T>(
+  BuildContext context,
+  int urutan,
+  Future<T> Function() muat,
+) async {
+  await tungguTransisiMasuk(context);
+  final frame = Completer<void>();
+  WidgetsBinding.instance
+    ..addPostFrameCallback((_) => frame.complete())
+    ..scheduleFrame();
+  await frame.future;
+  if (urutan > 0) await Future<void>.delayed(_jedaBagian * urutan);
+  return muat();
+}
 
 class _SanggarHorizontal extends StatefulWidget {
   const _SanggarHorizontal();
@@ -1960,7 +1992,11 @@ class _SanggarHorizontal extends StatefulWidget {
 class _SanggarHorizontalState extends State<_SanggarHorizontal> {
   // Sanggar berfoto didahulukan (lihat urutkanSanggarUnggulan); getSanggar
   // sendiri tetap urut nama karena dipakai juga oleh katalog & pencarian.
-  late Future<List<Map<String, dynamic>>> _data = _muat();
+  late Future<List<Map<String, dynamic>>> _data = _muatSetelahTransisi(
+    context,
+    0,
+    _muat,
+  );
 
   Future<List<Map<String, dynamic>>> _muat() =>
       SupabaseService.getSanggar().then(urutkanSanggarUnggulan);
@@ -2024,8 +2060,11 @@ class _PemusikHorizontal extends StatefulWidget {
 class _PemusikHorizontalState extends State<_PemusikHorizontal> {
   // Semua pemusik, bukan hanya is_unggulan = true: pemusik baru (default
   // bukan unggulan) langsung tampil. getPemusik sudah mendahulukan unggulan.
-  late final Future<List<Map<String, dynamic>>> _data =
-      SupabaseService.getPemusik();
+  late final Future<List<Map<String, dynamic>>> _data = _muatSetelahTransisi(
+    context,
+    1,
+    SupabaseService.getPemusik,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -2083,8 +2122,11 @@ class _KomunitasHorizontal extends StatefulWidget {
 class _KomunitasHorizontalState extends State<_KomunitasHorizontal> {
   // Semua komunitas (unggulan didahulukan oleh getKomunitas), supaya
   // komunitas yang baru ditambahkan ikut tampil.
-  late final Future<List<Map<String, dynamic>>> _data =
-      SupabaseService.getKomunitas();
+  late final Future<List<Map<String, dynamic>>> _data = _muatSetelahTransisi(
+    context,
+    2,
+    SupabaseService.getKomunitas,
+  );
 
   @override
   Widget build(BuildContext context) {
