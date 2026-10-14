@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../l10n/localized_text.dart';
+import '../widgets/rute_ringan.dart';
 
 class PickedLocation {
   final String address;
@@ -73,6 +74,12 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   Timer? _autocompleteTimer;
   Timer? _geocodeDebounce;
 
+  // Peta baru dipasang sesudah transisi masuk tuntas: menyiapkan
+  // FlutterMap dan memuat tile di tengah animasi geser membuat frame
+  // transisi tersendat. Selama itu tampil latar polos (satu ColoredBox).
+  bool _petaDipasang = false;
+  bool _menungguTransisi = false;
+
   @override
   void initState() {
     super.initState();
@@ -104,6 +111,16 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       if (_searchFocus.hasFocus) {
         setState(() => _showResults = true);
       }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_menungguTransisi) return;
+    _menungguTransisi = true;
+    tungguTransisiMasuk(context).then((_) {
+      if (mounted) setState(() => _petaDipasang = true);
     });
   }
 
@@ -1131,7 +1148,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
           // ── 1. Lightweight Full-Screen Map (Zero-Lag Center Pin Architecture) ──
           // Instans widget yang sama setiap build: setState di layar ini
           // (geocoding, hasil cari, loading) tidak membangun ulang peta.
-          Positioned.fill(child: _peta),
+          // `_peta` late final: FlutterMap baru dibuat saat pertama
+          // dipasang di sini, sesudah transisi masuk selesai.
+          Positioned.fill(
+            child: _petaDipasang
+                ? _peta
+                : const ColoredBox(color: Color(0xFFF2EFE9)),
+          ),
 
           // ── 2. Fixed Luxury Center Pin (Google Maps / Uber Aesthetic) ──
           // The pin is anchored in the center: smooth 60fps pan without MarkerLayer lag!

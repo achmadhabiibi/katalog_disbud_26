@@ -52,6 +52,15 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
   bool _berubah = false;
   bool _sudahKirim = false;
 
+  // Pratinjau peta dipasang sesudah transisi masuk tuntas (tile tidak
+  // dimuat di tengah animasi geser), lalu disimpan per koordinat agar
+  // setState formulir (label, simpan, validasi) tidak membangun ulang
+  // FlutterMap.
+  bool _petaDipasang = false;
+  bool _menungguTransisi = false;
+  String? _kunciPeta;
+  Widget? _petaPratinjau;
+
   @override
   void initState() {
     super.initState();
@@ -90,6 +99,16 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_menungguTransisi) return;
+    _menungguTransisi = true;
+    tungguTransisiMasuk(context).then((_) {
+      if (mounted) setState(() => _petaDipasang = true);
+    });
   }
 
   void _tandaiBerubah() => _berubah = true;
@@ -350,6 +369,58 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
   // Peta
   // ------------------------------------------------------------
 
+  // Instans yang sama selama koordinat tidak berubah: Flutter melewati
+  // rebuild FlutterMap/TileLayer/MarkerLayer pada setState formulir.
+  // RepaintBoundary: tile yang memudar masuk tidak ikut melukis ulang
+  // formulir di sekitarnya.
+  Widget _pratinjauPeta(double lat, double lng) {
+    final kunci = '$lat,$lng';
+    final tersimpan = _petaPratinjau;
+    if (tersimpan != null && kunci == _kunciPeta) return tersimpan;
+
+    final titik = LatLng(lat, lng);
+    _kunciPeta = kunci;
+    return _petaPratinjau = IgnorePointer(
+      child: RepaintBoundary(
+        child: FlutterMap(
+          key: ValueKey(kunci),
+          options: MapOptions(
+            initialCenter: titik,
+            initialZoom: 16,
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.none,
+            ),
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.disbud.katalog_disbud',
+              maxZoom: 19,
+              // Peta statis: tidak perlu memuat tile di luar layar.
+              panBuffer: 0,
+              keepBuffer: 1,
+            ),
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: titik,
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.topCenter,
+                  child: const Icon(
+                    Icons.location_on,
+                    size: 40,
+                    color: _oranye,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _kartuPeta() {
     final adaTitik = _lat != null && _lng != null;
 
@@ -364,46 +435,10 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // RepaintBoundary: tile yang memudar masuk tidak ikut melukis
-          // ulang formulir di sekitarnya.
           if (adaTitik)
-            IgnorePointer(
-              child: RepaintBoundary(
-                child: FlutterMap(
-                  key: ValueKey('$_lat,$_lng'),
-                  options: MapOptions(
-                    initialCenter: LatLng(_lat!, _lng!),
-                    initialZoom: 16,
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.none,
-                    ),
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName: 'com.disbud.katalog_disbud',
-                      maxZoom: 19,
-                    ),
-                    MarkerLayer(
-                      markers: [
-                        Marker(
-                          point: LatLng(_lat!, _lng!),
-                          width: 40,
-                          height: 40,
-                          alignment: Alignment.topCenter,
-                          child: const Icon(
-                            Icons.location_on,
-                            size: 40,
-                            color: _oranye,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            )
+            _petaDipasang
+                ? _pratinjauPeta(_lat!, _lng!)
+                : const ColoredBox(color: Color(0xFFF2EFE9))
           else
             Container(
               color: const Color(0xFFF3F4F6),

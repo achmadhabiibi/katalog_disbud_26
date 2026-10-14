@@ -1749,15 +1749,15 @@ class _CategoryList extends StatelessWidget {
         title: l10n.translate('categoryStudio'),
         customIcon: Image.asset(
           'assets/icons/icon_sanggar.png',
-          width: 60,
-          height: 60,
+          width: _ukuranIkonKategori,
+          height: _ukuranIkonKategori,
           cacheWidth: 120,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Sanggar: $error');
             return const Icon(
               Icons.theater_comedy_rounded,
-              size: 30,
+              size: 26,
               color: _T.orangeDeep,
             );
           },
@@ -1774,15 +1774,15 @@ class _CategoryList extends StatelessWidget {
         title: l10n.translate('categoryMusician'),
         customIcon: Image.asset(
           'assets/icons/icon_pemusik.png',
-          width: 60,
-          height: 60,
+          width: _ukuranIkonKategori,
+          height: _ukuranIkonKategori,
           cacheWidth: 120,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Pemusik: $error');
             return const Icon(
               Icons.music_note_rounded,
-              size: 30,
+              size: 26,
               color: Colors.deepPurple,
             );
           },
@@ -1799,15 +1799,15 @@ class _CategoryList extends StatelessWidget {
         title: l10n.translate('categoryCommunity'),
         customIcon: Image.asset(
           'assets/icons/icon_komunitas.png',
-          width: 60,
-          height: 60,
+          width: _ukuranIkonKategori,
+          height: _ukuranIkonKategori,
           cacheWidth: 120,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Komunitas: $error');
             return const Icon(
               Icons.groups_rounded,
-              size: 30,
+              size: 26,
               color: Color(0xFF1B8755),
             );
           },
@@ -1826,15 +1826,15 @@ class _CategoryList extends StatelessWidget {
         title: l10n.translate('categoryBooking'),
         customIcon: Image.asset(
           'assets/icons/icon_booking.png',
-          width: 60,
-          height: 60,
+          width: _ukuranIkonKategori,
+          height: _ukuranIkonKategori,
           cacheWidth: 120,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           errorBuilder: (_, error, _) {
             debugPrint('[HomeScreen Category Icon Error] Booking: $error');
             return const Icon(
               Icons.confirmation_number_rounded,
-              size: 30,
+              size: 26,
               color: _T.orangeDeep,
             );
           },
@@ -1849,56 +1849,64 @@ class _CategoryList extends StatelessWidget {
       ),
     ];
 
-    return SizedBox(
-      height: 128,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 14),
-        itemBuilder: (context, index) {
-          final item = categories[index];
-
-          return SizedBox(
-            width: 76,
-            child: InkWell(
-              onTap: item.onTap,
-              borderRadius: BorderRadius.circular(18),
-              child: Column(
-                children: [
-                  Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      color: item.backgroundColor,
-                      shape: BoxShape.circle,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Center(child: item.customIcon),
+    // Empat menu dibagi rata selebar layar (tanpa gulir horizontal).
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final item in categories)
+            Expanded(
+              child: InkWell(
+                onTap: item.onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 2,
+                    vertical: 4,
                   ),
-                  const SizedBox(height: 9),
-                  Text(
-                    item.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      height: 1.15,
-                      fontWeight: FontWeight.w700,
-                      color: _T.ink,
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: _ukuranIkonKategori,
+                        height: _ukuranIkonKategori,
+                        decoration: BoxDecoration(
+                          color: item.backgroundColor,
+                          shape: BoxShape.circle,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.center,
+                        child: item.customIcon,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: _T.ink,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          );
-        },
+        ],
       ),
     );
   }
 }
+
+/// Diameter lingkaran ikon menu Jelajahi (gambar ikon mengisi penuh,
+/// BoxFit.contain agar tidak terpotong).
+const double _ukuranIkonKategori = 58;
 
 // ============================================================================
 // SANGGAR
