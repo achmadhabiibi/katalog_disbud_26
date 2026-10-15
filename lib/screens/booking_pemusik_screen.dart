@@ -276,6 +276,14 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       return;
     }
 
+    // Jangan kirim insert dengan id penyedia kosong: pesan yang ramah
+    // menggantikan error mentah dari database.
+    final providerId = widget.providerId.trim();
+    if (providerId.isEmpty || providerId.toLowerCase() == 'null') {
+      _tampilkanIdTidakValid();
+      return;
+    }
+
     setState(() {
       submitting = true;
     });
@@ -297,9 +305,9 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       await service.tambahKeKeranjang(
         pemusikKaryaId: widget.produkId,
 
-        pemusikId: widget.komunitas ? null : widget.providerId,
+        pemusikId: widget.komunitas ? null : providerId,
 
-        komunitasId: widget.komunitas ? widget.providerId : null,
+        komunitasId: widget.komunitas ? providerId : null,
 
         jumlahTarian: 0,
 
@@ -373,6 +381,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
         return;
       }
 
+      // 23503 = foreign key violation: id penyedia tidak ada di tabel
+      // pemusik / komunitas_pemusik.
+      if (error is PostgrestException && error.code == '23503') {
+        _tampilkanIdTidakValid();
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -387,6 +402,24 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
         });
       }
     }
+  }
+
+  void _tampilkanIdTidakValid() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          widget.komunitas
+              ? tr(
+                  'Gagal menambahkan ke keranjang: ID Komunitas tidak valid',
+                  'Failed to add to cart: invalid Community ID',
+                )
+              : tr(
+                  'Gagal menambahkan ke keranjang: ID Pemusik tidak valid',
+                  'Failed to add to cart: invalid Musician ID',
+                ),
+        ),
+      ),
+    );
   }
 
   // ============================================================

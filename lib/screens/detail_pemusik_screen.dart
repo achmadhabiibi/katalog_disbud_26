@@ -399,6 +399,17 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     await _loadFotoPemusik();
   }
 
+  // Halaman ini juga dipakai untuk komunitas (baris komunitas_pemusik).
+  // Id komunitas harus masuk komunitas_id, bukan pemusik_id -- kalau
+  // tertukar, insert keranjang ditolak FK keranjang_pemusik_id_fkey.
+  bool get _isKomunitas =>
+      item.containsKey('nama_komunitas') && !item.containsKey('nama_musisi');
+
+  String get _namaPenyedia =>
+      (_isKomunitas ? item['nama_komunitas'] : item['nama_musisi'])
+          ?.toString() ??
+      'Pemusik';
+
   Future<void> _bukaBookingProduk(Map<String, dynamic> produk) async {
     if (!await pastikanLogin(
       context,
@@ -420,8 +431,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       context,
       ruteRingan(
         (_) => BookingPemusikScreen(
-          providerId: item['id'].toString(),
-          nama: item['nama_musisi']?.toString() ?? 'Pemusik',
+          providerId: item['id']?.toString() ?? '',
+          nama: _namaPenyedia,
+          komunitas: _isKomunitas,
           produkNama: judul,
           produkInstrumen: instrumen.isEmpty ? null : instrumen,
           produkId: produk['id']?.toString(),
@@ -2618,8 +2630,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                         context,
                         ruteRingan(
                           (_) => BookingPemusikScreen(
-                            providerId: item['id'].toString(),
-                            nama: item['nama_musisi']?.toString() ?? 'Pemusik',
+                            providerId: item['id']?.toString() ?? '',
+                            nama: _namaPenyedia,
+                            komunitas: _isKomunitas,
                           ),
                         ),
                       );
