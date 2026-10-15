@@ -8,6 +8,7 @@ import '../l10n/localized_text.dart';
 import '../services/laporan_pesanan_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/harga.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // LEMBAR EXPORT LAPORAN PESANAN (CSV)
@@ -126,7 +127,10 @@ class _LembarEksporState extends State<_LembarEkspor> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          tr('Gagal mengekspor laporan: $e', 'Failed to export the report: $e'),
+          tr(
+            'Gagal mengekspor laporan: ${pesanGalatUmum(e)}',
+            'Failed to export the report: ${pesanGalatUmum(e)}',
+          ),
         ),
         backgroundColor: Colors.red.shade700,
         behavior: SnackBarBehavior.floating,

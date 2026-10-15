@@ -9,6 +9,7 @@ import '../services/kursus_sanggar_service.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // KURSUS & LATIHAN DI DASHBOARD SANGGAR
@@ -663,8 +664,8 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
       if (mounted) {
         setState(
           () => _galat = tr(
-            'Foto gagal dipilih: $e',
-            'Failed to select photo: $e',
+            'Foto gagal dipilih: ${pesanGalatUmum(e)}',
+            'Failed to select photo: ${pesanGalatUmum(e)}',
           ),
         );
       }
@@ -981,7 +982,7 @@ class _FormKursusSheetState extends State<_FormKursusSheet> {
   Widget _pemilihFoto() {
     final adaFoto = _fotoBaru != null || _fotoUrl != null;
     final Widget gambar = _fotoBaru != null
-        ? Image.memory(_fotoBaru!, fit: BoxFit.cover)
+        ? GambarMemori(_fotoBaru!)
         : _fotoUrl != null
         ? GambarJaringan(_fotoUrl!, saatGagal: const SizedBox.shrink())
         : const SizedBox.shrink();

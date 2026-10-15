@@ -8,6 +8,7 @@ import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/lokasi.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // ADMIN PUSAT: VERIFIKASI KLAIM SANGGAR
@@ -84,7 +85,10 @@ class _AdminVerifikasiSanggarScreenState
         _memuat = false;
         _galat =
             PengajuanSanggarService.pesanGalat(e) ??
-            tr('Pengajuan gagal dimuat: $e', 'Failed to load requests: $e');
+            tr(
+              'Pengajuan gagal dimuat: ${pesanGalatUmum(e)}',
+              'Failed to load requests: ${pesanGalatUmum(e)}',
+            );
       });
     }
   }
@@ -135,7 +139,12 @@ class _AdminVerifikasiSanggarScreenState
       }
     } catch (e) {
       debugPrint('[VerifikasiSanggar] buka dokumen: $e');
-      _info(tr('Dokumen gagal dibuka: $e', 'Failed to open document: $e'));
+      _info(
+        tr(
+          'Dokumen gagal dibuka: ${pesanGalatUmum(e)}',
+          'Failed to open document: ${pesanGalatUmum(e)}',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _sibuk.remove(id));
     }
@@ -216,7 +225,10 @@ class _AdminVerifikasiSanggarScreenState
       debugPrint('[VerifikasiSanggar] putuskan gagal: $e');
       _info(
         PengajuanSanggarService.pesanGalat(e) ??
-            tr('Keputusan gagal disimpan: $e', 'Failed to save decision: $e'),
+            tr(
+              'Keputusan gagal disimpan: ${pesanGalatUmum(e)}',
+              'Failed to save decision: ${pesanGalatUmum(e)}',
+            ),
       );
     } finally {
       if (mounted) setState(() => _sibuk.remove(id));

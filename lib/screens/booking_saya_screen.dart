@@ -11,6 +11,7 @@ import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import 'upload_bukti_booking_screen.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class BookingSayaScreen extends StatefulWidget {
   const BookingSayaScreen({super.key});
@@ -283,8 +284,8 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                     SnackBar(
                                       content: Text(
                                         tr(
-                                          'Gagal memilih foto: $e',
-                                          'Failed to pick photo: $e',
+                                          'Gagal memilih foto: ${pesanGalatUmum(e)}',
+                                          'Failed to pick photo: ${pesanGalatUmum(e)}',
                                         ),
                                       ),
                                     ),
@@ -460,8 +461,8 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                                 SnackBar(
                                   content: Text(
                                     tr(
-                                      'Gagal mengirim ulasan: $e',
-                                      'Failed to send review: $e',
+                                      'Gagal mengirim ulasan: ${pesanGalatUmum(e)}',
+                                      'Failed to send review: ${pesanGalatUmum(e)}',
                                     ),
                                   ),
                                 ),

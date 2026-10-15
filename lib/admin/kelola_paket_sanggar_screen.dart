@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/paket_service.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // ADMIN: KELOLA PAKET SATU SANGGAR
@@ -101,7 +102,10 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tr('Gagal memuat paket: $e', 'Failed to load packages: $e'),
+              tr(
+                'Gagal memuat paket: ${pesanGalatUmum(e)}',
+                'Failed to load packages: ${pesanGalatUmum(e)}',
+              ),
             ),
           ),
         );
@@ -167,7 +171,12 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal menyimpan: $e', 'Failed to save: $e')),
+          content: Text(
+            tr(
+              'Gagal menyimpan: ${pesanGalatUmum(e)}',
+              'Failed to save: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     } finally {
@@ -218,7 +227,12 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal menghapus: $e', 'Failed to delete: $e')),
+          content: Text(
+            tr(
+              'Gagal menghapus: ${pesanGalatUmum(e)}',
+              'Failed to delete: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -335,9 +349,12 @@ class _KelolaPaketSanggarScreenState extends State<KelolaPaketSanggarScreen> {
           const SizedBox(height: 10),
           TextField(
             controller: keteranganEnControllers[jumlah],
-            decoration: const InputDecoration(
-              labelText: 'Keterangan English (optional)',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: tr(
+                'Keterangan Bahasa Inggris (opsional)',
+                'Description in English (optional)',
+              ),
+              border: const OutlineInputBorder(),
             ),
           ),
           if (idMap[jumlah] != null) ...[

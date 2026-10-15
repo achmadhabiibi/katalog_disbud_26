@@ -17,12 +17,14 @@ class JadwalSanggar {
 
   factory JadwalSanggar.fromMap(Map<String, dynamic> map) {
     return JadwalSanggar(
-      id: map['id'].toString(),
-      sanggarId: map['sanggar_id'].toString(),
-      tanggal: DateTime.parse(map['tanggal'].toString()),
-      jamMulai: map['jam_mulai'].toString(),
-      jamSelesai: map['jam_selesai'].toString(),
-      status: map['status'].toString(),
+      id: map['id']?.toString() ?? '',
+      sanggarId: map['sanggar_id']?.toString() ?? '',
+      // Tanggal kosong/rusak tidak boleh melempar FormatException.
+      tanggal:
+          DateTime.tryParse(map['tanggal']?.toString() ?? '') ?? DateTime.now(),
+      jamMulai: map['jam_mulai']?.toString() ?? '',
+      jamSelesai: map['jam_selesai']?.toString() ?? '',
+      status: map['status']?.toString() ?? '',
     );
   }
 

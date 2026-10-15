@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // ADMIN: KELOLA PRESTASI SANGGAR (sanggar_prestasi)
@@ -66,7 +67,10 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memuat prestasi: $e', 'Failed to load achievements: $e'),
+            tr(
+              'Gagal memuat prestasi: ${pesanGalatUmum(e)}',
+              'Failed to load achievements: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -134,18 +138,24 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
                 TextField(
                   controller: judulEnController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Achievement Title (English)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      'Judul Prestasi (Bahasa Inggris)',
+                      'Achievement Title (English)',
+                    ),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: deskripsiEnController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Description (English)',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: tr(
+                      'Deskripsi (Bahasa Inggris)',
+                      'Description (English)',
+                    ),
+                    border: const OutlineInputBorder(),
                   ),
                 ),
               ],
@@ -209,7 +219,12 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal menyimpan: $e', 'Failed to save: $e')),
+          content: Text(
+            tr(
+              'Gagal menyimpan: ${pesanGalatUmum(e)}',
+              'Failed to save: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -246,7 +261,12 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal menghapus: $e', 'Failed to delete: $e')),
+          content: Text(
+            tr(
+              'Gagal menghapus: ${pesanGalatUmum(e)}',
+              'Failed to delete: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -332,7 +352,10 @@ class _KelolaPrestasiScreenState extends State<KelolaPrestasiScreen> {
                         if (value == 'delete') _hapus(item);
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: Text(tr('Ubah', 'Edit')),
+                        ),
                         PopupMenuItem(
                           value: 'delete',
                           child: Text(tr('Hapus', 'Delete')),

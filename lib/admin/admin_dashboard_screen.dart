@@ -28,6 +28,7 @@ import '../services/pengajuan_sanggar_service.dart';
 import 'admin_upload_gambar_screen.dart';
 import '../auth/login_screen.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -646,8 +647,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       } else {
         _showSnackBar(
           tr(
-            'Gagal memuat data dashboard: $e',
-            'Failed to load dashboard data: $e',
+            'Gagal memuat data dashboard: ${pesanGalatUmum(e)}',
+            'Failed to load dashboard data: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -775,7 +776,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (e) {
       debugPrint('EXPORT ERROR: $e');
       _showSnackBar(
-        tr('Gagal menyiapkan laporan: $e', 'Failed to prepare the report: $e'),
+        tr(
+          'Gagal menyiapkan laporan: ${pesanGalatUmum(e)}',
+          'Failed to prepare the report: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     } finally {

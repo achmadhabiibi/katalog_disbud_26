@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:katalog_disbud/utils/harga.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +9,7 @@ import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class TambahSanggarScreen extends StatefulWidget {
   const TambahSanggarScreen({super.key});
@@ -86,7 +88,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+            tr(
+              'Gagal memilih foto: ${pesanGalatUmum(e)}',
+              'Failed to select photo: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -115,8 +120,8 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
         SnackBar(
           content: Text(
             tr(
-              'Gagal memilih foto pimpinan: $e',
-              'Failed to select leader photo: $e',
+              'Gagal memilih foto pimpinan: ${pesanGalatUmum(e)}',
+              'Failed to select leader photo: ${pesanGalatUmum(e)}',
             ),
           ),
         ),
@@ -216,7 +221,10 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal menambahkan sanggar: $e', 'Failed to add studio: $e'),
+            tr(
+              'Gagal menambahkan sanggar: ${pesanGalatUmum(e)}',
+              'Failed to add studio: ${pesanGalatUmum(e)}',
+            ),
           ),
           backgroundColor: Colors.red,
         ),
@@ -586,7 +594,7 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
             height: 70,
             color: const Color(0xFFF3ECE6),
             child: bytes != null
-                ? Image.memory(bytes, fit: BoxFit.cover)
+                ? GambarMemori(bytes, lebarTampil: 70, tinggiTampil: 70)
                 : const Icon(
                     Icons.image_outlined,
                     color: Color(0xFFA39A92),

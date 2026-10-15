@@ -16,6 +16,7 @@ import '../widgets/komunitas_card.dart';
 import 'daftar_alamat_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'location_picker_screen.dart';
+import '../utils/pesan_galat.dart';
 
 const kBackground = Color(0xFFFFFAF4);
 
@@ -383,7 +384,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${l10n.translate('profileUpdateFailed')} $e'),
+          content: Text(
+            '${l10n.translate('profileUpdateFailed')} ${pesanGalatUmum(e)}',
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -617,7 +620,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${l10n.translate('logoutFailed')} $e')),
+        SnackBar(
+          content: Text(
+            '${l10n.translate('logoutFailed')} ${pesanGalatUmum(e)}',
+          ),
+        ),
       );
     }
   }
@@ -1164,7 +1171,7 @@ class _UbahKataSandiScreenState extends State<UbahKataSandiScreen> {
       Navigator.pop(context);
     } catch (e) {
       _message(
-        '${t(context, 'Gagal mengubah kata sandi:', 'Failed to change password:')} $e',
+        '${t(context, 'Gagal mengubah kata sandi:', 'Failed to change password:')} ${pesanGalatUmum(e)}',
       );
     } finally {
       if (mounted) setState(() => saving = false);

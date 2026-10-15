@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/booking_events.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class PesananSanggarScreen extends StatefulWidget {
   const PesananSanggarScreen({super.key});
@@ -126,8 +127,8 @@ class _PesananSanggarScreenState extends State<PesananSanggarScreen> {
       setState(() {
         isLoading = false;
         errorMessage = tr(
-          'Gagal memuat pesanan: $e',
-          'Failed to load orders: $e',
+          'Gagal memuat pesanan: ${pesanGalatUmum(e)}',
+          'Failed to load orders: ${pesanGalatUmum(e)}',
         );
       });
     }

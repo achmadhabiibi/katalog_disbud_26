@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class TambahPrestasiScreen extends StatefulWidget {
   final String sanggarId;
@@ -54,8 +55,8 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
         SnackBar(
           content: Text(
             tr(
-              'Gagal menyimpan prestasi: $e',
-              'Failed to save achievement: $e',
+              'Gagal menyimpan prestasi: ${pesanGalatUmum(e)}',
+              'Failed to save achievement: ${pesanGalatUmum(e)}',
             ),
           ),
         ),
@@ -97,9 +98,12 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
             const SizedBox(height: 10),
             TextField(
               controller: judulEnController,
-              decoration: const InputDecoration(
-                labelText: 'Achievement Title — English',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Judul Prestasi — Bahasa Inggris',
+                  'Achievement Title — English',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -119,9 +123,12 @@ class _TambahPrestasiScreenState extends State<TambahPrestasiScreen> {
             TextField(
               controller: deskripsiEnController,
               maxLines: 7,
-              decoration: const InputDecoration(
-                labelText: 'Achievement Description — English',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Deskripsi Prestasi — Bahasa Inggris',
+                  'Achievement Description — English',
+                ),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),

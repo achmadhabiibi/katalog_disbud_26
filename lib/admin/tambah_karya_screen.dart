@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:katalog_disbud/utils/harga.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -8,6 +9,7 @@ import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import 'package:katalog_disbud/utils/youtube_link.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class TambahKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -81,7 +83,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+            tr(
+              'Gagal memilih foto: ${pesanGalatUmum(e)}',
+              'Failed to select photo: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -218,7 +223,10 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal menyimpan tari: $e', 'Failed to save dance: $e'),
+            tr(
+              'Gagal menyimpan tari: ${pesanGalatUmum(e)}',
+              'Failed to save dance: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -279,12 +287,7 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
                 child: fotoBytes != null
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(18),
-                        child: Image.memory(
-                          fotoBytes!,
-                          width: double.infinity,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
+                        child: GambarMemori(fotoBytes!),
                       )
                     : Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -398,9 +401,12 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
 
             TextField(
               controller: namaEnController,
-              decoration: const InputDecoration(
-                labelText: 'Dance Name (English)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Nama Tarian (Bahasa Inggris)',
+                  'Dance Name (English)',
+                ),
+                border: const OutlineInputBorder(),
               ),
             ),
 
@@ -409,9 +415,12 @@ class _TambahKaryaScreenState extends State<TambahKaryaScreen> {
             TextField(
               controller: deskripsiEnController,
               maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Dance Description (English)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Deskripsi Tarian (Bahasa Inggris)',
+                  'Dance Description (English)',
+                ),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),

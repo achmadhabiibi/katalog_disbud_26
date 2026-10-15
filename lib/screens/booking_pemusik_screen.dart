@@ -16,6 +16,7 @@ import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class BookingPemusikScreen extends StatefulWidget {
   final String providerId;
@@ -391,7 +392,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal menambah pesanan: $error', 'Failed to add order: $error'),
+            tr(
+              'Gagal menambah pesanan: ${pesanGalatUmum(error)}',
+              'Failed to add order: ${pesanGalatUmum(error)}',
+            ),
           ),
         ),
       );

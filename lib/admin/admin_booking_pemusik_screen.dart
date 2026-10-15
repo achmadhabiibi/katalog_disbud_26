@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminBookingPemusikScreen extends StatefulWidget {
   const AdminBookingPemusikScreen({super.key});
@@ -61,8 +62,8 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
       setState(() => loading = false);
       _snack(
         tr(
-          'Gagal memuat pemesanan pemusik: $e',
-          'Failed to load musician bookings: $e',
+          'Gagal memuat pemesanan pemusik: ${pesanGalatUmum(e)}',
+          'Failed to load musician bookings: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -81,7 +82,10 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
     } catch (e) {
       if (!mounted) return;
       _snack(
-        tr('Gagal memperbarui status: $e', 'Failed to update status: $e'),
+        tr(
+          'Gagal memperbarui status: ${pesanGalatUmum(e)}',
+          'Failed to update status: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -123,7 +127,10 @@ class _AdminBookingPemusikScreenState extends State<AdminBookingPemusikScreen> {
     } catch (e) {
       if (!mounted) return;
       _snack(
-        tr('Gagal menghapus pemesanan: $e', 'Failed to delete booking: $e'),
+        tr(
+          'Gagal menghapus pemesanan: ${pesanGalatUmum(e)}',
+          'Failed to delete booking: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }

@@ -8,6 +8,7 @@ import '../services/auth_service.dart' show masalahKoneksi;
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminUploadGambarSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -127,7 +128,10 @@ class _AdminUploadGambarSanggarScreenState
       if (!mounted) return;
       setState(() => loading = false);
       _message(
-        tr('Gagal memuat foto sanggar: $e', 'Failed to load studio photos: $e'),
+        tr(
+          'Gagal memuat foto sanggar: ${pesanGalatUmum(e)}',
+          'Failed to load studio photos: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -209,8 +213,8 @@ class _AdminUploadGambarSanggarScreenState
     } catch (e) {
       _message(
         tr(
-          'Gagal memilih foto halaman utama: $e',
-          'Failed to select home page photos: $e',
+          'Gagal memilih foto halaman utama: ${pesanGalatUmum(e)}',
+          'Failed to select home page photos: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -265,8 +269,8 @@ class _AdminUploadGambarSanggarScreenState
     } catch (e) {
       _message(
         tr(
-          'Gagal memilih foto tarian: $e',
-          'Failed to select dance photos: $e',
+          'Gagal memilih foto tarian: ${pesanGalatUmum(e)}',
+          'Failed to select dance photos: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -453,7 +457,10 @@ class _AdminUploadGambarSanggarScreenState
                     'tersimpan tidak akan diunggah ulang; tekan Simpan lagi.',
                 'The connection dropped while uploading photos. Photos already saved will not be uploaded again; press Save again.',
               )
-            : tr('Gagal menyimpan foto: $e', 'Failed to save photos: $e'),
+            : tr(
+                'Gagal menyimpan foto: ${pesanGalatUmum(e)}',
+                'Failed to save photos: ${pesanGalatUmum(e)}',
+              ),
         error: true,
       );
     } finally {
@@ -471,7 +478,10 @@ class _AdminUploadGambarSanggarScreenState
       _message(tr('Foto halaman utama dihapus.', 'Home page photo deleted.'));
     } catch (e) {
       _message(
-        tr('Gagal menghapus foto: $e', 'Failed to delete photo: $e'),
+        tr(
+          'Gagal menghapus foto: ${pesanGalatUmum(e)}',
+          'Failed to delete photo: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -502,8 +512,8 @@ class _AdminUploadGambarSanggarScreenState
     } catch (e) {
       _message(
         tr(
-          'Gagal menghapus foto tarian: $e',
-          'Failed to delete dance photo: $e',
+          'Gagal menghapus foto tarian: ${pesanGalatUmum(e)}',
+          'Failed to delete dance photo: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -534,7 +544,10 @@ class _AdminUploadGambarSanggarScreenState
       });
     } catch (e) {
       _message(
-        tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+        tr(
+          'Gagal memilih foto: ${pesanGalatUmum(e)}',
+          'Failed to select photo: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }

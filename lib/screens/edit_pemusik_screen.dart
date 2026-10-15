@@ -5,6 +5,7 @@ import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class EditPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -269,8 +270,8 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
       _showMessage(
         tr(
-          'Gagal memperbarui data pemusik:\n$e',
-          'Failed to update musician data:\n$e',
+          'Gagal memperbarui data pemusik:\n${pesanGalatUmum(e)}',
+          'Failed to update musician data:\n${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -504,9 +505,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: genreEnController,
-              label: 'Music Genre — English',
+              label: tr(
+                'Genre Musik — Bahasa Inggris',
+                'Music Genre — English',
+              ),
               icon: Icons.translate,
-              hint: 'Separate with commas',
+              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
 
             const SizedBox(height: 16),
@@ -521,9 +525,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: alatEnController,
-              label: 'Musical Instruments — English',
+              label: tr(
+                'Alat Musik — Bahasa Inggris',
+                'Musical Instruments — English',
+              ),
               icon: Icons.translate,
-              hint: 'Separate with commas',
+              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
 
             const SizedBox(height: 16),
@@ -539,9 +546,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: layananEnController,
-              label: 'Services — English',
+              label: tr('Layanan — Bahasa Inggris', 'Services — English'),
               icon: Icons.translate,
-              hint: 'Separate with commas',
+              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
               maxLines: 3,
             ),
 
@@ -569,7 +576,10 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: alamatEnController,
-              label: 'Full Address — English',
+              label: tr(
+                'Alamat Lengkap — Bahasa Inggris',
+                'Full Address — English',
+              ),
               icon: Icons.translate,
               maxLines: 2,
             ),
@@ -611,7 +621,10 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: bioEnController,
-              label: 'Description / Biography — English',
+              label: tr(
+                'Deskripsi / Biografi — Bahasa Inggris',
+                'Description / Biography — English',
+              ),
               icon: Icons.translate,
               maxLines: 6,
             ),
@@ -628,7 +641,10 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 10),
             _field(
               controller: prestasiEnController,
-              label: 'Achievements / Awards — English',
+              label: tr(
+                'Prestasi / Penghargaan — Bahasa Inggris',
+                'Achievements / Awards — English',
+              ),
               icon: Icons.translate,
               maxLines: 4,
             ),

@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 
 import '../services/keranjang_service.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // ADMIN: KONFIRMASI PEMBAYARAN
@@ -94,7 +96,10 @@ class _AdminKonfirmasiPembayaranScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memuat pesanan: $e', 'Failed to load orders: $e'),
+            tr(
+              'Gagal memuat pesanan: ${pesanGalatUmum(e)}',
+              'Failed to load orders: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -147,7 +152,12 @@ class _AdminKonfirmasiPembayaranScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal konfirmasi: $e', 'Confirmation failed: $e')),
+          content: Text(
+            tr(
+              'Gagal konfirmasi: ${pesanGalatUmum(e)}',
+              'Confirmation failed: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -158,29 +168,32 @@ class _AdminKonfirmasiPembayaranScreenState
 
     final konfirmasi = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Tolak pembayaran?', 'Reject payment?')),
-        content: TextField(
-          controller: alasanController,
-          decoration: InputDecoration(
-            labelText: tr('Alasan penolakan', 'Rejection reason'),
-            border: const OutlineInputBorder(),
-          ),
-          maxLines: 2,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Batal', 'Cancel')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              tr('Tolak', 'Reject'),
-              style: const TextStyle(color: Colors.red),
+      builder: (context) => PemilikController(
+        controllers: [alasanController],
+        child: AlertDialog(
+          title: Text(tr('Tolak pembayaran?', 'Reject payment?')),
+          content: TextField(
+            controller: alasanController,
+            decoration: InputDecoration(
+              labelText: tr('Alasan penolakan', 'Rejection reason'),
+              border: const OutlineInputBorder(),
             ),
+            maxLines: 2,
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(tr('Batal', 'Cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                tr('Tolak', 'Reject'),
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -196,7 +209,12 @@ class _AdminKonfirmasiPembayaranScreenState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal menolak: $e', 'Failed to reject: $e')),
+          content: Text(
+            tr(
+              'Gagal menolak: ${pesanGalatUmum(e)}',
+              'Failed to reject: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -241,7 +259,10 @@ class _AdminKonfirmasiPembayaranScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal menandai selesai: $e', 'Failed to mark as completed: $e'),
+            tr(
+              'Gagal menandai selesai: ${pesanGalatUmum(e)}',
+              'Failed to mark as completed: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );

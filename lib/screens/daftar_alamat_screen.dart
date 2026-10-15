@@ -7,6 +7,7 @@ import '../services/alamat_service.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/rute_ringan.dart';
 import 'form_alamat_screen.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // DAFTAR ALAMAT ACARA
@@ -123,7 +124,7 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
     } catch (e) {
       if (!mounted) return;
       _info(
-        '${t(context, 'Gagal mengubah alamat utama', 'Could not change main address')}: $e',
+        '${t(context, 'Gagal mengubah alamat utama', 'Could not change main address')}: ${pesanGalatUmum(e)}',
       );
     }
   }
@@ -157,7 +158,7 @@ class _DaftarAlamatScreenState extends State<DaftarAlamatScreen> {
     } catch (e) {
       if (!mounted) return;
       _info(
-        '${t(context, 'Alamat gagal dihapus', 'Address could not be deleted')}: $e',
+        '${t(context, 'Alamat gagal dihapus', 'Address could not be deleted')}: ${pesanGalatUmum(e)}',
       );
     }
   }

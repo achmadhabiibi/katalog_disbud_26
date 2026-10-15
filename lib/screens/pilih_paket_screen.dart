@@ -22,6 +22,7 @@ import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // PILIH PAKET SCREEN
@@ -273,7 +274,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
       setState(() {
         errorMessage =
-            '${t(context, 'Gagal memuat paket', 'Failed to load packages')}: $e';
+            '${t(context, 'Gagal memuat paket', 'Failed to load packages')}: ${pesanGalatUmum(e)}';
         isLoading = false;
       });
     }
@@ -641,7 +642,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal menambah keranjang', 'Failed to add to cart')}: $e',
+            '${t(context, 'Gagal menambah keranjang', 'Failed to add to cart')}: ${pesanGalatUmum(e)}',
           ),
         ),
       );

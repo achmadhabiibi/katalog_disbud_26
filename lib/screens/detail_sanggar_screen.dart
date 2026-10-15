@@ -5,6 +5,7 @@ import '../services/chat_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/harga.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/daftar_fasilitas.dart';
 import '../widgets/harga_teks.dart';
 import '../models/kursus_sanggar.dart';
@@ -593,92 +594,98 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               ? validUrls.length - 1
               : initialIndex);
 
+    // Dibuat di luar builder (tidak dibuat ulang bila dialog dibangun
+    // ulang) dan dibuang PemilikController saat dialog ditutup.
+    final controller = PageController(initialPage: safeInitialIndex);
+    var currentIndex = safeInitialIndex;
+
     showDialog<void>(
       context: context,
       barrierColor: Colors.black,
       builder: (dialogContext) {
-        final controller = PageController(initialPage: safeInitialIndex);
-        var currentIndex = safeInitialIndex;
-
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Material(
-              color: Colors.black,
-              child: SafeArea(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PageView.builder(
-                      controller: controller,
-                      itemCount: validUrls.length,
-                      onPageChanged: (index) {
-                        setDialogState(() => currentIndex = index);
-                      },
-                      itemBuilder: (context, index) {
-                        return InteractiveViewer(
-                          minScale: 1,
-                          maxScale: 4,
-                          child: Center(
-                            // Decode 2x lebar layar: tetap tajam saat
-                            // dicubit-perbesar, tanpa resolusi asli.
-                            child: GambarJaringan(
-                              validUrls[index],
-                              fit: BoxFit.contain,
-                              latar: Colors.black,
-                              skalaDecode: 2,
-                              saatGagal: const Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.white54,
-                                size: 55,
+        return PemilikController(
+          controllers: [controller],
+          child: StatefulBuilder(
+            builder: (context, setDialogState) {
+              return Material(
+                color: Colors.black,
+                child: SafeArea(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PageView.builder(
+                        controller: controller,
+                        itemCount: validUrls.length,
+                        onPageChanged: (index) {
+                          setDialogState(() => currentIndex = index);
+                        },
+                        itemBuilder: (context, index) {
+                          return InteractiveViewer(
+                            minScale: 1,
+                            maxScale: 4,
+                            child: Center(
+                              // Decode 2x lebar layar: tetap tajam saat
+                              // dicubit-perbesar, tanpa resolusi asli.
+                              child: GambarJaringan(
+                                validUrls[index],
+                                fit: BoxFit.contain,
+                                latar: Colors.black,
+                                skalaDecode: 2,
+                                saatGagal: const Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Colors.white54,
+                                  size: 55,
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 14,
-                      right: 14,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '${currentIndex + 1}/${validUrls.length}',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: tr('Tutup', 'Close'),
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        top: 10,
+                        left: 14,
+                        right: 14,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              '${currentIndex + 1}/${validUrls.length}',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              tooltip: tr('Tutup', 'Close'),
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       },
     );
@@ -2876,377 +2883,387 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       fallback: tr('Sanggar', 'Studio'),
     );
 
+    final pageController = PageController();
+    int currentPhotoIdx = 0;
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        final pageController = PageController();
-        int currentPhotoIdx = 0;
-
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return SafeArea(
-              child: Container(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.85,
-                ),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                ),
-                child: Column(
-                  children: [
-                    // Sheet grabber
-                    Container(
-                      margin: const EdgeInsets.only(top: 10, bottom: 8),
-                      width: 42,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+        return PemilikController(
+          controllers: [pageController],
+          child: StatefulBuilder(
+            builder: (context, setSheetState) {
+              return SafeArea(
+                child: Container(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(20),
                     ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Galeri Foto Tarian Slider
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Stack(
-                                children: [
-                                  SizedBox(
-                                    width: double.infinity,
-                                    height: 220,
-                                    child: tarianPhotos.isNotEmpty
-                                        ? PageView.builder(
-                                            controller: pageController,
-                                            itemCount: tarianPhotos.length,
-                                            onPageChanged: (idx) {
-                                              setSheetState(
-                                                () => currentPhotoIdx = idx,
-                                              );
-                                            },
-                                            itemBuilder: (context, idx) {
-                                              final url = tarianPhotos[idx];
-                                              // Foto pertama memutar video
-                                              // bila tarian punya tautan.
-                                              final putarVideo =
-                                                  idx == 0 &&
-                                                  youtubeUrl.isNotEmpty;
-                                              return GestureDetector(
-                                                onTap: putarVideo
-                                                    ? () => bukaVideoYoutube(
-                                                        context,
-                                                        youtubeUrl,
-                                                        title: nama,
-                                                      )
-                                                    : () => _showFullGallery(
-                                                        tarianPhotos,
-                                                        nama,
-                                                        idx,
+                  ),
+                  child: Column(
+                    children: [
+                      // Sheet grabber
+                      Container(
+                        margin: const EdgeInsets.only(top: 10, bottom: 8),
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Galeri Foto Tarian Slider
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Stack(
+                                  children: [
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 220,
+                                      child: tarianPhotos.isNotEmpty
+                                          ? PageView.builder(
+                                              controller: pageController,
+                                              itemCount: tarianPhotos.length,
+                                              onPageChanged: (idx) {
+                                                setSheetState(
+                                                  () => currentPhotoIdx = idx,
+                                                );
+                                              },
+                                              itemBuilder: (context, idx) {
+                                                final url = tarianPhotos[idx];
+                                                // Foto pertama memutar video
+                                                // bila tarian punya tautan.
+                                                final putarVideo =
+                                                    idx == 0 &&
+                                                    youtubeUrl.isNotEmpty;
+                                                return GestureDetector(
+                                                  onTap: putarVideo
+                                                      ? () => bukaVideoYoutube(
+                                                          context,
+                                                          youtubeUrl,
+                                                          title: nama,
+                                                        )
+                                                      : () => _showFullGallery(
+                                                          tarianPhotos,
+                                                          nama,
+                                                          idx,
+                                                        ),
+                                                  child: Stack(
+                                                    fit: StackFit.expand,
+                                                    children: [
+                                                      GambarJaringan(
+                                                        url,
+                                                        saatGagal:
+                                                            _karyaPlaceholder(),
                                                       ),
-                                                child: Stack(
-                                                  fit: StackFit.expand,
-                                                  children: [
-                                                    GambarJaringan(
-                                                      url,
-                                                      saatGagal:
-                                                          _karyaPlaceholder(),
-                                                    ),
-                                                    if (putarVideo)
-                                                      Center(
-                                                        child:
-                                                            _tombolPutarVideo(),
-                                                      ),
-                                                  ],
-                                                ),
-                                              );
-                                            },
-                                          )
-                                        : youtubeUrl.isNotEmpty
-                                        ? GestureDetector(
-                                            onTap: () => bukaVideoYoutube(
-                                              context,
-                                              youtubeUrl,
-                                              title: nama,
-                                            ),
-                                            child: Stack(
-                                              fit: StackFit.expand,
-                                              children: [
-                                                const ColoredBox(
-                                                  color: Color(0xFFF3F4F6),
-                                                ),
-                                                Center(
-                                                  child: _tombolPutarVideo(),
-                                                ),
-                                              ],
-                                            ),
-                                          )
-                                        : _karyaPlaceholder(),
-                                  ),
-                                  if (tarianPhotos.length > 1)
-                                    Positioned(
-                                      bottom: 10,
-                                      right: 12,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.65,
+                                                      if (putarVideo)
+                                                        Center(
+                                                          child:
+                                                              _tombolPutarVideo(),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            )
+                                          : youtubeUrl.isNotEmpty
+                                          ? GestureDetector(
+                                              onTap: () => bukaVideoYoutube(
+                                                context,
+                                                youtubeUrl,
+                                                title: nama,
+                                              ),
+                                              child: Stack(
+                                                fit: StackFit.expand,
+                                                children: [
+                                                  const ColoredBox(
+                                                    color: Color(0xFFF3F4F6),
+                                                  ),
+                                                  Center(
+                                                    child: _tombolPutarVideo(),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          : _karyaPlaceholder(),
+                                    ),
+                                    if (tarianPhotos.length > 1)
+                                      Positioned(
+                                        bottom: 10,
+                                        right: 12,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            12,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(
+                                              alpha: 0.65,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
                                           ),
-                                        ),
-                                        child: Text(
-                                          '${currentPhotoIdx + 1}/${tarianPhotos.length}',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
+                                          child: Text(
+                                            '${currentPhotoIdx + 1}/${tarianPhotos.length}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-
-                            // Badges (Nama Sanggar & Tarian Unggulan)
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: _primary.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    namaSanggar,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: _primaryDark,
-                                    ),
-                                  ),
+                                  ],
                                 ),
-                                if (isUnggulan) ...[
-                                  const SizedBox(width: 6),
+                              ),
+                              const SizedBox(height: 14),
+
+                              // Badges (Nama Sanggar & Tarian Unggulan)
+                              Row(
+                                children: [
                                   Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
                                       vertical: 3,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF3C7),
+                                      color: _primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.star_rounded,
-                                          size: 13,
-                                          color: Color(0xFFD97706),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Text(
-                                          tr(
-                                            'Tarian Unggulan',
-                                            'Featured Dance',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFFB45309),
-                                          ),
-                                        ),
-                                      ],
+                                    child: Text(
+                                      namaSanggar,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: _primaryDark,
+                                      ),
                                     ),
                                   ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-
-                            // Judul Tarian
-                            Text(
-                              nama,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                                color: _textDark,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-
-                            // Harga patokan (asli) / teks harga
-                            HargaTeks(_teksHargaTarian(item), ukuran: 20),
-                            const SizedBox(height: 14),
-
-                            // Deskripsi / Sinopsis Tarian dengan ExpandableReadMoreText
-                            Text(
-                              tr(
-                                'Sinopsis & Deskripsi Tarian',
-                                'Dance Synopsis & Description',
-                              ),
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                                color: _textDark,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            ExpandableReadMoreText(
-                              text: deskripsi.isNotEmpty
-                                  ? deskripsi
-                                  : tr(
-                                      'Tarian tradisional khas dipersembahkan oleh $namaSanggar dengan koreografi autentik dan busana adat lengkap.',
-                                      'A signature traditional dance presented by $namaSanggar with authentic choreography and complete traditional costumes.',
+                                  if (isUnggulan) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEF3C7),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.star_rounded,
+                                            size: 13,
+                                            color: Color(0xFFD97706),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            tr(
+                                              'Tarian Unggulan',
+                                              'Featured Dance',
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w700,
+                                              color: Color(0xFFB45309),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                              trimLines: 4,
-                              linkColor: _primaryDark,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: _textDark,
-                                height: 1.5,
+                                  ],
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 16),
+                              const SizedBox(height: 8),
 
-                            // Sanggar Info Card
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF9FAFB),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: _borderColor,
-                                  width: 0.8,
+                              // Judul Tarian
+                              Text(
+                                nama,
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w800,
+                                  color: _textDark,
                                 ),
                               ),
-                              child: Row(
+                              const SizedBox(height: 8),
+
+                              // Harga patokan (asli) / teks harga
+                              HargaTeks(_teksHargaTarian(item), ukuran: 20),
+                              const SizedBox(height: 14),
+
+                              // Deskripsi / Sinopsis Tarian dengan ExpandableReadMoreText
+                              Text(
+                                tr(
+                                  'Sinopsis & Deskripsi Tarian',
+                                  'Dance Synopsis & Description',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: _textDark,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ExpandableReadMoreText(
+                                text: deskripsi.isNotEmpty
+                                    ? deskripsi
+                                    : tr(
+                                        'Tarian tradisional khas dipersembahkan oleh $namaSanggar dengan koreografi autentik dan busana adat lengkap.',
+                                        'A signature traditional dance presented by $namaSanggar with authentic choreography and complete traditional costumes.',
+                                      ),
+                                trimLines: 4,
+                                linkColor: _primaryDark,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: _textDark,
+                                  height: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Sanggar Info Card
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF9FAFB),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: _borderColor,
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      size: 20,
+                                      color: _primary,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            tr(
+                                              'Dikelola langsung oleh $namaSanggar',
+                                              'Managed directly by $namaSanggar',
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: _textDark,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          // Jaminan harga hanya untuk harga paket
+                                          // asli, bukan harga awal bawaan.
+                                          Text(
+                                            harga != null
+                                                ? tr(
+                                                    'Harga terkunci & dijamin resmi oleh DisBud Depok',
+                                                    'Price locked & officially guaranteed by DisBud Depok',
+                                                  )
+                                                : tr(
+                                                    'Harga perkiraan, dikonfirmasi saat pemesanan',
+                                                    'Estimated price, confirmed upon booking',
+                                                  ),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: _textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+
+                              // Action Buttons
+                              Row(
                                 children: [
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    size: 20,
-                                    color: _primary,
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        _bukaPaketTari(
+                                          item,
+                                          langsungPesan: false,
+                                        );
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: _primaryDark,
+                                        side: const BorderSide(
+                                          color: _primary,
+                                          width: 1.2,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        // Setinggi tombol "Beli Langsung".
+                                        minimumSize: const Size(0, 46),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: Text(
+                                        tr('+ Keranjang', '+ Cart'),
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          tr(
-                                            'Dikelola langsung oleh $namaSanggar',
-                                            'Managed directly by $namaSanggar',
-                                          ),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: _textDark,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        // Jaminan harga hanya untuk harga paket
-                                        // asli, bukan harga awal bawaan.
-                                        Text(
-                                          harga != null
-                                              ? tr(
-                                                  'Harga terkunci & dijamin resmi oleh DisBud Depok',
-                                                  'Price locked & officially guaranteed by DisBud Depok',
-                                                )
-                                              : tr(
-                                                  'Harga perkiraan, dikonfirmasi saat pemesanan',
-                                                  'Estimated price, confirmed upon booking',
-                                                ),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: _textMuted,
-                                          ),
-                                        ),
-                                      ],
+                                    flex: 2,
+                                    child: TombolGradien(
+                                      onPressed: () {
+                                        Navigator.pop(context);
+                                        _bukaPaketTari(
+                                          item,
+                                          langsungPesan: true,
+                                        );
+                                      },
+                                      height: 46,
+                                      child: Text(
+                                        tr('Beli Langsung', 'Buy Now'),
+                                        style: const TextStyle(fontSize: 13.5),
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                            const SizedBox(height: 20),
-
-                            // Action Buttons
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      _bukaPaketTari(
-                                        item,
-                                        langsungPesan: false,
-                                      );
-                                    },
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: _primaryDark,
-                                      side: const BorderSide(
-                                        color: _primary,
-                                        width: 1.2,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      // Setinggi tombol "Beli Langsung".
-                                      minimumSize: const Size(0, 46),
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    child: Text(
-                                      tr('+ Keranjang', '+ Cart'),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  flex: 2,
-                                  child: TombolGradien(
-                                    onPressed: () {
-                                      Navigator.pop(context);
-                                      _bukaPaketTari(item, langsungPesan: true);
-                                    },
-                                    height: 46,
-                                    child: Text(
-                                      tr('Beli Langsung', 'Buy Now'),
-                                      style: const TextStyle(fontSize: 13.5),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       },
     );

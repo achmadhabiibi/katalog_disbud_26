@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminBookingScreen extends StatefulWidget {
   const AdminBookingScreen({super.key});
@@ -114,7 +115,10 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
       });
 
       _showSnackBar(
-        tr('Gagal memuat booking: $e', 'Failed to load bookings: $e'),
+        tr(
+          'Gagal memuat booking: ${pesanGalatUmum(e)}',
+          'Failed to load bookings: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -256,8 +260,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
 
       _showSnackBar(
         tr(
-          'Gagal mengubah status booking: $e',
-          'Failed to change booking status: $e',
+          'Gagal mengubah status booking: ${pesanGalatUmum(e)}',
+          'Failed to change booking status: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -459,7 +463,10 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
     } catch (e) {
       if (mounted) {
         _showSnackBar(
-          tr('Gagal membuka WhatsApp: $e', 'Failed to open WhatsApp: $e'),
+          tr(
+            'Gagal membuka WhatsApp: ${pesanGalatUmum(e)}',
+            'Failed to open WhatsApp: ${pesanGalatUmum(e)}',
+          ),
           error: true,
         );
       }

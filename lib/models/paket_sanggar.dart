@@ -32,12 +32,19 @@ class PaketSanggar {
     return PaketSanggar(
       id: map['id'].toString(),
       sanggarId: map['sanggar_id'].toString(),
-      jumlahTarian: (map['jumlah_tarian'] as num).toInt(),
-      harga: (map['harga'] as num).toDouble(),
+      // Kolom kosong / dikirim sebagai teks tidak boleh membuat seluruh
+      // daftar paket gagal tampil.
+      jumlahTarian: _angka(map['jumlah_tarian']).toInt(),
+      harga: _angka(map['harga']).toDouble(),
       keterangan: map['keterangan']?.toString(),
       keteranganEn: map['keterangan_en']?.toString(),
       isAktif: map['is_aktif'] == true,
     );
+  }
+
+  static num _angka(dynamic value) {
+    if (value is num) return value;
+    return num.tryParse(value?.toString() ?? '') ?? 0;
   }
 
   Map<String, dynamic> toMap() {

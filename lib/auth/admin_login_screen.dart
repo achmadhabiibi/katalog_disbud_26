@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/ornamen_budaya.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminLoginScreen extends StatefulWidget {
   const AdminLoginScreen({super.key});
@@ -115,7 +116,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         pesanGagalAuth(
           e,
           umum: kDebugMode
-              ? tr('Gagal masuk: $e', 'Sign-in failed: $e')
+              ? tr(
+                  'Gagal masuk: ${pesanGalatUmum(e)}',
+                  'Sign-in failed: ${pesanGalatUmum(e)}',
+                )
               : tr(
                   'Gagal masuk. Silakan coba beberapa saat lagi.',
                   'Sign-in failed. Please try again in a moment.',

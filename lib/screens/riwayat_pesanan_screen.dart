@@ -22,6 +22,7 @@ import '../services/keranjang_service.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // RIWAYAT PESANAN
@@ -607,8 +608,8 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         loading = false;
         if (pesananList.isEmpty) {
           errorMessage = tr(
-            'Gagal memuat pesanan: $e',
-            'Failed to load orders: $e',
+            'Gagal memuat pesanan: ${pesanGalatUmum(e)}',
+            'Failed to load orders: ${pesanGalatUmum(e)}',
           );
         }
       });
@@ -616,7 +617,10 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tr('Gagal memuat pesanan: $e', 'Failed to load orders: $e'),
+              tr(
+                'Gagal memuat pesanan: ${pesanGalatUmum(e)}',
+                'Failed to load orders: ${pesanGalatUmum(e)}',
+              ),
             ),
           ),
         );
@@ -1327,8 +1331,8 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
         loading = false;
         if (group == null) {
           errorMessage = tr(
-            'Gagal memuat detail: $e',
-            'Failed to load details: $e',
+            'Gagal memuat detail: ${pesanGalatUmum(e)}',
+            'Failed to load details: ${pesanGalatUmum(e)}',
           );
         }
       });
@@ -1336,7 +1340,10 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              tr('Gagal memuat detail: $e', 'Failed to load details: $e'),
+              tr(
+                'Gagal memuat detail: ${pesanGalatUmum(e)}',
+                'Failed to load details: ${pesanGalatUmum(e)}',
+              ),
             ),
           ),
         );
@@ -1359,7 +1366,10 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memilih foto: $e', 'Failed to choose photo: $e'),
+            tr(
+              'Gagal memilih foto: ${pesanGalatUmum(e)}',
+              'Failed to choose photo: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -1394,7 +1404,12 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal mengunggah: $e', 'Upload failed: $e')),
+          content: Text(
+            tr(
+              'Gagal mengunggah: ${pesanGalatUmum(e)}',
+              'Upload failed: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     } finally {
@@ -2093,7 +2108,10 @@ class _UlasanSheetState extends State<_UlasanSheet> {
       }
     } catch (e) {
       pesan.add(
-        tr('Gagal memilih foto/video: $e', 'Failed to choose media: $e'),
+        tr(
+          'Gagal memilih foto/video: ${pesanGalatUmum(e)}',
+          'Failed to choose media: ${pesanGalatUmum(e)}',
+        ),
       );
     }
 
@@ -2187,7 +2205,10 @@ class _UlasanSheetState extends State<_UlasanSheet> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = tr('Gagal mengirim ulasan: $e', 'Failed to submit review: $e');
+        _error = tr(
+          'Gagal mengirim ulasan: ${pesanGalatUmum(e)}',
+          'Failed to submit review: ${pesanGalatUmum(e)}',
+        );
       });
     }
   }

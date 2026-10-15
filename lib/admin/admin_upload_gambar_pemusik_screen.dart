@@ -8,6 +8,7 @@ import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminUploadGambarPemusikScreen extends StatefulWidget {
   final String pemusikId;
@@ -85,7 +86,10 @@ class _AdminUploadGambarPemusikScreenState
       setState(() => isLoading = false);
 
       _showMessage(
-        tr('Gagal memuat foto: $e', 'Failed to load photos: $e'),
+        tr(
+          'Gagal memuat foto: ${pesanGalatUmum(e)}',
+          'Failed to load photos: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -155,7 +159,10 @@ class _AdminUploadGambarPemusikScreenState
     } catch (e) {
       if (mounted) {
         _showMessage(
-          tr('Gagal upload foto utama: $e', 'Failed to upload main photo: $e'),
+          tr(
+            'Gagal upload foto utama: ${pesanGalatUmum(e)}',
+            'Failed to upload main photo: ${pesanGalatUmum(e)}',
+          ),
           error: true,
         );
       }
@@ -196,8 +203,8 @@ class _AdminUploadGambarPemusikScreenState
       if (mounted) {
         _showMessage(
           tr(
-            'Gagal menghapus foto utama: $e',
-            'Failed to delete main photo: $e',
+            'Gagal menghapus foto utama: ${pesanGalatUmum(e)}',
+            'Failed to delete main photo: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -263,8 +270,8 @@ class _AdminUploadGambarPemusikScreenState
       if (mounted) {
         _showMessage(
           tr(
-            'Gagal upload foto alat musik: $e',
-            'Failed to upload instrument photo: $e',
+            'Gagal upload foto alat musik: ${pesanGalatUmum(e)}',
+            'Failed to upload instrument photo: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -472,8 +479,8 @@ class _AdminUploadGambarPemusikScreenState
       if (mounted) {
         _showMessage(
           tr(
-            'Gagal menghapus foto alat musik: $e',
-            'Failed to delete instrument photo: $e',
+            'Gagal menghapus foto alat musik: ${pesanGalatUmum(e)}',
+            'Failed to delete instrument photo: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -536,8 +543,8 @@ class _AdminUploadGambarPemusikScreenState
       if (mounted) {
         _showMessage(
           tr(
-            'Gagal upload foto penampilan: $e',
-            'Failed to upload performance photos: $e',
+            'Gagal upload foto penampilan: ${pesanGalatUmum(e)}',
+            'Failed to upload performance photos: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -576,8 +583,8 @@ class _AdminUploadGambarPemusikScreenState
       if (mounted) {
         _showMessage(
           tr(
-            'Gagal menghapus foto penampilan: $e',
-            'Failed to delete performance photo: $e',
+            'Gagal menghapus foto penampilan: ${pesanGalatUmum(e)}',
+            'Failed to delete performance photo: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );

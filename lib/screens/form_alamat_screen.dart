@@ -10,6 +10,7 @@ import '../models/alamat_user.dart';
 import '../services/alamat_service.dart';
 import '../widgets/tombol_gradien.dart';
 import 'location_picker_screen.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // DETAIL ALAMAT ACARA (TAMBAH / UBAH)
@@ -177,7 +178,7 @@ class _FormAlamatScreenState extends State<FormAlamatScreen> {
       if (!mounted) return;
       setState(() => _menyimpan = false);
       _info(
-        '${t(context, 'Alamat gagal disimpan', 'Address could not be saved')}: $e',
+        '${t(context, 'Alamat gagal disimpan', 'Address could not be saved')}: ${pesanGalatUmum(e)}',
       );
     }
   }

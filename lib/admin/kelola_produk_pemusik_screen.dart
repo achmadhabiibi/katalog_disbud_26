@@ -9,6 +9,7 @@ import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class KelolaProdukPemusikScreen extends StatefulWidget {
   final String pemusikId;
@@ -70,7 +71,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       if (!mounted) return;
       setState(() => loading = false);
       _snack(
-        tr('Gagal memuat etalase: $e', 'Failed to load showcase: $e'),
+        tr(
+          'Gagal memuat etalase: ${pesanGalatUmum(e)}',
+          'Failed to load showcase: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -208,27 +212,39 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: titleEn,
-                        decoration: const InputDecoration(
-                          labelText: 'Service Name (English)',
-                          prefixIcon: Icon(Icons.translate_outlined),
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Nama Jasa (Bahasa Inggris)',
+                            'Service Name (English)',
+                          ),
+                          prefixIcon: const Icon(Icons.translate_outlined),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: instrumentEn,
-                        decoration: const InputDecoration(
-                          labelText: 'Instrument (English)',
-                          prefixIcon: Icon(Icons.translate_outlined),
-                          hintText: 'Example: Gambang, Kromong',
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Instrumen (Bahasa Inggris)',
+                            'Instrument (English)',
+                          ),
+                          prefixIcon: const Icon(Icons.translate_outlined),
+                          hintText: tr(
+                            'Contoh: Gambang, Kromong',
+                            'Example: Gambang, Kromong',
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: descriptionEn,
                         maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'Service Description (English)',
-                          prefixIcon: Icon(Icons.translate_outlined),
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Deskripsi Jasa (Bahasa Inggris)',
+                            'Service Description (English)',
+                          ),
+                          prefixIcon: const Icon(Icons.translate_outlined),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -376,7 +392,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     } catch (e) {
       if (!mounted) return;
       _snack(
-        tr('Gagal menyimpan jasa: $e', 'Failed to save service: $e'),
+        tr(
+          'Gagal menyimpan jasa: ${pesanGalatUmum(e)}',
+          'Failed to save service: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     } finally {
@@ -395,7 +414,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       return await file?.readAsBytes();
     } catch (e) {
       _snack(
-        tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+        tr(
+          'Gagal memilih foto: ${pesanGalatUmum(e)}',
+          'Failed to select photo: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
       return null;
@@ -463,7 +485,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     } catch (e) {
       if (!mounted) return;
       _snack(
-        tr('Gagal menghapus jasa: $e', 'Failed to delete service: $e'),
+        tr(
+          'Gagal menghapus jasa: ${pesanGalatUmum(e)}',
+          'Failed to delete service: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }

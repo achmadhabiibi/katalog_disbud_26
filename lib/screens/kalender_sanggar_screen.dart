@@ -6,6 +6,7 @@ import 'package:table_calendar/table_calendar.dart';
 
 import 'booking_sanggar_screen.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class KalenderSanggarScreen extends StatefulWidget {
   final String sanggarId;
@@ -48,10 +49,8 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
   static int _kunciHari(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
   static final _formatTanggalDb = DateFormat('yyyy-MM-dd');
-  static DateFormat get _formatJudulTanggal => DateFormat(
-    'EEEE, dd MMMM yyyy',
-    lokalTanggal,
-  );
+  static DateFormat get _formatJudulTanggal =>
+      DateFormat('EEEE, dd MMMM yyyy', lokalTanggal);
   static final _rupiah = NumberFormat.currency(
     locale: 'id_ID',
     symbol: 'Rp ',
@@ -211,8 +210,8 @@ class _KalenderSanggarScreenState extends State<KalenderSanggarScreen> {
         SnackBar(
           content: Text(
             tr(
-              'Gagal memuat jadwal sanggar: $e',
-              'Failed to load studio schedule: $e',
+              'Gagal memuat jadwal sanggar: ${pesanGalatUmum(e)}',
+              'Failed to load studio schedule: ${pesanGalatUmum(e)}',
             ),
           ),
         ),

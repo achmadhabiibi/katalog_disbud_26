@@ -12,6 +12,7 @@ import '../utils/jadwal_tarian.dart';
 import 'pilih_jam_dialog.dart';
 import 'rute_ringan.dart';
 import 'tombol_gradien.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // UBAH ITEM KERANJANG
@@ -201,7 +202,7 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
       if (!mounted) return;
       setState(() {
         _galatPaket =
-            '${tr('Gagal memuat paket', 'Failed to load packages')}: $e';
+            '${tr('Gagal memuat paket', 'Failed to load packages')}: ${pesanGalatUmum(e)}';
         _memuatPaket = false;
       });
     }
@@ -414,7 +415,7 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
       if (!mounted) return;
       setState(() => _menyimpan = false);
       _beriTahu(
-        '${tr('Gagal menyimpan perubahan:', 'Failed to save changes:')} $e',
+        '${tr('Gagal menyimpan perubahan:', 'Failed to save changes:')} ${pesanGalatUmum(e)}',
       );
     }
   }

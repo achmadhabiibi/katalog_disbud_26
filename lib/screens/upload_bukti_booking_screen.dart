@@ -8,6 +8,7 @@ import '../services/booking_payment_service.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../services/whatsapp_helper.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // UPLOAD BUKTI BOOKING (SEWA SANGGAR)
@@ -62,7 +63,10 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memuat booking: $e', 'Failed to load booking: $e'),
+            tr(
+              'Gagal memuat booking: ${pesanGalatUmum(e)}',
+              'Failed to load booking: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -80,18 +84,33 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
   Future<void> _pilihBukti() async {
     final picker = ImagePicker();
 
-    final file = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
+    try {
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
 
-    if (file == null) return;
+      if (file == null) return;
 
-    final bytes = await file.readAsBytes();
+      final bytes = await file.readAsBytes();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() => buktiBytes = bytes);
+      setState(() => buktiBytes = bytes);
+    } catch (e) {
+      debugPrint('[UploadBukti] Gagal memilih foto: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Foto tidak dapat dibuka. Periksa izin galeri lalu coba lagi.',
+              'Photo could not be opened. Check gallery permission and try again.',
+            ),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _uploadBukti() async {
@@ -125,7 +144,10 @@ class _UploadBuktiBookingScreenState extends State<UploadBuktiBookingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal mengunggah bukti: $e', 'Failed to upload receipt: $e'),
+            tr(
+              'Gagal mengunggah bukti: ${pesanGalatUmum(e)}',
+              'Failed to upload receipt: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );

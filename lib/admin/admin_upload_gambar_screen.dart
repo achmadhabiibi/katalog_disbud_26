@@ -1,10 +1,12 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/gambar_jaringan.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminUploadGambarScreen extends StatefulWidget {
   final String? pemusikId;
@@ -49,7 +51,10 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
       });
     } catch (e) {
       _showMessage(
-        tr('Gagal memilih gambar: $e', 'Failed to select image: $e'),
+        tr(
+          'Gagal memilih gambar: ${pesanGalatUmum(e)}',
+          'Failed to select image: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -120,7 +125,10 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
       if (!mounted) return;
 
       _showMessage(
-        tr('Gagal upload foto: $e', 'Failed to upload photo: $e'),
+        tr(
+          'Gagal upload foto: ${pesanGalatUmum(e)}',
+          'Failed to upload photo: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     } finally {
@@ -213,7 +221,7 @@ class _AdminUploadGambarScreenState extends State<AdminUploadGambarScreen> {
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(20),
 
-                    child: Image.memory(imageBytes!, fit: BoxFit.cover),
+                    child: GambarMemori(imageBytes!),
                   ),
           ),
 

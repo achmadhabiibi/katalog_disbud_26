@@ -129,7 +129,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          tooltip: 'Grid',
+                          tooltip: tr('Tampilan kisi', 'Grid view'),
                           visualDensity: VisualDensity.compact,
                           icon: Icon(
                             Icons.grid_view_rounded,
@@ -143,7 +143,7 @@ class _PemusikScreenState extends State<PemusikScreen> {
                           },
                         ),
                         IconButton(
-                          tooltip: 'List',
+                          tooltip: tr('Tampilan daftar', 'List view'),
                           visualDensity: VisualDensity.compact,
                           icon: Icon(
                             Icons.view_list_rounded,

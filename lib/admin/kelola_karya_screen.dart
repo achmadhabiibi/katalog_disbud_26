@@ -10,6 +10,7 @@ import '../widgets/gambar_jaringan.dart';
 import '../widgets/pemilik_controller.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class KelolaKaryaScreen extends StatefulWidget {
   final String sanggarId;
@@ -79,25 +80,41 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       if (!mounted) return;
       setState(() => loading = false);
       _message(
-        tr('Gagal memuat tarian: $e', 'Failed to load dances: $e'),
+        tr(
+          'Gagal memuat tarian: ${pesanGalatUmum(e)}',
+          'Failed to load dances: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
   }
 
   Future<List<Uint8List>> _pickPhotos({int max = 10}) async {
-    final files = await picker.pickMultiImage(
-      imageQuality: 78,
-      maxWidth: 1600,
-      maxHeight: 1600,
-    );
-    if (files.isEmpty) return [];
+    try {
+      final files = await picker.pickMultiImage(
+        imageQuality: 78,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (files.isEmpty) return [];
 
-    final bytes = <Uint8List>[];
-    for (final file in files.take(max)) {
-      bytes.add(await file.readAsBytes());
+      final bytes = <Uint8List>[];
+      for (final file in files.take(max)) {
+        bytes.add(await file.readAsBytes());
+      }
+      return bytes;
+    } catch (e) {
+      // Mis. izin galeri ditolak: beri tahu, bukan gagal diam-diam.
+      debugPrint('[KelolaKarya] Gagal memilih foto: $e');
+      _message(
+        tr(
+          'Foto tidak dapat dibuka. Periksa izin galeri lalu coba lagi.',
+          'Photos could not be opened. Check gallery permission and try again.',
+        ),
+        error: true,
+      );
+      return [];
     }
-    return bytes;
   }
 
   Future<String> _upload(Uint8List bytes, String karyaId) async {
@@ -148,7 +165,14 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => PemilikController(
-        controllers: [nama, deskripsi, namaEn, deskripsiEn, youtube],
+        controllers: [
+          nama,
+          deskripsi,
+          namaEn,
+          deskripsiEn,
+          youtube,
+          hargaLabel,
+        ],
         child: StatefulBuilder(
           builder: (context, setDialogState) {
             final existingPhotos = existing == null
@@ -192,19 +216,25 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: namaEn,
-                        decoration: const InputDecoration(
-                          labelText: 'Dance Name (English)',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Nama Tarian (Bahasa Inggris)',
+                            'Dance Name (English)',
+                          ),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: deskripsiEn,
                         maxLines: 5,
-                        decoration: const InputDecoration(
-                          labelText: 'Description (English)',
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Deskripsi (Bahasa Inggris)',
+                            'Description (English)',
+                          ),
                           alignLabelWithHint: true,
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -460,7 +490,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       _message(tr('Tarian berhasil disimpan.', 'Dance saved successfully.'));
     } catch (e) {
       _message(
-        tr('Gagal menyimpan tarian: $e', 'Failed to save dance: $e'),
+        tr(
+          'Gagal menyimpan tarian: ${pesanGalatUmum(e)}',
+          'Failed to save dance: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -472,7 +505,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       await _load();
     } catch (e) {
       _message(
-        tr('Gagal menghapus foto: $e', 'Failed to delete photo: $e'),
+        tr(
+          'Gagal menghapus foto: ${pesanGalatUmum(e)}',
+          'Failed to delete photo: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -506,7 +542,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
       await _load();
     } catch (e) {
       _message(
-        tr('Gagal menghapus tarian: $e', 'Failed to delete dance: $e'),
+        tr(
+          'Gagal menghapus tarian: ${pesanGalatUmum(e)}',
+          'Failed to delete dance: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -641,9 +680,9 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
                               if (value == 'delete') _hapus(item);
                             },
                             itemBuilder: (_) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'edit',
-                                child: Text('Edit'),
+                                child: Text(tr('Ubah', 'Edit')),
                               ),
                               PopupMenuItem(
                                 value: 'delete',

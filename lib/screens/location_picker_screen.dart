@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../l10n/localized_text.dart';
 import '../widgets/rute_ringan.dart';
+import '../utils/pesan_galat.dart';
 
 class PickedLocation {
   final String address;
@@ -913,7 +914,12 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr('Error GPS: $e', 'GPS error: $e')),
+            content: Text(
+              tr(
+                'Error GPS: ${pesanGalatUmum(e)}',
+                'GPS error: ${pesanGalatUmum(e)}',
+              ),
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );

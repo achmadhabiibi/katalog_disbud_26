@@ -21,6 +21,7 @@ import '../widgets/kembali_ke_atas.dart';
 import '../widgets/rute_ringan.dart';
 import 'daftar_alamat_screen.dart';
 import 'riwayat_pesanan_screen.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // CHECKOUT
@@ -241,7 +242,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal memuat keranjang', 'Failed to load cart')}: $e',
+            '${t(context, 'Gagal memuat keranjang', 'Failed to load cart')}: ${pesanGalatUmum(e)}',
           ),
         ),
       );
@@ -350,7 +351,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal membuat pesanan', 'Failed to create order')}: $e',
+            '${t(context, 'Gagal membuat pesanan', 'Failed to create order')}: ${pesanGalatUmum(e)}',
           ),
         ),
       );

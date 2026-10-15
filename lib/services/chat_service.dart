@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../l10n/localized_text.dart';
 
 // ============================================================
 // CHAT SERVICE
@@ -46,7 +47,12 @@ class ChatService {
       'mulai_chat_sanggar',
       params: {'p_sanggar': sanggarId},
     );
-    final row = Map<String, dynamic>.from((rows as List).first as Map);
+    if (rows is! List || rows.isEmpty || rows.first is! Map) {
+      throw StateError(
+        tr('Percakapan tidak dapat dibuka.', 'The chat could not be opened.'),
+      );
+    }
+    final row = Map<String, dynamic>.from(rows.first as Map);
     // Percakapan baru langsung tampil di kotak masuk tanpa menunggu
     // Realtime (yang bisa tertunda saat koneksi baru tersambung).
     kotakMasukBerubah.value++;

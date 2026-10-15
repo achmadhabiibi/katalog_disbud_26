@@ -8,6 +8,7 @@ import '../auth/auth_guard.dart';
 import '../services/auth_service.dart';
 import 'location_picker_screen.dart';
 import 'profile_menu_screen.dart';
+import '../utils/pesan_galat.dart';
 
 class SettingsScreen extends StatefulWidget {
   final Future<void> Function(Locale locale)? onLanguageChanged;
@@ -113,7 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal menyimpan alamat:', 'Failed to save address:')} $e',
+            '${t(context, 'Gagal menyimpan alamat:', 'Failed to save address:')} ${pesanGalatUmum(e)}',
           ),
         ),
       );
@@ -223,7 +224,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal keluar:', 'Failed to log out:')} $e',
+            '${t(context, 'Gagal keluar:', 'Failed to log out:')} ${pesanGalatUmum(e)}',
           ),
         ),
       );

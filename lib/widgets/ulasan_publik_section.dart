@@ -10,6 +10,7 @@ import '../models/media_ulasan.dart';
 import '../services/auth_service.dart' show perubahanAkun;
 import '../services/ulasan_publik_service.dart';
 import 'media_ulasan_viewer.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // BAGIAN "ULASAN PEMBELI" (HALAMAN SANGGAR & PEMUSIK)
@@ -330,8 +331,8 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
                                 SnackBar(
                                   content: Text(
                                     tr(
-                                      'Gagal mengirim ulasan: $e',
-                                      'Failed to send review: $e',
+                                      'Gagal mengirim ulasan: ${pesanGalatUmum(e)}',
+                                      'Failed to send review: ${pesanGalatUmum(e)}',
                                     ),
                                   ),
                                   backgroundColor: Colors.red,

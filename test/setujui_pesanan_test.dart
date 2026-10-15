@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:katalog_disbud/pengelola/dashboard_sanggar_screen.dart';
 import 'package:katalog_disbud/theme/app_theme.dart';
+import 'package:katalog_disbud/widgets/tombol_gradien.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -154,7 +155,7 @@ void main() {
 
     expect(find.text('Budi Santoso'), findsOneWidget);
     expect(find.text('Menunggu Keputusan'), findsOneWidget);
-    final tombol = find.widgetWithText(ElevatedButton, 'Setujui Pesanan');
+    final tombol = find.widgetWithText(TombolGradien, 'Setujui Pesanan');
     expect(tombol, findsOneWidget);
 
     await tester.tap(tombol);
@@ -171,10 +172,7 @@ void main() {
 
     // Kartu tidak lagi menunggu: tombol hilang, status Disetujui.
     expect(find.text('Pesanan berhasil disetujui'), findsOneWidget);
-    expect(
-      find.widgetWithText(ElevatedButton, 'Setujui Pesanan'),
-      findsNothing,
-    );
+    expect(find.widgetWithText(TombolGradien, 'Setujui Pesanan'), findsNothing);
     expect(find.text('Menunggu Keputusan'), findsNothing);
     expect(find.text('Disetujui'), findsWidgets);
 
@@ -187,7 +185,7 @@ void main() {
       server.galatRpc = 'Pesanan ini sudah diputuskan.';
       await buka(tester);
 
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Setujui Pesanan'));
+      await tester.tap(find.widgetWithText(TombolGradien, 'Setujui Pesanan'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.widgetWithText(TextButton, 'Setujui'));
       await tunggu(tester);
@@ -197,10 +195,11 @@ void main() {
       expect(find.text('Pesanan berhasil disetujui'), findsNothing);
 
       // Tidak menggantung: tombol aktif kembali.
-      final tombol = tester.widget<ElevatedButton>(
-        find.widgetWithText(ElevatedButton, 'Setujui Pesanan'),
+      final tombol = tester.widget<TombolGradien>(
+        find.widgetWithText(TombolGradien, 'Setujui Pesanan'),
       );
       expect(tombol.onPressed, isNotNull);
+      expect(tombol.memuat, isFalse);
 
       await tutup(tester);
     },

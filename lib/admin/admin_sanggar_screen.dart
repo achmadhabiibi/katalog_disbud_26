@@ -8,6 +8,7 @@ import 'kelola_prestasi_screen.dart';
 import 'kelola_karya_screen.dart';
 import 'admin_upload_gambar_sanggar_screen.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminSanggarScreen extends StatefulWidget {
   const AdminSanggarScreen({super.key});
@@ -93,8 +94,8 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
 
       _message(
         tr(
-          'Gagal mengambil data sanggar: $e',
-          'Failed to fetch studio data: $e',
+          'Gagal mengambil data sanggar: ${pesanGalatUmum(e)}',
+          'Failed to fetch studio data: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -187,7 +188,10 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
       }
     } catch (e) {
       _message(
-        tr('Gagal menghapus sanggar: $e', 'Failed to delete studio: $e'),
+        tr(
+          'Gagal menghapus sanggar: ${pesanGalatUmum(e)}',
+          'Failed to delete studio: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -573,8 +577,8 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
           } catch (e) {
             _message(
               tr(
-                'Gagal membuka data sanggar: $e',
-                'Failed to open studio data: $e',
+                'Gagal membuka data sanggar: ${pesanGalatUmum(e)}',
+                'Failed to open studio data: ${pesanGalatUmum(e)}',
               ),
               error: true,
             );

@@ -27,6 +27,7 @@ import '../widgets/tombol_gradien.dart';
 import 'kelola_kursus_screen.dart';
 import 'kursus_dashboard.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // DASHBOARD PENGELOLA SANGGAR
@@ -986,8 +987,8 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       setState(() {
         loading = false;
         errorMessage = tr(
-          'Pesanan gagal dimuat: $e',
-          'Orders failed to load: $e',
+          'Pesanan gagal dimuat: ${pesanGalatUmum(e)}',
+          'Orders failed to load: ${pesanGalatUmum(e)}',
         );
       });
     }
@@ -1188,7 +1189,10 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
     } catch (e) {
       debugPrint('[PesananSanggar] putuskan gagal: $e');
       _info(
-        tr('Keputusan belum tersimpan: $e', 'The decision was not saved: $e'),
+        tr(
+          'Keputusan belum tersimpan: ${pesanGalatUmum(e)}',
+          'The decision was not saved: ${pesanGalatUmum(e)}',
+        ),
       );
     } finally {
       if (mounted) setState(() => _memproses.remove(id));

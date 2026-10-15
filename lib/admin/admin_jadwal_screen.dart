@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class AdminJadwalScreen extends StatefulWidget {
   const AdminJadwalScreen({super.key});
@@ -56,8 +57,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       if (mounted) {
         _showSnackBar(
           tr(
-            'Gagal memuat data jadwal: $e',
-            'Failed to load schedule data: $e',
+            'Gagal memuat data jadwal: ${pesanGalatUmum(e)}',
+            'Failed to load schedule data: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -881,7 +882,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       debugPrint('SAVE JADWAL ERROR: $e');
 
       _showSnackBar(
-        tr('Gagal menyimpan jadwal: $e', 'Failed to save schedule: $e'),
+        tr(
+          'Gagal menyimpan jadwal: ${pesanGalatUmum(e)}',
+          'Failed to save schedule: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
 
@@ -1017,7 +1021,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       if (!mounted) return;
 
       _showSnackBar(
-        tr('Gagal menghapus jadwal: $e', 'Failed to delete schedule: $e'),
+        tr(
+          'Gagal menghapus jadwal: ${pesanGalatUmum(e)}',
+          'Failed to delete schedule: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -1065,7 +1072,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       if (!mounted) return;
 
       _showSnackBar(
-        tr('Status gagal diubah: $e', 'Failed to change status: $e'),
+        tr(
+          'Status gagal diubah: ${pesanGalatUmum(e)}',
+          'Failed to change status: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     }
@@ -1476,7 +1486,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () => _showJadwalForm(existing: item),
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
+                    label: Text(tr('Ubah', 'Edit')),
                   ),
                 ),
 

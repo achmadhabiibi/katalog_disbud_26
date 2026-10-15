@@ -13,6 +13,7 @@ import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/ubah_item_keranjang_sheet.dart';
 import 'checkout_screen.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // KERANJANG SCREEN
@@ -88,7 +89,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal memuat keranjang:', 'Failed to load cart:')} $e',
+            '${t(context, 'Gagal memuat keranjang:', 'Failed to load cart:')} ${pesanGalatUmum(e)}',
           ),
         ),
       );
@@ -197,7 +198,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${t(context, 'Gagal menghapus:', 'Failed to remove:')} $e',
+            '${t(context, 'Gagal menghapus:', 'Failed to remove:')} ${pesanGalatUmum(e)}',
           ),
         ),
       );

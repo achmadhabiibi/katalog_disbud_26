@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_service.dart';
 import 'terjual_service.dart';
+import '../utils/pesan_galat.dart';
 
 class SupabaseService {
   static final SupabaseClient client = Supabase.instance.client;
@@ -257,7 +258,7 @@ class SupabaseService {
       if (e.code != '42703') rethrow;
       debugPrint(
         'Supabase: kolom wilayah belum ada, filter alamat saja. '
-        'Jalankan migrasi 20261006000100. ($e)',
+        'Jalankan migrasi 20261006000100. (${pesanGalatUmum(e)})',
       );
       return jalankan(
         _filterWilayah(wilayah, kolomAlamat, denganKolomWilayah: false),

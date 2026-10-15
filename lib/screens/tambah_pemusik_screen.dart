@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class TambahPemusikScreen extends StatefulWidget {
   const TambahPemusikScreen({super.key});
@@ -106,7 +107,10 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
       Navigator.pop(context);
     } catch (e) {
       _showMessage(
-        tr('Gagal menyimpan: $e', 'Failed to save: $e'),
+        tr(
+          'Gagal menyimpan: ${pesanGalatUmum(e)}',
+          'Failed to save: ${pesanGalatUmum(e)}',
+        ),
         error: true,
       );
     } finally {
@@ -358,9 +362,12 @@ class _TambahPemusikScreenState extends State<TambahPemusikScreen> {
             TextField(
               controller: bioEnController,
               maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'Description / Biography — English',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Deskripsi / Biografi — Bahasa Inggris',
+                  'Description / Biography — English',
+                ),
+                border: const OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
             ),

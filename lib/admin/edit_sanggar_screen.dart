@@ -10,6 +10,7 @@ import '../pengelola/kelola_kursus_screen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
@@ -162,7 +163,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal memilih foto: $e', 'Failed to select photo: $e'),
+            tr(
+              'Gagal memilih foto: ${pesanGalatUmum(e)}',
+              'Failed to select photo: ${pesanGalatUmum(e)}',
+            ),
           ),
         ),
       );
@@ -191,8 +195,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         SnackBar(
           content: Text(
             tr(
-              'Gagal memilih foto pimpinan: $e',
-              'Failed to select leader photo: $e',
+              'Gagal memilih foto pimpinan: ${pesanGalatUmum(e)}',
+              'Failed to select leader photo: ${pesanGalatUmum(e)}',
             ),
           ),
         ),
@@ -305,7 +309,10 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            tr('Gagal menyimpan perubahan: $e', 'Failed to save changes: $e'),
+            tr(
+              'Gagal menyimpan perubahan: ${pesanGalatUmum(e)}',
+              'Failed to save changes: ${pesanGalatUmum(e)}',
+            ),
           ),
           backgroundColor: Colors.red,
         ),
@@ -754,7 +761,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   }) {
     Widget imagePreview;
     if (bytes != null) {
-      imagePreview = Image.memory(bytes, fit: BoxFit.cover);
+      imagePreview = GambarMemori(bytes);
     } else if (existingUrl != null && existingUrl.trim().isNotEmpty) {
       imagePreview = GambarJaringan(
         existingUrl,

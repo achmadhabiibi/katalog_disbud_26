@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/harga.dart';
+import '../widgets/pemilik_controller.dart';
 import '../widgets/daftar_fasilitas.dart';
 import '../widgets/harga_teks.dart';
 
@@ -26,6 +27,7 @@ import '../widgets/terjual_teks.dart';
 import '../services/ulasan_publik_service.dart';
 import '../services/pemusik_service.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 class DetailPemusikScreen extends StatefulWidget {
   final Map<String, dynamic> pemusik;
@@ -336,7 +338,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       setState(() => deleting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr('Gagal menghapus: $e', 'Failed to delete: $e')),
+          content: Text(
+            tr(
+              'Gagal menghapus: ${pesanGalatUmum(e)}',
+              'Failed to delete: ${pesanGalatUmum(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -558,92 +565,98 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               ? validUrls.length - 1
               : initialIndex);
 
+    // Dibuat di luar builder (tidak dibuat ulang bila dialog dibangun
+    // ulang) dan dibuang PemilikController saat dialog ditutup.
+    final controller = PageController(initialPage: safeInitialIndex);
+    var currentIndex = safeInitialIndex;
+
     showDialog<void>(
       context: context,
       barrierColor: Colors.black,
       builder: (dialogContext) {
-        final controller = PageController(initialPage: safeInitialIndex);
-        var currentIndex = safeInitialIndex;
-
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Material(
-              color: Colors.black,
-              child: SafeArea(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PageView.builder(
-                      controller: controller,
-                      itemCount: validUrls.length,
-                      onPageChanged: (index) {
-                        setDialogState(() => currentIndex = index);
-                      },
-                      itemBuilder: (context, index) {
-                        return InteractiveViewer(
-                          minScale: 1,
-                          maxScale: 4,
-                          child: Center(
-                            // Decode 2x lebar layar: tetap tajam saat
-                            // dicubit-perbesar, tanpa resolusi asli.
-                            child: GambarJaringan(
-                              validUrls[index],
-                              fit: BoxFit.contain,
-                              latar: Colors.black,
-                              skalaDecode: 2,
-                              saatGagal: const Icon(
-                                Icons.broken_image_outlined,
-                                color: Colors.white54,
-                                size: 55,
+        return PemilikController(
+          controllers: [controller],
+          child: StatefulBuilder(
+            builder: (context, setDialogState) {
+              return Material(
+                color: Colors.black,
+                child: SafeArea(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PageView.builder(
+                        controller: controller,
+                        itemCount: validUrls.length,
+                        onPageChanged: (index) {
+                          setDialogState(() => currentIndex = index);
+                        },
+                        itemBuilder: (context, index) {
+                          return InteractiveViewer(
+                            minScale: 1,
+                            maxScale: 4,
+                            child: Center(
+                              // Decode 2x lebar layar: tetap tajam saat
+                              // dicubit-perbesar, tanpa resolusi asli.
+                              child: GambarJaringan(
+                                validUrls[index],
+                                fit: BoxFit.contain,
+                                latar: Colors.black,
+                                skalaDecode: 2,
+                                saatGagal: const Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Colors.white54,
+                                  size: 55,
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 14,
-                      right: 14,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            '${currentIndex + 1}/${validUrls.length}',
-                            style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          IconButton(
-                            tooltip: tr('Tutup', 'Close'),
-                            onPressed: () => Navigator.of(dialogContext).pop(),
-                            icon: const Icon(
-                              Icons.close_rounded,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        top: 10,
+                        left: 14,
+                        right: 14,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              '${currentIndex + 1}/${validUrls.length}',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton(
+                              tooltip: tr('Tutup', 'Close'),
+                              onPressed: () =>
+                                  Navigator.of(dialogContext).pop(),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       },
     );
@@ -796,7 +809,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         actions: [
           if (isAdmin)
             IconButton(
-              tooltip: 'Edit',
+              tooltip: tr('Ubah', 'Edit'),
               onPressed: deleting ? null : _bukaEdit,
               icon: const Icon(Icons.edit_outlined),
             ),

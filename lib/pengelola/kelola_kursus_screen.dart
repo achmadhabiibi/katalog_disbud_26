@@ -13,6 +13,7 @@ import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
+import '../utils/pesan_galat.dart';
 
 // ============================================================
 // KELOLA KURSUS & LATIHAN (dashboard pengelola sanggar)
@@ -745,7 +746,7 @@ class _Sampul extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (bytes != null) return Image.memory(bytes!, fit: BoxFit.cover);
+    if (bytes != null) return GambarMemori(bytes!);
     if (url == null) return kosong();
     return GambarJaringan(url!, saatGagal: kosong());
   }
@@ -1107,7 +1108,12 @@ class _FormKursusScreenState extends State<_FormKursusScreen> {
         _berubah = true;
       });
     } catch (e) {
-      _info(tr('Foto gagal dipilih: $e', 'Failed to select photo: $e'));
+      _info(
+        tr(
+          'Foto gagal dipilih: ${pesanGalatUmum(e)}',
+          'Failed to select photo: ${pesanGalatUmum(e)}',
+        ),
+      );
     }
   }
 
