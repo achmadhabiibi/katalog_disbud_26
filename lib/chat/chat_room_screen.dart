@@ -964,27 +964,22 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
           ),
           const SizedBox(height: 6),
           Center(
-            child: OutlinedButton.icon(
+            child: OutlinedButton(
               onPressed: _bukaProfil,
-              icon: Icon(
-                widget.jenisLawan == JenisLawanChat.pemusik
-                    ? Icons.music_note_outlined
-                    : Icons.storefront_outlined,
-                size: 18,
-              ),
-              label: Text(tr('Lihat Profil', 'View Profile')),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.orangeDeep,
                 side: const BorderSide(color: AppColors.line),
                 backgroundColor: Colors.white,
                 visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                // Tanpa ikon: sedikit lebih lebar supaya teks tetap lega.
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 shape: const StadiumBorder(),
                 textStyle: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              child: Text(tr('Lihat Profil', 'View Profile')),
             ),
           ),
         ] else
