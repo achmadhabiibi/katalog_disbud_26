@@ -8,6 +8,7 @@ import '../models/paket_sanggar.dart';
 import '../screens/location_picker_screen.dart';
 import '../services/keranjang_service.dart';
 import '../services/paket_service.dart';
+import '../utils/jadwal_tarian.dart';
 import 'pilih_jam_dialog.dart';
 import 'rute_ringan.dart';
 import 'tombol_gradien.dart';
@@ -98,6 +99,27 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
 
   double get _harga => _paketBerubah ? _paket!.harga : widget.item.harga;
 
+  // ── Jadwal multi-tarian (lihat utils/jadwal_tarian.dart) ──
+  late bool _tampilBersamaan;
+
+  /// Indeks jam tarian (selain tarian 1) yang boleh diisi otomatis dari
+  /// jam tarian 1: yang masih kosong atau tadi diisi otomatis. Jam yang
+  /// sudah tersimpan atau dipilih sendiri tidak ditimpa.
+  final Set<int> _jamOtomatis = {};
+
+  bool get _jadwalBentrok =>
+      _jam.length > 1 && !_tampilBersamaan && !jadwalTarianBerjarak(_jam);
+
+  void _isiOtomatisJam() {
+    final pertama = _jam.first;
+    if (pertama == null) return;
+    for (final i in _jamOtomatis) {
+      if (i < _jam.length) {
+        _jam[i] = jamIsiOtomatis(pertama, i, bersamaan: _tampilBersamaan);
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -108,8 +130,14 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
     // Baris sistem (jam tarian, tujuan acara) tidak ikut diedit; hanya
     // catatan pelanggan. Baris sistem disusun ulang saat menyimpan.
     _catatanController = TextEditingController(
-      text: CatatanPesanan.urai(item.catatan).catatan ?? '',
+      text: tanpaTampilBersamaan(
+        CatatanPesanan.urai(item.catatan).catatan ?? '',
+      ),
     );
+    _tampilBersamaan = adaTampilBersamaan(item.catatan);
+    for (var i = 1; i < _jam.length; i++) {
+      if (_jam[i] == null) _jamOtomatis.add(i);
+    }
     _tarianDipilih = item.tarian.map((t) => t.sanggarKaryaId).toList();
     if (_itemSanggar) _muatPaket();
   }
@@ -187,7 +215,12 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
         _tarianDipilih = _tarianDipilih.sublist(0, paket.jumlahTarian);
       }
       final jumlah = paket.jumlahTarian > 1 ? paket.jumlahTarian : 1;
+      // Jam tarian yang baru muncul (paket lebih besar) diisi otomatis.
+      for (var i = _jam.length; i < jumlah; i++) {
+        _jamOtomatis.add(i);
+      }
       _jam = List.generate(jumlah, (i) => i < _jam.length ? _jam[i] : null);
+      _isiOtomatisJam();
     });
   }
 
@@ -258,7 +291,15 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
       initialTime: _jam[indeks] ?? const TimeOfDay(hour: 19, minute: 0),
       helpText: _labelJam(indeks),
     );
-    if (time != null && mounted) setState(() => _jam[indeks] = time);
+    if (time == null || !mounted) return;
+    setState(() {
+      _jam[indeks] = time;
+      if (indeks == 0) {
+        _isiOtomatisJam();
+      } else {
+        _jamOtomatis.remove(indeks);
+      }
+    });
   }
 
   Future<void> _pilihLokasi() async {
@@ -285,6 +326,7 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
       if (_jam.length > 1)
         for (var i = 0; i < _jam.length; i++)
           if (_jam[i] != null) 'Jam Tarian ${i + 1}: ${_jam24(_jam[i]!)}',
+      if (_jam.length > 1 && _tampilBersamaan) barisTampilBersamaan,
       if (lama.tujuanAcara != null) 'Tujuan acara: ${lama.tujuanAcara}',
       if (lama.patokanLokasi != null) 'Patokan lokasi: ${lama.patokanLokasi}',
       if (lama.penanggungJawabLokasi != null)
@@ -343,6 +385,10 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
             'Please choose the event time for all dances first.',
           ),
         );
+        return;
+      }
+      if (_jadwalBentrok) {
+        _beriTahu(pesanJedaTarian);
         return;
       }
     }
@@ -433,6 +479,35 @@ class _UbahItemSheetState extends State<_UbahItemSheet> {
                               _teksJam(_jam[i]) ?? tr('Belum diisi', 'Not set'),
                           kosong: _jam[i] == null,
                           onTap: () => _pilihJam(i),
+                        ),
+                      ],
+                      if (_jam.length > 1) ...[
+                        if (_jadwalBentrok)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, left: 4),
+                            child: Text(
+                              pesanJedaTarian,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                          ),
+                        CheckboxListTile(
+                          value: _tampilBersamaan,
+                          onChanged: (nilai) => setState(() {
+                            _tampilBersamaan = nilai ?? false;
+                            _isiOtomatisJam();
+                          }),
+                          title: Text(
+                            labelTampilBersamaan,
+                            style: const TextStyle(fontSize: 13, color: _ink),
+                          ),
+                          activeColor: _orange,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          visualDensity: VisualDensity.compact,
                         ),
                       ],
                       const SizedBox(height: 14),

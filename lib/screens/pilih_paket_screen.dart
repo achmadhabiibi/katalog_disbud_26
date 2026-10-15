@@ -17,6 +17,7 @@ import '../widgets/fly_to_cart.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
+import '../utils/jadwal_tarian.dart';
 import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
@@ -91,6 +92,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
   DateTime? tanggalAcara;
   List<TimeOfDay?> waktuTarian = [];
+
+  /// Tarian tampil bersamaan di panggung terpisah: jam boleh sama.
+  bool _tampilBersamaan = false;
+
+  /// Indeks jam tarian (selain tarian 1) yang dipilih sendiri oleh
+  /// pelanggan; tidak ditimpa isi otomatis.
+  final Set<int> _jamManual = {};
 
   // Tujuan acara: label Indonesia disimpan ke catatan item sebagai
   // "Tujuan acara: ..." (diurai models/catatan_pesanan.dart), jadi
@@ -284,6 +292,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       selectedPaket = paket;
       selectedTarianIds.clear();
       waktuTarian = List.filled(paket.jumlahTarian, null);
+      _jamManual.clear();
     });
   }
 
@@ -319,6 +328,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       ..clear()
       ..add(tarianId);
     waktuTarian = List.filled(paketSatu.jumlahTarian, null);
+    _jamManual.clear();
   }
 
   void _toggleTarian(String id) {
@@ -370,10 +380,32 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
       setState(() {
         if (waktuTarian.length > index) {
           waktuTarian[index] = result;
+          if (index == 0) {
+            _isiOtomatisJam();
+          } else {
+            _jamManual.add(index);
+          }
         }
       });
     }
   }
+
+  /// Jam tarian 2, 3, ... mengikuti jam tarian 1 (+20 menit per tarian,
+  /// atau sama bila tampil bersamaan), kecuali yang dipilih sendiri.
+  void _isiOtomatisJam() {
+    final pertama = waktuTarian.isEmpty ? null : waktuTarian[0];
+    if (pertama == null) return;
+    for (var i = 1; i < waktuTarian.length; i++) {
+      if (_jamManual.contains(i)) continue;
+      waktuTarian[i] = jamIsiOtomatis(pertama, i, bersamaan: _tampilBersamaan);
+    }
+  }
+
+  /// Jadwal multi-tarian melanggar jeda 15 menit (tanpa mode bersamaan).
+  bool get _jadwalBentrok =>
+      waktuTarian.length > 1 &&
+      !_tampilBersamaan &&
+      !jadwalTarianBerjarak(waktuTarian);
 
   Future<void> _tambahKeKeranjang() async {
     if (!await pastikanLogin(
@@ -448,6 +480,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
         ),
       );
+      return;
+    }
+
+    if (_jadwalBentrok) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(pesanJedaTarian)));
       return;
     }
 
@@ -530,6 +569,9 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             );
           }
         }
+      }
+      if (waktuTarian.length > 1 && _tampilBersamaan) {
+        barisSistem.add(barisTampilBersamaan);
       }
       barisSistem.add('Tujuan acara: ${_tujuanAcara!}');
 
@@ -860,6 +902,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
               );
             }),
 
+          if ((selectedPaket?.jumlahTarian ?? 0) > 1) _buildOpsiBersamaan(),
+
           const SizedBox(height: 12),
           _buildTujuanAcara(),
           const SizedBox(height: 24),
@@ -901,6 +945,43 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           const SizedBox(height: 24),
         ],
       ),
+    );
+  }
+
+  /// Kotak centang tampil bersamaan + pesan jeda 15 menit langsung di
+  /// bawah jam tarian (bukan hanya saat menekan tombol pesan).
+  Widget _buildOpsiBersamaan() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_jadwalBentrok)
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 4),
+            child: Text(
+              pesanJedaTarian,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+        CheckboxListTile(
+          value: _tampilBersamaan,
+          onChanged: (nilai) => setState(() {
+            _tampilBersamaan = nilai ?? false;
+            _isiOtomatisJam();
+          }),
+          title: Text(
+            labelTampilBersamaan,
+            style: const TextStyle(fontSize: 13.5),
+          ),
+          activeColor: _orange,
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          visualDensity: VisualDensity.compact,
+        ),
+      ],
     );
   }
 
