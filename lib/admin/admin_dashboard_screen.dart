@@ -18,6 +18,7 @@ import '../widgets/kartu_pesanan_hari_ini.dart';
 import 'admin_booking_screen.dart';
 import 'admin_jadwal_screen.dart';
 import 'admin_pemusik_screen.dart';
+import 'kelola_komunitas_screen.dart';
 import 'admin_sanggar_screen.dart';
 import 'admin_paket_screen.dart';
 import 'admin_konfirmasi_pembayaran_screen.dart';
@@ -1687,6 +1688,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         tr('Pemusik', 'Musicians'),
         tr('Kelola data pemusik', 'Manage musician data'),
         const AdminPemusikScreen(),
+      ),
+      (
+        Icons.groups_2_outlined,
+        tr('Kelola Komunitas', 'Manage Communities'),
+        tr(
+          'Tambah, ubah, dan hapus komunitas musik',
+          'Add, edit and delete music communities',
+        ),
+        const KelolaKomunitasScreen(),
       ),
       (
         Icons.receipt_long_outlined,
