@@ -9,6 +9,7 @@ import '../l10n/localized_text.dart';
 import '../models/media_ulasan.dart';
 import '../services/auth_service.dart' show perubahanAkun;
 import '../services/ulasan_publik_service.dart';
+import 'gambar_jaringan.dart';
 import 'media_ulasan_viewer.dart';
 import '../utils/pesan_galat.dart';
 
@@ -797,6 +798,9 @@ class _KartuUlasan extends StatelessWidget {
               children: [
                 for (final m in media)
                   GestureDetector(
+                    // Seluruh kotak bisa diketuk, termasuk saat foto
+                    // masih dimuat atau diganti logo cadangan.
+                    behavior: HitTestBehavior.opaque,
                     onTap: () => bukaMediaUlasan(context, m),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(8),
@@ -804,14 +808,7 @@ class _KartuUlasan extends StatelessWidget {
                         dimension: 64,
                         child: mediaUlasanJaringan(
                           m,
-                          onError: const ColoredBox(
-                            color: Color(0xFFF3F4F6),
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              size: 20,
-                              color: Color(0xFF9CA3AF),
-                            ),
-                          ),
+                          onError: const LogoCadangan(skala: 0.75),
                         ),
                       ),
                     ),

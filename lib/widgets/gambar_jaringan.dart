@@ -111,6 +111,62 @@ class GambarJaringan extends StatelessWidget {
 }
 
 // ============================================================
+// LOGO CADANGAN (foto kosong / gagal dimuat)
+// ============================================================
+//
+// Logo Dinas Kebudayaan di tengah kotak, pengganti foto/logo yang
+// URL-nya kosong atau gagal dimuat, supaya tidak tampil kotak kosong
+// atau ikon gambar rusak. Di-decode seukuran tampilnya.
+// ============================================================
+
+class LogoCadangan extends StatelessWidget {
+  const LogoCadangan({
+    super.key,
+    this.latar = const Color(0xFFF3F4F6),
+    this.skala = 0.7,
+    this.opasitas = 1,
+  });
+
+  static const aset = 'assets/images/logo.png';
+
+  final Color latar;
+
+  /// Porsi lebar & tinggi kotak yang boleh diisi logo.
+  final double skala;
+
+  /// < 1 untuk latar besar (hero) supaya logo tidak terlalu mencolok.
+  final double opasitas;
+
+  @override
+  Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return ColoredBox(
+      color: latar,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final lebar = c.hasBoundedWidth ? c.maxWidth * skala : 96.0;
+          final tinggi = c.hasBoundedHeight ? c.maxHeight * skala : lebar;
+          return Center(
+            child: SizedBox(
+              width: lebar,
+              height: tinggi,
+              child: Opacity(
+                opacity: opasitas,
+                child: Image.asset(
+                  aset,
+                  fit: BoxFit.contain,
+                  cacheWidth: (lebar * dpr).ceil(),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ============================================================
 // GAMBAR MEMORI (foto pilihan pengguna, belum diunggah)
 // ============================================================
 //

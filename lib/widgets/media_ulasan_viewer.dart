@@ -48,6 +48,17 @@ Future<void> lihatFotoLayarPenuh(BuildContext context, ImageProvider image) {
                 child: Image(
                   image: image,
                   fit: BoxFit.contain,
+                  // Foto resolusi tinggi butuh waktu: tampilkan indikator,
+                  // bukan layar gelap kosong.
+                  loadingBuilder: (_, child, progres) => progres == null
+                      ? child
+                      : CircularProgressIndicator(
+                          color: Colors.white,
+                          value: progres.expectedTotalBytes == null
+                              ? null
+                              : progres.cumulativeBytesLoaded /
+                                    progres.expectedTotalBytes!,
+                        ),
                   errorBuilder: (_, _, _) => Text(
                     tr(
                       'Foto tidak dapat ditampilkan',

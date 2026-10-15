@@ -966,15 +966,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     if (photos.isEmpty) {
       return AspectRatio(
         aspectRatio: aspectRatio,
-        child: Container(
-          color: const Color(0xFFF9FAFB),
-          child: const Center(
-            child: Icon(
-              Icons.theater_comedy_outlined,
-              size: 64,
-              color: Color(0xFFD1D5DB),
-            ),
-          ),
+        child: const LogoCadangan(
+          latar: Color(0xFFF9FAFB),
+          skala: 0.45,
+          opasitas: 0.6,
         ),
       );
     }
@@ -1004,16 +999,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                     child: GambarJaringan(
                       url,
-                      saatGagal: const ColoredBox(
-                        color: Color(0xFFF3F4F6),
-                        child: Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            size: 48,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ),
+                      saatGagal: const LogoCadangan(skala: 0.45, opasitas: 0.6),
                     ),
                   );
                 },
@@ -1377,12 +1363,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     child: logoUrl.isNotEmpty
                         ? GambarJaringan(
                             logoUrl,
-                            saatGagal: const Icon(
-                              Icons.theater_comedy,
-                              color: _primary,
-                            ),
+                            saatGagal: const LogoCadangan(latar: Colors.white),
                           )
-                        : const Icon(Icons.theater_comedy, color: _primary),
+                        : const LogoCadangan(latar: Colors.white),
                   ),
                 ),
                 const Positioned(

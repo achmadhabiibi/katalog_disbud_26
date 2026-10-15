@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'bukti_transfer.dart';
+import 'keranjang_service.dart';
 import 'kontak_profil.dart';
 import '../l10n/localized_text.dart';
+import '../models/media_ulasan.dart';
 
 // ============================================================
 // ULASAN PUBLIK SANGGAR / PEMUSIK / KOMUNITAS
@@ -18,6 +21,11 @@ import '../l10n/localized_text.dart';
 // atau dibaca dari kolom ulasan, dengan fallback batch fetch dan nama default.
 //
 // Tersedia fungsi langganan Realtime untuk pembaruan instan antar sesi/akun.
+//
+// URL media ulasan dirapikan sebelum tampil (lihat [_siapkanMedia]):
+// path Storage tanpa domain diubah lewat getPublicUrl bucket
+// ulasan-media, dan foto ulasan lama yang tersimpan di bucket privat
+// bukti_transfer diganti signed URL.
 // ============================================================
 
 class RingkasanUlasan {
@@ -140,6 +148,8 @@ class UlasanPublikService {
       }
     }
 
+    await _siapkanMedia(semua);
+
     // Urutkan ulasan terbaru lebih dulu
     semua.sort(
       (a, b) =>
@@ -170,6 +180,35 @@ class UlasanPublikService {
       jumlahRating: rating.length,
       distribusi: distribusi,
     );
+  }
+
+  /// Tulis ulang kolom `media` setiap ulasan dengan URL yang bisa dimuat:
+  ///   * path Storage (`<user_id>/berkas.jpg`) -> URL publik ulasan-media;
+  ///   * URL publik lama bucket bukti_transfer (sejak migrasi
+  ///     20261007000200 bucket itu privat, URL-nya 400) -> signed URL,
+  ///     satu permintaan untuk semua ulasan. Butuh kebijakan baca folder
+  ///     review/ (migrasi 20261015000100); bila gagal URL asli dibiarkan
+  ///     dan layar menampilkan logo cadangan.
+  static Future<void> _siapkanMedia(List<Map<String, dynamic>> semua) async {
+    final mediaPublik = _db.storage.from(KeranjangService.bucketMediaUlasan);
+    final entri = <Map<String, dynamic>>[];
+
+    for (final u in semua) {
+      final daftar = [
+        for (final m in MediaUlasan.dariUlasan(u))
+          {
+            ...m.toJson(),
+            if (!m.url.startsWith('http'))
+              'url': mediaPublik.getPublicUrl(m.url),
+          },
+      ];
+      u['media'] = daftar;
+      entri.addAll(daftar);
+    }
+
+    // URL lain (ulasan-media, Google, dst.) tidak dikenali sebagai berkas
+    // bukti_transfer, jadi tidak ikut ditandatangani.
+    await BuktiTransfer.tandatangani(entri, 'url');
   }
 
   static const _statusSelesai = {'selesai', 'completed', 'finished'};
