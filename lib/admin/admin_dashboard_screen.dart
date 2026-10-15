@@ -62,6 +62,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   int jumlahSanggar = 0;
   int jumlahPemusik = 0;
+  int jumlahKomunitas = 0;
   int jumlahBooking = 0;
   int jumlahPesanan = 0;
 
@@ -562,6 +563,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _muatPentasMendatang(today),
         // 0 bila migrasi klaim sanggar belum dijalankan (tidak melempar).
         PengajuanSanggarService.jumlahMenunggu(),
+        // Komunitas musik terdaftar (tabel komunitas_pemusik).
+        supabase.from('komunitas_pemusik').count(),
         for (final bulan in bulanTampil.values) _bookingBulan(bulan),
       ]);
 
@@ -578,9 +581,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
       final pentas = results[5] as List<Map<String, dynamic>>;
       final klaim = results[6] as int;
+      final totalKomunitas = results[7] as int;
 
       final bookingPerBulan = <int, List<Map<String, dynamic>>>{};
-      var i = 7;
+      var i = 8;
       for (final kunci in bulanTampil.keys) {
         bookingPerBulan[kunci] = results[i++] as List<Map<String, dynamic>>;
       }
@@ -597,6 +601,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       setState(() {
         jumlahSanggar = totalSanggar;
         jumlahPemusik = totalPemusik;
+        jumlahKomunitas = totalKomunitas;
         jumlahBooking = totalBooking;
         jumlahPesanan = ringkasan.jumlah;
 
@@ -1101,6 +1106,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       fakta: [
         ('$jumlahSanggar', tr('Sanggar', 'Studios')),
         ('$jumlahPemusik', tr('Pemusik', 'Musicians')),
+        ('$jumlahKomunitas', tr('Komunitas', 'Communities')),
         ('$jumlahBooking', tr('Booking', 'Bookings')),
       ],
       aksi: TombolKepala(

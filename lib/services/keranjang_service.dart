@@ -7,6 +7,7 @@ import '../models/paket_sanggar.dart';
 import '../utils/image_compress_helper.dart';
 import 'bukti_transfer.dart';
 import 'kontak_profil.dart';
+import 'laporan_pesanan_service.dart';
 import '../l10n/localized_text.dart';
 
 class KeranjangService {
@@ -563,13 +564,11 @@ class KeranjangService {
   Future<List<Map<String, dynamic>>> getPesananGroupAdmin({
     String? status,
   }) async {
+    // Nama vendor (sanggar/pemusik/komunitas), karya & tarian untuk
+    // kartu pesanan admin.
     var query = supabase
         .from('pesanan_group')
-        .select(
-          '*, pesanan_item(*, '
-          'sanggar(nama_sanggar), '
-          'pesanan_item_tarian(nama_tarian))',
-        );
+        .select('*, ${LaporanPesananService.pilihItem}');
 
     if (status != null) {
       query = query.eq('status', status);

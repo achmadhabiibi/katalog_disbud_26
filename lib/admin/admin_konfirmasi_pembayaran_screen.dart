@@ -1,11 +1,16 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../widgets/dashboard_ui.dart' show LencanaLive;
 import '../widgets/pemilik_controller.dart';
 import '../widgets/gambar_jaringan.dart';
 import 'package:intl/intl.dart';
 
+import '../models/catatan_pesanan.dart';
 import '../services/keranjang_service.dart';
+import '../services/laporan_pesanan_service.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
@@ -17,6 +22,10 @@ import '../utils/pesan_galat.dart';
 // mengonfirmasi (dibayar) atau menolak pesanan. Ini adalah
 // tahap manual sesuai keputusan rapat: tidak pakai payment
 // gateway, murni transfer manual + bukti.
+//
+// Daftar diperbarui real-time: setiap perubahan pesanan_group /
+// pesanan_item (pesanan baru, bukti diunggah, status berubah)
+// memuat ulang tab yang sedang dibuka tanpa spinner.
 // ============================================================
 
 class AdminKonfirmasiPembayaranScreen extends StatefulWidget {
@@ -44,6 +53,10 @@ class _AdminKonfirmasiPembayaranScreenState
     extends State<AdminKonfirmasiPembayaranScreen>
     with SingleTickerProviderStateMixin {
   static const Color orange = Color(0xFFF57C00);
+  static const Color _hijau = Color(0xFF16A34A);
+  static const Color _ink = Color(0xFF1F2937);
+  static const Color _muted = Color(0xFF6B7280);
+  static const Color _garis = Color(0xFFEDEDED);
 
   final _service = KeranjangService();
   late TabController _tabController;
@@ -52,6 +65,15 @@ class _AdminKonfirmasiPembayaranScreenState
 
   bool loading = true;
   List<Map<String, dynamic>> items = [];
+
+  RealtimeChannel? _channel;
+  Timer? _tundaMuat;
+  bool _tersambung = false;
+  bool _pernahTersambung = false;
+
+  /// Hanya hasil permintaan terakhir yang dipakai (ganti tab /
+  /// realtime beruntun tidak saling menimpa).
+  int _permintaan = 0;
 
   @override
   void initState() {
@@ -65,33 +87,93 @@ class _AdminKonfirmasiPembayaranScreenState
       if (!_tabController.indexIsChanging) _load();
     });
     _load();
+    _dengarPesanan();
   }
 
   @override
   void dispose() {
+    _tundaMuat?.cancel();
+    if (_channel != null) Supabase.instance.client.removeChannel(_channel!);
     _tabController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  // ============================================================
+  // REALTIME
+  // ============================================================
+
+  void _dengarPesanan() {
+    _channel = Supabase.instance.client
+        .channel('admin-konfirmasi-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'pesanan_group',
+          callback: (_) => _jadwalkanMuat(),
+        )
+        // Item & tarian disisipkan sesudah group-nya: tunggu yang
+        // terakhir agar kartu baru langsung lengkap.
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'pesanan_item',
+          callback: (_) => _jadwalkanMuat(),
+        )
+        .subscribe((status, error) {
+          if (error != null) debugPrint('[KonfirmasiAdmin] realtime: $error');
+          final aktif = status == RealtimeSubscribeStatus.subscribed;
+          if (!mounted) return;
+          // Tersambung ulang: muat perubahan yang terlewat.
+          if (aktif && _pernahTersambung) _jadwalkanMuat();
+          if (aktif) _pernahTersambung = true;
+          if (aktif != _tersambung) setState(() => _tersambung = aktif);
+        });
+  }
+
+  void _jadwalkanMuat() {
+    _tundaMuat?.cancel();
+    _tundaMuat = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) _load(diam: true);
+    });
+  }
+
+  // ============================================================
+  // DATA
+  // ============================================================
+
+  /// [diam]: muat ulang di latar (realtime) tanpa spinner.
+  Future<void> _load({bool diam = false}) async {
     if (!mounted) return;
-    setState(() => loading = true);
+    final nomor = ++_permintaan;
+    final tab = _tabController.index;
+    if (!diam) setState(() => loading = true);
 
     try {
-      final data = await _service.getPesananGroupAdmin(
-        status: statuses[_tabController.index],
-      );
+      final data = await _service.getPesananGroupAdmin(status: statuses[tab]);
 
-      if (!mounted) return;
+      if (!mounted || nomor != _permintaan) return;
+
+      final lama = {for (final g in items) g['id']};
+      final baru = diam
+          ? data.where((g) => !lama.contains(g['id'])).toList()
+          : const <Map<String, dynamic>>[];
 
       setState(() {
         items = data;
         loading = false;
       });
+
+      if (baru.isNotEmpty && statuses[tab] == 'menunggu_konfirmasi') {
+        _umumkanPesananBaru(baru);
+      }
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || nomor != _permintaan) return;
 
       setState(() => loading = false);
+      if (diam) {
+        debugPrint('[KonfirmasiAdmin] muat ulang gagal: $e');
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -106,6 +188,33 @@ class _AdminKonfirmasiPembayaranScreenState
     }
   }
 
+  void _umumkanPesananBaru(List<Map<String, dynamic>> baru) {
+    final kode = baru.first['order_code']?.toString() ?? '';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: _hijau,
+          content: Text(
+            baru.length == 1
+                ? tr(
+                    'Pesanan baru menunggu konfirmasi: $kode',
+                    'New order awaiting confirmation: $kode',
+                  )
+                : tr(
+                    '${baru.length} pesanan baru menunggu konfirmasi',
+                    '${baru.length} new orders awaiting confirmation',
+                  ),
+          ),
+        ),
+      );
+  }
+
+  // ============================================================
+  // FORMAT
+  // ============================================================
+
   String formatRupiah(num value) {
     return NumberFormat.currency(
       locale: 'id_ID',
@@ -114,11 +223,66 @@ class _AdminKonfirmasiPembayaranScreenState
     ).format(value);
   }
 
+  /// "15 Okt 2026, 14:30 WIB". created_at disimpan UTC; dikonversi ke
+  /// WIB (UTC+7) apa pun zona waktu perangkat admin.
+  static String? _waktuWib(Object? nilai) {
+    final waktu = DateTime.tryParse(nilai?.toString() ?? '');
+    if (waktu == null) return null;
+    final wib = waktu.toUtc().add(const Duration(hours: 7));
+    return '${DateFormat('d MMM y, HH:mm', lokalTanggal).format(wib)} WIB';
+  }
+
+  /// "Sabtu, 18 Okt 2026" dari tanggal_acara (YYYY-MM-DD).
+  static String? _tanggalAcara(Object? nilai) {
+    final t = DateTime.tryParse(nilai?.toString() ?? '');
+    if (t == null) return null;
+    return DateFormat('EEEE, d MMM y', lokalTanggal).format(t);
+  }
+
+  /// Jam tampil per tarian ("Jam Tarian 1" -> "19:00 WIB"), atau satu
+  /// jam acara bila paket hanya punya satu jam.
+  static List<(String, String)> _jadwalJam(
+    Map<String, dynamic> item,
+    CatatanPesanan catatan,
+  ) {
+    final jam = <(String, String)>[
+      for (final j in catatan.jamTarian)
+        if (RegExp(r'\d+').firstMatch(j)?[0] case final n?)
+          (
+            tr('Jam Tarian $n', 'Dance $n Time'),
+            '${j.split('·').last.trim()} WIB',
+          ),
+    ];
+    if (jam.isNotEmpty) return jam;
+
+    final waktu = item['waktu_acara']?.toString() ?? '';
+    return [
+      (
+        tr('Jam Acara', 'Event Time'),
+        waktu.length >= 5
+            ? '${waktu.substring(0, 5)} WIB'
+            : tr('Belum diatur', 'Not set'),
+      ),
+    ];
+  }
+
+  static (Color, Color) _warnaStatus(String status) => switch (status) {
+    'menunggu_konfirmasi' => (const Color(0xFFFFF4E5), orange),
+    'dibayar' => (const Color(0xFFE8F5EE), _hijau),
+    'selesai' => (const Color(0xFFEAF1FB), const Color(0xFF2563EB)),
+    'ditolak' => (const Color(0xFFFDECEC), const Color(0xFFDC2626)),
+    _ => (const Color(0xFFF3F4F6), _muted),
+  };
+
+  // ============================================================
+  // AKSI
+  // ============================================================
+
   Future<void> _konfirmasi(Map<String, dynamic> group) async {
     final konfirmasi = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('Konfirmasi pembayaran?', 'Confirm payment?')),
+        title: Text(tr('Setujui pembayaran?', 'Approve payment?')),
         content: Text(
           tr(
             'Pesanan ${group['order_code']} akan ditandai sebagai sudah '
@@ -135,7 +299,7 @@ class _AdminKonfirmasiPembayaranScreenState
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
             child: Text(
-              tr('Konfirmasi', 'Confirm'),
+              tr('Setujui', 'Approve'),
               style: const TextStyle(color: Colors.white),
             ),
           ),
@@ -288,6 +452,10 @@ class _AdminKonfirmasiPembayaranScreenState
     );
   }
 
+  // ============================================================
+  // UI
+  // ============================================================
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -297,6 +465,12 @@ class _AdminKonfirmasiPembayaranScreenState
         elevation: 0,
         foregroundColor: Colors.black87,
         title: Text(tr('Konfirmasi Pembayaran', 'Payment Confirmation')),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Center(child: LencanaLive(aktif: _tersambung)),
+          ),
+        ],
         bottom: TabBar(
           controller: _tabController,
           labelColor: orange,
@@ -336,98 +510,403 @@ class _AdminKonfirmasiPembayaranScreenState
       group['pesanan_item'] ?? [],
     );
     final status = group['status']?.toString() ?? '';
+    final (latarStatus, warnaStatus) = _warnaStatus(status);
+    final dibuat = _waktuWib(group['created_at']);
+    final bukti = group['bukti_transfer_url']?.toString() ?? '';
+    final alasanTolak = group['catatan_admin']?.toString().trim() ?? '';
+
+    // Pemesan sama untuk semua item satu checkout; ambil yang terisi.
+    String? isianPertama(String kolom) {
+      for (final i in itemList) {
+        final v = i[kolom]?.toString().trim() ?? '';
+        if (v.isNotEmpty) return v;
+      }
+      return null;
+    }
+
+    final namaPemesan = isianPertama('nama_pemesan');
+    final telepon = isianPertama('nomor_telepon');
+    final metode = itemList
+        .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
+        .map((c) => c.metodePembayaran)
+        .whereType<String>()
+        .firstOrNull;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _garis),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ---------- Kepala: kode, status, waktu pesan ----------
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        group['order_code']?.toString() ?? '-',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          color: _ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: latarStatus,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        LaporanPesananService.labelStatus(status),
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: warnaStatus,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (dibuat != null) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 13,
+                        color: _muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        tr('Dipesan $dibuat', 'Ordered $dibuat'),
+                        style: const TextStyle(fontSize: 12, color: _muted),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: _garis),
+
+          // ---------- Pemesan ----------
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+            child: Column(
+              children: [
+                _baris(
+                  Icons.person_outline_rounded,
+                  tr('Pemesan', 'Customer'),
+                  namaPemesan ?? '-',
+                  tebal: true,
+                ),
+                _baris(
+                  Icons.phone_outlined,
+                  tr('Telepon', 'Phone'),
+                  telepon ?? '-',
+                ),
+              ],
+            ),
+          ),
+
+          // ---------- Item: vendor, paket, jadwal ----------
+          for (final item in itemList) _buildItem(item),
+
+          // ---------- Total ----------
+          Container(
+            margin: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7ED),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Total Pembayaran', 'Total Payment'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _muted,
+                        ),
+                      ),
+                      if (metode != null)
+                        Text(
+                          metode,
+                          style: const TextStyle(fontSize: 11, color: _muted),
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  formatRupiah((group['total_harga'] as num?) ?? 0),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    color: orange,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          if (status == 'ditolak' && alasanTolak.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              child: Text(
+                tr('Alasan ditolak: $alasanTolak', 'Rejected: $alasanTolak'),
+                style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+              ),
+            ),
+
+          // ---------- Aksi ----------
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (bukti.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () => _lihatBukti(bukti),
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    label: Text(
+                      tr('Lihat Bukti Transfer', 'View Transfer Receipt'),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _ink,
+                      side: const BorderSide(color: Color(0xFFD1D5DB)),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  )
+                else if (status == 'menunggu_konfirmasi')
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: _muted,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          tr(
+                            'Pelanggan belum mengunggah bukti transfer.',
+                            'The customer has not uploaded a transfer receipt yet.',
+                          ),
+                          style: const TextStyle(fontSize: 12, color: _muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (status == 'menunggu_konfirmasi') ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _tolak(group),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          label: Text(tr('Tolak', 'Reject')),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red,
+                            side: const BorderSide(color: Color(0xFFFCA5A5)),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _konfirmasi(group),
+                          icon: const Icon(Icons.check_rounded, size: 18),
+                          label: Text(tr('Setujui', 'Approve')),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: _hijau,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (status == 'dibayar') ...[
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                    onPressed: () => _tandaiSelesai(group),
+                    icon: const Icon(Icons.task_alt_rounded, size: 18),
+                    label: Text(tr('Tandai Selesai', 'Mark Completed')),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: orange,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Satu vendor dalam pesanan: jenis & nama vendor, paket, harga,
+  /// tanggal acara, jam tiap tarian, dan lokasi.
+  Widget _buildItem(Map<String, dynamic> item) {
+    final jenis = LaporanPesananService.jenisItem(item);
+    final catatan = CatatanPesanan.urai(item['catatan']?.toString());
+    final tanggal = _tanggalAcara(item['tanggal_acara']);
+    final lokasi = item['lokasi_acara']?.toString().trim() ?? '';
+    final harga = item['harga'] as num?;
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 6, 14, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFAFAFA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _garis),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                group['order_code'] ?? '-',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Text(
-                formatRupiah((group['total_harga'] as num?) ?? 0),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: orange,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: orange.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ...itemList.map((item) {
-            final tarianList = List<Map<String, dynamic>>.from(
-              item['pesanan_item_tarian'] ?? [],
-            );
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
-                tr(
-                  '${item['sanggar']?['nama_sanggar'] ?? '-'} - '
-                      'Paket ${item['jumlah_tarian']} Tarian '
-                      '(${tarianList.map((t) => t['nama_tarian']).join(', ')})',
-                  '${item['sanggar']?['nama_sanggar'] ?? '-'} - ${item['jumlah_tarian']}-Dance Package (${tarianList.map((t) => t['nama_tarian']).join(', ')})',
-                ),
-                style: const TextStyle(fontSize: 12),
-              ),
-            );
-          }),
-          const SizedBox(height: 8),
-          if (group['bukti_transfer_url'] != null)
-            TextButton.icon(
-              onPressed: () => _lihatBukti(group['bukti_transfer_url']),
-              icon: const Icon(Icons.image_outlined, size: 18),
-              label: Text(tr('Lihat Bukti Transfer', 'View Transfer Receipt')),
-            ),
-          if (status == 'menunggu_konfirmasi')
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _tolak(group),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red,
-                    ),
-                    child: Text(tr('Tolak', 'Reject')),
+                child: Text(
+                  LaporanPesanan.labelJenis(jenis),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: orange,
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => _konfirmasi(group),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(tr('Konfirmasi', 'Confirm')),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  LaporanPesananService.namaVendor(item),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: _ink,
+                  ),
+                ),
+              ),
+              if (harga != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  formatRupiah(harga),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _ink,
                   ),
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            LaporanPesananService.paketItem(item),
+            style: const TextStyle(fontSize: 12, color: _muted, height: 1.35),
+          ),
+          const SizedBox(height: 8),
+          _baris(
+            Icons.event_outlined,
+            tr('Tanggal Acara', 'Event Date'),
+            tanggal ?? '-',
+            tebal: true,
+          ),
+          for (final (label, jam) in _jadwalJam(item, catatan))
+            _baris(Icons.access_time_rounded, label, jam),
+          if (lokasi.isNotEmpty)
+            _baris(Icons.place_outlined, tr('Lokasi', 'Location'), lokasi),
+        ],
+      ),
+    );
+  }
+
+  /// Baris label-nilai rata: ikon, label abu-abu, nilai di kanan.
+  Widget _baris(
+    IconData ikon,
+    String label,
+    String nilai, {
+    bool tebal = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(ikon, size: 15, color: _muted),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 104,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: _muted),
             ),
-          if (status == 'dibayar')
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: () => _tandaiSelesai(group),
-                icon: const Icon(Icons.task_alt_rounded, size: 18),
-                label: Text(tr('Tandai Selesai', 'Mark Completed')),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: orange,
-                  foregroundColor: Colors.white,
-                ),
+          ),
+          Expanded(
+            child: Text(
+              nilai,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: _ink,
+                fontWeight: tebal ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
+          ),
         ],
       ),
     );

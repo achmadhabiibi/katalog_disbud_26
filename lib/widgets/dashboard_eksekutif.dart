@@ -139,10 +139,7 @@ class KepalaEksekutif extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (status != null) ...[
-                    const SizedBox(width: 10),
-                    status!,
-                  ],
+                  if (status != null) ...[const SizedBox(width: 10), status!],
                 ],
               ),
               const SizedBox(height: 12),
@@ -182,13 +179,15 @@ class _BarisFakta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Empat fakta atau lebih: jarak dirapatkan agar label muat di ponsel.
+    final jarak = fakta.length > 3 ? 20.0 : 36.0;
     return IntrinsicHeight(
       child: Row(
         children: [
           for (final (i, (nilai, label)) in fakta.indexed) ...[
             if (i > 0)
-              const VerticalDivider(
-                width: 36,
+              VerticalDivider(
+                width: jarak,
                 thickness: 1,
                 indent: 4,
                 endIndent: 4,
@@ -210,15 +209,19 @@ class _BarisFakta extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    label.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.9,
+                  // Mengecil (bukan terpotong "KOMUNI…") bila kolom sempit.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      label.toUpperCase(),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.9,
+                      ),
                     ),
                   ),
                 ],

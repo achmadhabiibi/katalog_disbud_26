@@ -159,11 +159,7 @@ class LaporanPesananService {
       final groupStatus = group['status']?.toString();
       for (final raw in group['pesanan_item'] as List? ?? const []) {
         final item = Map<String, dynamic>.from(raw as Map);
-        final jenis = item['sanggar_id'] != null
-            ? JenisVendor.sanggar
-            : item['pemusik_id'] != null
-            ? JenisVendor.pemusik
-            : JenisVendor.komunitas;
+        final jenis = jenisItem(item);
         baris.add(
           BarisLaporan(
             idPesanan:
@@ -175,12 +171,8 @@ class LaporanPesananService {
               item['nomor_telepon'],
             ),
             jenis: jenis,
-            vendor: _teks(switch (jenis) {
-              JenisVendor.sanggar => item['sanggar']?['nama_sanggar'],
-              JenisVendor.pemusik => item['pemusik']?['nama_musisi'],
-              JenisVendor.komunitas => item['komunitas']?['nama_komunitas'],
-            }),
-            paket: _paketItem(item, jenis),
+            vendor: namaVendor(item),
+            paket: paketItem(item),
             nominal: _angka(item['harga']),
             status: labelStatus(_statusItem(item, groupStatus)),
           ),
@@ -243,15 +235,7 @@ class LaporanPesananService {
   static Future<List<Map<String, dynamic>>> _semuaPesanan() => _perHalaman(
     (dari, sampai) => _db
         .from('pesanan_group')
-        .select(
-          'id, order_code, user_id, status, created_at, '
-          'pesanan_item(*, '
-          'sanggar(nama_sanggar), '
-          'pemusik(nama_musisi), '
-          'komunitas:komunitas_pemusik(nama_komunitas), '
-          'karya:pemusik_karya_id(judul_karya), '
-          'pesanan_item_tarian(nama_tarian))',
-        )
+        .select('id, order_code, user_id, status, created_at, $pilihItem')
         .order('created_at', ascending: false)
         .order('id')
         .range(dari, sampai),
@@ -311,8 +295,34 @@ class LaporanPesananService {
   // Bantuan
   // ------------------------------------------------------------
 
-  static String _paketItem(Map<String, dynamic> item, JenisVendor jenis) {
-    if (jenis != JenisVendor.sanggar) {
+  /// Embed pesanan_item beserta nama vendor, karya pemusik & tarian;
+  /// dipakai [jenisItem], [namaVendor] dan [paketItem].
+  static const pilihItem =
+      'pesanan_item(*, '
+      'sanggar(nama_sanggar), '
+      'pemusik(nama_musisi), '
+      'komunitas:komunitas_pemusik(nama_komunitas), '
+      'karya:pemusik_karya_id(judul_karya), '
+      'pesanan_item_tarian(nama_tarian))';
+
+  static JenisVendor jenisItem(Map<String, dynamic> item) =>
+      item['sanggar_id'] != null
+      ? JenisVendor.sanggar
+      : item['pemusik_id'] != null
+      ? JenisVendor.pemusik
+      : JenisVendor.komunitas;
+
+  static String namaVendor(Map<String, dynamic> item) =>
+      _teks(switch (jenisItem(item)) {
+        JenisVendor.sanggar => item['sanggar']?['nama_sanggar'],
+        JenisVendor.pemusik => item['pemusik']?['nama_musisi'],
+        JenisVendor.komunitas => item['komunitas']?['nama_komunitas'],
+      });
+
+  /// "Paket 3 Tarian (Jaipong, Saman, Piring)", atau judul karya untuk
+  /// pemusik/komunitas.
+  static String paketItem(Map<String, dynamic> item) {
+    if (jenisItem(item) != JenisVendor.sanggar) {
       final judul = item['karya']?['judul_karya']?.toString().trim() ?? '';
       return judul.isEmpty ? tr('Jasa Musik', 'Music Service') : judul;
     }
