@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -126,8 +127,10 @@ class _Lampiran {
   const _Lampiran(this.bytes, this.lebar, this.tinggi);
 
   final Uint8List bytes;
-  final int lebar;
-  final int tinggi;
+
+  /// null bila ukuran tidak terbaca; gelembung memakai rasio 1:1.
+  final int? lebar;
+  final int? tinggi;
 }
 
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
@@ -487,14 +490,47 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         );
       }
 
+      // Tiap berkas ditangani sendiri: satu foto yang tidak didukung
+      // tidak menggagalkan foto lain yang dipilih bersamanya.
       final baru = <_Lampiran>[];
+      var ditolak = 0;
+      var terlaluBesar = 0;
       for (final f in berkas.take(sisa)) {
-        final bytes = await f.readAsBytes();
-        if (bytes.isEmpty) continue;
-        final (lebar, tinggi) = await _ukuranGambar(bytes);
-        baru.add(_Lampiran(bytes, lebar, tinggi));
+        try {
+          // readAsBytes (bukan path berkas): sama di web & mobile.
+          final bytes = await f.readAsBytes();
+          if (bytes.isEmpty || ChatService.jenisFoto(bytes) == null) {
+            ditolak++;
+            continue;
+          }
+          if (bytes.length > ChatService.maksBytesFoto) {
+            terlaluBesar++;
+            continue;
+          }
+          final ukuran = await _ukuranGambar(bytes);
+          baru.add(_Lampiran(bytes, ukuran?.$1, ukuran?.$2));
+        } catch (e) {
+          debugPrint('[Chat] Gagal membaca foto ${f.name}: $e');
+          ditolak++;
+        }
       }
-      if (!mounted || baru.isEmpty) return;
+      if (!mounted) return;
+      if (terlaluBesar > 0) {
+        _info(
+          tr(
+            'Foto terlalu besar (maks. 8 MB).',
+            'Photo is too large (max 8 MB).',
+          ),
+        );
+      } else if (ditolak > 0) {
+        _info(
+          tr(
+            'Foto tidak dapat dibuka. Gunakan format JPG, PNG, atau WebP.',
+            'Photo could not be opened. Use JPG, PNG, or WebP.',
+          ),
+        );
+      }
+      if (baru.isEmpty) return;
       setState(() => _lampiran.addAll(baru));
       _focus.requestFocus();
     } catch (e) {
@@ -503,16 +539,38 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     }
   }
 
-  /// Lebar & tinggi foto dari header berkasnya saja. decodeImageFromList
-  /// men-decode seluruh piksel (foto 1600 px = ~10 MB per foto) hanya
-  /// untuk membaca ukuran, yang memicu jank saat melampirkan 5 foto.
-  static Future<(int, int)> _ukuranGambar(Uint8List bytes) async {
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    final deskripsi = await ui.ImageDescriptor.encoded(buffer);
-    final ukuran = (deskripsi.width, deskripsi.height);
-    deskripsi.dispose();
-    buffer.dispose();
-    return ukuran;
+  /// Lebar & tinggi foto; null bila tidak terbaca (foto tetap dikirim).
+  ///
+  /// Mobile: dari header berkasnya saja. decodeImageFromList men-decode
+  /// seluruh piksel (foto 1600 px = ~10 MB per foto) hanya untuk membaca
+  /// ukuran, yang memicu jank saat melampirkan 5 foto.
+  /// Web: ImageDescriptor.width/height tidak didukung (melempar
+  /// UnsupportedError -- penyebab "Foto tidak dapat dibuka" di web),
+  /// jadi ukuran dibaca dari frame hasil decode.
+  static Future<(int, int)?> _ukuranGambar(Uint8List bytes) async {
+    if (!kIsWeb) {
+      try {
+        final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+        final deskripsi = await ui.ImageDescriptor.encoded(buffer);
+        final ukuran = (deskripsi.width, deskripsi.height);
+        deskripsi.dispose();
+        buffer.dispose();
+        return ukuran;
+      } catch (_) {
+        // Jatuh ke decode penuh di bawah.
+      }
+    }
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final ukuran = (frame.image.width, frame.image.height);
+      frame.image.dispose();
+      codec.dispose();
+      return ukuran;
+    } catch (e) {
+      debugPrint('[Chat] Ukuran foto tidak terbaca: $e');
+      return null;
+    }
   }
 
   void _info(String pesan) {
@@ -1503,6 +1561,16 @@ class _GambarPesanState extends State<_GambarPesan> {
     );
   }
 
+  /// Gagal memuat (jaringan, CORS di web, signed URL kedaluwarsa):
+  /// lupakan URL & cache lama, lalu minta signed URL baru.
+  void _cobaLagi() {
+    final path = widget.pesan.gambarPath;
+    if (path == null) return;
+    ChatService.lupakanUrlFoto(path);
+    unawaited(CachedNetworkImage.evictFromCache('', cacheKey: path));
+    setState(_siapkan);
+  }
+
   Widget _gambar(int? lebarDecode) {
     const latar = ColoredBox(color: AppColors.creamDeep);
     final bytes = widget.pesan.bytesLokal;
@@ -1512,6 +1580,7 @@ class _GambarPesanState extends State<_GambarPesan> {
         fit: BoxFit.cover,
         gaplessPlayback: true,
         cacheWidth: lebarDecode,
+        errorBuilder: (_, _, _) => const _FotoGagal(),
       );
     }
     if (_url == null) return latar;
@@ -1519,23 +1588,7 @@ class _GambarPesanState extends State<_GambarPesan> {
     return FutureBuilder<String>(
       future: _url,
       builder: (context, snap) {
-        if (snap.hasError) {
-          return GestureDetector(
-            onTap: () => setState(_siapkan),
-            child: ColoredBox(
-              color: AppColors.creamDeep,
-              child: Center(
-                child: Text(
-                  tr('Ketuk untuk memuat foto', 'Tap to load photo'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
+        if (snap.hasError) return _FotoGagal(onCobaLagi: _cobaLagi);
         if (!snap.hasData) return latar;
         // Signed URL berganti tiap kali dibuat; cache disk memakai path
         // storage (tetap) sebagai kunci, jadi foto yang sama tidak
@@ -1548,9 +1601,57 @@ class _GambarPesanState extends State<_GambarPesan> {
           fadeInDuration: const Duration(milliseconds: 250),
           fadeOutDuration: Duration.zero,
           placeholder: (_, _) => latar,
-          errorWidget: (_, _, _) => latar,
+          errorWidget: (_, _, error) {
+            debugPrint('[Chat] Foto gagal dimuat: $error');
+            return _FotoGagal(onCobaLagi: _cobaLagi);
+          },
         );
       },
+    );
+  }
+}
+
+/// Pengganti foto yang gagal tampil. Dengan [onCobaLagi], ketukan
+/// memuat ulang foto (dan tidak membuka penampil layar penuh).
+class _FotoGagal extends StatelessWidget {
+  const _FotoGagal({this.onCobaLagi});
+
+  final VoidCallback? onCobaLagi;
+
+  @override
+  Widget build(BuildContext context) {
+    final bisaUlang = onCobaLagi != null;
+    final isi = ColoredBox(
+      color: AppColors.creamDeep,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                bisaUlang ? Icons.refresh_rounded : Icons.broken_image_outlined,
+                size: 24,
+                color: AppColors.inkSoft,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                bisaUlang
+                    ? tr('Ketuk untuk memuat ulang', 'Tap to reload')
+                    : tr('Foto tidak dapat ditampilkan', 'Photo unavailable'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!bisaUlang) return isi;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onCobaLagi,
+      child: isi,
     );
   }
 }

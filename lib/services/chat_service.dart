@@ -155,21 +155,52 @@ class ChatService {
   static final Map<String, ({String url, DateTime kedaluwarsa})> _urlFoto = {};
   static int _urutanUnggah = 0;
 
+  /// Batas ukuran berkas bucket chat_lampiran (file_size_limit).
+  static const maksBytesFoto = 8 * 1024 * 1024;
+
+  /// MIME foto dari tanda tangan berkasnya; hanya jenis yang diterima
+  /// bucket chat_lampiran (jpeg/png/webp), selain itu null.
+  static String? jenisFoto(Uint8List b) {
+    if (b.length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    if (b.length >= 8 &&
+        b[0] == 0x89 &&
+        b[1] == 0x50 &&
+        b[2] == 0x4E &&
+        b[3] == 0x47) {
+      return 'image/png';
+    }
+    if (b.length >= 12 &&
+        String.fromCharCodes(b.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(b.sublist(8, 12)) == 'WEBP') {
+      return 'image/webp';
+    }
+    return null;
+  }
+
   /// Unggah foto ke folder percakapan; mengembalikan path storage.
+  /// MIME & ekstensi mengikuti isi berkas (foto PNG/WebP dari web atau
+  /// galeri tidak lagi diberi label JPEG).
   static Future<String> unggahFoto(String percakapanId, Uint8List bytes) async {
+    final mime = jenisFoto(bytes) ?? 'image/jpeg';
+    final ekstensi = switch (mime) {
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      _ => 'jpg',
+    };
     final path =
-        '$percakapanId/${DateTime.now().microsecondsSinceEpoch}'
-        '-${_urutanUnggah++}.jpg';
+        '$percakapanId/${DateTime.now().millisecondsSinceEpoch}'
+        '-${_urutanUnggah++}.$ekstensi';
     await _db.storage
         .from(_bucketFoto)
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: const FileOptions(contentType: 'image/jpeg'),
-        );
-    _log('Foto diunggah: $path');
+        .uploadBinary(path, bytes, fileOptions: FileOptions(contentType: mime));
+    _log('Foto diunggah: $path ($mime)');
     return path;
   }
+
+  /// Lupakan signed URL tersimpan, supaya "coba lagi" meminta yang baru.
+  static void lupakanUrlFoto(String path) => _urlFoto.remove(path);
 
   /// Signed URL foto (disimpan ±50 menit agar tidak diminta berulang).
   static Future<String> urlFoto(String path) async {
