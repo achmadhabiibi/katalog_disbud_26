@@ -214,9 +214,7 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          t(context, 'Detail acara diperbarui', 'Event details updated'),
-        ),
+        content: Text(t(context, 'Pesanan diperbarui', 'Order updated')),
       ),
     );
   }

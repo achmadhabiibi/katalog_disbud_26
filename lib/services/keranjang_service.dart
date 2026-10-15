@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/keranjang_item.dart';
 import '../models/media_ulasan.dart';
+import '../models/paket_sanggar.dart';
 import '../utils/image_compress_helper.dart';
 import 'bukti_transfer.dart';
 import 'kontak_profil.dart';
@@ -201,12 +202,13 @@ class KeranjangService {
   }
 
   // ============================================================
-  // UBAH DETAIL ACARA ITEM KERANJANG
+  // UBAH ITEM KERANJANG
   // ============================================================
   //
-  // Hanya detail acara (tanggal, jam, lokasi, catatan) yang bisa
-  // diubah; penyedia, paket & harga tetap terkunci seperti saat
-  // dimasukkan ke keranjang.
+  // Detail acara (tanggal, jam, lokasi, catatan) selalu bisa diubah.
+  // Untuk item sanggar, [paket] & [tarianBaru] (id sanggar_karya)
+  // mengganti paket dan tarian: harga & jumlah tarian ikut paket
+  // baru. Tanpa [paket], harga yang sudah terkunci tidak disentuh.
   // ============================================================
 
   Future<void> ubahItemKeranjang({
@@ -215,6 +217,9 @@ class KeranjangService {
     String? waktuAcara,
     required String lokasiAcara,
     String? catatan,
+    PaketSanggar? paket,
+    List<String>? tarianLama,
+    List<String>? tarianBaru,
   }) async {
     final tanggalString =
         '${tanggalAcara.year.toString().padLeft(4, '0')}-'
@@ -228,6 +233,11 @@ class KeranjangService {
           'waktu_acara': waktuAcara,
           'lokasi_acara': lokasiAcara,
           'catatan': catatan,
+          if (paket != null) ...{
+            'paket_id': paket.id,
+            'jumlah_tarian': paket.jumlahTarian,
+            'harga': paket.harga,
+          },
         })
         .eq('id', id)
         .eq('user_id', _uid)
@@ -238,6 +248,39 @@ class KeranjangService {
       throw StateError(
         tr('Item keranjang tidak ditemukan', 'Cart item not found'),
       );
+    }
+
+    if (tarianBaru == null) return;
+
+    // Hanya selisihnya yang disentuh: tarian baru ditambah dulu, baru
+    // yang dilepas dihapus, jadi item tidak pernah kosong tarian.
+    final lama = (tarianLama ?? const <String>[]).toSet();
+    final baru = tarianBaru.toSet();
+    final tambah = baru.difference(lama);
+    final hapus = lama.difference(baru);
+
+    if (tambah.isNotEmpty) {
+      await supabase
+          .from('keranjang_tarian')
+          .insert(
+            tambah
+                .map(
+                  (karyaId) => {
+                    'keranjang_id': id,
+                    'sanggar_karya_id': karyaId,
+                    'user_id': _uid,
+                  },
+                )
+                .toList(),
+          );
+    }
+
+    if (hapus.isNotEmpty) {
+      await supabase
+          .from('keranjang_tarian')
+          .delete()
+          .eq('keranjang_id', id)
+          .inFilter('sanggar_karya_id', hapus.toList());
     }
   }
 
