@@ -201,6 +201,47 @@ class KeranjangService {
   }
 
   // ============================================================
+  // UBAH DETAIL ACARA ITEM KERANJANG
+  // ============================================================
+  //
+  // Hanya detail acara (tanggal, jam, lokasi, catatan) yang bisa
+  // diubah; penyedia, paket & harga tetap terkunci seperti saat
+  // dimasukkan ke keranjang.
+  // ============================================================
+
+  Future<void> ubahItemKeranjang({
+    required String id,
+    required DateTime tanggalAcara,
+    String? waktuAcara,
+    required String lokasiAcara,
+    String? catatan,
+  }) async {
+    final tanggalString =
+        '${tanggalAcara.year.toString().padLeft(4, '0')}-'
+        '${tanggalAcara.month.toString().padLeft(2, '0')}-'
+        '${tanggalAcara.day.toString().padLeft(2, '0')}';
+
+    final rows = await supabase
+        .from('keranjang')
+        .update({
+          'tanggal_acara': tanggalString,
+          'waktu_acara': waktuAcara,
+          'lokasi_acara': lokasiAcara,
+          'catatan': catatan,
+        })
+        .eq('id', id)
+        .eq('user_id', _uid)
+        .select('id');
+
+    // RLS yang menolak UPDATE tidak melempar error, hanya 0 baris.
+    if (rows.isEmpty) {
+      throw StateError(
+        tr('Item keranjang tidak ditemukan', 'Cart item not found'),
+      );
+    }
+  }
+
+  // ============================================================
   // CHECKOUT: keranjang -> pesanan_group + pesanan_item
   // ============================================================
 

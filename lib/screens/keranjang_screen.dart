@@ -11,6 +11,7 @@ import '../models/keranjang_item.dart';
 import '../services/keranjang_service.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/ubah_item_keranjang_sheet.dart';
 import 'checkout_screen.dart';
 
 // ============================================================
@@ -201,6 +202,23 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _ubahItem(KeranjangItem item) async {
+    final tersimpan = await tampilkanUbahItemKeranjang(context, item);
+    if (!tersimpan || !mounted) return;
+
+    // Muat ulang di latar: kartu diperbarui tanpa spinner/kedip, dan
+    // centang item tetap seperti sebelumnya.
+    await _load(diam: true);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          t(context, 'Detail acara diperbarui', 'Event details updated'),
+        ),
+      ),
+    );
   }
 
   void _lanjutCheckout() {
@@ -538,7 +556,12 @@ class _KeranjangScreenState extends State<KeranjangScreen> {
                       ),
                     ],
                     const SizedBox(height: 6),
-                    Text(waktu, style: _gayaDetail),
+                    Row(
+                      children: [
+                        Expanded(child: Text(waktu, style: _gayaDetail)),
+                        _TombolUbah(onTap: () => _ubahItem(item)),
+                      ],
+                    ),
                     if (lokasi.isNotEmpty)
                       Text(
                         lokasi,
@@ -749,6 +772,29 @@ class _Thumbnail extends StatelessWidget {
             ? cadangan
             : GambarJaringan(url!, saatGagal: cadangan),
       ),
+    );
+  }
+}
+
+/// Tautan teks "Ubah" oranye tanpa latar/bingkai, sejajar baris tanggal.
+class _TombolUbah extends StatelessWidget {
+  const _TombolUbah({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: _KeranjangScreenState._orange,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+        textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+      child: Text(t(context, 'Ubah', 'Edit')),
     );
   }
 }
