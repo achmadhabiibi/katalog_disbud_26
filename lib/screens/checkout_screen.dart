@@ -11,6 +11,7 @@ import '../l10n/localized_text.dart';
 import '../models/alamat_user.dart';
 import '../models/catatan_pesanan.dart';
 import '../models/keranjang_item.dart';
+import '../services/layanan_notifikasi.dart';
 import '../services/alamat_service.dart';
 import '../services/booking_events.dart';
 import '../services/chat_service.dart';
@@ -332,6 +333,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
 
       BookingEvents.notifyBookingChanged();
+
+      // Pesanan sudah tersimpan: notifikasi lokal, tanpa menunggu dan
+      // tanpa bisa menggagalkan alur ini (lihat LayananNotifikasi).
+      unawaited(LayananNotifikasi.pesananBerhasilDibuat());
 
       if (!mounted) return;
 

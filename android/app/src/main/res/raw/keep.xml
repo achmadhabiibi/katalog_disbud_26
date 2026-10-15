@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon notifikasi dipanggil lewat nama (getIdentifier) oleh
+     flutter_local_notifications; cegah resource shrinking release
+     membuangnya. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_notifikasi" />

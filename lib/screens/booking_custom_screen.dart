@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/layanan_notifikasi.dart';
 import '../services/booking_events.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import '../l10n/localized_text.dart';
@@ -327,6 +330,10 @@ class _BookingCustomScreenState extends State<BookingCustomScreen> {
       await supabase.rpc('submit_booking_permintaan_tanggal', params: params);
 
       BookingEvents.notifyBookingChanged();
+
+      // Permintaan sudah tersimpan: notifikasi lokal, tanpa menunggu dan
+      // tanpa bisa menggagalkan alur ini (lihat LayananNotifikasi).
+      unawaited(LayananNotifikasi.pesananBerhasilDibuat());
 
       if (!mounted) return;
 

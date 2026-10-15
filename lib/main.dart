@@ -16,6 +16,7 @@ import 'services/auth_service.dart' show perubahanAkun;
 import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
+import 'services/layanan_notifikasi.dart';
 import 'services/sesi_aman.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'widgets/rute_ringan.dart';
@@ -72,6 +73,10 @@ Future<void> main() async {
   ).wait;
 
   final savedLanguage = prefs.getString('language_code') ?? 'id';
+
+  // Notifikasi lokal (pesanan berhasil): disiapkan di latar, tanpa
+  // menahan tampilan pertama dan tanpa dialog izin di awal.
+  unawaited(LayananNotifikasi.inisialisasi());
 
   runApp(EtalaseApp(key: etalaseKey, initialLocale: Locale(savedLanguage)));
 }

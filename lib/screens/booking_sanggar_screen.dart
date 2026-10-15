@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../widgets/rute_ringan.dart';
 import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../services/layanan_notifikasi.dart';
 import '../services/booking_events.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import 'upload_bukti_booking_screen.dart';
@@ -618,6 +621,10 @@ class _BookingSanggarScreenState extends State<BookingSanggarScreen> {
       // BERI TAHU LAYAR LAIN (PROFILE, PESANAN SAYA, DLL)
       // --------------------------------------------------------
       BookingEvents.notifyBookingChanged();
+
+      // Booking sudah tersimpan: notifikasi lokal, tanpa menunggu dan
+      // tanpa bisa menggagalkan alur ini (lihat LayananNotifikasi).
+      unawaited(LayananNotifikasi.pesananBerhasilDibuat());
 
       if (!mounted) return;
 
