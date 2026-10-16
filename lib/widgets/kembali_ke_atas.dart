@@ -166,11 +166,11 @@ class _Tombol extends StatelessWidget {
           color: Colors.white,
           shape: BoxShape.circle,
           border: Border.all(color: const Color(0xFFE5E7EB)),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: Color(0x1A000000),
+              blurRadius: 6,
+              offset: Offset(0, 2),
             ),
           ],
         ),

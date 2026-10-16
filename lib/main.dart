@@ -350,10 +350,11 @@ class _MainScreenState extends State<MainScreen> {
           color: Colors.white,
           border: Border(top: BorderSide(color: AppColors.line)),
           boxShadow: [
+            // Blur kecil: bar ini dilukis di atas Beranda yang digulir.
             BoxShadow(
-              color: Color(0x0816130F),
-              blurRadius: 24,
-              offset: Offset(0, -6),
+              color: Color(0x0A16130F),
+              blurRadius: 8,
+              offset: Offset(0, -2),
             ),
           ],
         ),

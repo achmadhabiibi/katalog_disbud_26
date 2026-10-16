@@ -139,11 +139,11 @@ class _SanggarListTile extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: AppColors.ink.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: Color(0x1016130F),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
       ),

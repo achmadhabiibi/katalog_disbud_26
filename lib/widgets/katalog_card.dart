@@ -90,87 +90,98 @@ class KatalogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final skala = MediaQuery.textScalerOf(context).scale(1);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(_radius),
+    // Performa raster (kartu ini berjajar di daftar horizontal Beranda):
+    //   - klip sudut lewat ClipRRect (rounded-rect, cepat di GPU), bukan
+    //     Material(shape:) yang mengklip dengan path;
+    //   - garis tepi digambar di depan isi (foregroundDecoration) jadi
+    //     foto tidak perlu klip kedua;
+    //   - bayangan blur kecil.
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: _sudut,
         boxShadow: [
           BoxShadow(
-            color: AppColors.ink.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+            color: Color(0x1016130F),
+            blurRadius: 6,
+            offset: Offset(0, 2),
           ),
         ],
       ),
-      child: Material(
-        color: Colors.white,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_radius),
-          side: const BorderSide(color: AppColors.line),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(aspectRatio: rasioFoto, child: _sampul()),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      judul,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.ink,
-                        height: 1.3,
-                        letterSpacing: -0.2,
+      foregroundDecoration: const BoxDecoration(
+        borderRadius: _sudut,
+        border: Border.fromBorderSide(BorderSide(color: AppColors.line)),
+      ),
+      child: ClipRRect(
+        borderRadius: _sudut,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(aspectRatio: rasioFoto, child: _sampul()),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        judul,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.ink,
+                          height: 1.3,
+                          letterSpacing: -0.2,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      [
-                        deskripsi,
-                        lokasi,
-                      ].where((e) => e.isNotEmpty).join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.grey[600],
-                        height: 1.3,
+                      const SizedBox(height: 3),
+                      Text(
+                        [
+                          deskripsi,
+                          lokasi,
+                        ].where((e) => e.isNotEmpty).join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Colors.grey[600],
+                          height: 1.3,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    // Ruang harga tetap 2 baris: rentang panjang tidak
-                    // menggeser baris ulasan antar-kartu.
-                    SizedBox(
-                      height: _tinggiHarga * skala,
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: HargaTeks(harga, ukuran: _ukuranHarga),
+                      const SizedBox(height: 6),
+                      // Ruang harga tetap 2 baris: rentang panjang tidak
+                      // menggeser baris ulasan antar-kartu.
+                      SizedBox(
+                        height: _tinggiHarga * skala,
+                        child: Align(
+                          alignment: Alignment.topLeft,
+                          child: HargaTeks(harga, ukuran: _ukuranHarga),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    BarisUlasanKatalog(
-                      rating: rating,
-                      jumlahUlasan: jumlahUlasan,
-                      idPenyedia: idPenyedia,
-                      terjual: terjual,
-                    ),
-                  ],
+                      const SizedBox(height: 6),
+                      BarisUlasanKatalog(
+                        rating: rating,
+                        jumlahUlasan: jumlahUlasan,
+                        idPenyedia: idPenyedia,
+                        terjual: terjual,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static const _sudut = BorderRadius.all(Radius.circular(_radius));
 
   Widget _sampul() {
     final cadangan = ColoredBox(
@@ -180,67 +191,56 @@ class KatalogCard extends StatelessWidget {
       ),
     );
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(_radius)),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          fotoUrl.isEmpty
-              ? cadangan
-              : GambarJaringan(
-                  fotoUrl,
-                  latar: AppColors.creamDeep,
-                  saatGagal: cadangan,
+    // Sudut atas foto sudah terpotong oleh ClipRRect kartu.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        fotoUrl.isEmpty
+            ? cadangan
+            : GambarJaringan(
+                fotoUrl,
+                latar: AppColors.creamDeep,
+                saatGagal: cadangan,
+              ),
+        // Gradasi halus di bawah foto: kesan dalam, tanpa menutupi foto.
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.55, 1],
+              colors: [Color(0x00000000), Color(0x2E000000)],
+            ),
+          ),
+        ),
+        if (labelFoto != null)
+          Positioned(
+            top: 8,
+            left: 8,
+            // Label tanpa bayangan blur: garis tepi tipis yang lebih
+            // pekat cukup memisahkannya dari foto.
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Color(0xE6FFFFFF),
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+                border: Border.fromBorderSide(
+                  BorderSide(color: Color(0x1F16130F), width: 0.6),
                 ),
-          // Gradasi halus di bawah foto: kesan dalam, tanpa menutupi foto.
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0.55, 1],
-                colors: [Color(0x00000000), Color(0x2E000000)],
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                child: Text(
+                  labelFoto!,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.orangeDeep,
+                  ),
+                ),
               ),
             ),
           ),
-          if (labelFoto != null)
-            Positioned(
-              top: 8,
-              left: 8,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.88),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.6),
-                    width: 0.6,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.ink.withValues(alpha: 0.12),
-                      blurRadius: 6,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  child: Text(
-                    labelFoto!,
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.orangeDeep,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }

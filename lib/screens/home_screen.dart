@@ -86,8 +86,9 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
+    // Semua bagian di bawah header const: membangun ulang HomeScreen
+    // (mis. ganti bahasa dari MainScreen) hanya membangun header; bagian
+    // lain membaca bahasa sendiri lewat Localizations.
     return KembaliKeAtas(
       child: SafeArea(
         child: Container(
@@ -111,7 +112,7 @@ class HomeScreen extends StatelessWidget {
 
               const SliverToBoxAdapter(child: SizedBox(height: 18)),
 
-              // Banner bergeser & Ken Burns tiap frame: layer sendiri.
+              // Banner bergeser antarhalaman: layer sendiri.
               const SliverToBoxAdapter(
                 child: RepaintBoundary(child: _PromoBanner()),
               ),
@@ -121,11 +122,10 @@ class HomeScreen extends StatelessWidget {
               // =====================================================
               // KATEGORI
               // =====================================================
-              SliverToBoxAdapter(
+              const SliverToBoxAdapter(
                 child: _SectionTitle(
-                  title: l10n.translate('homeExploreTitle'),
-                  subtitle: l10n.translate('homeExploreSubtitle'),
-                  showSeeAll: false,
+                  titleKey: 'homeExploreTitle',
+                  subtitleKey: 'homeExploreSubtitle',
                 ),
               ),
 
@@ -138,17 +138,11 @@ class HomeScreen extends StatelessWidget {
               // =====================================================
               // SANGGAR
               // =====================================================
-              SliverToBoxAdapter(
+              const SliverToBoxAdapter(
                 child: _SectionTitle(
-                  title: l10n.translate('featuredStudiosTitle'),
-                  subtitle: l10n.translate('featuredStudiosSubtitle'),
-                  showSeeAll: true,
-                  onSeeAll: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SanggarScreen()),
-                    );
-                  },
+                  titleKey: 'featuredStudiosTitle',
+                  subtitleKey: 'featuredStudiosSubtitle',
+                  tujuan: SanggarScreen(),
                 ),
               ),
 
@@ -164,17 +158,11 @@ class HomeScreen extends StatelessWidget {
               // =====================================================
               // PEMUSIK
               // =====================================================
-              SliverToBoxAdapter(
+              const SliverToBoxAdapter(
                 child: _SectionTitle(
-                  title: l10n.translate('selectedMusicians'),
-                  subtitle: l10n.translate('selectedMusiciansSubtitle'),
-                  showSeeAll: true,
-                  onSeeAll: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const PemusikScreen()),
-                    );
-                  },
+                  titleKey: 'selectedMusicians',
+                  subtitleKey: 'selectedMusiciansSubtitle',
+                  tujuan: PemusikScreen(),
                 ),
               ),
 
@@ -189,20 +177,11 @@ class HomeScreen extends StatelessWidget {
               // =====================================================
               // KOMUNITAS
               // =====================================================
-              SliverToBoxAdapter(
+              const SliverToBoxAdapter(
                 child: _SectionTitle(
-                  title: l10n.translate('communityTitle'),
-                  subtitle: l10n.translate('communitySubtitle'),
-                  showSeeAll: true,
-                  onSeeAll: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const PemusikScreen(initialJenis: 'komunitas'),
-                      ),
-                    );
-                  },
+                  titleKey: 'communityTitle',
+                  subtitleKey: 'communitySubtitle',
+                  tujuan: PemusikScreen(initialJenis: 'komunitas'),
                 ),
               ),
 
@@ -664,11 +643,11 @@ class _SearchBoxState extends State<_SearchBox> {
           ),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: const Color(0xFFEAD8C7), width: 1),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
-              color: const Color(0xFF111827).withValues(alpha: 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
+              color: Color(0x0F111827),
+              blurRadius: 8,
+              offset: Offset(0, 3),
             ),
           ],
         ),
@@ -885,11 +864,11 @@ class _SaranPencarian extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
+        boxShadow: const [
           BoxShadow(
-            color: _T.ink.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+            color: Color(0x1F1F2937),
+            blurRadius: 12,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -1106,8 +1085,8 @@ class _PromoBanner extends StatefulWidget {
 class _PromoBannerState extends State<_PromoBanner> {
   final PageController controller = PageController();
 
-  // Halaman aktif: hanya titik indikator & status "aktif" tiap banner
-  // yang mendengarkan, bukan seluruh carousel.
+  // Halaman aktif: hanya titik indikator yang mendengarkan, bukan
+  // seluruh carousel.
   final ValueNotifier<int> _halaman = ValueNotifier<int>(0);
 
   static const _tinggi = 172.0;
@@ -1250,12 +1229,28 @@ class _PromoBannerState extends State<_PromoBanner> {
     // Halaman lain menutupi Beranda: jangan bergeser di belakangnya.
     if (ModalRoute.of(context)?.isCurrent == false) return;
     if (!TickerMode.getValuesNotifier(context).value.enabled) return;
+    // Banner tergulir keluar layar, atau Beranda sedang digulir: animasi
+    // geser tidak terlihat / menumpuk dengan frame gulir. Lewati giliran.
+    if (!_terlihat()) return;
+    if (Scrollable.maybeOf(context)?.position.isScrollingNotifier.value ??
+        false) {
+      return;
+    }
     final berikut = (_halaman.value + 1) % _banners.length;
     controller.animateToPage(
       berikut,
       duration: const Duration(milliseconds: 650),
       curve: Curves.easeInOutCubic,
     );
+  }
+
+  /// true bila sebagian banner berada di dalam layar.
+  bool _terlihat() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final atas = box.localToGlobal(Offset.zero).dy;
+    return atas + box.size.height > 0 &&
+        atas < MediaQuery.sizeOf(context).height;
   }
 
   @override
@@ -1341,16 +1336,13 @@ class _PromoBannerState extends State<_PromoBanner> {
                 _halaman.value = index;
                 _precacheTetangga(index);
               },
+              // Kartu statis: berganti halaman tidak membangun ulang kartu.
               itemBuilder: (_, index) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: _jarakTepi),
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _halaman,
-                    builder: (_, halaman, _) => _BannerCard(
-                      data: banners[index],
-                      aktif: index == halaman,
-                      lebarDecode: _lebarDecode,
-                    ),
+                  child: _BannerCard(
+                    data: banners[index],
+                    lebarDecode: _lebarDecode,
                   ),
                 );
               },
@@ -1454,35 +1446,29 @@ class _BannerData {
   }) : assert((asetLokal == null) != (url == null));
 }
 
-/// Banner sinematik: foto bergeser-perbesar sangat pelan saat tampil,
-/// gradasi hangat dari bawah, teks di kiri bawah dengan garis amber.
+/// Banner: foto, gradasi hangat dari bawah, teks di kiri bawah dengan
+/// garis amber.
 ///
-/// Performa (raster): foto aset aslinya ~4000 px; di sini di-decode
-/// seukuran kartu ([lebarDecode]) sehingga gerak Ken Burns tiap frame
-/// hanya menggambar ~1200 px. Foto yang bergerak berada di layer
-/// sendiri (RepaintBoundary), sedangkan gradasi, teks berbayang, dan
-/// bingkai di layer statis yang tidak dilukis ulang tiap frame.
-class _BannerCard extends StatefulWidget {
+/// Performa (raster): kartu sepenuhnya statis. Sebelumnya foto diberi
+/// gerak Ken Burns tanpa henti (AnimationController berulang 14 detik),
+/// yang memaksa raster ulang foto + klip sudut + bayangan di SETIAP
+/// frame walau Beranda diam; teks juga memakai bayangan blur per huruf.
+/// Kini satu-satunya gerak adalah geser antarhalaman PageView. Foto aset
+/// aslinya ~4000 px di-decode seukuran kartu ([lebarDecode]).
+class _BannerCard extends StatelessWidget {
   final _BannerData data;
-  final bool aktif;
 
   /// Lebar decode (px) foto; null = belum diketahui, pakai aset asli.
   final int? lebarDecode;
 
-  const _BannerCard({
-    required this.data,
-    required this.aktif,
-    required this.lebarDecode,
-  });
-
-  static const _skalaMaks = 1.08;
+  const _BannerCard({required this.data, required this.lebarDecode});
 
   /// Lebar decode untuk BoxFit.cover di kotak [lebar] x [tinggi] dp:
-  /// cukup untuk foto lanskap s.d. 16:9 dan perbesaran Ken Burns.
-  /// Hanya lebar yang diset supaya rasio foto terjaga.
+  /// cukup untuk foto lanskap s.d. 16:9. Hanya lebar yang diset supaya
+  /// rasio foto terjaga.
   static int hitungLebarDecode(double lebar, double tinggi, double dpr) {
     final logis = lebar > tinggi * 16 / 9 ? lebar : tinggi * 16 / 9;
-    return (logis * _skalaMaks * dpr).ceil();
+    return (logis * dpr).ceil();
   }
 
   /// Provider yang sama untuk tampilan & precache (kunci cache identik).
@@ -1496,98 +1482,40 @@ class _BannerCard extends StatefulWidget {
     return lebar == null ? dasar : ResizeImage(dasar, width: lebar);
   }
 
-  @override
-  State<_BannerCard> createState() => _BannerCardState();
-}
-
-class _BannerCardState extends State<_BannerCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _gerak = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 14),
-  );
-
-  late final Animation<double> _skala = Tween<double>(
-    begin: 1.02,
-    end: _BannerCard._skalaMaks,
-  ).animate(CurvedAnimation(parent: _gerak, curve: Curves.easeInOut));
-
-  @override
-  void initState() {
-    super.initState();
-    _atur();
-  }
-
-  @override
-  void didUpdateWidget(_BannerCard old) {
-    super.didUpdateWidget(old);
-    if (old.aktif != widget.aktif) _atur();
-  }
-
-  void _atur() {
-    final hemat = WidgetsBinding
-        .instance
-        .platformDispatcher
-        .accessibilityFeatures
-        .disableAnimations;
-    if (widget.aktif && !hemat) {
-      _gerak.repeat(reverse: true);
-    } else {
-      _gerak.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _gerak.dispose();
-    super.dispose();
-  }
+  static const _radius = BorderRadius.all(Radius.circular(22));
 
   @override
   Widget build(BuildContext context) {
-    final data = widget.data;
-    final lebar = widget.lebarDecode;
-
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
+      // Bayangan ringan: blur kecil = biaya raster kecil saat digeser.
+      decoration: const BoxDecoration(
+        borderRadius: _radius,
+        boxShadow: [
           BoxShadow(
-            color: Color(0x2616130F),
-            blurRadius: 22,
-            offset: Offset(0, 10),
+            color: Color(0x1F16130F),
+            blurRadius: 10,
+            offset: Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: _radius,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Foto dengan gerak Ken Burns yang nyaris tak terasa.
-            // ScaleTransition hanya melukis ulang (tanpa rebuild widget)
-            // dan dibatasi RepaintBoundary-nya sendiri.
-            RepaintBoundary(
-              child: ScaleTransition(
-                scale: _skala,
-                alignment: data.fokus,
-                child: Image(
-                  image: _BannerCard.penyedia(data, lebar),
-                  fit: BoxFit.cover,
-                  alignment: data.fokus,
-                  // Sudah seukuran tampilan: tidak perlu mipmap (medium).
-                  filterQuality: FilterQuality.low,
-                  gaplessPlayback: true,
-                  // Foto jaringan: latar hangat lalu foto memudar masuk.
-                  frameBuilder: data.url == null ? null : _pudarMasuk,
-                  errorBuilder: (_, _, _) => const _LatarBanner(gagal: true),
-                ),
-              ),
+            Image(
+              image: penyedia(data, lebarDecode),
+              fit: BoxFit.cover,
+              alignment: data.fokus,
+              // Sudah seukuran tampilan: tidak perlu mipmap (medium).
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+              // Foto jaringan: latar hangat lalu foto memudar masuk.
+              frameBuilder: data.url == null ? null : _pudarMasuk,
+              errorBuilder: (_, _, _) => const _LatarBanner(gagal: true),
             ),
 
-            // Lapisan statis (gradasi, teks berbayang, bingkai) di layer
-            // terpisah: tidak dilukis ulang selama foto bergerak.
-            RepaintBoundary(child: _overlay(data)),
+            _overlay(data),
 
             if (data.onTap != null)
               Material(
@@ -1622,6 +1550,8 @@ class _BannerCardState extends State<_BannerCard>
     );
   }
 
+  // Teks tanpa bayangan blur (mahal per huruf); keterbacaan dijaga oleh
+  // gradasi gelap di bawahnya.
   Widget _overlay(_BannerData data) {
     return Stack(
       fit: StackFit.expand,
@@ -1686,9 +1616,6 @@ class _BannerCardState extends State<_BannerCard>
                       height: 1.1,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -0.5,
-                      shadows: [
-                        Shadow(color: Color(0x6616130F), blurRadius: 12),
-                      ],
                     ),
                   ),
                 ),
@@ -1700,13 +1627,10 @@ class _BannerCardState extends State<_BannerCard>
                     subtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.86),
+                    style: const TextStyle(
+                      color: Color(0xDBFFFFFF),
                       fontSize: 12,
                       height: 1.35,
-                      shadows: const [
-                        Shadow(color: Color(0x4416130F), blurRadius: 8),
-                      ],
                     ),
                   ),
                 ),
@@ -1716,11 +1640,13 @@ class _BannerCardState extends State<_BannerCard>
         ),
 
         // Garis rambut dalam: tepi terasa "dibingkai".
-        IgnorePointer(
+        const IgnorePointer(
           child: DecoratedBox(
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+              borderRadius: _radius,
+              border: Border.fromBorderSide(
+                BorderSide(color: Color(0x1AFFFFFF)),
+              ),
             ),
           ),
         ),
@@ -2230,11 +2156,11 @@ class _KomunitasHomeCard extends StatelessWidget {
               color: Colors.white,
               borderRadius: BorderRadius.circular(_T.cardRadius),
               border: Border.all(color: _T.border),
-              boxShadow: [
+              boxShadow: const [
                 BoxShadow(
-                  color: _T.ink.withValues(alpha: 0.04),
-                  blurRadius: 12,
-                  offset: const Offset(0, 5),
+                  color: Color(0x0A1F2937),
+                  blurRadius: 6,
+                  offset: Offset(0, 2),
                 ),
               ],
             ),
@@ -2362,22 +2288,28 @@ class _KomunitasHomeCard extends StatelessWidget {
 // bold biasa seperti template pada umumnya.
 // ============================================================================
 
+/// Judul bagian Beranda. Menerima kunci terjemahan (bukan teks) dan
+/// halaman tujuan "Lihat Semua" sebagai widget const, sehingga judul
+/// bisa dibuat const dan tidak ikut dibangun ulang bersama induknya.
 class _SectionTitle extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final bool showSeeAll;
-  final VoidCallback? onSeeAll;
+  final String titleKey;
+  final String subtitleKey;
+
+  /// Halaman "Lihat Semua"; null = tanpa tautan.
+  final Widget? tujuan;
 
   const _SectionTitle({
-    required this.title,
-    required this.subtitle,
-    this.showSeeAll = true,
-    this.onSeeAll,
+    required this.titleKey,
+    required this.subtitleKey,
+    this.tujuan,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final title = l10n.translate(titleKey);
+    final subtitle = l10n.translate(subtitleKey);
+    final tujuan = this.tujuan;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -2407,10 +2339,13 @@ class _SectionTitle extends StatelessWidget {
               ],
             ),
           ),
-          if (showSeeAll)
+          if (tujuan != null)
             InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap: onSeeAll,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => tujuan),
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                 child: Text(
