@@ -1,4 +1,3 @@
-import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -7,11 +6,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/media_ulasan.dart';
-import '../services/auth_service.dart' show perubahanAkun;
 import '../services/ulasan_publik_service.dart';
 import 'gambar_jaringan.dart';
 import 'media_ulasan_viewer.dart';
-import '../utils/pesan_galat.dart';
 
 // ============================================================
 // BAGIAN "ULASAN PEMBELI" (HALAMAN SANGGAR & PEMUSIK)
@@ -21,9 +18,7 @@ import '../utils/pesan_galat.dart';
 //    pengunjung) dengan breakdown bintang 5..1 ala Tokopedia.
 // 2. Daftar ulasan pelanggan dalam ListView.builder yang menampilkan
 //    nama pelanggan, foto avatar profil, rating, teks, dan media foto/video.
-// 3. Tombol tulis ulasan yang dapat digunakan oleh akun yang login
-//    (user_id = auth.currentUser!.id) dengan auto-refresh instan
-//    dan dukungan sinkronisasi Realtime antar sesi/pengguna.
+// 3. Auto-refresh lewat sinkronisasi Realtime antar sesi/pengguna.
 // ============================================================
 
 class UlasanPublikSection extends StatefulWidget {
@@ -66,43 +61,15 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
   bool _semua = false;
   RealtimeChannel? _realtimeChannel;
 
-  // Hanya pembeli dengan pesanan/booking selesai di penyedia ini yang
-  // boleh menulis ulasan. Diperiksa ulang saat akun berganti.
-  Future<bool>? _cekKelayakan;
-  bool _bolehUlas = false;
-  StreamSubscription<AuthState>? _authSub;
-
   @override
   void initState() {
     super.initState();
     _langgananRealtime();
-    _periksaKelayakan();
-    _authSub = perubahanAkun().listen(
-      (_) => _periksaKelayakan(),
-      onError: (Object e) => debugPrint('[UlasanPublik] auth error: $e'),
-    );
-  }
-
-  Future<bool> _periksaKelayakan() {
-    final cek = UlasanPublikService.bolehMengulas(
-      sanggarId: widget.sanggarId,
-      pemusikId: widget.pemusikId,
-      komunitasId: widget.komunitasId,
-    );
-    _cekKelayakan = cek;
-    cek.then((boleh) {
-      // Abaikan hasil pemeriksaan lama bila akun sudah berganti lagi.
-      if (mounted && identical(_cekKelayakan, cek) && boleh != _bolehUlas) {
-        setState(() => _bolehUlas = boleh);
-      }
-    });
-    return cek;
   }
 
   @override
   void dispose() {
     _realtimeChannel?.unsubscribe();
-    _authSub?.cancel();
     super.dispose();
   }
 
@@ -121,249 +88,6 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
     }
   }
 
-  Future<void> _bukaDialogTulisUlasan() async {
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t(
-              context,
-              'Silakan masuk / login terlebih dahulu untuk menulis ulasan.',
-              'Please log in first to write a review.',
-            ),
-          ),
-          backgroundColor: _primary,
-        ),
-      );
-      return;
-    }
-
-    final boleh = await (_cekKelayakan ?? _periksaKelayakan());
-    if (!mounted) return;
-    if (!boleh) {
-      final sanggar = widget.sanggarId != null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            sanggar
-                ? t(
-                    context,
-                    'Ulasan hanya dapat diberikan oleh pembeli yang telah '
-                        'menyelesaikan pesanan di sanggar ini.',
-                    'Reviews can only be written by customers who have '
-                        'completed a booking with this studio.',
-                  )
-                : t(
-                    context,
-                    'Ulasan hanya dapat diberikan oleh pembeli yang telah '
-                        'menyelesaikan pesanan di pemusik ini.',
-                    'Reviews can only be written by customers who have '
-                        'completed a booking with this musician.',
-                  ),
-          ),
-        ),
-      );
-      return;
-    }
-
-    final reviewController = TextEditingController();
-    var rating = 5;
-    var isSaving = false;
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              title: Row(
-                children: [
-                  const Icon(
-                    Icons.rate_review_outlined,
-                    color: _primary,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    t(context, 'Tulis Ulasan', 'Write a Review'),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
-                  ),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (widget.namaItem != null &&
-                        widget.namaItem!.isNotEmpty) ...[
-                      Text(
-                        widget.namaItem!,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                          color: _ink,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    Center(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(5, (index) {
-                          final star = index + 1;
-                          return IconButton(
-                            tooltip: tr('$star bintang', '$star stars'),
-                            onPressed: isSaving
-                                ? null
-                                : () => setDialogState(() => rating = star),
-                            icon: Icon(
-                              star <= rating
-                                  ? Icons.star_rounded
-                                  : Icons.star_border_rounded,
-                              color: _bintang,
-                              size: 34,
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: reviewController,
-                      enabled: !isSaving,
-                      maxLines: 4,
-                      maxLength: 500,
-                      decoration: InputDecoration(
-                        hintText: t(
-                          context,
-                          'Ceritakan pengalamanmu (kualitas tarian, kostum, ketepatan waktu)...',
-                          'Share your experience (performance quality, costumes, punctuality)...',
-                        ),
-                        hintStyle: const TextStyle(
-                          color: _muted,
-                          fontSize: 12.5,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: _garis),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: _primary),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isSaving
-                      ? null
-                      : () => Navigator.pop(dialogContext),
-                  child: Text(
-                    t(context, 'Batal', 'Cancel'),
-                    style: const TextStyle(color: _muted),
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: isSaving
-                      ? null
-                      : () async {
-                          final teks = reviewController.text.trim();
-                          if (teks.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  t(
-                                    context,
-                                    'Ulasan tidak boleh kosong.',
-                                    'Review cannot be empty.',
-                                  ),
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-
-                          setDialogState(() => isSaving = true);
-                          try {
-                            await UlasanPublikService.tambahUlasan(
-                              sanggarId: widget.sanggarId,
-                              pemusikId: widget.pemusikId,
-                              komunitasId: widget.komunitasId,
-                              rating: rating,
-                              ulasan: teks,
-                            );
-
-                            if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext);
-                            }
-                            if (mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    t(
-                                      this.context,
-                                      'Terima kasih! Ulasanmu berhasil dikirim.',
-                                      'Thank you! Your review has been submitted.',
-                                    ),
-                                  ),
-                                  backgroundColor: const Color(0xFF16A34A),
-                                ),
-                              );
-                              widget.onUlasanBerubah?.call();
-                            }
-                          } catch (e) {
-                            setDialogState(() => isSaving = false);
-                            if (mounted) {
-                              ScaffoldMessenger.of(this.context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    tr(
-                                      'Gagal mengirim ulasan: ${pesanGalatUmum(e)}',
-                                      'Failed to send review: ${pesanGalatUmum(e)}',
-                                    ),
-                                  ),
-                                  backgroundColor: Colors.red,
-                                ),
-                              );
-                            }
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  ),
-                  child: Text(
-                    isSaving
-                        ? t(context, 'Mengirim...', 'Submitting...')
-                        : t(context, 'Kirim Ulasan', 'Submit Review'),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    reviewController.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = widget.ringkasan;
@@ -374,58 +98,20 @@ class _UlasanPublikSectionState extends State<UlasanPublikSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t(context, 'Ulasan Pembeli', 'Customer Reviews'),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    r.adaRating
-                        ? '${r.ulasan.length} ${t(context, 'ulasan dari pembeli', 'reviews from customers')}'
-                        : t(context, 'Belum ada ulasan', 'No reviews yet'),
-                    style: const TextStyle(fontSize: 12, color: _muted),
-                  ),
-                ],
-              ),
-              OutlinedButton.icon(
-                onPressed: _bukaDialogTulisUlasan,
-                icon: const Icon(Icons.edit_outlined, size: 14),
-                label: Text(
-                  t(context, 'Tulis Ulasan', 'Write Review'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                // Belum memenuhi syarat: tampak redup, tetapi tetap bisa
-                // diketuk untuk menjelaskan alasannya.
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _bolehUlas ? _primary : _muted,
-                  side: BorderSide(
-                    color: _bolehUlas ? _primary : _garis,
-                    width: 1,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            t(context, 'Ulasan Pembeli', 'Customer Reviews'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: _ink,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            r.adaRating
+                ? '${r.ulasan.length} ${t(context, 'ulasan dari pembeli', 'reviews from customers')}'
+                : t(context, 'Belum ada ulasan', 'No reviews yet'),
+            style: const TextStyle(fontSize: 12, color: _muted),
           ),
           const SizedBox(height: 12),
           _ringkasanRating(r),

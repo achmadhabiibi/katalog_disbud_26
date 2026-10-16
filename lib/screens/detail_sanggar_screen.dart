@@ -884,10 +884,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 (_) => _dividerSpacer(),
 
                 // ── 6. Kursus & Latihan Tari (Grid Etalase Paket Kursus) ──
-                //    Tanpa kelas di paket_kursus: kelas umum + tanya ke sanggar.
-                (_) => paketKursus.isNotEmpty
-                    ? _buildKursusTariSection()
-                    : _buildKursusUmumSection(),
+                //    Tanpa kelas di paket_kursus: paket umum + tanya ke sanggar.
+                (_) => _buildKursusTariSection(),
 
                 // Spacer
                 (_) => _dividerSpacer(),
@@ -1839,133 +1837,29 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // 6. KURSUS & LATIHAN TARI (Grid Etalase Paket Kursus)
   // ============================================================
 
-  /// Kelas umum yang ditawarkan saat sanggar belum mengisi paket_kursus.
-  static List<({String nama, String deskripsi, IconData ikon})>
-  get _kursusUmum => [
-    (
-      nama: tr('Tari Tradisional Betawi', 'Betawi Traditional Dance'),
-      deskripsi: tr(
-        'Gerak dasar & tarian khas Betawi untuk anak dan dewasa.',
-        'Basic movements & signature Betawi dances for children and adults.',
-      ),
-      ikon: Icons.accessibility_new_rounded,
-    ),
-    (
-      nama: tr('Seni Musik Tradisional', 'Traditional Music'),
-      deskripsi: tr(
-        'Latihan alat musik pengiring tari tradisional.',
-        'Practice of instruments that accompany traditional dance.',
-      ),
-      ikon: Icons.music_note_rounded,
-    ),
+  /// Paket umum yang ditampilkan saat sanggar belum mengisi paket_kursus,
+  /// memakai kartu yang sama dengan paket sungguhan. Harga & jadwalnya
+  /// belum terdaftar, jadi ditanyakan langsung ke sanggar lewat WhatsApp.
+  static List<Map<String, dynamic>> get _paketKursusUmum => [
+    for (final durasi in const [1, 2, 3])
+      {
+        '_umum': true,
+        'durasi_bulan': durasi,
+        'nama_paket': tr(
+          'Paket Latihan $durasi Bulan',
+          '$durasi-Month Practice Package',
+        ),
+        'deskripsi': tr(
+          'Gerak dasar & tarian tradisional Betawi untuk anak dan dewasa.',
+          'Basic movements & traditional Betawi dances for children and adults.',
+        ),
+      },
   ];
 
-  /// Bukan kelas terdaftar, jadi "Daftar Kursus" tidak membuat pesanan:
-  /// membuka WhatsApp sanggar dengan pesan berisi nama kelasnya.
-  Widget _buildKursusUmumSection() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Kursus & Latihan Tari', 'Dance Courses & Training'),
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: _textDark,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            tr(
-              'Jadwal kelas belum dipasang. Tanyakan jadwal & biaya kelas '
-                  'berikut langsung ke sanggar.',
-              'Class schedules have not been posted yet. Ask the studio directly about the schedule & fees for the classes below.',
-            ),
-            style: const TextStyle(fontSize: 12, color: _textMuted),
-          ),
-          const SizedBox(height: 12),
-          for (final kursus in _kursusUmum) ...[
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _borderColor, width: 0.8),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: _primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(kursus.ikon, color: _primary, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          kursus.nama,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: _textDark,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          kursus.deskripsi,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: _textMuted,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () => _hubungiWhatsApp(
-                      topik:
-                          'Saya ingin mendaftar kelas "${kursus.nama}". '
-                          'Mohon info jadwal dan biayanya.',
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _primary,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: Text(tr('Daftar Kursus', 'Register for Course')),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildKursusTariSection() {
+    final terdaftar = paketKursus.isNotEmpty;
+    final daftarPaket = terdaftar ? paketKursus : _paketKursusUmum;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
@@ -1987,10 +1881,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      tr(
-                        'Paket belajar tari rutin bersama pelatih profesional',
-                        'Regular dance learning packages with professional instructors',
-                      ),
+                      terdaftar
+                          ? tr(
+                              'Paket belajar tari rutin bersama pelatih profesional',
+                              'Regular dance learning packages with professional instructors',
+                            )
+                          : tr(
+                              'Tanyakan jadwal & biaya paket berikut langsung '
+                                  'ke sanggar.',
+                              'Ask the studio directly about the schedule & fees for these packages.',
+                            ),
                       style: const TextStyle(fontSize: 12, color: _textMuted),
                     ),
                   ],
@@ -2018,11 +1918,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
           // Tata letak sama dengan Karya & Tarian Unggulan.
           _daftarKartuResponsif(
-            jumlah: paketKursus.length,
+            jumlah: daftarPaket.length,
             // Ruang untuk baris jadwal, agar foto semua kartu sama tinggi.
             barisTambahan: 1,
             kartu: (index, lebar, tinggiGambar) => _buildKursusCard(
-              paketKursus[index],
+              daftarPaket[index],
               lebar: lebar,
               tinggiGambar: tinggiGambar,
             ),
@@ -2045,7 +1945,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         tr('Paket $durasi Bulan', '$durasi-Month Package');
     final deskripsi =
         (p['deskripsi'] ?? p['keterangan'])?.toString().trim() ?? '';
-    final jadwal = KursusSanggar.fromMap(p).jadwal;
+    final jadwal =
+        KursusSanggar.fromMap(p).jadwal ??
+        tr('Jadwal via sanggar', 'Schedule via studio');
     final fotoUrl = p['foto_url']?.toString();
 
     return InkWell(
@@ -2127,20 +2029,18 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         height: 1.25,
                       ),
                     ),
-                    if (jadwal != null) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        jadwal,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: _primaryDark,
-                          height: 1.2,
-                        ),
+                    const SizedBox(height: 3),
+                    Text(
+                      jadwal,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: _primaryDark,
+                        height: 1.2,
                       ),
-                    ],
+                    ),
                     // Deskripsi mengisi sisa tinggi kartu (maks 3 baris);
                     // harga & tombol tetap di dasar.
                     const SizedBox(height: 3),
@@ -2158,7 +2058,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
                     // Price
                     Text(
-                      formatRupiah(harga),
+                      harga > 0
+                          ? formatRupiah(harga)
+                          : tr('Tanya Harga', 'Ask for Price'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -3263,6 +3165,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     final namaPaket =
         paket['nama_paket']?.toString() ??
         tr('Paket $durasi Bulan', '$durasi-Month Package');
+    // Paket umum (bukan dari paket_kursus): jumlah pertemuan belum pasti.
+    final umum = paket['_umum'] == true;
     final keterangan =
         (paket['deskripsi'] ?? paket['keterangan'])?.toString().trim() ?? '';
     final kelas = KursusSanggar.fromMap(paket);
@@ -3316,15 +3220,17 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      tr('$pertemuan Pertemuan', '$pertemuan Sessions'),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: _textMuted,
-                        fontWeight: FontWeight.w600,
+                    if (!umum) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        tr('$pertemuan Pertemuan', '$pertemuan Sessions'),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: _textMuted,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -3338,7 +3244,12 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  formatRupiah(harga),
+                  harga > 0
+                      ? formatRupiah(harga)
+                      : tr(
+                          'Biaya ditanyakan ke sanggar',
+                          'Ask the studio for fees',
+                        ),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -3365,10 +3276,15 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     children: [
                       _detailPaketRow(
                         Icons.event_repeat_outlined,
-                        tr(
-                          '$pertemuan kali pertemuan selama $durasi bulan',
-                          '$pertemuan sessions over $durasi months',
-                        ),
+                        umum
+                            ? tr(
+                                'Latihan rutin selama $durasi bulan',
+                                'Regular practice over $durasi months',
+                              )
+                            : tr(
+                                '$pertemuan kali pertemuan selama $durasi bulan',
+                                '$pertemuan sessions over $durasi months',
+                              ),
                       ),
                       const SizedBox(height: 6),
                       _detailPaketRow(
