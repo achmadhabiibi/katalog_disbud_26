@@ -10,6 +10,7 @@ import 'l10n/app_localizations.dart';
 import 'l10n/localized_text.dart';
 
 import 'admin/admin_dashboard_screen.dart';
+import 'pengelola/dashboard_pemusik_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
 import 'chat/chat_inbox_screen.dart';
 import 'services/auth_service.dart' show perubahanAkun;
@@ -223,6 +224,7 @@ class EtalaseAppState extends State<EtalaseApp> {
           '/home' => const MainScreen(),
           '/admin' => const AdminDashboardScreen(),
           '/sanggar' => const DashboardSanggarScreen(),
+          '/pemusik' => const DashboardPemusikScreen(),
           _ => null,
         };
         if (halaman == null) return null;

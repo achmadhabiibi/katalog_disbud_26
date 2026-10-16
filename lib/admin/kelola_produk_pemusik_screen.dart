@@ -11,7 +11,18 @@ import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
-class KelolaProdukPemusikScreen extends StatefulWidget {
+// ============================================================
+// KARYA & JASA PEMUSIK (CRUD pemusik_karya)
+// ============================================================
+//
+// Dipakai Admin Pusat (Admin > Pemusik) dan pengelola pemusik
+// (Dashboard Pemusik). [KaryaPemusikPanel] juga ditanam di
+// edit_pemusik_screen.dart, jadi profil dan karya bisa diatur di satu
+// layar. Foto sampul diunggah ke bucket pemusik-media; RLS membatasi
+// pengelola ke pemusiknya sendiri (migrasi 20261016000500).
+// ============================================================
+
+class KelolaProdukPemusikScreen extends StatelessWidget {
   final String pemusikId;
   final String namaPemusik;
 
@@ -21,15 +32,47 @@ class KelolaProdukPemusikScreen extends StatefulWidget {
     required this.namaPemusik,
   });
 
+  static const background = Color(0xFFFFFAF4);
+
   @override
-  State<KelolaProdukPemusikScreen> createState() =>
-      _KelolaProdukPemusikScreenState();
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: background,
+        elevation: 0,
+        title: Text(
+          tr('Karya & Jasa Musik', 'Music Works & Services'),
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+      body: KaryaPemusikPanel(pemusikId: pemusikId, namaPemusik: namaPemusik),
+    );
+  }
 }
 
-class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
+class KaryaPemusikPanel extends StatefulWidget {
+  const KaryaPemusikPanel({
+    super.key,
+    required this.pemusikId,
+    required this.namaPemusik,
+    this.tertanam = false,
+  });
+
+  final String pemusikId;
+  final String namaPemusik;
+
+  /// true: bagian dari layar lain yang sudah bisa digulir (tanpa
+  /// ListView / RefreshIndicator sendiri).
+  final bool tertanam;
+
+  @override
+  State<KaryaPemusikPanel> createState() => _KaryaPemusikPanelState();
+}
+
+class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
   final supabase = Supabase.instance.client;
   static const orange = Color(0xFFFF7A00);
-  static const background = Color(0xFFFFFAF4);
   static const textDark = Color(0xFF2D2925);
 
   /// Kategori (pemusik_karya.jenis_karya) -> jenis_karya_en.
@@ -90,17 +133,6 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   }
 
   Future<void> showForm({Map<String, dynamic>? existing}) async {
-    if (alatMusik.isEmpty) {
-      _snack(
-        tr(
-          'Data alat musik pemusik belum tersedia.',
-          'The musician\'s instrument data is not available yet.',
-        ),
-        error: true,
-      );
-      return;
-    }
-
     final title = TextEditingController(
       text: existing?['judul_karya']?.toString() ?? '',
     );
@@ -131,17 +163,26 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     final durationEn = TextEditingController(
       text: existing?['durasi_en']?.toString() ?? '',
     );
+    final year = TextEditingController(
+      text: existing?['tahun_karya']?.toString() ?? '',
+    );
 
-    // Foto sampul jasa: foto baru dipilih di dialog, diunggah saat Simpan.
+    // Foto sampul: foto baru dipilih di dialog, diunggah saat Simpan.
     Uint8List? fotoBaru;
     var hapusFoto = false;
 
+    // '' = tanpa alat musik (mis. karya musik utuh).
     final instrumenLama = _arrayToList(existing?['instrumen']);
     String selectedInstrument = instrumenLama.isNotEmpty
         ? instrumenLama.first
-        : alatMusik.first;
+        : existing == null && alatMusik.isNotEmpty
+        ? alatMusik.first
+        : '';
     // Instrumen lama yang tidak ada di alat_musik tetap bisa dipilih.
-    final pilihanAlat = _unique([selectedInstrument, ...alatMusik]);
+    final pilihanAlat = _unique([
+      if (selectedInstrument.isNotEmpty) selectedInstrument,
+      ...alatMusik,
+    ]);
 
     // Kategori = jenis_karya; nilai lain dari data lama dipertahankan.
     final jenisLama = existing?['jenis_karya']?.toString().trim() ?? '';
@@ -162,14 +203,15 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
             photo,
             duration,
             durationEn,
+            year,
           ],
           child: StatefulBuilder(
             builder: (context, setDialogState) {
               return AlertDialog(
                 title: Text(
                   existing == null
-                      ? tr('Tambah Jasa Musik', 'Add Music Service')
-                      : tr('Edit Jasa Musik', 'Edit Music Service'),
+                      ? tr('Tambah Karya / Jasa', 'Add Work / Service')
+                      : tr('Edit Karya / Jasa', 'Edit Work / Service'),
                 ),
                 content: SingleChildScrollView(
                   child: Column(
@@ -195,37 +237,56 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                           }
                         },
                       ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedInstrument,
-                        decoration: InputDecoration(
-                          labelText: tr('Alat musik', 'Musical instrument'),
-                          prefixIcon: const Icon(Icons.music_note_outlined),
-                        ),
-                        items: pilihanAlat
-                            .map(
-                              (alat) => DropdownMenuItem(
-                                value: alat,
-                                child: Text(alat),
+                      if (pilihanAlat.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedInstrument,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: tr('Alat musik', 'Musical instrument'),
+                            prefixIcon: const Icon(Icons.music_note_outlined),
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: '',
+                              child: Text(
+                                tr('Tanpa alat musik', 'No instrument'),
                               ),
-                            )
-                            .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setDialogState(() => selectedInstrument = value);
-                          }
-                        },
-                      ),
+                            ),
+                            for (final alat in pilihanAlat)
+                              DropdownMenuItem(value: alat, child: Text(alat)),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) {
+                              setDialogState(() => selectedInstrument = value);
+                            }
+                          },
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       TextField(
                         controller: title,
                         decoration: InputDecoration(
-                          labelText: tr('Nama jasa', 'Service name'),
+                          labelText: tr(
+                            'Judul karya / nama jasa',
+                            'Work title / service name',
+                          ),
                           hintText: tr(
-                            'Contoh: Jasa Pemusik - Gambang',
-                            'Example: Musician Service - Gambang',
+                            'Contoh: Jawara Ngotek',
+                            'Example: Jawara Ngotek',
                           ),
                           prefixIcon: const Icon(Icons.title_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: year,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: tr('Tahun karya', 'Year'),
+                          hintText: tr('Contoh: 2019', 'Example: 2019'),
+                          helperText: tr('Opsional', 'Optional'),
+                          prefixIcon: const Icon(Icons.event_outlined),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -260,10 +321,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                         controller: description,
                         maxLines: 3,
                         decoration: InputDecoration(
-                          labelText: tr(
-                            'Deskripsi jasa',
-                            'Service description',
-                          ),
+                          labelText: tr('Deskripsi', 'Description'),
                           prefixIcon: const Icon(Icons.description_outlined),
                         ),
                       ),
@@ -272,8 +330,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                         controller: titleEn,
                         decoration: InputDecoration(
                           labelText: tr(
-                            'Nama Jasa (Bahasa Inggris)',
-                            'Service Name (English)',
+                            'Judul / Nama (Bahasa Inggris)',
+                            'Title / Name (English)',
                           ),
                           prefixIcon: const Icon(Icons.translate_outlined),
                         ),
@@ -311,8 +369,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                         maxLines: 3,
                         decoration: InputDecoration(
                           labelText: tr(
-                            'Deskripsi Jasa (Bahasa Inggris)',
-                            'Service Description (English)',
+                            'Deskripsi (Bahasa Inggris)',
+                            'Description (English)',
                           ),
                           prefixIcon: const Icon(Icons.translate_outlined),
                         ),
@@ -348,14 +406,16 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     onPressed: () {
                       if (title.text.trim().isEmpty ||
-                          _hargaForm(price.text) == null) {
+                          _hargaForm(price.text) == null ||
+                          _tahunForm(year.text) == null) {
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
                           SnackBar(
                             content: Text(
                               tr(
-                                'Nama jasa wajib diisi; harga berupa angka '
-                                    'atau dikosongkan.',
-                                'Service name is required; the price must be a number or left empty.',
+                                'Judul wajib diisi; harga berupa angka atau '
+                                    'dikosongkan; tahun 4 digit atau '
+                                    'dikosongkan.',
+                                'The title is required; the price must be a number or left empty; the year must be 4 digits or left empty.',
                               ),
                             ),
                           ),
@@ -385,10 +445,13 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       nama: title.text.trim(),
       kategori: selectedKategori,
       // Alat utama sama: instrumen tambahan dari data lama tidak hilang.
-      instrumen:
-          instrumenLama.isNotEmpty && instrumenLama.first == selectedInstrument
+      instrumen: selectedInstrument.isEmpty
+          ? const []
+          : instrumenLama.isNotEmpty &&
+                instrumenLama.first == selectedInstrument
           ? instrumenLama
           : [selectedInstrument],
+      tahun: _tahunForm(year.text)!,
       durasi: duration.text.trim(),
       durasiEn: durationEn.text.trim(),
       harga: _hargaForm(price.text)!,
@@ -415,11 +478,20 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   double? _hargaForm(String text) =>
       text.trim().isEmpty ? 0 : _parseHarga(text);
 
+  /// Tahun dari form: kosong -> 0 (disimpan null); di luar 1900-2100 ->
+  /// null (ditolak). Kolom tahun_karya bertipe smallint.
+  int? _tahunForm(String text) {
+    if (text.trim().isEmpty) return 0;
+    final tahun = int.tryParse(text.trim());
+    return tahun == null || tahun < 1900 || tahun > 2100 ? null : tahun;
+  }
+
   Future<void> saveProduct({
     required Map<String, dynamic>? existing,
     required String nama,
     required String kategori,
     required List<String> instrumen,
+    required int tahun,
     required String durasi,
     required String durasiEn,
     required double harga,
@@ -442,18 +514,14 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
         'jenis_karya_en': ?_kategori[kategori],
         'instrumen': instrumen,
         'instrumen_en': instrumenEn,
+        'tahun_karya': tahun == 0 ? null : tahun,
         'durasi': durasi.isEmpty ? null : durasi,
         'durasi_en': durasiEn.isEmpty ? null : durasiEn,
         'deskripsi': deskripsi,
         'deskripsi_en': deskripsiEn,
         'harga': harga,
+        'foto_url': fotoUrl.isNotEmpty ? fotoUrl : null,
       };
-
-      if (fotoUrl.isNotEmpty) {
-        payload['foto_url'] = fotoUrl;
-      } else {
-        payload['foto_url'] = null;
-      }
 
       if (existing == null) {
         payload['is_unggulan'] = false;
@@ -469,15 +537,15 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
       if (!mounted) return;
       _snack(
         existing == null
-            ? tr('Jasa berhasil ditambahkan.', 'Service added successfully.')
-            : tr('Jasa berhasil diubah.', 'Service updated successfully.'),
+            ? tr('Karya / jasa berhasil ditambahkan.', 'Work / service added.')
+            : tr('Karya / jasa berhasil diubah.', 'Work / service updated.'),
       );
     } catch (e) {
       if (!mounted) return;
       _snack(
         tr(
-          'Gagal menyimpan jasa: ${pesanGalatUmum(e)}',
-          'Failed to save service: ${pesanGalatUmum(e)}',
+          'Gagal menyimpan karya / jasa: ${pesanGalatUmum(e)}',
+          'Failed to save work / service: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -534,15 +602,15 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
 
   Future<void> deleteProduct(Map<String, dynamic> item) async {
     final nama =
-        item['judul_karya']?.toString() ?? tr('jasa ini', 'this service');
+        item['judul_karya']?.toString() ?? tr('karya ini', 'this item');
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(tr('Hapus jasa?', 'Delete service?')),
+        title: Text(tr('Hapus karya / jasa?', 'Delete work / service?')),
         content: Text(
           tr(
-            'Jasa "$nama" akan dihapus dari etalase.',
-            'The service "$nama" will be removed from the showcase.',
+            '"$nama" akan dihapus dari etalase.',
+            '"$nama" will be removed from the showcase.',
           ),
         ),
         actions: [
@@ -563,14 +631,14 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     try {
       await supabase.from('pemusik_karya').delete().eq('id', item['id']);
       if (!mounted) return;
-      _snack(tr('Jasa berhasil dihapus.', 'Service deleted successfully.'));
+      _snack(tr('Karya / jasa berhasil dihapus.', 'Work / service deleted.'));
       await loadData();
     } catch (e) {
       if (!mounted) return;
       _snack(
         tr(
-          'Gagal menghapus jasa: ${pesanGalatUmum(e)}',
-          'Failed to delete service: ${pesanGalatUmum(e)}',
+          'Gagal menghapus karya / jasa: ${pesanGalatUmum(e)}',
+          'Failed to delete work / service: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
@@ -579,67 +647,77 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: background,
-      appBar: AppBar(
-        backgroundColor: background,
-        elevation: 0,
-        title: Text(
-          tr('Karya & Jasa Musik', 'Music Works & Services'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
+    if (widget.tertanam) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _header(),
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator(color: orange)),
+            )
+          else if (produk.isEmpty)
+            _empty()
+          else
+            for (final item in produk) _productCard(item),
+        ],
+      );
+    }
+
+    if (loading) {
+      return const Center(child: CircularProgressIndicator(color: orange));
+    }
+    return RefreshIndicator(
+      onRefresh: loadData,
+      // Item 0 = judul; sisanya kartu karya dibangun lazily (atau satu
+      // kartu kosong bila belum ada karya).
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+        itemCount: 1 + (produk.isEmpty ? 1 : produk.length),
+        itemBuilder: (context, index) {
+          if (index == 0) return _header();
+          if (produk.isEmpty) return _empty();
+          return _productCard(produk[index - 1]);
+        },
       ),
-      floatingActionButton: TombolGradien.ikon(
-        onPressed: saving ? null : () => showForm(),
-        height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        icon: const Icon(Icons.add_rounded, size: 22),
-        label: Text(
-          tr('Tambah Jasa', 'Add Service'),
-          style: const TextStyle(fontSize: 15),
-        ),
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator(color: orange))
-          : RefreshIndicator(
-              onRefresh: loadData,
-              // Item 0 = judul halaman; sisanya kartu jasa dibangun
-              // lazily (atau satu kartu kosong bila belum ada jasa).
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-                itemCount: 1 + (produk.isEmpty ? 1 : produk.length),
-                itemBuilder: (context, index) {
-                  if (index == 0) return _header();
-                  if (produk.isEmpty) return _empty();
-                  return _productCard(produk[index - 1]);
-                },
-              ),
-            ),
     );
   }
 
   Widget _header() {
+    final tombolTambah = TombolGradien.ikon(
+      onPressed: saving ? null : () => showForm(),
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      icon: const Icon(Icons.add_rounded, size: 20),
+      label: Text(tr('Tambah Karya / Jasa', 'Add Work / Service')),
+    );
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            widget.namaPemusik,
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w900,
+            widget.tertanam
+                ? tr('Karya & Jasa Musik', 'Music Works & Services')
+                : widget.namaPemusik,
+            style: TextStyle(
+              fontSize: widget.tertanam ? 17 : 21,
+              fontWeight: widget.tertanam ? FontWeight.w800 : FontWeight.w900,
               color: textDark,
             ),
           ),
           const SizedBox(height: 5),
           Text(
             tr(
-              'Atur kategori, judul, harga, durasi, deskripsi, dan foto karya & jasa musik.',
-              'Manage the category, title, price, duration, description and photo of music works & services.',
+              'Atur kategori, judul, tahun, harga, durasi, deskripsi, dan foto sampul karya & jasa musik.',
+              'Manage the category, title, year, price, duration, description and cover photo of music works & services.',
             ),
-            style: TextStyle(color: Colors.grey.shade600),
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12.5),
           ),
+          const SizedBox(height: 12),
+          tombolTambah,
         ],
       ),
     );
@@ -649,12 +727,19 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     final harga = _toDouble(item['harga']);
     final instrument = _arrayToString(item['instrumen']);
     final durasi = item['durasi']?.toString().trim() ?? '';
+    final tahun = item['tahun_karya']?.toString() ?? '';
     final jenis = item['jenis_karya']?.toString().trim() ?? '';
     final foto = item['foto_url']?.toString().trim() ?? '';
+    final info = [
+      tahun,
+      instrument,
+      durasi,
+    ].where((e) => e.isNotEmpty).join(' · ');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
+      color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: Colors.grey.shade200),
@@ -701,15 +786,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                       color: textDark,
                     ),
                   ),
-                  if (instrument.isNotEmpty || durasi.isNotEmpty) ...[
+                  if (info.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    Text(
-                      [
-                        instrument,
-                        durasi,
-                      ].where((e) => e.isNotEmpty).join(' · '),
-                      style: TextStyle(color: Colors.grey.shade600),
-                    ),
+                    Text(info, style: TextStyle(color: Colors.grey.shade600)),
                   ],
                   const SizedBox(height: 6),
                   Text(
@@ -773,14 +852,18 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
         const Icon(Icons.music_off_outlined, size: 42, color: Colors.grey),
         const SizedBox(height: 10),
         Text(
-          tr('Belum ada jasa di etalase.', 'No services in the showcase yet.'),
+          tr(
+            'Belum ada karya atau jasa di etalase.',
+            'No works or services in the showcase yet.',
+          ),
+          textAlign: TextAlign.center,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 5),
         Text(
           tr(
-            'Tekan Tambah Jasa untuk memasukkan alat musik yang dapat dipesan.',
-            'Press Add Service to add bookable instruments.',
+            'Tekan Tambah Karya / Jasa untuk memasukkan karya musik atau jasa yang dapat dipesan.',
+            'Press Add Work / Service to add bookable music works or services.',
           ),
           textAlign: TextAlign.center,
         ),
@@ -880,7 +963,7 @@ class _PlaceholderJasa extends StatelessWidget {
   }
 }
 
-/// Pratinjau & pemilih foto sampul jasa di dialog tambah/edit jasa.
+/// Pratinjau & pemilih foto sampul di dialog tambah/edit karya & jasa.
 class _FotoJasaPicker extends StatelessWidget {
   const _FotoJasaPicker({
     required this.fotoUrl,
@@ -907,7 +990,7 @@ class _FotoJasaPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          tr('Foto Jasa Pemusik', 'Musician Service Photo'),
+          tr('Foto Sampul', 'Cover Photo'),
           style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 8),
@@ -936,10 +1019,7 @@ class _FotoJasaPicker extends StatelessWidget {
                 label: Text(
                   adaFoto
                       ? tr('Ganti Foto', 'Change Photo')
-                      : tr(
-                          'Unggah Foto Jasa Pemusik',
-                          'Upload Musician Service Photo',
-                        ),
+                      : tr('Unggah Foto Sampul', 'Upload Cover Photo'),
                   overflow: TextOverflow.ellipsis,
                 ),
                 style: OutlinedButton.styleFrom(

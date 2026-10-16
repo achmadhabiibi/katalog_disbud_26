@@ -630,18 +630,71 @@ class AuthService {
   Future<Map<String, dynamic>?> sanggarKelolaan() async =>
       (await cekPengelolaSanggar()).sanggar;
 
-  /// Rute awal sesuai peran akun: '/admin', '/sanggar', atau '/home'.
-  /// Hasilnya diingat per akun untuk [ruteAwalCepat].
+  // =========================================================
+  // CEK APAKAH USER PENGELOLA PEMUSIK
+  // =========================================================
+  //
+  // Akun pengelola pemusik = baris user_roles dengan role 'pemusik' dan
+  // pemusik_id (migrasi 20261016000500_pengelola_pemusik.sql). Bila
+  // user_roles tidak terbaca (RLS / kolom belum ada), coba RPC
+  // pemusik_kelolaan_saya. Tidak pernah melempar.
+
+  /// {id, nama_musisi} pemusik yang dikelola akun ini, atau null.
+  Future<Map<String, dynamic>?> pemusikKelolaan() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return null;
+
+    String? pemusikId;
+    try {
+      final rows = await supabase
+          .from('user_roles')
+          .select('pemusik_id')
+          .eq('user_id', user.id)
+          .eq('role', 'pemusik');
+      pemusikId = List<Map<String, dynamic>>.from(rows)
+          .map((r) => r['pemusik_id']?.toString())
+          .firstWhere((id) => id != null && id.isNotEmpty, orElse: () => null);
+    } catch (e) {
+      debugPrint('[PengelolaPemusik] user_roles: ${_detailError(e)}');
+    }
+
+    try {
+      if (pemusikId != null) {
+        final row = await supabase
+            .from('pemusik')
+            .select('id, nama_musisi')
+            .eq('id', pemusikId)
+            .maybeSingle();
+        if (row != null) return Map<String, dynamic>.from(row);
+      }
+      final rows = await supabase.rpc('pemusik_kelolaan_saya');
+      final list = List<Map<String, dynamic>>.from(rows as List);
+      return list.isEmpty ? null : list.first;
+    } catch (e) {
+      debugPrint('[PengelolaPemusik] pemusik: ${_detailError(e)}');
+      return null;
+    }
+  }
+
+  /// Rute awal sesuai peran akun: '/admin', '/sanggar', '/pemusik', atau
+  /// '/home'. Hasilnya diingat per akun untuk [ruteAwalCepat].
   Future<String> ruteAwal() async {
-    // Kedua cek berjalan bersamaan: waktu tunggu setelah login (layar
-    // masih memutar) = satu putaran jaringan, bukan dua berurutan.
-    final (admin, cek) = await (isAdmin(), cekPengelolaSanggar()).wait;
+    // Semua cek berjalan bersamaan: waktu tunggu setelah login (layar
+    // masih memutar) = satu putaran jaringan, bukan berurutan.
+    final (admin, cek, pemusik) = await (
+      isAdmin(),
+      cekPengelolaSanggar(),
+      pemusikKelolaan(),
+    ).wait;
     final String rute;
     if (admin) {
       rute = '/admin';
       _log('Rute: /admin');
+    } else if (cek.sanggar != null) {
+      rute = '/sanggar';
+      _log('Rute: /sanggar');
     } else {
-      rute = cek.sanggar != null ? '/sanggar' : '/home';
+      rute = pemusik != null ? '/pemusik' : '/home';
       _log('Rute: $rute${cek.alasan != null ? ' (${cek.alasan})' : ''}');
     }
     unawaited(_ingatRute(rute));

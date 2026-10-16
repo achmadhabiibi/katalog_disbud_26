@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
 import '../admin/admin_dashboard_screen.dart';
+import '../pengelola/dashboard_pemusik_screen.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../services/auth_service.dart';
 import '../services/pengajuan_sanggar_service.dart';
@@ -53,8 +54,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     try {
       await authService.login(email: email, password: password);
 
-      // Portal ini untuk admin Dinas dan pengelola sanggar mitra;
-      // akun pelanggan biasa ditolak.
+      // Portal ini untuk admin Dinas, pengelola sanggar mitra, dan
+      // pengelola pemusik; akun pelanggan biasa ditolak.
       if (await authService.isAdmin()) {
         debugPrint('[PortalPengelola] Admin -> /admin');
         if (!mounted) return;
@@ -62,7 +63,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         return;
       }
 
-      final cek = await authService.cekPengelolaSanggar();
+      final (cek, pemusik) = await (
+        authService.cekPengelolaSanggar(),
+        authService.pemusikKelolaan(),
+      ).wait;
+
+      if (cek.sanggar == null && pemusik != null) {
+        debugPrint(
+          '[PortalPengelola] Pengelola pemusik ${pemusik['nama_musisi']} '
+          '-> /pemusik',
+        );
+        if (!mounted) return;
+        _masukKe('/pemusik', const DashboardPemusikScreen());
+        return;
+      }
 
       if (cek.sanggar == null) {
         debugPrint('[PortalPengelola] Ditolak: ${cek.alasan}');
@@ -272,9 +286,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     const SizedBox(height: 8),
     Text(
       tr(
-        'Khusus admin Dinas dan pengelola sanggar mitra '
+        'Khusus admin Dinas, pengelola sanggar mitra, dan pemusik '
             'untuk mengelola katalog, jadwal, dan pesanan.',
-        'For Culture Office admins and partner studio managers to manage the catalog, schedules and orders.',
+        'For Culture Office admins, partner studio managers and musicians to manage the catalog, schedules and orders.',
       ),
       textAlign: TextAlign.center,
       style: gayaKeteranganMasuk,

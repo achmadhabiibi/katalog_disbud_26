@@ -1,16 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:katalog_disbud/utils/harga.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../admin/admin_upload_gambar_pemusik_screen.dart';
+import '../admin/kelola_produk_pemusik_screen.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/input_daftar_chip.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
-class EditPemusikScreen extends StatefulWidget {
-  final Map<String, dynamic> pemusik;
+// ============================================================
+// FORM PROFIL PEMUSIK (tambah & edit)
+// ============================================================
+//
+// Satu form untuk Admin Pusat (Admin > Pemusik, semua pemusik) dan
+// pengelola pemusik (Dashboard Pemusik, [modePengelola]: hanya
+// pemusiknya sendiri, dibatasi RLS migrasi 20261016000500).
+//
+// [pemusik] null = tambah pemusik baru. Setelah tersimpan, layar
+// berpindah ke mode edit supaya karya & jasa langsung bisa ditambah
+// di bagian bawah (KaryaPemusikPanel).
+// ============================================================
 
-  const EditPemusikScreen({super.key, required this.pemusik});
+class EditPemusikScreen extends StatefulWidget {
+  final Map<String, dynamic>? pemusik;
+
+  /// true: dibuka pengelola pemusik dari Dashboard Pemusik.
+  final bool modePengelola;
+
+  const EditPemusikScreen({
+    super.key,
+    this.pemusik,
+    this.modePengelola = false,
+  });
 
   @override
   State<EditPemusikScreen> createState() => _EditPemusikScreenState();
@@ -24,34 +47,52 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
   final SupabaseClient supabase = Supabase.instance.client;
 
-  late final TextEditingController namaController;
-  late final TextEditingController panggungController;
-  late final TextEditingController hargaLabelController;
-  late final TextEditingController namaEnController;
-  late final TextEditingController panggungEnController;
-  late final TextEditingController genreEnController;
-  late final TextEditingController alatEnController;
-  late final TextEditingController layananEnController;
-  late final TextEditingController alamatEnController;
-  late final TextEditingController bioEnController;
-  late final TextEditingController prestasiEnController;
-  late final TextEditingController jenisController;
-  late final TextEditingController genreController;
-  late final TextEditingController alatController;
-  late final TextEditingController layananController;
-  late final TextEditingController alamatController;
-  late final TextEditingController kontakController;
-  late final TextEditingController emailController;
-  late final TextEditingController bioController;
-  late final TextEditingController prestasiController;
-  late final TextEditingController instagramController;
-  late final TextEditingController youtubeController;
-  late final TextEditingController tiktokController;
+  /// Kolom teks tabel pemusik yang diisi lewat TextField.
+  static const _kolomTeks = [
+    'nama_musisi',
+    'nama_musisi_en',
+    'nama_panggung',
+    'nama_panggung_en',
+    'harga_label',
+    'jenis_pemusik',
+    'organisasi',
+    'alamat_lengkap',
+    'alamat_lengkap_en',
+    'kontak_wa',
+    'email',
+    'deskripsi_biografi',
+    'deskripsi_biografi_en',
+    'prestasi_penghargaan',
+    'prestasi_penghargaan_en',
+    'link_instagram',
+    'link_facebook',
+    'link_tiktok',
+    'link_youtube',
+    'link_dokumentasi',
+  ];
 
+  /// Kolom array (text[] / jsonb) -> true bila "a, b" dipecah per koma.
+  static const _kolomDaftar = {
+    'genre_musik': true,
+    'genre_musik_en': true,
+    'alat_musik': true,
+    'alat_musik_en': true,
+    'layanan': true,
+    'layanan_en': true,
+    'pengalaman_berkesenian': false,
+    'pengalaman_berkesenian_en': false,
+  };
+
+  late final Map<String, TextEditingController> _teks;
+  late final Map<String, DaftarChipController> _daftar;
+
+  /// id pemusik; null selama pemusik baru belum tersimpan.
+  String? _id;
   String? fotoUrl;
-
-  bool loading = false;
   String? wilayah;
+  bool loading = false;
+
+  bool get _modeTambah => _id == null;
 
   // ============================================================
   // INIT
@@ -61,199 +102,119 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   void initState() {
     super.initState();
 
-    final data = widget.pemusik;
+    final data = widget.pemusik ?? const <String, dynamic>{};
+    _id = data['id']?.toString();
     wilayah = wilayahAwal(data['wilayah'], data['alamat_lengkap']);
 
-    namaController = TextEditingController(
-      text: _stringValue(data['nama_musisi']),
-    );
-
-    panggungController = TextEditingController(
-      text: _stringValue(data['nama_panggung']),
-    );
-    // Kosong -> diisi awal harga bawaan; teks tersimpan tampil apa adanya.
-    final hargaLabel = _stringValue(data['harga_label']).trim();
-    hargaLabelController = TextEditingController(
-      text: hargaLabel.isEmpty ? HargaBawaan.label : hargaLabel,
-    );
-    namaEnController = TextEditingController(
-      text: _stringValue(data['nama_musisi_en']),
-    );
-    panggungEnController = TextEditingController(
-      text: _stringValue(data['nama_panggung_en']),
-    );
-    genreEnController = TextEditingController(
-      text: _joinList(data['genre_musik_en']),
-    );
-    alatEnController = TextEditingController(
-      text: _joinList(data['alat_musik_en']),
-    );
-    layananEnController = TextEditingController(
-      text: _joinList(data['layanan_en']),
-    );
-    alamatEnController = TextEditingController(
-      text: _stringValue(data['alamat_lengkap_en']),
-    );
-    bioEnController = TextEditingController(
-      text: _stringValue(data['deskripsi_biografi_en']),
-    );
-    prestasiEnController = TextEditingController(
-      text: _stringValue(data['prestasi_penghargaan_en']),
-    );
-
-    jenisController = TextEditingController(
-      text: _stringValue(data['jenis_pemusik']),
-    );
-
-    genreController = TextEditingController(
-      text: _joinList(data['genre_musik']),
-    );
-
-    alatController = TextEditingController(text: _joinList(data['alat_musik']));
-
-    layananController = TextEditingController(text: _joinList(data['layanan']));
-
-    alamatController = TextEditingController(
-      text: _stringValue(data['alamat_lengkap']),
-    );
-
-    kontakController = TextEditingController(
-      text: _stringValue(data['kontak_wa']),
-    );
-
-    emailController = TextEditingController(text: _stringValue(data['email']));
-
-    bioController = TextEditingController(
-      text: _stringValue(data['deskripsi_biografi']),
-    );
-
-    prestasiController = TextEditingController(
-      text: _stringValue(data['prestasi_penghargaan']),
-    );
-
-    instagramController = TextEditingController(
-      text: _stringValue(data['link_instagram']),
-    );
-
-    youtubeController = TextEditingController(
-      text: _stringValue(data['link_youtube']),
-    );
-
-    tiktokController = TextEditingController(
-      text: _stringValue(data['link_tiktok']),
-    );
-
-    final foto = _stringValue(data['foto_url']);
-
+    final foto = _stringValue(data['foto_url']).trim();
     fotoUrl = foto.isEmpty ? null : foto;
+
+    _teks = {
+      for (final kolom in _kolomTeks)
+        kolom: TextEditingController(text: _stringValue(data[kolom])),
+    };
+    // Kosong -> diisi awal harga bawaan; teks tersimpan tampil apa adanya.
+    if (_teks['harga_label']!.text.trim().isEmpty) {
+      _teks['harga_label']!.text = HargaBawaan.label;
+    }
+
+    _daftar = {
+      for (final MapEntry(key: kolom, value: pisahKoma) in _kolomDaftar.entries)
+        kolom: DaftarChipController(data[kolom], pisahKoma: pisahKoma),
+    };
   }
 
   // ============================================================
   // HELPER
   // ============================================================
 
-  String _stringValue(dynamic value) {
-    if (value == null) {
-      return '';
-    }
+  String _stringValue(dynamic value) => value?.toString() ?? '';
 
-    return value.toString();
-  }
-
-  String _joinList(dynamic value) {
-    if (value == null) {
-      return '';
-    }
-
-    if (value is List) {
-      return value
-          .map((item) => item.toString().trim())
-          .where((item) => item.isNotEmpty)
-          .join(', ');
-    }
-
-    return value.toString();
-  }
-
-  List<String> _splitCsv(String text) {
-    return text
-        .split(',')
-        .map((item) => item.trim())
-        .where((item) => item.isNotEmpty)
-        .toList();
-  }
+  String _nilai(String kolom) => _teks[kolom]!.text.trim();
 
   // ============================================================
   // SIMPAN DATA
   // ============================================================
 
+  String? _validasi() {
+    if (_nilai('nama_musisi').isEmpty) {
+      return tr('Nama musisi wajib diisi.', 'Musician name is required.');
+    }
+
+    final email = _nilai('email');
+    if (email.isNotEmpty &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return tr('Format email tidak valid.', 'Invalid email format.');
+    }
+
+    final dokumentasi = _nilai('link_dokumentasi');
+    if (dokumentasi.isNotEmpty && !dokumentasi.startsWith('http')) {
+      return tr(
+        'Link dokumentasi harus berupa URL (https://...).',
+        'The documentation link must be a URL (https://...).',
+      );
+    }
+
+    return null;
+  }
+
+  Map<String, dynamic> _payload() {
+    final alamat = _nilai('alamat_lengkap');
+    return {
+      for (final kolom in _kolomTeks) kolom: _nilai(kolom),
+      for (final kolom in _kolomDaftar.keys) kolom: _daftar[kolom]!.ambil(),
+      'harga_label': _nilai('harga_label').isEmpty
+          ? null
+          : _nilai('harga_label'),
+      // Belum dipilih -> tebak dari alamat (null bila tak menyebut wilayah).
+      'wilayah': wilayah ?? wilayahAwal(null, alamat),
+    };
+  }
+
   Future<void> _simpan() async {
-    final nama = namaController.text.trim();
-
-    if (nama.isEmpty) {
-      _showMessage(
-        tr('Nama musisi wajib diisi.', 'Musician name is required.'),
-        error: true,
-      );
+    final galat = _validasi();
+    if (galat != null) {
+      _showMessage(galat, error: true);
       return;
     }
 
-    final id = widget.pemusik['id'];
-
-    if (id == null) {
-      _showMessage(
-        tr('ID pemusik tidak ditemukan.', 'Musician ID not found.'),
-        error: true,
-      );
-      return;
-    }
-
-    setState(() {
-      loading = true;
-    });
+    FocusScope.of(context).unfocus();
+    setState(() => loading = true);
 
     try {
-      await supabase
-          .from('pemusik')
-          .update({
-            'nama_musisi': nama,
-            'nama_musisi_en': namaEnController.text.trim(),
-            'nama_panggung': panggungController.text.trim(),
-            'nama_panggung_en': panggungEnController.text.trim(),
-            'jenis_pemusik': jenisController.text.trim(),
-            'genre_musik': _splitCsv(genreController.text),
-            'genre_musik_en': _splitCsv(genreEnController.text),
-            'alat_musik': _splitCsv(alatController.text),
-            'alat_musik_en': _splitCsv(alatEnController.text),
-            'layanan': _splitCsv(layananController.text),
-            'layanan_en': _splitCsv(layananEnController.text),
-            'alamat_lengkap': alamatController.text.trim(),
-            'wilayah': wilayah,
-            'alamat_lengkap_en': alamatEnController.text.trim(),
-            'kontak_wa': kontakController.text.trim(),
-            'email': emailController.text.trim(),
-            'deskripsi_biografi': bioController.text.trim(),
-            'deskripsi_biografi_en': bioEnController.text.trim(),
-            'prestasi_penghargaan': prestasiController.text.trim(),
-            'prestasi_penghargaan_en': prestasiEnController.text.trim(),
-            'link_instagram': instagramController.text.trim(),
-            'link_youtube': youtubeController.text.trim(),
-            'link_tiktok': tiktokController.text.trim(),
-            'harga_label': hargaLabelController.text.trim().isEmpty
-                ? null
-                : hargaLabelController.text.trim(),
-          })
-          .eq('id', id);
+      final payload = _payload();
+
+      if (_modeTambah) {
+        final baru = await supabase
+            .from('pemusik')
+            .insert(payload)
+            .select('id')
+            .single();
+
+        if (!mounted) return;
+
+        // Tetap di layar ini (mode edit) agar karya & jasa bisa langsung
+        // ditambahkan di bagian bawah.
+        setState(() => _id = baru['id'].toString());
+        _showMessage(
+          tr(
+            'Pemusik berhasil ditambahkan. Lanjutkan dengan menambah karya '
+                '& jasa di bawah.',
+            'Musician added. Continue by adding works & services below.',
+          ),
+        );
+        return;
+      }
+
+      await supabase.from('pemusik').update(payload).eq('id', _id!);
 
       final refreshed = await supabase
           .from('pemusik')
           .select('*')
-          .eq('id', id)
+          .eq('id', _id!)
           .single();
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       _showMessage(
         tr(
@@ -264,23 +225,44 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
       Navigator.pop(context, Map<String, dynamic>.from(refreshed));
     } catch (e) {
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       _showMessage(
         tr(
-          'Gagal memperbarui data pemusik:\n${pesanGalatUmum(e)}',
-          'Failed to update musician data:\n${pesanGalatUmum(e)}',
+          'Gagal menyimpan data pemusik:\n${pesanGalatUmum(e)}',
+          'Failed to save musician data:\n${pesanGalatUmum(e)}',
         ),
         error: true,
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          loading = false;
-        });
-      }
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _kelolaFoto() async {
+    final id = _id;
+    if (id == null) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AdminUploadGambarPemusikScreen(
+          pemusikId: id,
+          namaPemusik: _nilai('nama_musisi'),
+        ),
+      ),
+    );
+
+    try {
+      final row = await supabase
+          .from('pemusik')
+          .select('foto_url')
+          .eq('id', id)
+          .maybeSingle();
+      final foto = row?['foto_url']?.toString().trim() ?? '';
+      if (mounted) setState(() => fotoUrl = foto.isEmpty ? null : foto);
+    } catch (_) {
+      // Pratinjau foto saja; data form tidak terpengaruh.
     }
   }
 
@@ -289,9 +271,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   // ============================================================
 
   void _showMessage(String message, {bool error = false}) {
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -311,30 +291,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
   @override
   void dispose() {
-    namaController.dispose();
-    panggungController.dispose();
-    hargaLabelController.dispose();
-    namaEnController.dispose();
-    panggungEnController.dispose();
-    genreEnController.dispose();
-    alatEnController.dispose();
-    layananEnController.dispose();
-    alamatEnController.dispose();
-    bioEnController.dispose();
-    prestasiEnController.dispose();
-    jenisController.dispose();
-    genreController.dispose();
-    alatController.dispose();
-    layananController.dispose();
-    alamatController.dispose();
-    kontakController.dispose();
-    emailController.dispose();
-    bioController.dispose();
-    prestasiController.dispose();
-    instagramController.dispose();
-    youtubeController.dispose();
-    tiktokController.dispose();
-
+    for (final c in _teks.values) {
+      c.dispose();
+    }
+    for (final c in _daftar.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -344,6 +306,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final judul = _modeTambah
+        ? tr('Tambah Pemusik', 'Add Musician')
+        : widget.modePengelola
+        ? tr('Profil Saya', 'My Profile')
+        : tr('Edit Pemusik', 'Edit Musician');
+
     return Scaffold(
       backgroundColor: background,
 
@@ -352,9 +320,27 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         foregroundColor: textDark,
-        title: Text(
-          tr('Edit Pemusik', 'Edit Musician'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
+        title: Text(judul, style: const TextStyle(fontWeight: FontWeight.w800)),
+      ),
+
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: SizedBox(
+            height: 54,
+            child: TombolGradien.ikon(
+              onPressed: _simpan,
+              memuat: loading,
+              height: 54,
+              icon: const Icon(Icons.save_outlined),
+              label: Text(
+                _modeTambah
+                    ? tr('Simpan Pemusik', 'Save Musician')
+                    : tr('Simpan Profil', 'Save Profile'),
+                style: const TextStyle(fontSize: 15),
+              ),
+            ),
+          ),
         ),
       ),
 
@@ -366,14 +352,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // FOTO
             // ======================================================
-            Text(
-              tr('Foto Pemusik', 'Musician Photo'),
-              style: const TextStyle(
-                color: textDark,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+            _sectionTitle(tr('Foto Pemusik', 'Musician Photo')),
 
             const SizedBox(height: 10),
 
@@ -393,38 +372,32 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             const SizedBox(height: 10),
 
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: orange.withValues(alpha: 0.07),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: orange.withValues(alpha: 0.20)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(Icons.info_outline, color: orange, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      tr(
-                        'Untuk mengganti foto, gunakan menu '
-                            '"Upload Gambar" pada halaman admin. '
-                            'Halaman ini hanya digunakan untuk mengedit '
-                            'data pemusik.',
-                        'To change the photo, use the "Upload Image" menu on the admin page. This page is only for editing musician data.',
-                      ),
-                      style: TextStyle(
-                        color: Colors.grey.shade800,
-                        fontSize: 12,
-                        height: 1.45,
-                      ),
-                    ),
+            if (!widget.modePengelola && !_modeTambah)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _kelolaFoto,
+                  icon: const Icon(Icons.photo_library_outlined, size: 18),
+                  label: Text(tr('Kelola Foto', 'Manage Photos')),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: orange,
+                    side: const BorderSide(color: orange),
                   ),
-                ],
+                ),
+              )
+            else
+              _info(
+                widget.modePengelola
+                    ? tr(
+                        'Foto profil diatur oleh Admin Dinas. Hubungi admin '
+                            'untuk mengganti foto.',
+                        'The profile photo is managed by the Culture Office admin. Contact the admin to change it.',
+                      )
+                    : tr(
+                        'Foto dapat dikelola setelah pemusik disimpan.',
+                        'Photos can be managed once the musician is saved.',
+                      ),
               ),
-            ),
 
             const SizedBox(height: 28),
 
@@ -436,54 +409,64 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 14),
 
             _field(
-              controller: namaController,
-              label: tr('Nama Musisi', 'Musician Name'),
+              'nama_musisi',
+              label: tr('Nama Musisi *', 'Musician Name *'),
               icon: Icons.person_outline,
+            ),
+            const SizedBox(height: 10),
+            _field(
+              'nama_musisi_en',
+              label: tr('Nama Musisi — English', 'Musician Name — English'),
+              icon: Icons.translate,
             ),
 
             const SizedBox(height: 16),
 
             _field(
-              controller: panggungController,
+              'nama_panggung',
               label: tr('Nama Panggung', 'Stage Name'),
               icon: Icons.star_outline,
+              hint: tr('Opsional', 'Optional'),
+            ),
+            const SizedBox(height: 10),
+            _field(
+              'nama_panggung_en',
+              label: tr('Nama Panggung — English', 'Stage Name — English'),
+              icon: Icons.translate,
               hint: tr('Opsional', 'Optional'),
             ),
 
             const SizedBox(height: 16),
 
             _field(
-              controller: hargaLabelController,
-              label: tr('Harga (teks tampilan)', 'Price (display text)'),
-              icon: Icons.payments_outlined,
-              hint: HargaBawaan.label,
-            ),
-
-            const SizedBox(height: 10),
-            _field(
-              controller: namaEnController,
-              label: tr('Nama Musisi — English', 'Musician Name — English'),
-              icon: Icons.translate,
-            ),
-
-            const SizedBox(height: 10),
-            _field(
-              controller: panggungEnController,
-              label: tr('Nama Panggung — English', 'Stage Name — English'),
-              icon: Icons.translate,
-              hint: 'Optional',
-            ),
-
-            const SizedBox(height: 16),
-
-            _field(
-              controller: jenisController,
+              'jenis_pemusik',
               label: tr('Jenis Pemusik', 'Musician Type'),
               icon: Icons.music_note_outlined,
               hint: tr(
                 'Contoh: Solo, Duo, Band, Orkes',
                 'Example: Solo, Duo, Band, Orchestra',
               ),
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'organisasi',
+              label: tr('Sanggar / Organisasi', 'Studio / Organization'),
+              icon: Icons.groups_outlined,
+              hint: tr(
+                'Contoh: Sanggar Widya Pelangi',
+                'Example: Sanggar Widya Pelangi',
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'harga_label',
+              label: tr('Harga (teks tampilan)', 'Price (display text)'),
+              icon: Icons.payments_outlined,
+              hint: HargaBawaan.label,
             ),
 
             const SizedBox(height: 25),
@@ -495,61 +478,47 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
 
             const SizedBox(height: 14),
 
-            _field(
-              controller: genreController,
+            _daftarField(
+              'genre_musik',
               label: tr('Genre Musik', 'Music Genre'),
               icon: Icons.library_music_outlined,
-              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
-
             const SizedBox(height: 10),
-            _field(
-              controller: genreEnController,
-              label: tr(
-                'Genre Musik — Bahasa Inggris',
-                'Music Genre — English',
-              ),
+            _daftarField(
+              'genre_musik_en',
+              label: tr('Genre Musik — English', 'Music Genre — English'),
               icon: Icons.translate,
-              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
 
             const SizedBox(height: 16),
 
-            _field(
-              controller: alatController,
+            _daftarField(
+              'alat_musik',
               label: tr('Alat Musik', 'Musical Instruments'),
               icon: Icons.piano_outlined,
-              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
-
             const SizedBox(height: 10),
-            _field(
-              controller: alatEnController,
+            _daftarField(
+              'alat_musik_en',
               label: tr(
-                'Alat Musik — Bahasa Inggris',
+                'Alat Musik — English',
                 'Musical Instruments — English',
               ),
               icon: Icons.translate,
-              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
             ),
 
             const SizedBox(height: 16),
 
-            _field(
-              controller: layananController,
+            _daftarField(
+              'layanan',
               label: tr('Layanan', 'Services'),
               icon: Icons.work_outline,
-              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
-              maxLines: 3,
             ),
-
             const SizedBox(height: 10),
-            _field(
-              controller: layananEnController,
-              label: tr('Layanan — Bahasa Inggris', 'Services — English'),
+            _daftarField(
+              'layanan_en',
+              label: tr('Layanan — English', 'Services — English'),
               icon: Icons.translate,
-              hint: tr('Pisahkan dengan koma', 'Separate with commas'),
-              maxLines: 3,
             ),
 
             const SizedBox(height: 25),
@@ -562,44 +531,101 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 14),
 
             _field(
-              controller: alamatController,
+              'kontak_wa',
+              label: tr('Kontak WhatsApp', 'WhatsApp Contact'),
+              icon: Icons.phone_outlined,
+              keyboardType: TextInputType.phone,
+              hint: '08xxxxxxxxxx',
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'email',
+              label: 'Email',
+              icon: Icons.email_outlined,
+              keyboardType: TextInputType.emailAddress,
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'alamat_lengkap',
               label: tr('Alamat Lengkap', 'Full Address'),
               icon: Icons.location_on_outlined,
               maxLines: 2,
             ),
-            const SizedBox(height: 16),
-            WilayahDropdownField(
-              nilai: wilayah,
-              onChanged: (v) => setState(() => wilayah = v),
-            ),
-
             const SizedBox(height: 10),
             _field(
-              controller: alamatEnController,
-              label: tr(
-                'Alamat Lengkap — Bahasa Inggris',
-                'Full Address — English',
-              ),
+              'alamat_lengkap_en',
+              label: tr('Alamat Lengkap — English', 'Full Address — English'),
               icon: Icons.translate,
               maxLines: 2,
             ),
 
             const SizedBox(height: 16),
 
+            WilayahDropdownField(
+              nilai: wilayah,
+              onChanged: (v) => setState(() => wilayah = v),
+            ),
+
+            const SizedBox(height: 25),
+
+            // ======================================================
+            // MEDIA SOSIAL & DOKUMENTASI
+            // ======================================================
+            _sectionTitle(
+              tr('Media Sosial & Dokumentasi', 'Social Media & Documentation'),
+            ),
+
+            const SizedBox(height: 14),
+
             _field(
-              controller: kontakController,
-              label: tr('Kontak WhatsApp', 'WhatsApp Contact'),
-              icon: Icons.phone_outlined,
-              keyboardType: TextInputType.phone,
+              'link_instagram',
+              label: 'Instagram',
+              icon: Icons.camera_alt_outlined,
+              hint: tr('Username atau URL', 'Username or URL'),
             ),
 
             const SizedBox(height: 16),
 
             _field(
-              controller: emailController,
-              label: 'Email',
-              icon: Icons.email_outlined,
-              keyboardType: TextInputType.emailAddress,
+              'link_facebook',
+              label: 'Facebook',
+              icon: Icons.facebook_outlined,
+              hint: tr('Nama halaman atau URL', 'Page name or URL'),
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'link_tiktok',
+              label: 'TikTok',
+              icon: Icons.music_video_outlined,
+              hint: tr('Username atau URL', 'Username or URL'),
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'link_youtube',
+              label: 'YouTube',
+              icon: Icons.play_circle_outline,
+              hint: tr('Channel atau URL', 'Channel or URL'),
+            ),
+
+            const SizedBox(height: 16),
+
+            _field(
+              'link_dokumentasi',
+              label: tr(
+                'Link Dokumentasi (Google Drive)',
+                'Documentation Link (Google Drive)',
+              ),
+              icon: Icons.folder_shared_outlined,
+              hint: 'https://drive.google.com/drive/folders/...',
+              keyboardType: TextInputType.url,
             ),
 
             const SizedBox(height: 25),
@@ -612,17 +638,16 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 14),
 
             _field(
-              controller: bioController,
+              'deskripsi_biografi',
               label: tr('Deskripsi / Biografi', 'Description / Biography'),
               icon: Icons.description_outlined,
               maxLines: 6,
             ),
-
             const SizedBox(height: 10),
             _field(
-              controller: bioEnController,
+              'deskripsi_biografi_en',
               label: tr(
-                'Deskripsi / Biografi — Bahasa Inggris',
+                'Deskripsi / Biografi — English',
                 'Description / Biography — English',
               ),
               icon: Icons.translate,
@@ -632,76 +657,72 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             const SizedBox(height: 16),
 
             _field(
-              controller: prestasiController,
+              'prestasi_penghargaan',
               label: tr('Prestasi / Penghargaan', 'Achievements / Awards'),
               icon: Icons.emoji_events_outlined,
-              maxLines: 4,
+              hint: tr(
+                'Satu prestasi per baris, mis. • Penata Musik Terbaik 2019',
+                'One achievement per line, e.g. • Best Music Arranger 2019',
+              ),
+              maxLines: 5,
             ),
-
             const SizedBox(height: 10),
             _field(
-              controller: prestasiEnController,
+              'prestasi_penghargaan_en',
               label: tr(
-                'Prestasi / Penghargaan — Bahasa Inggris',
+                'Prestasi / Penghargaan — English',
                 'Achievements / Awards — English',
               ),
               icon: Icons.translate,
-              maxLines: 4,
-            ),
-
-            const SizedBox(height: 25),
-
-            // ======================================================
-            // MEDIA SOSIAL
-            // ======================================================
-            _sectionTitle(tr('Media Sosial', 'Social Media')),
-
-            const SizedBox(height: 14),
-
-            _field(
-              controller: instagramController,
-              label: tr('Link Instagram', 'Instagram Link'),
-              icon: Icons.camera_alt_outlined,
-              hint: 'https://instagram.com/...',
+              maxLines: 5,
             ),
 
             const SizedBox(height: 16),
 
-            _field(
-              controller: youtubeController,
-              label: tr('Link YouTube', 'YouTube Link'),
-              icon: Icons.play_circle_outline,
-              hint: 'https://youtube.com/...',
+            _daftarField(
+              'pengalaman_berkesenian',
+              label: tr('Pengalaman Berkesenian', 'Artistic Experience'),
+              icon: Icons.public_outlined,
+              hint: tr(
+                'Mis. Misi kebudayaan ke Jepang 2023, lalu Enter',
+                'E.g. Cultural mission to Japan 2023, then Enter',
+              ),
             ),
-
-            const SizedBox(height: 16),
-
-            _field(
-              controller: tiktokController,
-              label: tr('Link TikTok', 'TikTok Link'),
-              icon: Icons.music_video_outlined,
-              hint: 'https://tiktok.com/...',
+            const SizedBox(height: 10),
+            _daftarField(
+              'pengalaman_berkesenian_en',
+              label: tr(
+                'Pengalaman Berkesenian — English',
+                'Artistic Experience — English',
+              ),
+              icon: Icons.translate,
             ),
 
             const SizedBox(height: 30),
 
             // ======================================================
-            // SIMPAN
+            // KARYA & JASA
             // ======================================================
-            SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: TombolGradien.ikon(
-                onPressed: _simpan,
-                memuat: loading,
-                height: 54,
-                icon: const Icon(Icons.save_outlined),
-                label: Text(
-                  tr('Simpan Perubahan', 'Save Changes'),
-                  style: const TextStyle(fontSize: 15),
+            const Divider(color: Color(0xFFECE4DC)),
+            const SizedBox(height: 16),
+
+            if (_modeTambah) ...[
+              _sectionTitle(tr('Karya & Jasa Musik', 'Music Works & Services')),
+              const SizedBox(height: 10),
+              _info(
+                tr(
+                  'Simpan pemusik terlebih dahulu, lalu karya & jasa dapat '
+                      'ditambahkan di sini.',
+                  'Save the musician first, then works & services can be added here.',
                 ),
               ),
-            ),
+            ] else
+              KaryaPemusikPanel(
+                key: ValueKey(_id),
+                pemusikId: _id!,
+                namaPemusik: _nilai('nama_musisi'),
+                tertanam: true,
+              ),
           ],
         ),
       ),
@@ -724,15 +745,46 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
           ),
         ),
         const SizedBox(width: 9),
-        Text(
-          title,
-          style: const TextStyle(
-            color: textDark,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              color: textDark,
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+            ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _info(String teks) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: orange.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: orange.withValues(alpha: 0.20)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: orange, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              teks,
+              style: TextStyle(
+                color: Colors.grey.shade800,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -740,8 +792,8 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
   // FIELD
   // ============================================================
 
-  Widget _field({
-    required TextEditingController controller,
+  Widget _field(
+    String kolom, {
     required String label,
     required IconData icon,
     String? hint,
@@ -749,9 +801,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     TextInputType? keyboardType,
   }) {
     return TextField(
-      controller: controller,
+      controller: _teks[kolom],
       maxLines: maxLines,
-      keyboardType: keyboardType,
+      keyboardType: maxLines > 1 ? TextInputType.multiline : keyboardType,
       textInputAction: maxLines > 1
           ? TextInputAction.newline
           : TextInputAction.next,
@@ -779,6 +831,22 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
           vertical: 15,
         ),
       ),
+    );
+  }
+
+  Widget _daftarField(
+    String kolom, {
+    required String label,
+    required IconData icon,
+    String? hint,
+  }) {
+    return InputDaftarChip(
+      controller: _daftar[kolom]!,
+      label: label,
+      icon: icon,
+      hint: hint,
+      modeBaris: !_kolomDaftar[kolom]!,
+      warna: orange,
     );
   }
 

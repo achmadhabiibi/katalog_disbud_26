@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/detail_pemusik_screen.dart';
 import '../widgets/gambar_jaringan.dart';
-import '../screens/tambah_pemusik_screen.dart';
+import '../screens/edit_pemusik_screen.dart';
 import 'admin_upload_gambar_pemusik_screen.dart';
 import 'kelola_produk_pemusik_screen.dart';
 import '../l10n/localized_text.dart';
@@ -110,7 +110,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
   Future<void> _bukaTambah() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const TambahPemusikScreen()),
+      MaterialPageRoute(builder: (_) => const EditPemusikScreen()),
     );
 
     loadPemusik();
@@ -124,6 +124,15 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
     // Data mungkin berubah (diedit/dihapus) saat berada di halaman detail.
     loadPemusik();
+  }
+
+  Future<void> _bukaEdit(Map<String, dynamic> item) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => EditPemusikScreen(pemusik: item)),
+    );
+
+    if (mounted) await loadPemusik();
   }
 
   Future<void> _openFoto(Map<String, dynamic> item) async {
@@ -449,6 +458,14 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
+                Expanded(
+                  child: _tombolAksi(
+                    tr('Edit Profil', 'Edit Profile'),
+                    Icons.edit_outlined,
+                    () => _bukaEdit(item),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: _tombolAksi(
                     tr('Kelola Foto', 'Manage Photos'),

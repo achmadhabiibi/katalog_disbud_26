@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../widgets/ornamen_budaya.dart';
 
 import '../admin/admin_dashboard_screen.dart';
+import '../pengelola/dashboard_pemusik_screen.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../main.dart'; // Untuk MainScreen
 import 'home_screen.dart' show precacheAsetBeranda;
@@ -151,6 +152,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     return switch (rute) {
       '/admin' => const AdminDashboardScreen(),
       '/sanggar' => const DashboardSanggarScreen(),
+      '/pemusik' => const DashboardPemusikScreen(),
       _ => const MainScreen(),
     };
   }
