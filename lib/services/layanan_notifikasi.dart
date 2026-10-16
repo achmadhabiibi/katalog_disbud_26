@@ -9,9 +9,12 @@ import '../l10n/localized_text.dart';
 // LAYANAN NOTIFIKASI (notifikasi lokal)
 // ============================================================
 //
-// Notifikasi di perangkat pelanggan, tanpa server push. Saat ini dipakai
-// untuk "Pesanan Berhasil Dibuat!" setelah pesanan benar-benar terkirim
-// ke sanggar (checkout / booking jadwal / booking custom).
+// Notifikasi sistem di perangkat pelanggan, tanpa server push:
+// * "Pesanan Berhasil Dibuat!" setelah pesanan benar-benar terkirim ke
+//   sanggar (checkout / booking jadwal / booking custom).
+// * "Acara Selesai!" saat pesanan berpindah ke status selesai -- oleh
+//   pelanggan, penyelesaian otomatis, atau sanggar/admin (lihat
+//   PemantauPesananSelesai). Hanya selama aplikasi masih berjalan.
 //
 // Aturan pakai:
 // * inisialisasi() dipanggil sekali dari main() tanpa await -- tidak
@@ -36,6 +39,15 @@ class LayananNotifikasi {
   static const _warnaAksen = Color(0xFFE0530A);
 
   static Future<bool>? _siap;
+
+  /// Pesanan yang sudah diumumkan "Acara Selesai!" di sesi ini: satu
+  /// pesanan bisa dilaporkan selesai lebih dari sekali (tombol Selesai,
+  /// penyelesaian otomatis, gema realtime dari perubahan yang sama).
+  static final Set<String> _selesaiDiumumkan = {};
+
+  /// false di web / desktop selain macOS: pemanggil boleh melewati
+  /// pekerjaan yang hanya berguna untuk notifikasi.
+  static bool get didukung => _didukung;
 
   static bool get _didukung =>
       !kIsWeb &&
@@ -123,7 +135,43 @@ class LayananNotifikasi {
   /// "Pesanan Berhasil Dibuat!" -- dipanggil tepat setelah Supabase
   /// mengonfirmasi pesanan tersimpan. Pemanggil tidak perlu menunggu
   /// (unawaited) dan tidak perlu try-catch.
-  static Future<void> pesananBerhasilDibuat() async {
+  static Future<void> pesananBerhasilDibuat() => _tampilkan(
+    // Id unik per notifikasi: pesanan berturut-turut tidak saling menimpa.
+    id: DateTime.now().millisecondsSinceEpoch.remainder(0x7FFFFFFF),
+    judul: tr('Pesanan Berhasil Dibuat! 🎉', 'Order Placed! 🎉'),
+    isi: tr(
+      'Pesananmu sudah masuk dan sedang menunggu konfirmasi dari sanggar.',
+      'Your order has been received and is awaiting confirmation from the studio.',
+    ),
+  );
+
+  /// "Acara Selesai!" -- ajakan memberi ulasan saat pesanan
+  /// [pesananGroupId] selesai. Paling banyak sekali per pesanan per sesi;
+  /// pemanggil tidak perlu menunggu dan tidak perlu try-catch.
+  static Future<void> acaraSelesai(String pesananGroupId) async {
+    if (!_didukung || !_selesaiDiumumkan.add(pesananGroupId)) return;
+    await _tampilkan(
+      // Id tetap per pesanan: bila tetap muncul dua kali (mis. setelah
+      // aplikasi dibuka ulang), notifikasi lama diganti, bukan ditumpuk.
+      id: _idTetap('selesai:$pesananGroupId'),
+      judul: tr('Acara Selesai! ✨', 'Event Completed! ✨'),
+      isi: tr(
+        'Terima kasih! Bagaimana pengalamanmu? Yuk berikan ulasan sekarang.',
+        'Thank you! How was your experience? Leave a review now.',
+      ),
+    );
+  }
+
+  /// Hash string -> int 32-bit positif (syarat id Android), sama di
+  /// setiap peluncuran aplikasi (String.hashCode tidak dijamin begitu).
+  static int _idTetap(String kunci) =>
+      kunci.codeUnits.fold(17, (h, c) => (h * 31 + c) & 0x7FFFFFFF);
+
+  static Future<void> _tampilkan({
+    required int id,
+    required String judul,
+    required String isi,
+  }) async {
     if (!_didukung) return;
     try {
       if (!await inisialisasi()) return;
@@ -131,17 +179,6 @@ class LayananNotifikasi {
         debugPrint('[Notifikasi] Izin notifikasi tidak diberikan.');
         return;
       }
-
-      final judul = tr(
-        'Pesanan Berhasil Dibuat!',
-        'Order Created Successfully!',
-      );
-      final isi = tr(
-        'Pesananmu sudah masuk dan siap diproses. Mohon menunggu sampai '
-            'sanggar mengonfirmasi jadwal acaramu.',
-        'Your order has been received and is ready to be processed. '
-            'Please wait for the studio to confirm your event schedule.',
-      );
 
       // Perbarui nama kanal sesuai bahasa aktif.
       final kanal = _kanal;
@@ -155,9 +192,7 @@ class LayananNotifikasi {
       );
 
       await _plugin.show(
-        // Id unik per notifikasi: pesanan berturut-turut tidak saling
-        // menimpa. Dibatasi ke rentang int 32-bit (syarat Android).
-        id: DateTime.now().millisecondsSinceEpoch.remainder(0x7FFFFFFF),
+        id: id,
         title: judul,
         body: isi,
         notificationDetails: NotificationDetails(
@@ -177,7 +212,7 @@ class LayananNotifikasi {
         ),
       );
     } catch (e) {
-      debugPrint('[Notifikasi] Gagal menampilkan notifikasi pesanan: $e');
+      debugPrint('[Notifikasi] Gagal menampilkan "$judul": $e');
     }
   }
 }

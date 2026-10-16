@@ -19,6 +19,7 @@ import '../models/status_pesanan.dart';
 import '../services/chat_service.dart';
 import '../services/maps_launcher_helper.dart';
 import '../services/keranjang_service.dart';
+import '../services/layanan_notifikasi.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
@@ -448,6 +449,7 @@ Future<int> _selesaikanOtomatis(
     try {
       await service.selesaikanPesanan(id);
       _tandaiSelesaiLokal(group);
+      unawaited(LayananNotifikasi.acaraSelesai(id));
       jumlah++;
     } catch (e) {
       gagal.add(id);
@@ -721,6 +723,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     setState(() => _sedangDiselesaikan.add(id));
     try {
       await _service.selesaikanPesanan(id);
+      unawaited(LayananNotifikasi.acaraSelesai(id));
       if (!mounted) return;
       setState(() {
         _tandaiSelesaiLokal(group);
@@ -1425,6 +1428,7 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
     setState(() => menyelesaikan = true);
     try {
       await _service.selesaikanPesanan(g['id'].toString());
+      unawaited(LayananNotifikasi.acaraSelesai(g['id'].toString()));
       if (!mounted) return;
       setState(() {
         _tandaiSelesaiLokal(g);
@@ -1520,6 +1524,18 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
         ? StatusPesanan.jadwalSelesaiOtomatis(g)
         : null;
     final ditolakSanggar = StatusPesanan.ditolakSanggar(g);
+    // Item pertama yang belum diulas (item yang ditolak sanggar tidak
+    // pernah tampil, jadi tidak perlu diulas).
+    final belumDiulas = stage == StatusPesanan.selesai
+        ? items
+              .where(
+                (item) =>
+                    item['id'] != null &&
+                    item['status']?.toString().toLowerCase() != 'ditolak' &&
+                    !ulasanByItem.containsKey(item['id'].toString()),
+              )
+              .firstOrNull
+        : null;
     final metode = items
         .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
         .map((c) => c.metodePembayaran)
@@ -1612,6 +1628,10 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
             ],
           ),
         ),
+        if (belumDiulas != null) ...[
+          const SizedBox(height: 12),
+          _BanerAjakUlasan(onBeriUlasan: () => _beriUlasan(belumDiulas)),
+        ],
         if (perluBukti) ...[const SizedBox(height: 12), _buktiBanner(g)],
         if (StatusPesanan.ditolakSanggar(g)) ...[
           const SizedBox(height: 12),
@@ -3120,6 +3140,74 @@ class _OutlineButton extends StatelessWidget {
           textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    );
+  }
+}
+
+/// Baner di detail pesanan selesai yang belum diulas: ajakan + tombol
+/// "Beri Ulasan" yang langsung membuka formulir ulasan. Hilang sendiri
+/// setelah semua item diulas.
+class _BanerAjakUlasan extends StatelessWidget {
+  const _BanerAjakUlasan({required this.onBeriUlasan});
+
+  final VoidCallback onBeriUlasan;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _Ui.orangeSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _Ui.orange.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.rate_review_rounded,
+              size: 20,
+              color: _Ui.orangeDeep,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr(
+                    'Acara telah selesai. Bagikan pengalamanmu untuk membantu '
+                        'calon pemesan lainnya!',
+                    'The event is over. Share your experience to help other '
+                        'customers!',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: _Ui.ink,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _PrimaryButton(
+                  label: tr('Beri Ulasan', 'Write a Review'),
+                  compact: true,
+                  onPressed: onBeriUlasan,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

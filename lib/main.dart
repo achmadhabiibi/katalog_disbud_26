@@ -17,6 +17,7 @@ import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
 import 'services/layanan_notifikasi.dart';
+import 'services/pemantau_pesanan_selesai.dart';
 import 'services/sesi_aman.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'widgets/rute_ringan.dart';
@@ -277,13 +278,16 @@ class _MainScreenState extends State<MainScreen> {
     // Badge chat belum dibaca mengikuti sesi: mulai saat login,
     // berhenti saat keluar.
     // Badge keranjang juga: kosong saat keluar, dimuat ulang saat login.
+    // Notifikasi "Acara Selesai!" juga mengikuti akun yang masuk.
     ChatService.pantauBelumDibaca();
     KeranjangService.segarkanJumlahKeranjang();
+    PemantauPesananSelesai.pantau();
     // Hanya saat akun berganti (masuk/keluar), bukan tiap tokenRefreshed.
     _authSub = perubahanAkun().listen(
       (_) {
         ChatService.pantauBelumDibaca();
         KeranjangService.segarkanJumlahKeranjang();
+        PemantauPesananSelesai.pantau();
       },
       // Galat sesi (mis. refresh token saat offline) cukup dicatat; sesi
       // dicoba diperbarui lagi otomatis saat koneksi kembali.
