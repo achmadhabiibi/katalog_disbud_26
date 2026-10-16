@@ -5,6 +5,7 @@ import '../screens/detail_pemusik_screen.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../screens/tambah_pemusik_screen.dart';
 import 'admin_upload_gambar_pemusik_screen.dart';
+import 'kelola_produk_pemusik_screen.dart';
 import '../l10n/localized_text.dart';
 
 class AdminPemusikScreen extends StatefulWidget {
@@ -143,6 +144,22 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
     if (mounted) {
       await loadPemusik();
     }
+  }
+
+  Future<void> _openKarya(Map<String, dynamic> item) async {
+    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
+        ? item['nama_musisi'].toString()
+        : tr('Pemusik', 'Musician');
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => KelolaProdukPemusikScreen(
+          pemusikId: item['id'].toString(),
+          namaPemusik: nama,
+        ),
+      ),
+    );
   }
 
   // ============================================================
@@ -430,26 +447,52 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
           const Divider(height: 1, color: Color(0xFFECE4DC)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: SizedBox(
-              width: double.infinity,
-              height: 40,
-              child: OutlinedButton(
-                onPressed: () => _openFoto(item),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: orange,
-                  side: const BorderSide(color: orange),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _tombolAksi(
+                    tr('Kelola Foto', 'Manage Photos'),
+                    Icons.photo_library_outlined,
+                    () => _openFoto(item),
                   ),
                 ),
-                child: Text(
-                  tr('Kelola Foto Pemusik', 'Manage Musician Photos'),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _tombolAksi(
+                    tr('Karya & Jasa', 'Works & Services'),
+                    Icons.library_music_outlined,
+                    () => _openKarya(item),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _tombolAksi(String label, IconData icon, VoidCallback onPressed) {
+    return SizedBox(
+      height: 40,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: orange,
+          side: const BorderSide(color: orange),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
       ),
     );
   }

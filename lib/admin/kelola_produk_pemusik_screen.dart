@@ -32,6 +32,15 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   static const background = Color(0xFFFFFAF4);
   static const textDark = Color(0xFF2D2925);
 
+  /// Kategori (pemusik_karya.jenis_karya) -> jenis_karya_en.
+  static const _kategori = {'jasa': 'Service', 'musik': 'Music'};
+
+  static String _labelKategori(String jenis) => switch (jenis) {
+    'jasa' => tr('Jasa Musik', 'Music Service'),
+    'musik' => tr('Karya Musik', 'Music Work'),
+    _ => jenis,
+  };
+
   bool loading = true;
   bool saving = false;
   List<Map<String, dynamic>> produk = [];
@@ -116,14 +125,28 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     final photo = TextEditingController(
       text: existing?['foto_url']?.toString() ?? '',
     );
+    final duration = TextEditingController(
+      text: existing?['durasi']?.toString() ?? '',
+    );
+    final durationEn = TextEditingController(
+      text: existing?['durasi_en']?.toString() ?? '',
+    );
 
     // Foto sampul jasa: foto baru dipilih di dialog, diunggah saat Simpan.
     Uint8List? fotoBaru;
     var hapusFoto = false;
 
-    String selectedInstrument = _arrayToList(existing?['instrumen']).isNotEmpty
-        ? _arrayToList(existing?['instrumen']).first
+    final instrumenLama = _arrayToList(existing?['instrumen']);
+    String selectedInstrument = instrumenLama.isNotEmpty
+        ? instrumenLama.first
         : alatMusik.first;
+    // Instrumen lama yang tidak ada di alat_musik tetap bisa dipilih.
+    final pilihanAlat = _unique([selectedInstrument, ...alatMusik]);
+
+    // Kategori = jenis_karya; nilai lain dari data lama dipertahankan.
+    final jenisLama = existing?['jenis_karya']?.toString().trim() ?? '';
+    String selectedKategori = jenisLama.isEmpty ? 'jasa' : jenisLama;
+    final pilihanKategori = _unique([..._kategori.keys, selectedKategori]);
 
     final result = await showDialog<bool>(
       context: context,
@@ -137,6 +160,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
             instrumentEn,
             descriptionEn,
             photo,
+            duration,
+            durationEn,
           ],
           child: StatefulBuilder(
             builder: (context, setDialogState) {
@@ -151,12 +176,33 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       DropdownButtonFormField<String>(
+                        initialValue: selectedKategori,
+                        decoration: InputDecoration(
+                          labelText: tr('Kategori', 'Category'),
+                          prefixIcon: const Icon(Icons.sell_outlined),
+                        ),
+                        items: pilihanKategori
+                            .map(
+                              (k) => DropdownMenuItem(
+                                value: k,
+                                child: Text(_labelKategori(k)),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setDialogState(() => selectedKategori = value);
+                          }
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
                         initialValue: selectedInstrument,
                         decoration: InputDecoration(
                           labelText: tr('Alat musik', 'Musical instrument'),
                           prefixIcon: const Icon(Icons.music_note_outlined),
                         ),
-                        items: alatMusik
+                        items: pilihanAlat
                             .map(
                               (alat) => DropdownMenuItem(
                                 value: alat,
@@ -199,6 +245,18 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextField(
+                        controller: duration,
+                        decoration: InputDecoration(
+                          labelText: tr('Durasi', 'Duration'),
+                          hintText: tr(
+                            'Contoh: 2 jam / 7 menit',
+                            'Example: 2 jam / 7 menit',
+                          ),
+                          prefixIcon: const Icon(Icons.schedule_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
                         controller: description,
                         maxLines: 3,
                         decoration: InputDecoration(
@@ -233,6 +291,18 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                             'Contoh: Gambang, Kromong',
                             'Example: Gambang, Kromong',
                           ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: durationEn,
+                        decoration: InputDecoration(
+                          labelText: tr(
+                            'Durasi (Bahasa Inggris)',
+                            'Duration (English)',
+                          ),
+                          hintText: tr('Contoh: 2 hours', 'Example: 2 hours'),
+                          prefixIcon: const Icon(Icons.translate_outlined),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -313,7 +383,14 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     await saveProduct(
       existing: existing,
       nama: title.text.trim(),
-      instrument: selectedInstrument,
+      kategori: selectedKategori,
+      // Alat utama sama: instrumen tambahan dari data lama tidak hilang.
+      instrumen:
+          instrumenLama.isNotEmpty && instrumenLama.first == selectedInstrument
+          ? instrumenLama
+          : [selectedInstrument],
+      durasi: duration.text.trim(),
+      durasiEn: durationEn.text.trim(),
       harga: _hargaForm(price.text)!,
       deskripsi: description.text.trim(),
       judulEn: titleEn.text.trim(),
@@ -341,7 +418,10 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   Future<void> saveProduct({
     required Map<String, dynamic>? existing,
     required String nama,
-    required String instrument,
+    required String kategori,
+    required List<String> instrumen,
+    required String durasi,
+    required String durasiEn,
     required double harga,
     required String deskripsi,
     required String judulEn,
@@ -358,9 +438,12 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
         'pemusik_id': widget.pemusikId,
         'judul_karya': nama,
         'judul_karya_en': judulEn,
-        'jenis_karya': 'jasa',
-        'instrumen': [instrument],
+        'jenis_karya': kategori,
+        'jenis_karya_en': ?_kategori[kategori],
+        'instrumen': instrumen,
         'instrumen_en': instrumenEn,
+        'durasi': durasi.isEmpty ? null : durasi,
+        'durasi_en': durasiEn.isEmpty ? null : durasiEn,
         'deskripsi': deskripsi,
         'deskripsi_en': deskripsiEn,
         'harga': harga,
@@ -424,14 +507,14 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
     }
   }
 
-  /// Kompres (maks. 1080 px, < 1 MB) lalu unggah ke bucket yang sama dengan
-  /// foto pemusik lain (lihat admin_upload_gambar_pemusik_screen.dart).
-  /// Path unik per unggahan, jadi upsert tidak diperlukan.
+  /// Kompres (maks. 1080 px, < 1 MB) lalu unggah ke bucket pemusik-media
+  /// (migrasi 20261016000000). Path unik per unggahan, jadi upsert tidak
+  /// diperlukan.
   Future<String> _unggahFoto(Uint8List bytes) async {
-    const bucket = 'galeri_sanggar';
+    const bucket = 'pemusik-media';
     final terkompres = await ImageCompressHelper.compressImage(bytes);
     final path =
-        'pemusik/${widget.pemusikId}/jasa/'
+        '${widget.pemusikId}/karya/'
         '${DateTime.now().microsecondsSinceEpoch}.jpg';
     await supabase.storage
         .from(bucket)
@@ -502,7 +585,7 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
         backgroundColor: background,
         elevation: 0,
         title: Text(
-          tr('Kelola Etalase Pemusik', 'Manage Musician Showcase'),
+          tr('Karya & Jasa Musik', 'Music Works & Services'),
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -552,8 +635,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
           const SizedBox(height: 5),
           Text(
             tr(
-              'Atur alat musik yang dapat dipesan, harga, deskripsi, dan foto etalase.',
-              'Manage bookable instruments, prices, descriptions and showcase photos.',
+              'Atur kategori, judul, harga, durasi, deskripsi, dan foto karya & jasa musik.',
+              'Manage the category, title, price, duration, description and photo of music works & services.',
             ),
             style: TextStyle(color: Colors.grey.shade600),
           ),
@@ -565,7 +648,8 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
   Widget _productCard(Map<String, dynamic> item) {
     final harga = _toDouble(item['harga']);
     final instrument = _arrayToString(item['instrumen']);
-    final isJasa = item['jenis_karya']?.toString().toLowerCase() == 'jasa';
+    final durasi = item['durasi']?.toString().trim() ?? '';
+    final jenis = item['jenis_karya']?.toString().trim() ?? '';
     final foto = item['foto_url']?.toString().trim() ?? '';
 
     return Card(
@@ -599,9 +683,9 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    isJasa
-                        ? tr('JASA PEMUSIK', 'MUSICIAN SERVICE')
-                        : tr('KARYA', 'WORK'),
+                    _labelKategori(
+                      jenis.isEmpty ? 'jasa' : jenis,
+                    ).toUpperCase(),
                     style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -617,10 +701,13 @@ class _KelolaProdukPemusikScreenState extends State<KelolaProdukPemusikScreen> {
                       color: textDark,
                     ),
                   ),
-                  if (instrument.isNotEmpty) ...[
+                  if (instrument.isNotEmpty || durasi.isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
-                      instrument,
+                      [
+                        instrument,
+                        durasi,
+                      ].where((e) => e.isNotEmpty).join(' · '),
                       style: TextStyle(color: Colors.grey.shade600),
                     ),
                   ],

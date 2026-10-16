@@ -1529,38 +1529,83 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // 5. KATALOG KARYA & LAYANAN MUSIK (Tokopedia Product Cards)
   // ============================================================
 
-  Widget _buildKatalogMusik(String namaPemusik) {
-    if (produkList.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _borderColor),
+  /// Contoh jasa untuk pemusik yang belum punya baris pemusik_karya: satu
+  /// jasa per alat musiknya (maks. 4), agar etalase tetap terisi. Tanpa id
+  /// dan harga: kartu memakai teks harga bawaan, dan pesanan dibuat tanpa
+  /// produk dengan harga dikonfirmasi pemusik.
+  List<Map<String, dynamic>> get _produkContoh {
+    final alat = _arrayToList(item['alat_musik']).take(4).toList();
+    if (alat.isEmpty) {
+      return [
+        {
+          '_contoh': true,
+          'jenis_karya': 'jasa',
+          'judul_karya': tr(
+            'Pertunjukan Musik Tradisional',
+            'Traditional Music Performance',
           ),
-          child: Row(
-            children: [
-              const Icon(Icons.music_note_outlined, color: _textMuted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  tr(
-                    'Belum ada karya atau layanan musik yang ditambahkan.',
-                    'No works or music services have been added yet.',
-                  ),
-                  style: const TextStyle(color: _textMuted, fontSize: 13),
-                ),
-              ),
-            ],
+          'deskripsi': tr(
+            'Penampilan musik tradisional Betawi untuk acara dan pertunjukan.',
+            'Traditional Betawi music performance for events and shows.',
+          ),
+        },
+        {
+          '_contoh': true,
+          'jenis_karya': 'jasa',
+          'judul_karya': tr(
+            'Pengiring Tari & Acara',
+            'Dance & Event Accompaniment',
+          ),
+          'deskripsi': tr(
+            'Iringan musik langsung untuk tarian, hajatan, dan acara resmi.',
+            'Live music accompaniment for dances, celebrations, and formal events.',
+          ),
+        },
+      ];
+    }
+    return [
+      for (final a in alat)
+        {
+          '_contoh': true,
+          'jenis_karya': 'jasa',
+          'judul_karya': tr('Jasa Pemusik - $a', 'Musician Service - $a'),
+          'instrumen': [a],
+          'deskripsi': tr(
+            'Pemusik memainkan alat musik $a untuk pertunjukan atau acara.',
+            'The musician plays the $a for performances or events.',
+          ),
+        },
+    ];
+  }
+
+  /// Label kategori dari jenis_karya ('jasa' / 'musik' / isian admin).
+  String _labelKategori(Map<String, dynamic> produk) {
+    final jenis = produk['jenis_karya']?.toString().trim() ?? '';
+    return switch (jenis.toLowerCase()) {
+      'jasa' || '' => tr('Jasa Musik', 'Music Service'),
+      'musik' || 'karya' => tr('Karya Musik', 'Music Work'),
+      _ => tr(jenis, produk['jenis_karya_en']?.toString().trim() ?? jenis),
+    };
+  }
+
+  Widget _buildKatalogMusik(String namaPemusik) {
+    // Contoh baru tampil setelah data dimuat, agar tidak berkedip
+    // berganti ke jasa sungguhan.
+    if (loadingProduk && produkList.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 22,
+            child: CircularProgressIndicator(strokeWidth: 2, color: orange),
           ),
         ),
       );
     }
 
-    final tampil = showAllKarya ? produkList : produkList.take(4).toList();
+    final contoh = produkList.isEmpty;
+    final daftar = contoh ? _produkContoh : produkList;
+    final tampil = showAllKarya ? daftar : daftar.take(4).toList();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1570,36 +1615,43 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('Karya & Layanan Musik', 'Works & Music Services'),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: textDark,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Karya & Layanan Musik', 'Works & Music Services'),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: textDark,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    tr(
-                      '${produkList.length} karya & layanan siap dipesan',
-                      '${produkList.length} works & services ready to book',
+                    const SizedBox(height: 2),
+                    Text(
+                      contoh
+                          ? tr(
+                              'Harga final dikonfirmasi pemusik saat pemesanan',
+                              'Final price is confirmed by the musician when booking',
+                            )
+                          : tr(
+                              '${daftar.length} karya & layanan siap dipesan',
+                              '${daftar.length} works & services ready to book',
+                            ),
+                      style: const TextStyle(fontSize: 12, color: _textMuted),
                     ),
-                    style: const TextStyle(fontSize: 12, color: _textMuted),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              if (produkList.length > 4)
+              if (daftar.length > 4)
                 InkWell(
                   onTap: () => setState(() => showAllKarya = !showAllKarya),
                   child: Text(
                     showAllKarya
                         ? tr('Sembunyikan', 'Hide')
                         : tr(
-                            'Lihat Semua (${produkList.length})',
-                            'See All (${produkList.length})',
+                            'Lihat Semua (${daftar.length})',
+                            'See All (${daftar.length})',
                           ),
                     style: const TextStyle(
                       fontSize: 12.5,
@@ -1665,18 +1717,56 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Product Image
+                          // Product Image + category tag
                           AspectRatio(
                             aspectRatio: 1.25,
-                            child: Container(
-                              color: const Color(0xFFF3F4F6),
-                              child:
-                                  fotoUrl != null && fotoUrl.trim().isNotEmpty
-                                  ? GambarJaringan(
-                                      fotoUrl,
-                                      saatGagal: _karyaPlaceholder(instrumen),
-                                    )
-                                  : _karyaPlaceholder(instrumen),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Container(
+                                  color: const Color(0xFFF3F4F6),
+                                  child:
+                                      fotoUrl != null &&
+                                          fotoUrl.trim().isNotEmpty
+                                      ? GambarJaringan(
+                                          fotoUrl,
+                                          saatGagal: _karyaPlaceholder(
+                                            instrumen,
+                                          ),
+                                        )
+                                      : _karyaPlaceholder(instrumen),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  right: 8,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.92,
+                                        ),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        _labelKategori(item),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _primaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
 
