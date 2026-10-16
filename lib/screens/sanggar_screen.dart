@@ -153,29 +153,14 @@ class _SanggarScreenState extends State<SanggarScreen> {
               icon: const Icon(Icons.arrow_back_rounded),
             ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('ETALASE', 'SHOWCASE'),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.6,
-                    color: AppColors.orangeDeep,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  AppLocalizations.of(context).translate('sanggarTitle'),
-                  style: const TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.7,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ],
+            child: Text(
+              AppLocalizations.of(context).translate('sanggarTitle'),
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.7,
+                color: AppColors.ink,
+              ),
             ),
           ),
           _TampilanToggle(

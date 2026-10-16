@@ -32,12 +32,12 @@ void main() {
   });
 
   group('baris info kartu katalog', () {
+    // Bintang kini ikon (WidgetSpan): teks diambil tanpa placeholder.
     Future<String> baris(
       WidgetTester tester, {
       double rating = 0,
       int ulasan = 0,
       int? terjual,
-      String lokasi = 'Jakarta Selatan',
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -45,33 +45,34 @@ void main() {
             child: BarisUlasanKatalog(
               rating: rating,
               jumlahUlasan: ulasan,
-              lokasi: lokasi,
               terjual: terjual,
             ),
           ),
         ),
       );
-      return tester.widget<Text>(find.byType(Text)).textSpan!.toPlainText();
+      return tester
+          .widget<Text>(find.byType(Text))
+          .textSpan!
+          .toPlainText(includePlaceholders: false);
     }
 
-    testWidgets('ada ulasan & terjual: rating | terjual • lokasi', (
+    testWidgets('ada ulasan & terjual: ★ rating | ulasan · terjual', (
       tester,
     ) async {
       expect(
         await baris(tester, rating: 4.7, ulasan: 8, terjual: 12),
-        '★ 4.7 | 8 ulasan • 12 terjual • Jakarta Selatan',
+        '4.7 | 8 ulasan · 12 terjual',
       );
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
       expect(
-        await baris(tester, rating: 5, ulasan: 30, terjual: 1250, lokasi: ''),
-        '★ 5.0 | 30 ulasan • 1,2rb terjual',
+        await baris(tester, rating: 5, ulasan: 30, terjual: 1250),
+        '5.0 | 30 ulasan · 1,2rb terjual',
       );
     });
 
-    testWidgets('belum ada ulasan: terjual • lokasi', (tester) async {
-      expect(
-        await baris(tester, terjual: 15),
-        'Belum ada ulasan • 15 terjual • Jakarta Selatan',
-      );
+    testWidgets('belum ada ulasan: tanpa bintang', (tester) async {
+      expect(await baris(tester, terjual: 15), 'Belum ada ulasan · 15 terjual');
+      expect(find.byIcon(Icons.star_rounded), findsNothing);
     });
 
     testWidgets('belum terjual: jumlah ulasan / belum ada ulasan', (
@@ -79,10 +80,10 @@ void main() {
     ) async {
       expect(
         await baris(tester, rating: 4.5, ulasan: 3, terjual: 0),
-        '★ 4.5 | 3 ulasan • 0 terjual • Jakarta Selatan',
+        '4.5 | 3 ulasan · 0 terjual',
       );
       // Angka belum dimuat: tanpa bagian terjual.
-      expect(await baris(tester), 'Belum ada ulasan • Jakarta Selatan');
+      expect(await baris(tester), 'Belum ada ulasan');
     });
 
     testWidgets('dengan id: angka daftar dipakai selama peta belum dimuat', (
@@ -95,7 +96,6 @@ void main() {
             child: BarisUlasanKatalog(
               rating: 0,
               jumlahUlasan: 0,
-              lokasi: '',
               idPenyedia: 'sanggar-1',
               terjual: 7,
             ),
@@ -103,7 +103,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Belum ada ulasan • 7 terjual'), findsOneWidget);
+      expect(find.text('Belum ada ulasan · 7 terjual'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   });

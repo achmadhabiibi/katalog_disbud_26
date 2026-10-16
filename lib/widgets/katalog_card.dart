@@ -13,8 +13,8 @@ import 'terjual_teks.dart';
 //
 // Satu kartu untuk sanggar & pemusik di Beranda dan katalog:
 //   foto sampul (sudut atas 12, gradasi halus) ->
-//   judul tebal -> deskripsi 1 baris -> harga tebal tanpa kotak ->
-//   "★ 4.8 | 12 terjual • Jakarta Selatan" (lihat BarisUlasanKatalog).
+//   judul tebal -> "deskripsi · lokasi" 1 baris -> harga tebal tanpa
+//   kotak -> "★ 4.8 | 3 ulasan · 12 terjual" (lihat BarisUlasanKatalog).
 //
 // Tinggi bagian teks tetap (harga selalu dapat 2 baris) supaya kartu
 // dalam grid/baris sejajar; pakai [KatalogCard.tinggi] untuk ukuran
@@ -133,7 +133,10 @@ class KatalogCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      deskripsi,
+                      [
+                        deskripsi,
+                        lokasi,
+                      ].where((e) => e.isNotEmpty).join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -156,7 +159,6 @@ class KatalogCard extends StatelessWidget {
                     BarisUlasanKatalog(
                       rating: rating,
                       jumlahUlasan: jumlahUlasan,
-                      lokasi: lokasi,
                       idPenyedia: idPenyedia,
                       terjual: terjual,
                     ),
@@ -207,8 +209,19 @@ class KatalogCard extends StatelessWidget {
               left: 8,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.white.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    width: 0.6,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.ink.withValues(alpha: 0.12),
+                      blurRadius: 6,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -232,10 +245,11 @@ class KatalogCard extends StatelessWidget {
   }
 }
 
-/// Baris info kartu katalog (gaya Tokopedia / Lazada):
+/// Baris info kartu katalog (gaya Tokopedia / Lazada); lokasi ada di
+/// baris subjudul kartu:
 ///
-///   ★ 5.0 | 1 ulasan • 12 terjual • Jakarta Selatan
-///   Belum ada ulasan • 0 terjual • Jakarta Selatan
+///   ★ 5.0 | 1 ulasan · 12 terjual
+///   Belum ada ulasan · 0 terjual
 ///
 /// Angka terjual dari [TerjualKatalog] (real-time) untuk [idPenyedia];
 /// [terjual] (dari daftar katalog) dipakai selama peta itu belum dimuat.
@@ -247,14 +261,12 @@ class BarisUlasanKatalog extends StatelessWidget {
     super.key,
     required this.rating,
     required this.jumlahUlasan,
-    required this.lokasi,
     this.idPenyedia,
     this.terjual,
   });
 
   final double rating;
   final int jumlahUlasan;
-  final String lokasi;
   final String? idPenyedia;
   final int? terjual;
 
@@ -290,9 +302,16 @@ class BarisUlasanKatalog extends StatelessWidget {
       TextSpan(
         children: [
           if (adaUlasan) ...[
-            const TextSpan(
-              text: '★ ',
-              style: TextStyle(color: Color(0xFFF5A524)),
+            const WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: EdgeInsets.only(right: 2),
+                child: Icon(
+                  Icons.star_rounded,
+                  size: 14,
+                  color: Color(0xFFF5A524),
+                ),
+              ),
             ),
             TextSpan(
               text: rating.toStringAsFixed(1),
@@ -304,8 +323,7 @@ class BarisUlasanKatalog extends StatelessWidget {
             TextSpan(text: ' | ${isi('cardReviews', '$jumlahUlasan')}'),
           ] else
             TextSpan(text: l10n.translate('cardNoReviews')),
-          if (teksTerjual != null) TextSpan(text: ' • $teksTerjual'),
-          if (lokasi.isNotEmpty) TextSpan(text: ' • $lokasi'),
+          if (teksTerjual != null) TextSpan(text: ' · $teksTerjual'),
         ],
       ),
       maxLines: 1,

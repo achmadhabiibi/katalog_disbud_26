@@ -99,12 +99,11 @@ class SanggarCard extends StatelessWidget {
     return _SanggarListTile(
       fotoUrl: fotoSanggar(sanggar),
       nama: nama,
-      tagline: tagline,
+      tagline: [tagline, lokasi].where((e) => e.isNotEmpty).join(' · '),
       harga: harga,
       ulasan: BarisUlasanKatalog(
         rating: kartu.rating,
         jumlahUlasan: kartu.jumlahUlasan,
-        lokasi: lokasi,
         idPenyedia: id,
         terjual: terjual,
       ),
@@ -129,7 +128,7 @@ class _SanggarListTile extends StatelessWidget {
   final String tagline;
   final String harga;
 
-  /// Baris "★ 4.7 | 12 terjual • lokasi", sama dengan kartu grid.
+  /// Baris "★ 4.7 | 3 ulasan · 12 terjual", sama dengan kartu grid.
   final Widget ulasan;
   final VoidCallback? onTap;
 
