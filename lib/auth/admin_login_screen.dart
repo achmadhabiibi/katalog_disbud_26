@@ -7,7 +7,6 @@ import '../services/auth_service.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
-import '../widgets/ornamen_budaya.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
@@ -26,7 +25,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
   // Sama seperti LoginScreen: status memuat dan tampil/sembunyi sandi
   // hanya didengarkan tombol Masuk & isian sandi (ValueListenableBuilder),
-  // jadi tidak membangun ulang logo, ornamen, dan teks di sekitarnya.
+  // jadi tidak membangun ulang logo dan teks di sekitarnya.
   final ValueNotifier<bool> _memuat = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _sandiTersembunyi = ValueNotifier<bool>(true);
 
@@ -178,7 +177,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     // Saat keyboard naik, body hanya di-layout ulang (layar ini tidak
     // di-build ulang). Tiap kelompok punya RepaintBoundary sendiri, jadi
     // per frame animasi keyboard layer-nya cukup digeser, bukan dilukis
-    // ulang (logo, ornamen, bayangan tombol, pita bawah).
+    // ulang (logo, judul, tombol).
     return Scaffold(
       backgroundColor: AppColors.cream,
       resizeToAvoidBottomInset: true,
@@ -224,7 +223,6 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                   ),
                 ),
               ),
-              const RepaintBoundary(child: PitaGigiBalang(opasitas: 0.22)),
             ],
           ),
         ),
@@ -260,28 +258,16 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       ),
     ),
     const SizedBox(height: 26),
-    const Center(child: GarisOrnamen(lebar: 112)),
-    const SizedBox(height: 22),
     Text(
       tr('PORTAL PENGELOLA', 'MANAGER PORTAL'),
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 3,
-        color: AppColors.orangeDeep,
-      ),
+      style: gayaLabelAtasMasuk,
     ),
     const SizedBox(height: 10),
     Text(
       tr('Masuk ke Panel', 'Sign In to Panel'),
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
-        color: AppColors.ink,
-        letterSpacing: -0.5,
-      ),
+      style: gayaJudulMasuk,
     ),
     const SizedBox(height: 8),
     Text(
@@ -291,11 +277,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
         'For Culture Office admins and partner studio managers to manage the catalog, schedules and orders.',
       ),
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 13.5,
-        height: 1.55,
-        color: AppColors.inkSoft,
-      ),
+      style: gayaKeteranganMasuk,
     ),
   ];
 
@@ -346,12 +328,12 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     ),
   ];
 
-  // ── Tombol (layer sendiri: bayangan tombol tidak dilukis ulang saat
+  // ── Tombol (layer sendiri: tombol tidak dilukis ulang saat
   //    isian berubah fokus/teks) ──
   List<Widget> _buildTombol() => [
     ValueListenableBuilder<bool>(
       valueListenable: _memuat,
-      builder: (_, memuat, _) => TombolGradasi(
+      builder: (_, memuat, _) => TombolUtamaMasuk(
         label: tr('Masuk', 'Sign In'),
         memuat: memuat,
         onTap: loginAdmin,

@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
-import '../widgets/ornamen_budaya.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/tombol_google.dart';
 import 'register_screen.dart';
@@ -19,8 +18,8 @@ import '../l10n/localized_text.dart';
 // LAYAR MASUK PENGGUNA
 // ============================================================
 // Logo ringkas melayang di atas latar krem (tanpa kotak), isian
-// langsung di atas latar, dan tombol utama bergradasi jingga.
-// Komponen bersama: widgets/auth_ui.dart & widgets/ornamen_budaya.dart
+// langsung di atas latar, dan tombol utama jingga polos.
+// Komponen bersama: widgets/auth_ui.dart
 // (juga dipakai portal pengelola).
 // ============================================================
 
@@ -288,7 +287,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // Saat keyboard naik, Scaffold hanya me-layout ulang body (LoginScreen
     // tidak di-build ulang). Tiap kelompok di bawah punya RepaintBoundary
     // sendiri sehingga per frame animasi keyboard layer-nya cukup digeser,
-    // bukan dilukis ulang (logo, ornamen, bayangan tombol, pita bawah).
+    // bukan dilukis ulang (logo, judul, tombol).
     return Scaffold(
       backgroundColor: AppColors.cream,
       extendBodyBehindAppBar: true,
@@ -342,7 +341,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const RepaintBoundary(child: PitaGigiBalang(opasitas: 0.22)),
             ],
           ),
         ),
@@ -378,28 +376,16 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ),
     const SizedBox(height: 22),
-    const Center(child: GarisOrnamen(lebar: 104)),
-    const SizedBox(height: 20),
     Text(
       tr('KATALOG SENI & BUDAYA', 'ARTS & CULTURE CATALOG'),
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 3,
-        color: AppColors.orangeDeep,
-      ),
+      style: gayaLabelAtasMasuk,
     ),
     const SizedBox(height: 10),
     Text(
       tr('Selamat Datang', 'Welcome'),
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w800,
-        color: AppColors.ink,
-        letterSpacing: -0.5,
-      ),
+      style: gayaJudulMasuk,
     ),
     const SizedBox(height: 8),
     Text(
@@ -409,11 +395,7 @@ class _LoginScreenState extends State<LoginScreen> {
             'Sign in to book studio performances and featured dance works.',
           ),
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        fontSize: 13.5,
-        height: 1.55,
-        color: AppColors.inkSoft,
-      ),
+      style: gayaKeteranganMasuk,
     ),
   ];
 
@@ -492,12 +474,12 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   ];
 
-  // ── Tombol Masuk & Google (layer sendiri: bayangan tombol tidak
+  // ── Tombol Masuk & Google (layer sendiri: tombol tidak
   //    dilukis ulang saat isian berubah fokus/teks) ──
   List<Widget> _buildTombol() => [
     ValueListenableBuilder<bool>(
       valueListenable: _memuatEmail,
-      builder: (_, memuat, _) => TombolGradasi(
+      builder: (_, memuat, _) => TombolUtamaMasuk(
         label: tr('Masuk ke Akun', 'Sign In'),
         memuat: memuat,
         onTap: login,

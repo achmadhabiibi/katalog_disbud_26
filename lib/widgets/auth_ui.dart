@@ -8,8 +8,35 @@ import '../theme/app_theme.dart';
 //
 // Dipakai layar masuk pengguna dan portal pengelola: latar krem
 // dengan cahaya jingga lembut, isian tanpa kartu, dan tombol utama
-// bergradasi jingga-amber.
+// jingga polos (tanpa gradasi/bayangan).
 // ============================================================
+
+/// Sudut isian & tombol layar masuk.
+const double radiusMasuk = 12;
+
+/// Label kecil di atas judul (mis. "KATALOG SENI & BUDAYA").
+const gayaLabelAtasMasuk = TextStyle(
+  fontSize: 11,
+  fontWeight: FontWeight.w600,
+  letterSpacing: 1.6,
+  color: AppColors.orangeDeep,
+);
+
+/// Judul layar masuk (mis. "Selamat Datang").
+const gayaJudulMasuk = TextStyle(
+  fontSize: 26,
+  fontWeight: FontWeight.w700,
+  letterSpacing: -0.5,
+  height: 1.2,
+  color: AppColors.ink,
+);
+
+/// Keterangan di bawah judul: abu-abu netral, jarak baris lega.
+const gayaKeteranganMasuk = TextStyle(
+  fontSize: 13.5,
+  height: 1.6,
+  color: Color(0xFF6B7280),
+);
 
 /// Latar krem dengan cahaya jingga sangat lembut di bagian atas.
 const latarMasuk = BoxDecoration(
@@ -27,11 +54,11 @@ const gayaIsian = TextStyle(
   fontWeight: FontWeight.w500,
 );
 
-/// Isian putih bergaris lembut; jingga saat fokus.
+/// Isian putih bergaris tipis; jingga saat fokus.
 InputDecoration dekorasiIsian({required String hint}) {
   OutlineInputBorder garis(Color warna, [double tebal = 1]) =>
       OutlineInputBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(radiusMasuk),
         borderSide: BorderSide(color: warna, width: tebal),
       );
 
@@ -47,7 +74,7 @@ InputDecoration dekorasiIsian({required String hint}) {
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
     border: garis(AppColors.greyLight),
     enabledBorder: garis(AppColors.greyLight),
-    focusedBorder: garis(AppColors.orange, 1.4),
+    focusedBorder: garis(AppColors.orange, 1.2),
     errorBorder: garis(AppColors.danger),
     focusedErrorBorder: garis(AppColors.danger, 1.4),
   );
@@ -116,9 +143,10 @@ class TautanJingga extends StatelessWidget {
   }
 }
 
-/// Tombol utama bergradasi jingga-amber dengan pendar lembut.
-class TombolGradasi extends StatelessWidget {
-  const TombolGradasi({
+/// Tombol utama jingga tua polos, tanpa gradasi atau bayangan. Jingga
+/// tua (bukan jingga terang) agar teks putih tetap kontras.
+class TombolUtamaMasuk extends StatelessWidget {
+  const TombolUtamaMasuk({
     super.key,
     required this.label,
     required this.onTap,
@@ -131,33 +159,17 @@ class TombolGradasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(AppRadius.md);
+    final radius = BorderRadius.circular(radiusMasuk);
 
     return Semantics(
       button: true,
       enabled: !memuat,
       label: label,
-      child: Container(
+      child: SizedBox(
         height: 52,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: const LinearGradient(
-            colors: [AppColors.orange, AppColors.orangeDeep],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: memuat
-              ? null
-              : const [
-                  BoxShadow(
-                    color: Color(0x33E87519),
-                    blurRadius: 18,
-                    offset: Offset(0, 8),
-                  ),
-                ],
-        ),
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.orangeDeep,
+          borderRadius: radius,
           child: InkWell(
             borderRadius: radius,
             onTap: memuat ? null : onTap,

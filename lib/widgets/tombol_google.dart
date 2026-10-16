@@ -108,7 +108,7 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
           foregroundColor: AppColors.ink,
           side: const BorderSide(color: AppColors.greyLight),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
         child: AnimatedSwitcher(
