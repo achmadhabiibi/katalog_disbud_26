@@ -277,20 +277,10 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void initState() {
     super.initState();
-    // Badge chat belum dibaca mengikuti sesi: mulai saat login,
-    // berhenti saat keluar.
-    // Badge keranjang juga: kosong saat keluar, dimuat ulang saat login.
-    // Notifikasi "Acara Selesai!" juga mengikuti akun yang masuk.
-    ChatService.pantauBelumDibaca();
-    KeranjangService.segarkanJumlahKeranjang();
-    PemantauPesananSelesai.pantau();
+    _sinkronAkunNanti();
     // Hanya saat akun berganti (masuk/keluar), bukan tiap tokenRefreshed.
     _authSub = perubahanAkun().listen(
-      (_) {
-        ChatService.pantauBelumDibaca();
-        KeranjangService.segarkanJumlahKeranjang();
-        PemantauPesananSelesai.pantau();
-      },
+      (_) => _sinkronAkunNanti(),
       // Galat sesi (mis. refresh token saat offline) cukup dicatat; sesi
       // dicoba diperbarui lagi otomatis saat koneksi kembali.
       onError: (Object e) => debugPrint('[MainScreen] auth error: $e'),
@@ -301,6 +291,27 @@ class _MainScreenState extends State<MainScreen> {
   void dispose() {
     _authSub?.cancel();
     super.dispose();
+  }
+
+  /// Data yang mengikuti akun: badge chat belum dibaca, badge keranjang
+  /// (kosong saat keluar, dimuat ulang saat masuk), dan notifikasi
+  /// "Acara Selesai!".
+  ///
+  /// Dimulai SETELAH transisi masuk MainScreen (dari splash / login)
+  /// tuntas dan satu frame tergambar: query + langganan realtime ketiganya
+  /// tidak lagi berebut frame dengan animasi peralihan setelah login.
+  void _sinkronAkunNanti() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await tungguTransisiMasuk(context);
+        if (!mounted) return;
+        ChatService.pantauBelumDibaca();
+        KeranjangService.segarkanJumlahKeranjang();
+        PemantauPesananSelesai.pantau();
+      })
+      // Dari listener akun bisa saja tidak ada frame terjadwal.
+      ..scheduleFrame();
   }
 
   // =========================================================

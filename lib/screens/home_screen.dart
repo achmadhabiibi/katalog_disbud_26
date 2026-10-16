@@ -1145,25 +1145,28 @@ class _PromoBannerState extends State<_PromoBanner> {
   /// Lebar decode foto banner (px); null sebelum layout diketahui.
   int? _lebarDecode;
 
-  @override
-  void initState() {
-    super.initState();
-    _muat();
-  }
+  bool _mulai = false;
 
+  /// Permintaan dikirim segera (jaringan berjalan selama transisi masuk),
+  /// hasilnya baru diterapkan setelah transisi tuntas.
   Future<void> _muat() async {
+    List<BannerBeranda>? data;
     try {
-      final data = await BannerService.aktif();
-      if (!mounted) return;
-      setState(() {
-        _dinamis = data.isEmpty ? null : [for (final b in data) _dariBanner(b)];
-        _memuat = false;
-      });
+      data = await BannerService.aktif();
     } catch (e) {
       debugPrint('[Banner] Gagal memuat, pakai banner bawaan: $e');
-      if (!mounted) return;
-      setState(() => _memuat = false);
     }
+    if (!mounted) return;
+    // Kerangka -> carousel (dan decode foto banner) baru setelah transisi
+    // masuk Beranda (dari splash / login) tuntas, bukan di tengahnya.
+    await tungguTransisiMasuk(context);
+    if (!mounted) return;
+    setState(() {
+      _dinamis = data == null || data.isEmpty
+          ? null
+          : [for (final b in data) _dariBanner(b)];
+      _memuat = false;
+    });
     _halaman.value = 0;
     _precacheTetangga(0);
     _mulaiOtomatis();
@@ -1256,6 +1259,11 @@ class _PromoBannerState extends State<_PromoBanner> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // tungguTransisiMasuk butuh ModalRoute: tidak boleh dari initState.
+    if (!_mulai) {
+      _mulai = true;
+      _muat();
+    }
     // Lebar kartu = lebar layar - inset aman kiri/kanan (SafeArea di
     // HomeScreen) - padding 20 di kedua sisi.
     final mq = MediaQuery.of(context);

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../screens/home_screen.dart' show precacheAsetBeranda;
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
@@ -63,8 +64,10 @@ class _LoginScreenState extends State<LoginScreen> {
   // ditentukan: tombol Google tetap memutar, bukan tampak diam.
   final ValueNotifier<bool> _menavigasi = ValueNotifier<bool>(false);
 
-  // Dipakai supaya navigasi setelah login Google tidak dobel dijalankan
-  bool _sudahNavigasiDariAuthState = false;
+  // Navigasi setelah login berjalan sekali: event signedIn dan pemanggil
+  // langsung (tombol Masuk / Google) menunggu Future yang sama, jadi
+  // spinner tombol bertahan sampai navigasi benar-benar terjadi.
+  Future<void>? _navigasiSetelahLogin;
   StreamSubscription<AuthState>? _authStateSub;
 
   // true selama Portal Pengelola (dibuka dari layar ini) masih terbuka:
@@ -136,12 +139,20 @@ class _LoginScreenState extends State<LoginScreen> {
   // NAVIGASI SETELAH LOGIN BERHASIL
   // =========================================================
 
-  Future<void> _lanjutkanSetelahLogin() async {
-    if (_sudahNavigasiDariAuthState || !mounted) return;
+  Future<void> _lanjutkanSetelahLogin() {
+    if (!mounted) return Future<void>.value();
+    return _navigasiSetelahLogin ??= _navigasi();
+  }
 
-    _sudahNavigasiDariAuthState = true;
+  Future<void> _navigasi() async {
     // Login email sudah menampilkan spinner di tombol Masuk.
     if (!_memuatEmail.value) _menavigasi.value = true;
+
+    // Selagi peran akun dicek ke server (beberapa query), decode lebih
+    // dulu gambar frame pertama Beranda (banner bawaan, logo, ikon
+    // kategori) di latar. Navigasi tidak menunggu ini; bila tujuannya
+    // Beranda, transisi tidak lagi ikut men-decode gambar.
+    if (!widget.kembaliSetelahLogin) unawaited(precacheAsetBeranda(context));
 
     try {
       final rute = await _authService.ruteAwal();
@@ -218,7 +229,11 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } finally {
-      if (mounted) _memuatEmail.value = false;
+      // Sudah bernavigasi (layar ini tidak lagi teratas): spinner
+      // dibiarkan, supaya tombol tidak dibangun ulang di tengah transisi.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        _memuatEmail.value = false;
+      }
     }
   }
 

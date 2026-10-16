@@ -91,7 +91,12 @@ class _TombolMasukGoogleState extends State<TombolMasukGoogle> {
         );
       }
     } finally {
-      if (mounted) setState(() => _memuat = false);
+      // Login berhasil dan layar pemakai sudah bernavigasi (rute ini tidak
+      // lagi teratas): spinner dibiarkan, supaya tombol tidak dibangun
+      // ulang kembali ke label di tengah transisi halaman.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        setState(() => _memuat = false);
+      }
     }
   }
 
