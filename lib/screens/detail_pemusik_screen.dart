@@ -57,6 +57,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   late Map<String, dynamic> item;
 
   bool deleting = false;
+  bool _pengalamanTerbuka = false;
   bool loadingProduk = true;
   bool isAdmin = false;
 
@@ -780,7 +781,17 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       ],
       fallback: '',
     ).trim();
+    final pengalaman = localizedDataList(
+      context,
+      item,
+      idKeys: const ['pengalaman_berkesenian'],
+      enKeys: const ['pengalaman_berkesenian_en'],
+    );
+    final dokumentasi = TautanSosial.website(
+      item['link_dokumentasi']?.toString(),
+    );
     final instagram = item['link_instagram']?.toString().trim() ?? '';
+    final facebook = item['link_facebook']?.toString().trim() ?? '';
     final youtube = item['link_youtube']?.toString().trim() ?? '';
     final tiktok = item['link_tiktok']?.toString().trim() ?? '';
     final kontak = item['kontak_wa']?.toString().trim() ?? '';
@@ -896,6 +907,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   (_) => _buildTentangPemusik(bio),
                 ],
 
+                // ── Pengalaman Berkesenian ──
+                if (pengalaman.isNotEmpty) ...[
+                  (_) => _dividerSpacer(),
+                  (_) => _buildPengalamanSection(pengalaman),
+                ],
+
                 // ── 7. Genre Musik ──
                 if (genre.isNotEmpty) ...[
                   (_) => _dividerSpacer(),
@@ -920,6 +937,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   (_) => _buildPrestasiSection(prestasi),
                 ],
 
+                // ── Dokumentasi (Google Drive, dsb.) ──
+                if (dokumentasi != null) ...[
+                  (_) => _dividerSpacer(),
+                  (_) => _buildDokumentasiSection(dokumentasi),
+                ],
+
                 // ── Lokasi Pemusik & Petunjuk Arah Google Maps ──
                 (_) => _dividerSpacer(),
                 (_) => _buildLokasiSection(nama, alamat),
@@ -932,6 +955,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   kontak: kontak,
                   email: email,
                   instagram: instagram,
+                  facebook: facebook,
                   youtube: youtube,
                   tiktok: tiktok,
                 ),
@@ -2112,6 +2136,145 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   // ============================================================
+  // PENGALAMAN BERKESENIAN
+  // ============================================================
+  //
+  // Daftar berpoin; lebih dari 4 item dibuka lewat "Lihat Semua".
+
+  Widget _buildPengalamanSection(List<String> pengalaman) {
+    const batas = 4;
+    final tampil = _pengalamanTerbuka
+        ? pengalaman
+        : pengalaman.take(batas).toList();
+    final sisa = pengalaman.length - batas;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Pengalaman Berkesenian', 'Artistic Experience'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final teks in tampil)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.music_note_rounded,
+                      size: 16,
+                      color: orange,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      teks,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (sisa > 0)
+            TextButton(
+              onPressed: () =>
+                  setState(() => _pengalamanTerbuka = !_pengalamanTerbuka),
+              style: TextButton.styleFrom(
+                foregroundColor: _primaryDark,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Text(
+                _pengalamanTerbuka
+                    ? t(context, 'Tutup', 'Show Less')
+                    : t(
+                        context,
+                        'Lihat Semua (+$sisa lainnya)',
+                        'Show All (+$sisa more)',
+                      ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // DOKUMENTASI (GOOGLE DRIVE)
+  // ============================================================
+
+  Widget _buildDokumentasiSection(Tautan dokumentasi) {
+    final drive = dokumentasi.uri.host.contains('drive.google.com');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Dokumentasi', 'Documentation'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          KartuKontak(
+            items: [
+              ItemKontak(
+                ikon: Icons.folder_shared_outlined,
+                judul: drive
+                    ? t(
+                        context,
+                        'Dokumentasi Google Drive',
+                        'Google Drive Documentation',
+                      )
+                    : t(
+                        context,
+                        'Dokumentasi Pemusik',
+                        'Musician Documentation',
+                      ),
+                subjudul: t(
+                  context,
+                  'Foto & video penampilan',
+                  'Performance photos & videos',
+                ),
+                sorot: true,
+                onTap: () => TautanSosial.buka(context, dokumentasi.uri),
+              ),
+            ],
+            warnaUtama: orange,
+            warnaTeks: textDark,
+            warnaMuted: _textMuted,
+            warnaGaris: _borderColor,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
   // LOKASI PEMUSIK (sama dengan Lokasi Sanggar)
   // ============================================================
   //
@@ -2242,6 +2405,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     required String kontak,
     required String email,
     required String instagram,
+    required String facebook,
     required String youtube,
     required String tiktok,
   }) {
@@ -2287,6 +2451,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           'Instagram',
           TautanSosial.instagram(instagram),
         ),
+        (Icons.facebook_outlined, 'Facebook', TautanSosial.facebook(facebook)),
         (Icons.play_circle_outline, 'YouTube', TautanSosial.youtube(youtube)),
         (Icons.music_note_outlined, 'TikTok', TautanSosial.tiktok(tiktok)),
       ]),

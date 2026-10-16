@@ -120,8 +120,19 @@ typedef Tautan = ({Uri uri, String pratinjau});
 class TautanSosial {
   TautanSosial._();
 
-  static Tautan? instagram(String? nilai) =>
-      _profil(nilai, domain: 'instagram.com', dasar: 'https://instagram.com/');
+  static Tautan? instagram(String? nilai) => _profil(
+    nilai,
+    domain: 'instagram.com',
+    dasar: 'https://instagram.com/',
+    cari: 'https://www.instagram.com/explore/search/keyword/?q=',
+  );
+
+  static Tautan? facebook(String? nilai) => _profil(
+    nilai,
+    domain: 'facebook.com',
+    dasar: 'https://www.facebook.com/',
+    cari: 'https://www.facebook.com/search/top?q=',
+  );
 
   static Tautan? tiktok(String? nilai) => _profil(
     nilai,
@@ -185,14 +196,23 @@ class TautanSosial {
   }
 
   // Profil berbasis username: nilai bisa "nama", "@nama", atau URL penuh.
+  // Nama tampilan berspasi (mis. "dheconk percussion") bukan username
+  // yang sah, jadi dibuka lewat halaman pencarian [cari].
   static Tautan? _profil(
     String? nilai, {
     required String domain,
     required String dasar,
     bool handleDiPath = false,
+    String? cari,
   }) {
     final v = _bersih(nilai);
     if (v == null) return null;
+    if (cari != null && !v.contains(domain) && v.contains(RegExp(r'\s'))) {
+      return (
+        uri: Uri.parse('$cari${Uri.encodeQueryComponent(v)}'),
+        pratinjau: v,
+      );
+    }
     if (v.contains(domain)) {
       final uri = _url(v);
       if (uri == null) return null;
