@@ -676,6 +676,93 @@ class AuthService {
     }
   }
 
+  // =========================================================
+  // DAFTAR MANDIRI PENGELOLA PEMUSIK
+  // =========================================================
+  //
+  // Langkah A (signUp) memakai [register]. Langkah B (baris pemusik
+  // baru) dan C (user_roles role 'pemusik' + pemusik_id) dijalankan RPC
+  // daftar_pengelola_pemusik dalam satu transaksi (migrasi
+  // 20261016000600): klien tidak diberi izin insert langsung ke
+  // user_roles. Butuh sesi login; memanggil ulang aman (mengembalikan
+  // pemusik yang sudah tertaut).
+
+  /// Buat profil pemusik untuk akun yang sedang login dan tautkan akun
+  /// sebagai pengelolanya. Mengembalikan pemusik_id. Galat dari server
+  /// dilempar sebagai [AuthException] berpesan ramah.
+  Future<String> daftarPengelolaPemusik({
+    required String namaMusisi,
+    String? namaPanggung,
+    String? kontakWa,
+    String? wilayah,
+    List<String> genreMusik = const [],
+    List<String> alatMusik = const [],
+  }) async {
+    try {
+      final id = await supabase.rpc(
+        'daftar_pengelola_pemusik',
+        params: {
+          'p_nama_musisi': namaMusisi.trim(),
+          'p_nama_panggung': namaPanggung?.trim(),
+          'p_kontak_wa': kontakWa?.trim(),
+          'p_wilayah': wilayah,
+          'p_genre_musik': genreMusik,
+          'p_alat_musik': alatMusik,
+        },
+      );
+      debugPrint('[DaftarPemusik] pemusik_id=$id');
+      // Splash berikutnya langsung ke Dashboard Pemusik.
+      unawaited(_ingatRute('/pemusik'));
+      return id.toString();
+    } on PostgrestException catch (e) {
+      debugPrint('[DaftarPemusik] ${_detailError(e)}');
+      final pesan = _pesanDaftarPemusik(e.message);
+      if (pesan == null) rethrow;
+      // code = kode dari server (mis. 'akun_sanggar'); tanpa statusCode
+      // karena pesannya sudah untuk pengguna.
+      throw AuthException(pesan, code: e.message);
+    }
+  }
+
+  /// Kode galat [daftarPengelolaPemusik] untuk akun yang tidak boleh
+  /// menjadi pengelola pemusik (admin / pengelola sanggar).
+  static const kodeDaftarPemusikDitolak = {'akun_admin', 'akun_sanggar'};
+
+  static String? _pesanDaftarPemusik(String kode) => switch (kode) {
+    'akun_admin' => tr(
+      'Akun admin tidak dapat didaftarkan sebagai pengelola pemusik.',
+      'An admin account cannot be registered as a musician manager.',
+    ),
+    'akun_sanggar' => tr(
+      'Akun ini sudah mengelola sanggar. Gunakan email lain untuk '
+          'mendaftarkan pemusik.',
+      'This account already manages a studio. Use another email to '
+          'register a musician.',
+    ),
+    'belum_login' => tr(
+      'Sesi login berakhir. Silakan masuk lalu coba lagi.',
+      'Your session has ended. Please sign in and try again.',
+    ),
+    'nama_tidak_valid' => tr(
+      'Nama musisi wajib diisi (maks. 120 karakter).',
+      'Musician name is required (max. 120 characters).',
+    ),
+    'nama_panggung_tidak_valid' => tr(
+      'Nama panggung maks. 120 karakter.',
+      'Stage name must be at most 120 characters.',
+    ),
+    'kontak_wa_tidak_valid' => tr(
+      'Nomor WhatsApp tidak valid (8-15 digit).',
+      'Invalid WhatsApp number (8-15 digits).',
+    ),
+    'wilayah_tidak_valid' => tr('Wilayah tidak valid.', 'Invalid area.'),
+    'daftar_terlalu_panjang' => tr(
+      'Daftar genre / alat musik terlalu panjang.',
+      'The genre / instrument list is too long.',
+    ),
+    _ => null,
+  };
+
   /// Rute awal sesuai peran akun: '/admin', '/sanggar', '/pemusik', atau
   /// '/home'. Hasilnya diingat per akun untuk [ruteAwalCepat].
   ///

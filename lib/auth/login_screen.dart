@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/tombol_google.dart';
+import 'register_pemusik_screen.dart';
 import 'register_screen.dart';
 import 'lupa_password_screen.dart';
 import 'verify_email_screen.dart';
@@ -116,6 +117,22 @@ class _LoginScreenState extends State<LoginScreen> {
       await Navigator.push(
         context,
         ruteRingan((_) => const AdminLoginScreen()),
+      );
+    } finally {
+      _portalTerbuka = false;
+    }
+  }
+
+  /// Daftar mandiri pengelola pemusik. Seperti portal: layar itu sendiri
+  /// yang ke Dashboard Pemusik setelah profil tersimpan, jadi event
+  /// signedIn (sesi baru sebelum peran dibuat) tidak boleh membuat layar
+  /// ini bernavigasi ke beranda.
+  Future<void> _bukaDaftarPemusik() async {
+    _portalTerbuka = true;
+    try {
+      await Navigator.push(
+        context,
+        ruteRingan((_) => const RegisterPemusikScreen()),
       );
     } finally {
       _portalTerbuka = false;
@@ -571,6 +588,22 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ],
     const SizedBox(height: 18),
+    Center(
+      child: TextButton(
+        onPressed: _bukaDaftarPemusik,
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.orangeDeep,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        ),
+        child: Text(
+          tr(
+            'Daftar sebagai Pengelola Pemusik',
+            'Register as a Musician Manager',
+          ),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+        ),
+      ),
+    ),
     Center(
       child: TextButton(
         onPressed: _bukaPortalPengelola,
