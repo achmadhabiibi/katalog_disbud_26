@@ -22,6 +22,7 @@ import '../services/whatsapp_helper.dart';
 import '../utils/harga.dart';
 import '../utils/tren_dashboard.dart';
 import '../widgets/dashboard_ui.dart';
+import '../widgets/rute_ringan.dart';
 import '../widgets/kartu_pesanan_hari_ini.dart';
 import '../widgets/tombol_gradien.dart';
 import 'kelola_kursus_screen.dart';
@@ -206,7 +207,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(awal: true);
   }
 
   @override
@@ -224,19 +225,30 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
       ? '${e.message} (code ${e.code}${e.hint != null ? ', ${e.hint}' : ''})'
       : e.toString();
 
-  Future<void> _load() async {
+  /// [awal]: dipanggil dari initState. Query langsung berjalan, tetapi
+  /// dashboard (pohon widget besar) baru dibangun setelah transisi masuk
+  /// dari layar login tuntas; selama itu tampil kerangka statis.
+  Future<void> _load({bool awal = false}) async {
     if (!mounted) return;
-    setState(() {
+    void mulai() {
       _muatKe++;
       loading = sanggar == null;
       errorMessage = null;
-    });
+    }
+
+    if (awal) {
+      mulai();
+    } else {
+      setState(mulai);
+    }
 
     try {
       final cek = await _auth.cekPengelolaSanggar();
       final kelolaan = cek.sanggar;
       if (kelolaan == null) {
         _log('Akses ditolak: ${cek.alasan}');
+        if (!mounted) return;
+        await tungguTransisiMasuk(context);
         if (!mounted) return;
         setState(() {
           aksesDitolak = true;
@@ -254,6 +266,8 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
           .eq('id', id)
           .single();
 
+      if (!mounted) return;
+      await tungguTransisiMasuk(context);
       if (!mounted) return;
       _pesananHariIni ??= PesananHariIni(sanggarId: id);
       setState(() {
@@ -435,7 +449,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         ],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator(color: _Ui.orange))
+          ? const KerangkaDashboard()
           : aksesDitolak
           ? _Kosong(
               judul: tr('Akses ditolak', 'Access denied'),

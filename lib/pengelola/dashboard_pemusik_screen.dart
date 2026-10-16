@@ -6,7 +6,9 @@ import '../auth/login_screen.dart';
 import '../screens/detail_pemusik_screen.dart';
 import '../screens/edit_pemusik_screen.dart';
 import '../services/auth_service.dart';
+import '../widgets/dashboard_ui.dart' show KerangkaDashboard;
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
@@ -65,20 +67,32 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
   @override
   void initState() {
     super.initState();
-    _muat();
+    _muat(awal: true);
   }
 
-  Future<void> _muat() async {
+  /// [awal]: dipanggil dari initState. Query (termasuk RPC
+  /// pemusik_kelolaan_saya bila perlu) langsung berjalan, tetapi hasilnya
+  /// baru diterapkan setelah transisi masuk dari layar login tuntas;
+  /// selama itu tampil kerangka statis.
+  Future<void> _muat({bool awal = false}) async {
     if (!mounted) return;
-    setState(() {
-      loading = true;
+    void mulai() {
+      loading = pemusik == null;
       galat = null;
-    });
+    }
+
+    if (awal) {
+      mulai();
+    } else {
+      setState(mulai);
+    }
 
     try {
       final kelolaan = await _auth.pemusikKelolaan();
       final id = kelolaan?['id']?.toString();
       if (id == null) {
+        if (!mounted) return;
+        await tungguTransisiMasuk(context);
         if (!mounted) return;
         setState(() {
           aksesDitolak = true;
@@ -89,13 +103,16 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
 
       final (row, karya) = await (
         _supabase.from('pemusik').select('*').eq('id', id).single(),
-        _supabase.from('pemusik_karya').select('id').eq('pemusik_id', id),
+        // Jumlah saja (head/count), bukan seluruh baris karya.
+        _supabase.from('pemusik_karya').count().eq('pemusik_id', id),
       ).wait;
 
       if (!mounted) return;
+      await tungguTransisiMasuk(context);
+      if (!mounted) return;
       setState(() {
         pemusik = Map<String, dynamic>.from(row);
-        jumlahKarya = karya.length;
+        jumlahKarya = karya;
         aksesDitolak = false;
         loading = false;
       });
@@ -210,7 +227,7 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
         ],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator(color: orange))
+          ? const KerangkaDashboard()
           : aksesDitolak
           ? _pesan(
               Icons.lock_outline_rounded,

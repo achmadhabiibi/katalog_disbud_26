@@ -56,32 +56,32 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 
       // Portal ini untuk admin Dinas, pengelola sanggar mitra, dan
       // pengelola pemusik; akun pelanggan biasa ditolak.
-      if (await authService.isAdmin()) {
-        debugPrint('[PortalPengelola] Admin -> /admin');
-        if (!mounted) return;
-        _masukKe('/admin', const AdminDashboardScreen());
-        return;
+      // Dashboard tujuan dari SATU query user_roles (AuthService.ruteAwal);
+      // data sanggar / pemusik kelolaan dimuat dashboard-nya sendiri
+      // setelah transisi masuk.
+      final rute = await authService.ruteAwal();
+      debugPrint('[PortalPengelola] Rute: $rute');
+      if (!mounted) return;
+      switch (rute) {
+        case '/admin':
+          _masukKe('/admin', const AdminDashboardScreen());
+          return;
+        case '/sanggar':
+          _masukKe('/sanggar', const DashboardSanggarScreen());
+          return;
+        case '/pemusik':
+          _masukKe('/pemusik', const DashboardPemusikScreen());
+          return;
       }
 
-      final (cek, pemusik) = await (
-        authService.cekPengelolaSanggar(),
-        authService.pemusikKelolaan(),
-      ).wait;
-
-      if (cek.sanggar == null && pemusik != null) {
-        debugPrint(
-          '[PortalPengelola] Pengelola pemusik ${pemusik['nama_musisi']} '
-          '-> /pemusik',
-        );
-        if (!mounted) return;
-        _masukKe('/pemusik', const DashboardPemusikScreen());
-        return;
-      }
-
-      if (cek.sanggar == null) {
+      // Bukan pengelola. Rincian (alasan teknis & status klaim sanggar)
+      // hanya dicari di jalur penolakan ini.
+      {
+        final (cek, klaim) = await (
+          authService.cekPengelolaSanggar(),
+          PengajuanSanggarService.terakhirSaya(),
+        ).wait;
         debugPrint('[PortalPengelola] Ditolak: ${cek.alasan}');
-        // Akun klaim sanggar yang belum disetujui: jelaskan statusnya.
-        final klaim = await PengajuanSanggarService.terakhirSaya();
         await authService.logout();
         if (!mounted) return;
         final alasanTolak = klaim?['alasan_penolakan']?.toString().trim();
@@ -113,15 +113,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
             'Your studio claim has been approved. Please try signing in again.',
           ),
         });
-        return;
       }
-
-      debugPrint(
-        '[PortalPengelola] Pengelola ${cek.sanggar!['nama_sanggar']} '
-        '-> /sanggar',
-      );
-      if (!mounted) return;
-      _masukKe('/sanggar', const DashboardSanggarScreen());
     } catch (e, st) {
       debugPrint('[PortalPengelola] Error: $e\n$st');
       if (!mounted) return;

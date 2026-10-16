@@ -13,6 +13,7 @@ import '../utils/tren_dashboard.dart';
 import '../widgets/bagian_lazy.dart';
 import '../widgets/dashboard_eksekutif.dart';
 import '../widgets/dashboard_ui.dart';
+import '../widgets/rute_ringan.dart';
 import '../widgets/kartu_pesanan_hari_ini.dart';
 
 import 'admin_booking_screen.dart';
@@ -85,7 +86,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   /// KPI "Pesanan Masuk Hari Ini": semua checkout hari ini, bertambah
   /// real-time setiap pesanan baru masuk.
-  late final PesananHariIni _pesananHariIni;
+  /// Kartu "Pesanan Masuk Hari Ini" (query + channel realtime sendiri):
+  /// dibuat saat selnya pertama dibangun, yaitu setelah data pertama
+  /// tampil (sesudah transisi masuk), bukan di initState.
+  PesananHariIni? _pesananHariIniData;
+  PesananHariIni get _pesananHariIni =>
+      _pesananHariIniData ??= PesananHariIni();
 
   bool isLoading = true;
   bool _isLoggingOut = false;
@@ -130,9 +136,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   void initState() {
     super.initState();
+    // Query berjalan sejak awal; hasilnya diterapkan setelah transisi
+    // masuk tuntas (lihat _tungguTransisiMasuk di _muatDashboard).
     loadDashboard();
-    _subscribeToRealtimeChanges();
-    _pesananHariIni = PesananHariIni();
+    // Langganan realtime (websocket + join channel) dibuka setelah
+    // transisi masuk tuntas, bukan di tengah animasi dari layar login.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await tungguTransisiMasuk(context);
+      if (mounted) _subscribeToRealtimeChanges();
+    });
   }
 
   @override
@@ -141,7 +154,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     if (_realtimeChannel != null) {
       supabase.removeChannel(_realtimeChannel!);
     }
-    _pesananHariIni.dispose();
+    _pesananHariIniData?.dispose();
     super.dispose();
   }
 
@@ -907,7 +920,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         color: orange,
         onRefresh: _refreshDashboard,
         child: isLoading
-            ? const Center(child: CircularProgressIndicator(color: orange))
+            ? const KerangkaDashboard()
             // Bagian dashboard dibangun lazily: hanya kartu yang tampil yang
             // di-layout & dilukis (lihat widgets/bagian_lazy.dart).
             : LayoutBuilder(

@@ -23,7 +23,94 @@ import '../l10n/localized_text.dart';
 //   LencanaLive            titik berdenyut untuk angka real-time
 //   GrafikTren             pendapatan / pesanan, mingguan / bulanan
 //   DaftarTindakan         kartu "Perlu Diproses"
+//   KerangkaDashboard      kerangka statis selama data pertama dimuat
 // ============================================================
+
+// ============================================================
+// KERANGKA DASHBOARD (placeholder memuat)
+// ============================================================
+//
+// Pengganti spinner layar penuh selama data dashboard pertama dimuat:
+// kotak-kotak abu hangat seukuran hero, KPI, dan daftar. Sepenuhnya
+// statis dan const (tanpa animasi shimmer), jadi tidak ada repaint
+// per frame selama transisi masuk dashboard, dan tata letak tidak
+// melompat jauh saat data tiba.
+// ============================================================
+
+class KerangkaDashboard extends StatelessWidget {
+  const KerangkaDashboard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: tr('Memuat dashboard', 'Loading dashboard'),
+      // Tetap bisa ditarik (RefreshIndicator) dan tidak overflow di
+      // layar pendek.
+      child: const SingleChildScrollView(
+        physics: AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _KotakKerangka(tinggi: 150, sudut: 20),
+            SizedBox(height: 16),
+            _BarisKerangka(),
+            SizedBox(height: 12),
+            _BarisKerangka(),
+            SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _KotakKerangka(tinggi: 18, lebar: 150, sudut: 6),
+            ),
+            SizedBox(height: 12),
+            _KotakKerangka(tinggi: 64),
+            SizedBox(height: 10),
+            _KotakKerangka(tinggi: 64),
+            SizedBox(height: 10),
+            _KotakKerangka(tinggi: 64),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BarisKerangka extends StatelessWidget {
+  const _BarisKerangka();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        Expanded(child: _KotakKerangka(tinggi: 88)),
+        SizedBox(width: 12),
+        Expanded(child: _KotakKerangka(tinggi: 88)),
+      ],
+    );
+  }
+}
+
+class _KotakKerangka extends StatelessWidget {
+  const _KotakKerangka({required this.tinggi, this.lebar, this.sudut = 14});
+
+  final double tinggi;
+  final double? lebar;
+  final double sudut;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: tinggi,
+      width: lebar,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFFF0EAE4),
+          borderRadius: BorderRadius.all(Radius.circular(sudut)),
+        ),
+      ),
+    );
+  }
+}
 
 class GradienDashboard {
   GradienDashboard._();

@@ -678,9 +678,57 @@ class AuthService {
 
   /// Rute awal sesuai peran akun: '/admin', '/sanggar', '/pemusik', atau
   /// '/home'. Hasilnya diingat per akun untuk [ruteAwalCepat].
+  ///
+  /// Jalur cepat: SATU query user_roles milik akun (beberapa baris kecil)
+  /// sebelum navigasi; data sanggar / pemusik kelolaan dimuat dashboard
+  /// setelah transisi. Pengecekan lengkap (beberapa query + RPC) hanya
+  /// bila query itu gagal, mis. kolom pemusik_id belum dimigrasi.
   Future<String> ruteAwal() async {
-    // Semua cek berjalan bersamaan: waktu tunggu setelah login (layar
-    // masih memutar) = satu putaran jaringan, bukan berurutan.
+    final rute = await _ruteDariPeran() ?? await _ruteLengkap();
+    unawaited(_ingatRute(rute));
+    return rute;
+  }
+
+  /// Rute dari satu query user_roles; null bila query gagal.
+  Future<String?> _ruteDariPeran() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return '/home';
+    if (user.email?.trim().toLowerCase() == adminEmail.toLowerCase()) {
+      _log('Rute: /admin (admin utama)');
+      return '/admin';
+    }
+
+    try {
+      final rows = List<Map<String, dynamic>>.from(
+        await supabase
+            .from('user_roles')
+            .select('role, sanggar_id, pemusik_id')
+            .eq('user_id', user.id),
+      );
+      // Kebijakan "User membaca perannya sendiri" (migrasi
+      // 20260929000100): tanpa baris = memang pelanggan biasa.
+      bool punya(String role, String? kolomId) => rows.any(
+        (r) =>
+            r['role']?.toString() == role &&
+            (kolomId == null || r[kolomId] != null),
+      );
+      final rute = punya('admin', null)
+          ? '/admin'
+          : punya('sanggar', 'sanggar_id')
+          ? '/sanggar'
+          : punya('pemusik', 'pemusik_id')
+          ? '/pemusik'
+          : '/home';
+      _log('Rute: $rute (user_roles: ${rows.map((r) => r['role']).toList()})');
+      return rute;
+    } catch (e) {
+      _log('Jalur cepat rute gagal (${_detailError(e)}); cek lengkap.');
+      return null;
+    }
+  }
+
+  /// Pengecekan lengkap (cadangan): semua cek berjalan bersamaan.
+  Future<String> _ruteLengkap() async {
     final (admin, cek, pemusik) = await (
       isAdmin(),
       cekPengelolaSanggar(),
@@ -697,7 +745,6 @@ class AuthService {
       rute = pemusik != null ? '/pemusik' : '/home';
       _log('Rute: $rute${cek.alasan != null ? ' (${cek.alasan})' : ''}');
     }
-    unawaited(_ingatRute(rute));
     return rute;
   }
 
