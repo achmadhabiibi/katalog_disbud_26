@@ -1157,6 +1157,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     String jenis,
     String alamat,
   ) {
+    final organisasi = item['organisasi']?.toString().trim() ?? '';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
@@ -1187,6 +1189,36 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 fontWeight: FontWeight.w500,
                 color: Color(0xFFD9530F),
               ),
+            ),
+          ],
+
+          // Organisasi / sanggar tempat bernaung
+          if (organisasi.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.groups_outlined,
+                    size: 16,
+                    color: _textMuted,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    organisasi,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                      color: _textMuted,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 12),
@@ -1716,9 +1748,15 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   final deskripsi = item['deskripsi']?.toString().trim() ?? '';
                   final fotoUrl = item['foto_url']?.toString();
                   final harga = _toDouble(item['harga']);
+                  final tahun = item['tahun_karya']?.toString() ?? '';
 
-                  final subtitle = durasi.isNotEmpty
-                      ? tr('Durasi $durasi', 'Duration $durasi')
+                  final info = [
+                    if (tahun.isNotEmpty) tahun,
+                    if (durasi.isNotEmpty)
+                      tr('Durasi $durasi', 'Duration $durasi'),
+                  ].join(' · ');
+                  final subtitle = info.isNotEmpty
+                      ? info
                       : (instrumen.isNotEmpty ? instrumen : deskripsi);
 
                   return InkWell(
@@ -2501,6 +2539,24 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // DETAIL PRODUK BOTTOM SHEET
   // ============================================================
 
+  Widget _infoProduk(IconData ikon, String teks) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(ikon, size: 15, color: _textMuted),
+        const SizedBox(width: 5),
+        Text(
+          teks,
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: _textMuted,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    );
+  }
+
   void _lihatDetailProduk(Map<String, dynamic> produk) {
     final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
         ? produk['judul_karya'].toString()
@@ -2508,6 +2564,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final instrumen = _arrayToString(produk['instrumen']);
     final deskripsi = produk['deskripsi']?.toString().trim() ?? '';
     final durasi = produk['durasi']?.toString().trim() ?? '';
+    final tahun = produk['tahun_karya']?.toString() ?? '';
     final foto = produk['foto_url']?.toString().trim() ?? '';
     final harga = _toDouble(produk['harga']);
     final namaMusisi =
@@ -2630,25 +2687,23 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                         // Harga
                         HargaTeks(_teksHargaProduk(harga), ukuran: 20),
 
-                        // Durasi
-                        if (durasi.isNotEmpty) ...[
+                        // Tahun karya & durasi
+                        if (tahun.isNotEmpty || durasi.isNotEmpty) ...[
                           const SizedBox(height: 8),
-                          Row(
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 4,
                             children: [
-                              const Icon(
-                                Icons.schedule_rounded,
-                                size: 15,
-                                color: _textMuted,
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                tr('Durasi: $durasi', 'Duration: $durasi'),
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: _textMuted,
-                                  fontWeight: FontWeight.w500,
+                              if (tahun.isNotEmpty)
+                                _infoProduk(
+                                  Icons.calendar_today_outlined,
+                                  tr('Tahun: $tahun', 'Year: $tahun'),
                                 ),
-                              ),
+                              if (durasi.isNotEmpty)
+                                _infoProduk(
+                                  Icons.schedule_rounded,
+                                  tr('Durasi: $durasi', 'Duration: $durasi'),
+                                ),
                             ],
                           ),
                         ],
