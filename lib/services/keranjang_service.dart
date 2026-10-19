@@ -595,8 +595,10 @@ class KeranjangService {
   // ADMIN: KONFIRMASI PEMBAYARAN
   // ============================================================
 
+  /// [status]: nilai pesanan_group.status yang dimuat (satu tab bisa
+  /// memuat beberapa status); null = semua.
   Future<List<Map<String, dynamic>>> getPesananGroupAdmin({
-    String? status,
+    List<String>? status,
   }) async {
     // Nama vendor (sanggar/pemusik/komunitas), karya & tarian untuk
     // kartu pesanan admin.
@@ -605,7 +607,7 @@ class KeranjangService {
         .select('*, ${LaporanPesananService.pilihItem}');
 
     if (status != null) {
-      query = query.eq('status', status);
+      query = query.inFilter('status', status);
     }
 
     final data = await query.order('created_at', ascending: false);

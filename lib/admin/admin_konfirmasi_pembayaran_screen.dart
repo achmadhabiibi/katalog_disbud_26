@@ -45,6 +45,17 @@ class AdminKonfirmasiPembayaranScreen extends StatefulWidget {
     'ditolak',
   ];
 
+  /// Isi tab Menunggu: semua pesanan baru. Checkout "Bayar di Tempat"
+  /// langsung menunggu_konfirmasi; "Tanya Pembayaran" mulai di
+  /// menunggu_pembayaran (pelanggan hanya boleh mengunggah bukti dari
+  /// status itu, lihat jaga_pesanan_group) lalu menunggu_konfirmasi
+  /// setelah bukti diunggah.
+  static const statusMenunggu = ['menunggu_pembayaran', 'menunggu_konfirmasi'];
+
+  /// Nilai pesanan_group.status untuk satu tab [statuses].
+  static List<String> statusDb(String tab) =>
+      tab == 'menunggu_konfirmasi' ? statusMenunggu : [tab];
+
   @override
   State<AdminKonfirmasiPembayaranScreen> createState() =>
       _AdminKonfirmasiPembayaranScreenState();
@@ -150,7 +161,9 @@ class _AdminKonfirmasiPembayaranScreenState
     if (!diam) setState(() => loading = true);
 
     try {
-      final data = await _service.getPesananGroupAdmin(status: statuses[tab]);
+      final data = await _service.getPesananGroupAdmin(
+        status: AdminKonfirmasiPembayaranScreen.statusDb(statuses[tab]),
+      );
 
       if (!mounted || nomor != _permintaan) return;
 
@@ -268,7 +281,8 @@ class _AdminKonfirmasiPembayaranScreenState
   }
 
   static (Color, Color) _warnaStatus(String status) => switch (status) {
-    'menunggu_konfirmasi' => (const Color(0xFFFFF4E5), orange),
+    'menunggu_konfirmasi' ||
+    'menunggu_pembayaran' => (const Color(0xFFFFF4E5), orange),
     'dibayar' => (const Color(0xFFE8F5EE), _hijau),
     'selesai' => (const Color(0xFFEAF1FB), const Color(0xFF2563EB)),
     'ditolak' => (const Color(0xFFFDECEC), const Color(0xFFDC2626)),
@@ -514,14 +528,19 @@ class _AdminKonfirmasiPembayaranScreenState
 
     final namaPemesan = isianPertama('nama_pemesan');
     final telepon = isianPertama('nomor_telepon');
+    final metodeMentah = itemList
+        .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
+        .map((c) => c.metodePembayaran)
+        .whereType<String>()
+        .firstOrNull;
     final metode = CatatanPesanan.labelMetode(
-      itemList
-          .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
-          .map((c) => c.metodePembayaran)
-          .whereType<String>()
-          .firstOrNull,
+      metodeMentah,
       adaBukti: bukti.isNotEmpty,
     );
+    final menunggu = AdminKonfirmasiPembayaranScreen.statusMenunggu.contains(
+      status,
+    );
+    final bayarDiTempat = metodeMentah == CatatanPesanan.bayarDiTempat;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -705,7 +724,7 @@ class _AdminKonfirmasiPembayaranScreenState
               children: [
                 if (bukti.isNotEmpty)
                   _buildBukti(bukti)
-                else if (status == 'menunggu_konfirmasi')
+                else if (menunggu)
                   Row(
                     children: [
                       const Icon(
@@ -716,16 +735,21 @@ class _AdminKonfirmasiPembayaranScreenState
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          tr(
-                            'Pelanggan belum mengunggah bukti transfer.',
-                            'The customer has not uploaded a transfer receipt yet.',
-                          ),
+                          bayarDiTempat
+                              ? tr(
+                                  'Dibayar di tempat: tidak ada bukti transfer.',
+                                  'Pay on site: no transfer receipt.',
+                                )
+                              : tr(
+                                  'Pelanggan belum mengunggah bukti transfer.',
+                                  'The customer has not uploaded a transfer receipt yet.',
+                                ),
                           style: const TextStyle(fontSize: 12, color: _muted),
                         ),
                       ),
                     ],
                   ),
-                if (status == 'menunggu_konfirmasi') ...[
+                if (menunggu) ...[
                   const SizedBox(height: 8),
                   Row(
                     children: [

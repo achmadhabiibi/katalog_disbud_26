@@ -446,7 +446,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           : _angka(p['total_harga']);
       pendapatan += nilai;
       if (tahap == StatusPesanan.selesai) selesai++;
-      if (p['status'] == 'menunggu_konfirmasi') menunggu++;
+      // Sama dengan isi tab Menunggu di Konfirmasi Pembayaran.
+      if (AdminKonfirmasiPembayaranScreen.statusMenunggu.contains(
+        p['status'],
+      )) {
+        menunggu++;
+      }
 
       final dibuat = DateTime.tryParse(
         p['created_at']?.toString() ?? '',
