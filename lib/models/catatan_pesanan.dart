@@ -13,6 +13,8 @@
 // ditulis pelanggan, sehingga pesanan lama maupun baru tampil benar.
 // ============================================================
 
+import '../l10n/localized_text.dart';
+
 class CatatanPesanan {
   const CatatanPesanan({
     this.catatan,
@@ -39,6 +41,38 @@ class CatatanPesanan {
 
   /// Contoh: ['Tarian 1 · 19:00', 'Tarian 2 · 20:30'].
   final List<String> jamTarian;
+
+  // Nilai baris "Metode pembayaran: ...". Bayar di Tempat & Tanya
+  // Pembayaran (chat sanggar) dipilih di Checkout; Transfer Bank
+  // ditulis saat pelanggan mengunggah bukti transfer.
+  static const bayarDiTempat = 'Bayar di Tempat';
+  static const tanyaPembayaran = 'Tanya Pembayaran';
+  static const transferBank = 'Transfer Bank';
+
+  /// Label metode untuk layar. Bukti transfer sudah ada berarti dibayar
+  /// lewat transfer, apa pun yang dipilih di Checkout (mis. pesanan
+  /// lama dari "Tanya Pembayaran" yang lunas lewat chat).
+  static String? labelMetode(String? metode, {required bool adaBukti}) {
+    if (adaBukti) return tr('Transfer Bank', 'Bank Transfer');
+    return switch (metode) {
+      bayarDiTempat => tr('Bayar di Tempat', 'Pay on Site'),
+      tanyaPembayaran => tr('Tanya Pembayaran (Chat)', 'Ask via Chat'),
+      transferBank => tr('Transfer Bank', 'Bank Transfer'),
+      _ => metode,
+    };
+  }
+
+  /// [mentah] dengan baris metode pembayaran diganti [metode] (atau
+  /// ditambahkan bila belum ada); baris lain dibiarkan.
+  static String gantiMetode(String? mentah, String metode) {
+    final sisa = (mentah ?? '')
+        .split('\n')
+        .where((b) => !b.trim().toLowerCase().startsWith('metode pembayaran:'))
+        .join('\n')
+        .trim();
+    final baris = 'Metode pembayaran: $metode';
+    return sisa.isEmpty ? baris : '$sisa\n$baris';
+  }
 
   static final _jamTarian = RegExp(
     r'^jam tarian\s*(\d+)\s*:\s*(.+)$',

@@ -13,6 +13,7 @@ import '../admin/kelola_paket_sanggar_screen.dart';
 import '../admin/kelola_prestasi_screen.dart';
 import '../auth/login_screen.dart';
 import '../chat/chat_inbox_screen.dart';
+import '../models/catatan_pesanan.dart';
 import '../models/status_pesanan.dart';
 import '../screens/detail_sanggar_screen.dart';
 import '../services/auth_service.dart';
@@ -2259,7 +2260,11 @@ class _DetailPesanan extends StatelessWidget {
                   _JudulDetail(tr('Pembayaran', 'Payment')),
                   _BarisDetail(
                     tr('Metode', 'Method'),
-                    catatan.metodePembayaran ?? '—',
+                    CatatanPesanan.labelMetode(
+                          catatan.metodePembayaran,
+                          adaBukti: url != null,
+                        ) ??
+                        '—',
                   ),
                   _BarisDetail('Status', item.statusPembayaran),
                   _BarisDetail(

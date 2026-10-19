@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/catatan_pesanan.dart';
 import '../models/keranjang_item.dart';
 import '../models/media_ulasan.dart';
 import '../models/paket_sanggar.dart';
@@ -511,6 +512,39 @@ class KeranjangService {
         .from('pesanan_group')
         .update({'bukti_transfer_url': path, 'status': 'menunggu_konfirmasi'})
         .eq('id', pesananGroupId);
+
+    await _tandaiTransferBank(pesananGroupId);
+  }
+
+  /// Bukti transfer terunggah = dibayar lewat transfer: ganti baris
+  /// "Metode pembayaran: ..." (Tanya Pembayaran / Bayar di Tempat dari
+  /// Checkout) menjadi Transfer Bank di setiap item pesanan.
+  ///
+  /// Pelengkap saja: bukti sudah tersimpan, dan layar tetap menampilkan
+  /// Transfer Bank bila ada bukti (CatatanPesanan.labelMetode), jadi
+  /// kegagalan (mis. RLS) tidak menggagalkan unggahan.
+  Future<void> _tandaiTransferBank(String pesananGroupId) async {
+    try {
+      final rows = await supabase
+          .from('pesanan_item')
+          .select('id, catatan')
+          .eq('pesanan_group_id', pesananGroupId);
+
+      for (final row in rows) {
+        final lama = row['catatan']?.toString();
+        final baru = CatatanPesanan.gantiMetode(
+          lama,
+          CatatanPesanan.transferBank,
+        );
+        if (baru == lama) continue;
+        await supabase
+            .from('pesanan_item')
+            .update({'catatan': baru})
+            .eq('id', row['id']);
+      }
+    } catch (e) {
+      debugPrint('[Pesanan] Metode $pesananGroupId tidak diperbarui: $e');
+    }
   }
 
   // ============================================================

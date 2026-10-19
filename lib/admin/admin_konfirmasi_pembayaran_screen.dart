@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/dashboard_ui.dart' show LencanaLive;
 import '../widgets/pemilik_controller.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/media_ulasan_viewer.dart';
 import 'package:intl/intl.dart';
 
 import '../models/catatan_pesanan.dart';
@@ -433,23 +434,10 @@ class _AdminKonfirmasiPembayaranScreenState
     }
   }
 
-  void _lihatBukti(String? url) {
-    if (url == null || url.isEmpty) return;
-
-    showDialog(
-      context: context,
-      builder: (context) => Dialog(
-        child: InteractiveViewer(
-          // Decode 2x lebar dialog (tetap terbaca saat diperbesar).
-          child: GambarJaringan(
-            url,
-            fit: BoxFit.contain,
-            latar: Colors.white,
-            skalaDecode: 2,
-          ),
-        ),
-      ),
-    );
+  /// Bukti transfer layar penuh (bisa diperbesar) untuk diverifikasi.
+  void _lihatBukti(String url) {
+    if (url.isEmpty) return;
+    lihatFotoLayarPenuh(context, fotoLayarPenuh(context, url));
   }
 
   // ============================================================
@@ -526,11 +514,14 @@ class _AdminKonfirmasiPembayaranScreenState
 
     final namaPemesan = isianPertama('nama_pemesan');
     final telepon = isianPertama('nomor_telepon');
-    final metode = itemList
-        .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
-        .map((c) => c.metodePembayaran)
-        .whereType<String>()
-        .firstOrNull;
+    final metode = CatatanPesanan.labelMetode(
+      itemList
+          .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
+          .map((c) => c.metodePembayaran)
+          .whereType<String>()
+          .firstOrNull,
+      adaBukti: bukti.isNotEmpty,
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -657,11 +648,31 @@ class _AdminKonfirmasiPembayaranScreenState
                           color: _muted,
                         ),
                       ),
-                      if (metode != null)
-                        Text(
-                          metode,
-                          style: const TextStyle(fontSize: 11, color: _muted),
+                      if (metode != null) ...[
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Icon(
+                              bukti.isNotEmpty
+                                  ? Icons.account_balance_outlined
+                                  : Icons.payments_outlined,
+                              size: 13,
+                              color: _muted,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                metode,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: _muted,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -693,21 +704,7 @@ class _AdminKonfirmasiPembayaranScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (bukti.isNotEmpty)
-                  OutlinedButton.icon(
-                    onPressed: () => _lihatBukti(bukti),
-                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                    label: Text(
-                      tr('Lihat Bukti Transfer', 'View Transfer Receipt'),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _ink,
-                      side: const BorderSide(color: Color(0xFFD1D5DB)),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  )
+                  _buildBukti(bukti)
                 else if (status == 'menunggu_konfirmasi')
                   Row(
                     children: [
@@ -788,6 +785,74 @@ class _AdminKonfirmasiPembayaranScreenState
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Thumbnail bukti transfer + "Lihat Bukti Transfer"; ketuk untuk
+  /// membuka layar penuh.
+  Widget _buildBukti(String url) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: () => _lihatBukti(url),
+        borderRadius: BorderRadius.circular(10),
+        child: Ink(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFD1D5DB)),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: GambarJaringan(
+                    url,
+                    latar: const Color(0xFFF3F4F6),
+                    saatGagal: const ColoredBox(
+                      color: Color(0xFFF3F4F6),
+                      child: Icon(
+                        Icons.receipt_long_outlined,
+                        size: 20,
+                        color: _muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Lihat Bukti Transfer', 'View Transfer Receipt'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr(
+                        'Ketuk untuk memeriksa di layar penuh',
+                        'Tap to verify in full screen',
+                      ),
+                      style: const TextStyle(fontSize: 11.5, color: _muted),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.fullscreen_rounded, color: _muted),
+            ],
+          ),
+        ),
       ),
     );
   }

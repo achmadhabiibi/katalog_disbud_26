@@ -1536,11 +1536,14 @@ class _DetailPesananScreenState extends State<_DetailPesananScreen> {
               )
               .firstOrNull
         : null;
-    final metode = items
-        .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
-        .map((c) => c.metodePembayaran)
-        .whereType<String>()
-        .firstOrNull;
+    final metode = CatatanPesanan.labelMetode(
+      items
+          .map((i) => CatatanPesanan.urai(i['catatan']?.toString()))
+          .map((c) => c.metodePembayaran)
+          .whereType<String>()
+          .firstOrNull,
+      adaBukti: buktiUrl.isNotEmpty,
+    );
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
