@@ -13,6 +13,7 @@ import 'booking_pemusik_screen.dart';
 import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/pratinjau_gambar.dart';
 import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
 import '../admin/admin_upload_gambar_pemusik_screen.dart';
@@ -1407,18 +1408,25 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    color: const Color(0xFFF3F4F6),
-                    child: foto.isNotEmpty
-                        ? GambarJaringan(
-                            foto,
-                            saatGagal: const LogoCadangan(latar: Colors.white),
-                          )
-                        : const LogoCadangan(latar: Colors.white),
+                GestureDetector(
+                  onTap: foto.isNotEmpty
+                      ? () => showImagePreview(context, foto, title: nama)
+                      : null,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      color: const Color(0xFFF3F4F6),
+                      child: foto.isNotEmpty
+                          ? GambarJaringan(
+                              foto,
+                              saatGagal: const LogoCadangan(
+                                latar: Colors.white,
+                              ),
+                            )
+                          : const LogoCadangan(latar: Colors.white),
+                    ),
                   ),
                 ),
                 const Positioned(

@@ -15,6 +15,7 @@ import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/in_app_youtube_player.dart';
+import '../widgets/pratinjau_gambar.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/ulasan_publik_section.dart';
 import '../widgets/terjual_teks.dart';
@@ -1352,18 +1353,25 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
             Stack(
               clipBehavior: Clip.none,
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    color: const Color(0xFFF3F4F6),
-                    child: logoUrl.isNotEmpty
-                        ? GambarJaringan(
-                            logoUrl,
-                            saatGagal: const LogoCadangan(latar: Colors.white),
-                          )
-                        : const LogoCadangan(latar: Colors.white),
+                GestureDetector(
+                  onTap: logoUrl.isNotEmpty
+                      ? () => showImagePreview(context, logoUrl, title: nama)
+                      : null,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(24),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      color: const Color(0xFFF3F4F6),
+                      child: logoUrl.isNotEmpty
+                          ? GambarJaringan(
+                              logoUrl,
+                              saatGagal: const LogoCadangan(
+                                latar: Colors.white,
+                              ),
+                            )
+                          : const LogoCadangan(latar: Colors.white),
+                    ),
                   ),
                 ),
                 const Positioned(
