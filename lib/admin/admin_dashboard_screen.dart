@@ -1362,15 +1362,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         BarisEksekutif(
           ikon: Icons.how_to_reg_outlined,
           sorot: _klaimMenunggu > 0,
-          judul: tr('Verifikasi Klaim Sanggar', 'Studio Claim Verification'),
+          judul: tr(
+            'Verifikasi Daftar Akun Sanggar',
+            'Studio Account Registration Verification',
+          ),
           keterangan: _klaimMenunggu > 0
               ? tr(
                   'Periksa Dokumen Profil Sanggar, lalu setujui atau tolak',
                   'Check the Studio Profile Document, then approve or reject',
                 )
               : tr(
-                  'Tidak ada klaim sanggar yang menunggu',
-                  'No studio claims pending',
+                  'Tidak ada pendaftaran akun sanggar yang menunggu',
+                  'No studio account registrations pending',
                 ),
           ujung: JumlahAntre(_klaimMenunggu),
           onTap: () => _buka(const AdminVerifikasiSanggarScreen()),
@@ -1726,14 +1729,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         Icons.receipt_long_outlined,
         tr('Konfirmasi Pembayaran', 'Payment Confirmation'),
         tr(
-          'Cek bukti transfer dan konfirmasi pesanan paket',
-          'Check transfer receipts and confirm package orders',
+          'Pantau pesanan paket dan bukti transfer pelanggan',
+          'Monitor package orders and customer transfer receipts',
         ),
         const AdminKonfirmasiPembayaranScreen(),
       ),
       (
         Icons.how_to_reg_outlined,
-        tr('Verifikasi Klaim Sanggar', 'Studio Claim Verification'),
+        tr(
+          'Verifikasi Daftar Akun Sanggar',
+          'Studio Account Registration Verification',
+        ),
         tr(
           'Setujui akun pengelola dari Dokumen Profil Sanggar',
           'Approve manager accounts from the Studio Profile Document',

@@ -442,7 +442,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (!sudahLogin)
               _menuCard(
                 icon: Icons.storefront_outlined,
-                title: tr('Klaim Sanggar', 'Claim Studio'),
+                title: tr('Daftar Akun Sanggar', 'Register Studio Account'),
                 subtitle: tr(
                   'Kelola sanggar Anda di Katalog Disbud',
                   'Manage your studio on Katalog Disbud',

@@ -154,7 +154,12 @@ class _AdminVerifikasiSanggarScreenState
     final ya = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Setujui klaim sanggar?', 'Approve studio claim?')),
+        title: Text(
+          tr(
+            'Setujui pendaftaran akun sanggar?',
+            'Approve studio account registration?',
+          ),
+        ),
         content: Text(
           tr(
             '${_pemohon(p)} akan menjadi pengelola ${_namaSanggar(p)} dan '
@@ -249,7 +254,10 @@ class _AdminVerifikasiSanggarScreenState
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          tr('Verifikasi Klaim Sanggar', 'Studio Claim Verification'),
+          tr(
+            'Verifikasi Daftar Akun Sanggar',
+            'Studio Account Registration Verification',
+          ),
         ),
         bottom: TabBar(
           controller: _tab,
@@ -275,8 +283,8 @@ class _AdminVerifikasiSanggarScreenState
                   else if (_daftar.isEmpty)
                     _Kosong(switch (_status) {
                       StatusPengajuan.pending => tr(
-                        'Tidak ada klaim sanggar yang menunggu verifikasi.',
-                        'No studio claims awaiting verification.',
+                        'Tidak ada pendaftaran akun sanggar yang menunggu verifikasi.',
+                        'No studio account registrations awaiting verification.',
                       ),
                       StatusPengajuan.approved => tr(
                         'Belum ada klaim yang disetujui.',
@@ -578,7 +586,12 @@ class _DialogTolakState extends State<_DialogTolak> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(tr('Tolak klaim sanggar?', 'Reject studio claim?')),
+      title: Text(
+        tr(
+          'Tolak pendaftaran akun sanggar?',
+          'Reject studio account registration?',
+        ),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

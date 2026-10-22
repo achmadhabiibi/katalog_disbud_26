@@ -207,8 +207,8 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
     final berhasil = await bukaLogin(
       context,
       alasan: tr(
-        'Masuk dengan akun pribadi untuk mengklaim sanggar.',
-        'Sign in with a personal account to claim a studio.',
+        'Masuk dengan akun pribadi untuk mendaftarkan akun sanggar.',
+        'Sign in with a personal account to register a studio account.',
       ),
     );
     if (berhasil && mounted) await _muat();
@@ -368,11 +368,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
-        title: Text(
-          _akses == _Akses.tamu
-              ? tr('Daftar & Klaim Sanggar', 'Register & Claim Studio')
-              : tr('Klaim Sanggar', 'Claim Studio'),
-        ),
+        title: Text(tr('Daftar Akun Sanggar', 'Register Studio Account')),
       ),
       body: switch (_akses) {
         _Akses.memuat => const Center(
@@ -382,10 +378,10 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
           ikon: Icons.admin_panel_settings_outlined,
           judul: tr('Akun admin', 'Admin account'),
           isi: tr(
-            'Klaim sanggar hanya untuk akun pribadi pengelola sanggar. '
+            'Pendaftaran akun sanggar hanya untuk akun pribadi pengelola sanggar. '
                 'Akun Admin Pusat memverifikasi pengajuan dari menu '
-                'Verifikasi Klaim Sanggar.',
-            'Studio claims are only for personal accounts of studio managers. The Central Admin account verifies requests from the Studio Claim Verification menu.',
+                'Verifikasi Daftar Akun Sanggar.',
+            'Studio account registrations are only for personal accounts of studio managers. The Central Admin account verifies requests from the Studio Account Registration Verification menu.',
           ),
         ),
         _Akses.pengelola => _Pesan(

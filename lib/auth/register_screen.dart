@@ -8,7 +8,11 @@ import 'verify_email_screen.dart';
 import '../l10n/localized_text.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.onDaftarPemusik});
+
+  /// Dari LoginScreen: buka pendaftaran pengelola pemusik (LoginScreen
+  /// yang mengatur navigasinya). null = pilihan itu tidak ditampilkan.
+  final VoidCallback? onDaftarPemusik;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -351,6 +355,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                 ),
+
+                if (widget.onDaftarPemusik case final daftarPemusik?)
+                  Center(
+                    child: TextButton(
+                      onPressed: daftarPemusik,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.grey.shade700,
+                      ),
+                      child: Text(
+                        tr(
+                          'Pengelola pemusik? Daftarkan profil pemusik',
+                          'Musician manager? Register a musician profile',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

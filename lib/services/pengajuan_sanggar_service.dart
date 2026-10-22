@@ -79,14 +79,14 @@ class PengajuanSanggarService {
           'You already have a request awaiting verification for this studio.',
         ),
         'PGRST205' || 'PGRST202' || '42P01' => tr(
-          'Fitur klaim sanggar belum aktif di server. Hubungi Admin Pusat.',
-          'The studio claim feature is not active on the server yet. Contact the Central Admin.',
+          'Fitur pendaftaran akun sanggar belum aktif di server. Hubungi Admin Pusat.',
+          'The studio account registration feature is not active on the server yet. Contact the Central Admin.',
         ),
         '42501' =>
           e.message.contains('row-level security')
               ? tr(
-                  'Akun ini tidak dapat mengajukan klaim sanggar.',
-                  'This account cannot submit a studio claim.',
+                  'Akun ini tidak dapat mengajukan pendaftaran akun sanggar.',
+                  'This account cannot submit a studio account registration.',
                 )
               : e.message,
         'P0001' || 'P0002' || '22023' => e.message,
@@ -102,9 +102,9 @@ class PengajuanSanggarService {
       }
       if (e.message.toLowerCase().contains('bucket not found')) {
         return tr(
-          'Fitur klaim sanggar belum aktif di server. Hubungi Admin '
+          'Fitur pendaftaran akun sanggar belum aktif di server. Hubungi Admin '
               'Pusat.',
-          'The studio claim feature is not active on the server yet. Contact the Central Admin.',
+          'The studio account registration feature is not active on the server yet. Contact the Central Admin.',
         );
       }
       return tr(

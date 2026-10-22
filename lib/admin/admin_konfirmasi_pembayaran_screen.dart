@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../widgets/dashboard_ui.dart' show LencanaLive;
-import '../widgets/pemilik_controller.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/media_ulasan_viewer.dart';
 import 'package:intl/intl.dart';
@@ -19,10 +18,10 @@ import '../utils/pesan_galat.dart';
 // ADMIN: KONFIRMASI PEMBAYARAN
 // ============================================================
 //
-// Admin memeriksa bukti transfer yang diupload pelanggan lalu
-// mengonfirmasi (dibayar) atau menolak pesanan. Ini adalah
-// tahap manual sesuai keputusan rapat: tidak pakai payment
-// gateway, murni transfer manual + bukti.
+// Admin Pusat memantau pesanan dan bukti transfer pelanggan.
+// Persetujuan / penolakan transaksi bukan wewenang Admin Pusat:
+// itu diputuskan sanggar / pemusik dari dashboard masing-masing,
+// jadi layar ini tidak menampilkan tombol Setujui / Tolak.
 //
 // Daftar diperbarui real-time: setiap perubahan pesanan_group /
 // pesanan_item (pesanan baru, bukti diunggah, status berubah)
@@ -292,112 +291,6 @@ class _AdminKonfirmasiPembayaranScreenState
   // ============================================================
   // AKSI
   // ============================================================
-
-  Future<void> _konfirmasi(Map<String, dynamic> group) async {
-    final konfirmasi = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Setujui pembayaran?', 'Approve payment?')),
-        content: Text(
-          tr(
-            'Pesanan ${group['order_code']} akan ditandai sebagai sudah '
-                'dibayar dan diteruskan ke sanggar terkait.',
-            'Order ${group['order_code']} will be marked as paid and forwarded to the related studio.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(tr('Batal', 'Cancel')),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            child: Text(
-              tr('Setujui', 'Approve'),
-              style: const TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-    );
-
-    if (konfirmasi != true) return;
-
-    try {
-      await _service.konfirmasiPembayaran(group['id']);
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Gagal konfirmasi: ${pesanGalatUmum(e)}',
-              'Confirmation failed: ${pesanGalatUmum(e)}',
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _tolak(Map<String, dynamic> group) async {
-    final alasanController = TextEditingController();
-
-    final konfirmasi = await showDialog<bool>(
-      context: context,
-      builder: (context) => PemilikController(
-        controllers: [alasanController],
-        child: AlertDialog(
-          title: Text(tr('Tolak pembayaran?', 'Reject payment?')),
-          content: TextField(
-            controller: alasanController,
-            decoration: InputDecoration(
-              labelText: tr('Alasan penolakan', 'Rejection reason'),
-              border: const OutlineInputBorder(),
-            ),
-            maxLines: 2,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(tr('Batal', 'Cancel')),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(
-                tr('Tolak', 'Reject'),
-                style: const TextStyle(color: Colors.red),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (konfirmasi != true) return;
-
-    try {
-      await _service.tolakPembayaran(
-        group['id'],
-        alasan: alasanController.text.trim(),
-      );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Gagal menolak: ${pesanGalatUmum(e)}',
-              'Failed to reject: ${pesanGalatUmum(e)}',
-            ),
-          ),
-        ),
-      );
-    }
-  }
 
   Future<void> _tandaiSelesai(Map<String, dynamic> group) async {
     final konfirmasi = await showDialog<bool>(
@@ -749,45 +642,6 @@ class _AdminKonfirmasiPembayaranScreenState
                       ),
                     ],
                   ),
-                if (menunggu) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _tolak(group),
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          label: Text(tr('Tolak', 'Reject')),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.red,
-                            side: const BorderSide(color: Color(0xFFFCA5A5)),
-                            padding: const EdgeInsets.symmetric(vertical: 11),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: () => _konfirmasi(group),
-                          icon: const Icon(Icons.check_rounded, size: 18),
-                          label: Text(tr('Setujui', 'Approve')),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _hijau,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(vertical: 11),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
                 if (status == 'dibayar') ...[
                   const SizedBox(height: 8),
                   ElevatedButton.icon(

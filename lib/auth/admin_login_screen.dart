@@ -97,20 +97,20 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                     'This account does not have manager access.',
                   ),
           StatusPengajuan.pending => tr(
-            'Klaim sanggar Anda masih menunggu verifikasi Admin Pusat. '
+            'Pendaftaran akun sanggar Anda masih menunggu verifikasi Admin Pusat. '
                 'Anda bisa masuk ke Dashboard Sanggar setelah disetujui.',
-            'Your studio claim is still awaiting Central Admin verification. You can sign in to the Studio Dashboard once it is approved.',
+            'Your studio account registration is still awaiting Central Admin verification. You can sign in to the Studio Dashboard once it is approved.',
           ),
           StatusPengajuan.rejected => tr(
-            'Klaim sanggar Anda ditolak'
+            'Pendaftaran akun sanggar Anda ditolak'
                 '${alasanTolak == null || alasanTolak.isEmpty ? '' : ': $alasanTolak'}. '
-                'Ajukan ulang dari Profil > Klaim Sanggar.',
-            'Your studio claim was rejected${alasanTolak == null || alasanTolak.isEmpty ? '' : ': $alasanTolak'}. Resubmit from Profile > Claim Studio.',
+                'Ajukan ulang dari Profil > Daftar Akun Sanggar.',
+            'Your studio account registration was rejected${alasanTolak == null || alasanTolak.isEmpty ? '' : ': $alasanTolak'}. Resubmit from Profile > Register Studio Account.',
           ),
           // Disetujui tetapi peran belum terbaca: coba masuk lagi.
           StatusPengajuan.approved => tr(
-            'Klaim sanggar Anda sudah disetujui. Silakan coba masuk lagi.',
-            'Your studio claim has been approved. Please try signing in again.',
+            'Pendaftaran akun sanggar Anda sudah disetujui. Silakan coba masuk lagi.',
+            'Your studio account registration has been approved. Please try signing in again.',
           ),
         });
       }

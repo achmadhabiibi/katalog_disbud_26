@@ -139,8 +139,13 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Satu pintu masuk "Daftar Akun": pendaftaran pengelola pemusik
+  /// dipilih dari dalam layar daftar, bukan tombol terpisah di sini.
   void _bukaDaftar() {
-    Navigator.push(context, ruteRingan((_) => const RegisterScreen()));
+    Navigator.push(
+      context,
+      ruteRingan((_) => RegisterScreen(onDaftarPemusik: _bukaDaftarPemusik)),
+    );
   }
 
   /// Tutup layar login (dan layar daftar di atasnya, bila ada) lalu
@@ -563,7 +568,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         const SizedBox(width: 2),
         TautanJingga(
-          label: tr('Daftar sekarang', 'Sign up now'),
+          label: tr('Daftar Akun', 'Create Account'),
           ukuran: 13.5,
           onTap: _bukaDaftar,
         ),
@@ -588,22 +593,6 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ],
     const SizedBox(height: 18),
-    Center(
-      child: TextButton(
-        onPressed: _bukaDaftarPemusik,
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.orangeDeep,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        ),
-        child: Text(
-          tr(
-            'Daftar sebagai Pengelola Pemusik',
-            'Register as a Musician Manager',
-          ),
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-        ),
-      ),
-    ),
     Center(
       child: TextButton(
         onPressed: _bukaPortalPengelola,
