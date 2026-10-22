@@ -106,18 +106,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   /// Booking terbaru (maks [_jumlahTerbaru]) untuk daftar "Booking Terbaru".
   List<Map<String, dynamic>> bookings = [];
 
-  // Indeks per hari, disusun SEKALI setiap data dimuat. Sebelumnya
-  // kalender (~30 sel) memindai & mem-parse seluruh booking untuk
-  // setiap sel di setiap build (termasuk setiap ketuk tanggal dan
-  // setiap refresh realtime).
-  Map<int, List<Map<String, dynamic>>> _bookingPerHari = const {};
-
-  static int _kunciHari(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
-
   RealtimeChannel? _realtimeChannel;
   Timer? _realtimeRefreshTimer;
-
-  DateTime selectedCalendarDate = DateTime.now();
 
   // ============================================================
   // USER
@@ -203,7 +193,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // memanjang. Sekarang yang dimuat hanya yang tampil:
   //   - jumlah booking: count di server
   //   - booking terbaru: 15 baris
-  //   - kalender: per bulan, dimuat saat bulan itu dibuka
   //   - export CSV: semua booking, diambil per halaman saat tombol diketuk
 
   static const _jumlahTerbaru = 10;
@@ -231,8 +220,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     harga,
     status
   ''';
-
-  static int _kunciBulan(DateTime d) => d.year * 100 + d.month;
 
   static String _tanggalIso(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'
@@ -282,108 +269,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             'jadwal': jadwalMap[booking['jadwal_id'].toString()],
         },
     ];
-  }
-
-  /// Booking yang tampil di kalender pada [bulan]: booking yang jadwalnya
-  /// jatuh di bulan itu, ditambah booking tanpa jadwal yang dibuat di bulan
-  /// itu (lihat _bookingDate).
-  Future<List<Map<String, dynamic>>> _bookingBulan(DateTime bulan) async {
-    final awal = DateTime(bulan.year, bulan.month, 1);
-    final akhir = DateTime(bulan.year, bulan.month + 1, 1);
-
-    final results = await Future.wait<List<dynamic>>([
-      supabase
-          .from('jadwal_sanggar')
-          .select(_kolomJadwal)
-          .gte('tanggal', _tanggalIso(awal))
-          .lt('tanggal', _tanggalIso(akhir)),
-      supabase
-          .from('booking_sanggar')
-          .select(_kolomBooking)
-          .isFilter('jadwal_id', null)
-          .gte('created_at', awal.toUtc().toIso8601String())
-          .lt('created_at', akhir.toUtc().toIso8601String()),
-    ]);
-
-    final jadwalMap = {
-      for (final jadwal in _sebagaiPeta(results[0]))
-        jadwal['id'].toString(): jadwal,
-    };
-    final hasil = _sebagaiPeta(results[1]);
-
-    final ids = jadwalMap.keys.toList();
-    for (var i = 0; i < ids.length; i += _potonganId) {
-      final rows = await supabase
-          .from('booking_sanggar')
-          .select(_kolomBooking)
-          .inFilter(
-            'jadwal_id',
-            ids.sublist(i, min(i + _potonganId, ids.length)),
-          );
-      for (final booking in _sebagaiPeta(rows)) {
-        booking['jadwal'] = jadwalMap[booking['jadwal_id'].toString()];
-        hasil.add(booking);
-      }
-    }
-    return hasil;
-  }
-
-  Map<int, List<Map<String, dynamic>>> _indeksPerHari(
-    Map<int, List<Map<String, dynamic>>> perBulan,
-  ) {
-    final perHari = <int, List<Map<String, dynamic>>>{};
-    for (final daftar in perBulan.values) {
-      for (final booking in daftar) {
-        final tanggal = _bookingDate(booking);
-        if (tanggal == null) continue;
-        perHari.putIfAbsent(_kunciHari(tanggal), () => []).add(booking);
-      }
-    }
-    return perHari;
-  }
-
-  /// Bulan kalender yang booking-nya sudah dimuat.
-  Map<int, List<Map<String, dynamic>>> _bookingPerBulan = const {};
-  final Set<int> _bulanSedangDimuat = {};
-
-  void _pindahBulan(int arah) {
-    final bulan = DateTime(
-      selectedCalendarDate.year,
-      selectedCalendarDate.month + arah,
-      1,
-    );
-    setState(() => selectedCalendarDate = bulan);
-    unawaited(_pastikanBulanDimuat(bulan));
-  }
-
-  Future<void> _pastikanBulanDimuat(DateTime bulan) async {
-    final kunci = _kunciBulan(bulan);
-    if (_bookingPerBulan.containsKey(kunci) ||
-        _bulanSedangDimuat.contains(kunci)) {
-      return;
-    }
-    setState(() => _bulanSedangDimuat.add(kunci));
-    try {
-      final data = await _bookingBulan(bulan);
-      if (!mounted) return;
-      setState(() {
-        _bookingPerBulan = {..._bookingPerBulan, kunci: data};
-        _bookingPerHari = _indeksPerHari(_bookingPerBulan);
-      });
-    } catch (e) {
-      debugPrint('LOAD BOOKING BULAN ERROR: $e');
-      if (mounted) {
-        _showSnackBar(
-          tr(
-            'Booking bulan ini belum dapat dimuat.',
-            'This month\'s bookings could not be loaded.',
-          ),
-          error: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _bulanSedangDimuat.remove(kunci));
-    }
   }
 
   // ============================================================
@@ -559,13 +444,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
 
-      // Bulan kalender yang langsung terlihat: bulan ini dan bulan yang
-      // sedang dibuka.
-      final bulanTampil = <int, DateTime>{
-        for (final d in [today, selectedCalendarDate])
-          _kunciBulan(d): DateTime(d.year, d.month, 1),
-      };
-
       final results = await Future.wait<Object>([
         // Jumlah saja (head/count), bukan seluruh baris tabel.
         supabase.from('sanggar').count(),
@@ -583,7 +461,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         PengajuanSanggarService.jumlahMenunggu(),
         // Komunitas musik terdaftar (tabel komunitas_pemusik).
         supabase.from('komunitas_pemusik').count(),
-        for (final bulan in bulanTampil.values) _bookingBulan(bulan),
       ]);
 
       final totalSanggar = results[0] as int;
@@ -600,13 +477,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final pentas = results[5] as List<Map<String, dynamic>>;
       final klaim = results[6] as int;
       final totalKomunitas = results[7] as int;
-
-      final bookingPerBulan = <int, List<Map<String, dynamic>>>{};
-      var i = 8;
-      for (final kunci in bulanTampil.keys) {
-        bookingPerBulan[kunci] = results[i++] as List<Map<String, dynamic>>;
-      }
-      final bookingPerHari = _indeksPerHari(bookingPerBulan);
 
       if (!mounted) {
         return;
@@ -632,9 +502,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _klaimMenunggu = klaim;
         _tren = ringkasan.tren;
         _pentasMendatang = pentas;
-
-        _bookingPerBulan = bookingPerBulan;
-        _bookingPerHari = bookingPerHari;
 
         bookings = terbaru;
 
@@ -750,16 +617,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     } catch (_) {}
 
     return null;
-  }
-
-  // ============================================================
-  // SAME DATE
-  // ============================================================
-
-  bool _isSameDate(DateTime first, DateTime second) {
-    return first.year == second.year &&
-        first.month == second.month &&
-        first.day == second.day;
   }
 
   // ============================================================
@@ -1055,14 +912,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       onAksi: () => _buka(const AdminBookingScreen()),
     ),
     (_) => _buildRecentBookings(),
-    (_) => JudulBagianDashboard(
-      tr('Kalender Booking', 'Booking Calendar'),
-      keterangan: tr(
-        'Pilih tanggal untuk melihat aktivitas booking',
-        'Select a date to see booking activity',
-      ),
-    ),
-    (_) => _buildCalendarCard(),
     (_) => JudulBagianDashboard(
       tr('Kelola Data', 'Manage Data'),
       keterangan: tr(
@@ -1406,299 +1255,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   // ============================================================
-  // CALENDAR
-  // ============================================================
-
-  Widget _buildCalendarCard() {
-    final monthStart = DateTime(
-      selectedCalendarDate.year,
-      selectedCalendarDate.month,
-      1,
-    );
-
-    final daysInMonth = DateTime(
-      selectedCalendarDate.year,
-      selectedCalendarDate.month + 1,
-      0,
-    ).day;
-
-    final firstWeekday = monthStart.weekday;
-
-    final selectedBookings =
-        _bookingPerHari[_kunciHari(selectedCalendarDate)] ?? const [];
-
-    final cells = <Widget>[];
-
-    for (int i = 1; i < firstWeekday; i++) {
-      cells.add(const SizedBox());
-    }
-
-    for (int day = 1; day <= daysInMonth; day++) {
-      final date = DateTime(
-        selectedCalendarDate.year,
-        selectedCalendarDate.month,
-        day,
-      );
-
-      final count = _bookingCountOnDate(date);
-      final isSelected = _isSameDate(date, selectedCalendarDate);
-      final isToday = _isSameDate(date, DateTime.now());
-
-      cells.add(
-        GestureDetector(
-          onTap: () {
-            setState(() {
-              selectedCalendarDate = date;
-            });
-          },
-          child: Container(
-            margin: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? orange
-                  : isToday
-                  ? AppColors.orangeTint
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Text(
-                  day.toString(),
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : textDark,
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                  ),
-                ),
-                if (count > 0)
-                  Positioned(
-                    bottom: 4,
-                    child: Container(
-                      width: 4.5,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: isSelected ? Colors.white : orange,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return PermukaanEksekutif(
-      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: tr('Bulan sebelumnya', 'Previous month'),
-                onPressed: () => _pindahBulan(-1),
-                icon: const Icon(Icons.chevron_left_rounded, color: textDark),
-              ),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      _monthYear(selectedCalendarDate),
-                      style: const TextStyle(
-                        color: textDark,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    // Booking bulan ini sedang dimuat (bulan baru dibuka).
-                    if (_bulanSedangDimuat.contains(
-                      _kunciBulan(selectedCalendarDate),
-                    )) ...[
-                      const SizedBox(width: 8),
-                      const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.6,
-                          color: orange,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: tr('Bulan berikutnya', 'Next month'),
-                onPressed: () => _pindahBulan(1),
-                icon: const Icon(Icons.chevron_right_rounded, color: textDark),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: _CalendarHeader(tr('Sen', 'Mon'))),
-              Expanded(child: _CalendarHeader(tr('Sel', 'Tue'))),
-              Expanded(child: _CalendarHeader(tr('Rab', 'Wed'))),
-              Expanded(child: _CalendarHeader(tr('Kam', 'Thu'))),
-              Expanded(child: _CalendarHeader(tr('Jum', 'Fri'))),
-              Expanded(child: _CalendarHeader(tr('Sab', 'Sat'))),
-              Expanded(child: _CalendarHeader(tr('Min', 'Sun'))),
-            ],
-          ),
-          const SizedBox(height: 8),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 7,
-            childAspectRatio: 1.1,
-            children: cells,
-          ),
-          const SizedBox(height: 10),
-          const Divider(height: 1, color: borderColor),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _formatDate(selectedCalendarDate),
-                    style: const TextStyle(
-                      color: textDark,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Text(
-                  tr(
-                    '${selectedBookings.length} booking',
-                    '${selectedBookings.length} bookings',
-                  ),
-                  style: const TextStyle(
-                    color: AppColors.orangeDeep,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (selectedBookings.isNotEmpty)
-            ...selectedBookings
-                .take(3)
-                .map((booking) => _calendarBookingItem(booking))
-          else
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  tr(
-                    'Tidak ada booking pada tanggal ini.',
-                    'No bookings on this date.',
-                  ),
-                  style: const TextStyle(color: textGrey, fontSize: 12),
-                ),
-              ),
-            ),
-          // Catatan untuk admin (dulu kartu informasi tersendiri).
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 12, 8, 14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: 15,
-                    color: AppColors.muted,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    tr(
-                      'Tambahkan jadwal kosong sanggar terlebih dahulu agar pelanggan dapat memilih atau mengajukan pemesanan pada tanggal dan jam yang tersedia.',
-                      'Add open studio schedules first so customers can choose or request bookings on the available dates and times.',
-                    ),
-                    style: const TextStyle(
-                      color: AppColors.muted,
-                      fontSize: 11.5,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  int _bookingCountOnDate(DateTime date) =>
-      _bookingPerHari[_kunciHari(date)]?.length ?? 0;
-
-  Widget _calendarBookingItem(Map<String, dynamic> booking) {
-    final jadwal = booking['jadwal'];
-
-    String jam = '-';
-
-    if (jadwal is Map) {
-      final mulai = jadwal['jam_mulai'];
-      final selesai = jadwal['jam_selesai'];
-
-      if (mulai != null && selesai != null) {
-        jam = '${_formatTime(mulai)} - ${_formatTime(selesai)}';
-      }
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: 28,
-            decoration: BoxDecoration(
-              color: _warnaStatus(booking),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              booking['nama_pemesan']?.toString() ?? '-',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: textDark,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          Text(
-            jam,
-            style: const TextStyle(
-              color: textGrey,
-              fontSize: 12,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
   // MANAGEMENT MENU
   // ============================================================
 
@@ -1923,39 +1479,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  String _monthYear(DateTime date) {
-    final months = [
-      tr('Januari', 'January'),
-      tr('Februari', 'February'),
-      tr('Maret', 'March'),
-      tr('April', 'April'),
-      tr('Mei', 'May'),
-      tr('Juni', 'June'),
-      tr('Juli', 'July'),
-      tr('Agustus', 'August'),
-      tr('September', 'September'),
-      tr('Oktober', 'October'),
-      tr('November', 'November'),
-      tr('Desember', 'December'),
-    ];
-
-    return '${months[date.month - 1]} ${date.year}';
-  }
-
-  String _formatTime(dynamic value) {
-    if (value == null) {
-      return '-';
-    }
-
-    final text = value.toString();
-
-    if (text.length >= 5) {
-      return text.substring(0, 5);
-    }
-
-    return text;
-  }
-
   // ============================================================
   // SNACKBAR
   // ============================================================
@@ -1973,30 +1496,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         backgroundColor: error ? Colors.red.shade700 : Colors.green.shade700,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-}
-
-// ============================================================
-// CALENDAR HEADER
-// ============================================================
-
-class _CalendarHeader extends StatelessWidget {
-  final String text;
-
-  const _CalendarHeader(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: AppColors.muted,
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-        ),
       ),
     );
   }
