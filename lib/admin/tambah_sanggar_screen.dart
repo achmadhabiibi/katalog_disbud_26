@@ -10,6 +10,7 @@ import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
+import 'isian_sosial_sanggar.dart';
 
 class TambahSanggarScreen extends StatefulWidget {
   const TambahSanggarScreen({super.key});
@@ -42,6 +43,12 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
   final TextEditingController _deskripsiController = TextEditingController();
   final TextEditingController _layananController = TextEditingController();
 
+  /// Email & media sosial, per kolom -- lihat [isianSosialSanggar].
+  final Map<String, TextEditingController> _sosial = {
+    for (final isian in isianSosialSanggar())
+      isian.kolom: TextEditingController(),
+  };
+
   String _selectedGrade = 'A';
   String? _wilayah;
   bool _isLoading = false;
@@ -64,6 +71,9 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
     _nomorPicController.dispose();
     _deskripsiController.dispose();
     _layananController.dispose();
+    for (final c in _sosial.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -195,6 +205,8 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
         'nomor_pic': _nomorPicController.text.trim(),
         'deskripsi': _deskripsiController.text.trim(),
         'layanan': layananList,
+        for (final MapEntry(:key, :value) in _sosial.entries)
+          key: value.text.trim(),
       };
 
       if (fotoUtamaUrl != null && fotoUtamaUrl.isNotEmpty) {
@@ -319,6 +331,24 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
                   hintText: tr('Contoh: 081234567890', 'Example: 081234567890'),
                   keyboardType: TextInputType.phone,
                 ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildSectionCard(
+              title: tr('Kontak & Media Sosial', 'Contact & Social Media'),
+              children: [
+                for (final (i, isian) in isianSosialSanggar().indexed) ...[
+                  if (i > 0) const SizedBox(height: 14),
+                  _buildTextField(
+                    controller: _sosial[isian.kolom]!,
+                    label: isian.label,
+                    hintText: isian.hint,
+                    keyboardType: isian.keyboard,
+                    validator: isian.kolom == 'email'
+                        ? validasiEmailSanggar
+                        : null,
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 16),

@@ -2720,6 +2720,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
           TautanSosial.instagram(isian(['instagram_url', 'instagram'])),
         ),
         (
+          Icons.facebook_outlined,
+          'Facebook',
+          TautanSosial.facebook(isian(['facebook_url', 'facebook'])),
+        ),
+        (
           Icons.play_circle_outline,
           'YouTube',
           TautanSosial.youtube(isian(['youtube_url', 'youtube'])),

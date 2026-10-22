@@ -11,6 +11,7 @@ import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
+import 'isian_sosial_sanggar.dart';
 
 class EditSanggarScreen extends StatefulWidget {
   final Map<String, dynamic> sanggar;
@@ -44,6 +45,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   late final TextEditingController _deskripsiController;
   late final TextEditingController _layananController;
   late final TextEditingController _hargaLabelController;
+
+  /// Email & media sosial, per kolom -- lihat [isianSosialSanggar].
+  late final Map<String, TextEditingController> _sosial;
 
   late String _selectedGrade;
   String? _wilayah;
@@ -113,6 +117,13 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     }
     _layananController = TextEditingController(text: initialLayanan);
 
+    _sosial = {
+      for (final isian in isianSosialSanggar())
+        isian.kolom: TextEditingController(
+          text: data[isian.kolom]?.toString() ?? '',
+        ),
+    };
+
     final grade = data['grade']?.toString().toUpperCase() ?? 'A';
     _selectedGrade = (grade == 'A' || grade == 'B' || grade == 'C')
         ? grade
@@ -139,6 +150,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     _nomorPicController.dispose();
     _deskripsiController.dispose();
     _layananController.dispose();
+    for (final c in _sosial.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -276,6 +290,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         'nomor_pic': _nomorPicController.text.trim(),
         'deskripsi': _deskripsiController.text.trim(),
         'layanan': layananList,
+        for (final MapEntry(:key, :value) in _sosial.entries)
+          key: value.text.trim(),
       };
 
       if (widget.bolehUbahGrade) {
@@ -410,6 +426,24 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                   hintText: tr('Contoh: 081234567890', 'Example: 081234567890'),
                   keyboardType: TextInputType.phone,
                 ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildSectionCard(
+              title: tr('Kontak & Media Sosial', 'Contact & Social Media'),
+              children: [
+                for (final (i, isian) in isianSosialSanggar().indexed) ...[
+                  if (i > 0) const SizedBox(height: 14),
+                  _buildTextField(
+                    controller: _sosial[isian.kolom]!,
+                    label: isian.label,
+                    hintText: isian.hint,
+                    keyboardType: isian.keyboard,
+                    validator: isian.kolom == 'email'
+                        ? validasiEmailSanggar
+                        : null,
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 16),

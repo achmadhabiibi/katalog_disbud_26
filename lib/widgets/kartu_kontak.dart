@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/localized_text.dart';
@@ -141,23 +143,45 @@ class TautanSosial {
     handleDiPath: true,
   );
 
+  /// Nilai bisa URL penuh (youtube.com/@kanal, youtu.be/xxx,
+  /// m.youtube.com/...), "@handle", "handle", ID kanal "UC...", atau nama
+  /// kanal berspasi -- yang terakhir dibuka lewat pencarian YouTube.
   static Tautan? youtube(String? nilai) {
     final v = _bersih(nilai);
     if (v == null) return null;
-    if (v.contains('youtube.com') || v.contains('youtu.be')) {
-      final uri = _url(v);
+    if (RegExp(r'youtube\.com|youtu\.be', caseSensitive: false).hasMatch(v)) {
+      var uri = _url(v.replaceAll(RegExp(r'\s+'), ''));
       if (uri == null) return null;
+      final host = uri.host.toLowerCase();
+      // youtube.com / m.youtube.com -> www.youtube.com: tautan aplikasi
+      // YouTube hanya terdaftar untuk domain ini & youtu.be.
+      uri = uri.replace(
+        scheme: 'https',
+        host: host == 'youtube.com' || host == 'm.youtube.com'
+            ? 'www.youtube.com'
+            : host,
+      );
       final segmen = uri.pathSegments.where((s) => s.isNotEmpty).toList();
       final handle = segmen.isNotEmpty && segmen.first.startsWith('@')
           ? segmen.first
           : null;
       return (uri: uri, pratinjau: handle ?? _rapikan(uri));
     }
-    final handle = v.replaceFirst(RegExp(r'^@+'), '');
-    return (
-      uri: Uri.parse('https://www.youtube.com/@$handle'),
-      pratinjau: '@$handle',
-    );
+    final handle = v.replaceFirst(RegExp(r'^@+'), '').trim();
+    if (RegExp(r'^UC[\w-]{22}$').hasMatch(handle)) {
+      return (
+        uri: Uri.parse('https://www.youtube.com/channel/$handle'),
+        pratinjau: handle,
+      );
+    }
+    // Handle YouTube: 3-30 huruf, angka, titik, garis bawah, atau strip.
+    if (RegExp(r'^[\w.-]{3,30}$').hasMatch(handle)) {
+      return (
+        uri: Uri.parse('https://www.youtube.com/@$handle'),
+        pratinjau: '@$handle',
+      );
+    }
+    return (uri: _cariYoutube(handle), pratinjau: handle);
   }
 
   static Tautan? website(String? nilai) {
@@ -178,12 +202,19 @@ class TautanSosial {
   static Future<void> buka(BuildContext context, Uri uri) async {
     var berhasil = false;
     try {
-      berhasil = await launchUrl(
-        uri,
-        mode: uri.scheme == 'mailto'
-            ? LaunchMode.platformDefault
-            : LaunchMode.externalApplication,
-      );
+      final tujuan = await _kanalYoutubeAda(uri);
+      if (tujuan.scheme == 'mailto') {
+        berhasil = await launchUrl(tujuan);
+      } else {
+        // Aplikasi terkait (YouTube/Instagram/...) bila terpasang; bila
+        // tidak ada yang menangani, jatuh ke browser bawaan.
+        berhasil =
+            await canLaunchUrl(tujuan) &&
+            await launchUrl(tujuan, mode: LaunchMode.externalApplication);
+        if (!berhasil) {
+          berhasil = await launchUrl(tujuan, mode: LaunchMode.platformDefault);
+        }
+      }
     } catch (_) {}
     if (berhasil || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -230,6 +261,31 @@ class TautanSosial {
     final handle = v.replaceFirst(RegExp(r'^@+'), '');
     if (handle.isEmpty) return null;
     return (uri: Uri.parse('$dasar$handle'), pratinjau: '@$handle');
+  }
+
+  static Uri _cariYoutube(String kata) =>
+      Uri.https('www.youtube.com', '/results', {'search_query': kata});
+
+  /// Kanal YouTube berbasis nama (/@handle, /c/nama, /user/nama) yang
+  /// salah ketik berujung halaman 404 -- cek dulu, lalu alihkan ke
+  /// pencarian YouTube dengan nama itu. Gagal cek (offline, web/CORS)
+  /// -> tautan asli dibuka apa adanya.
+  static Future<Uri> _kanalYoutubeAda(Uri uri) async {
+    if (kIsWeb || uri.host != 'www.youtube.com') return uri;
+    final segmen = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final String nama;
+    if (segmen.isNotEmpty && segmen.first.startsWith('@')) {
+      nama = segmen.first.substring(1);
+    } else if (segmen.length > 1 && (segmen[0] == 'c' || segmen[0] == 'user')) {
+      nama = segmen[1];
+    } else {
+      return uri;
+    }
+    try {
+      final res = await http.head(uri).timeout(const Duration(seconds: 3));
+      if (res.statusCode == 404) return _cariYoutube(nama);
+    } catch (_) {}
+    return uri;
   }
 
   static String? _bersih(String? nilai) {
