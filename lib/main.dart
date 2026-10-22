@@ -13,7 +13,7 @@ import 'admin/admin_dashboard_screen.dart';
 import 'pengelola/dashboard_pemusik_screen.dart';
 import 'pengelola/dashboard_sanggar_screen.dart';
 import 'chat/chat_inbox_screen.dart';
-import 'services/auth_service.dart' show perubahanAkun;
+import 'services/auth_service.dart' show AuthService, perubahanAkun;
 import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
@@ -133,6 +133,18 @@ class EtalaseAppState extends State<EtalaseApp> {
         // hapus juga kredensial Google agar pemilih akun muncul lagi.
         if (event == AuthChangeEvent.signedOut) {
           unawaited(GoogleAuthService.keluar());
+        }
+
+        // Setiap login (email, Google native, redirect OAuth web): nama &
+        // foto akun disalin ke public.profiles di latar.
+        //
+        // Navigasi setelah login sengaja TIDAK dilakukan di sini: layar
+        // yang memulai login menentukan tujuannya sendiri (LoginScreen ->
+        // dashboard sesuai peran atau kembali ke halaman asal; daftar
+        // pemusik / akun sanggar lanjut ke langkah berikutnya). Pindah
+        // halaman dari sini akan menabrak alur-alur itu.
+        if (event == AuthChangeEvent.signedIn) {
+          unawaited(AuthService().sinkronkanProfilPublik());
         }
 
         // Tautan reset dari email. Kode OTP yang diverifikasi di

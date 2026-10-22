@@ -139,7 +139,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!widget.kembaliSetelahLogin) unawaited(precacheAsetBeranda(context));
 
     try {
-      final rute = await _authService.ruteAwal();
+      // Berbatas waktu & tidak pernah melempar (sama dengan Splash): di
+      // jaringan lemah, cek peran yang menggantung tidak menahan pengguna
+      // di layar login dengan spinner tanpa akhir.
+      final rute = await _authService.ruteAwalCepat();
 
       if (!mounted) return;
 
@@ -245,6 +248,19 @@ class _LoginScreenState extends State<LoginScreen> {
         ruteRingan((_) => VerifyEmailScreen(email: email)),
       ),
     );
+  }
+
+  /// Pemberitahuan netral (bukan galat), mis. pemilih akun Google ditutup.
+  void _showInfo(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(16),
+        ),
+      );
   }
 
   void _showError(String message) {
@@ -512,6 +528,12 @@ class _LoginScreenState extends State<LoginScreen> {
         memuat: _menavigasi.value,
         onBerhasil: _lanjutkanSetelahLogin,
         onGagal: _showError,
+        onDibatalkan: () => _showInfo(
+          tr(
+            'Masuk dengan Google dibatalkan. Pilih akun untuk melanjutkan.',
+            'Google sign-in was canceled. Choose an account to continue.',
+          ),
+        ),
       ),
     ),
   ];

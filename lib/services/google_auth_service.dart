@@ -57,6 +57,10 @@ class GoogleAuthService {
 
   static const _scopes = ['email', 'profile'];
 
+  // Jaringan lemah: lebih baik pesan galat daripada spinner tanpa akhir.
+  static const _batasAccessToken = Duration(seconds: 8);
+  static const _batasSesi = Duration(seconds: 25);
+
   static Future<void>? _inisialisasi;
 
   static GoogleSignIn get _google => GoogleSignIn.instance;
@@ -148,33 +152,43 @@ class GoogleAuthService {
     }
 
     // Supabase cukup dengan idToken; accessToken diambil hanya bila
-    // bisa tanpa dialog izin tambahan.
+    // bisa tanpa dialog izin tambahan (scope email & profile sudah
+    // disetujui saat memilih akun), dengan batas waktu agar tidak
+    // menahan login.
     String? accessToken;
     try {
-      final izin = await akun.authorizationClient.authorizationForScopes(
-        _scopes,
-      );
+      final izin = await akun.authorizationClient
+          .authorizationForScopes(_scopes)
+          .timeout(_batasAccessToken);
       accessToken = izin?.accessToken;
-    } on GoogleSignInException catch (e) {
-      _log('accessToken dilewati: ${e.code} ${e.description}');
+    } catch (e) {
+      _log('accessToken dilewati: $e');
     }
 
     try {
-      await Supabase.instance.client.auth.signInWithIdToken(
-        provider: OAuthProvider.google,
-        idToken: idToken,
-        accessToken: accessToken,
-      );
-    } on AuthException catch (e) {
-      _log('signInWithIdToken gagal: ${e.statusCode} ${e.code} ${e.message}');
+      await Supabase.instance.client.auth
+          .signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: idToken,
+            accessToken: accessToken,
+          )
+          .timeout(_batasSesi);
+    } catch (e) {
+      _log('signInWithIdToken gagal: $e');
       // Jangan biarkan akun Google "menempel" bila sesi Supabase gagal.
       await _keluarDiam();
       throw LoginGoogleGagal(
-        tr(
-          'Akun Google tidak dapat digunakan untuk masuk saat ini. '
-              'Silakan coba lagi atau masuk dengan email.',
-          'This Google account cannot be used to sign in right now. Please try again or sign in with email.',
-        ),
+        e is AuthException
+            ? tr(
+                'Akun Google tidak dapat digunakan untuk masuk saat ini. '
+                    'Silakan coba lagi atau masuk dengan email.',
+                'This Google account cannot be used to sign in right now. Please try again or sign in with email.',
+              )
+            : tr(
+                'Tidak dapat terhubung ke server saat masuk dengan Google. '
+                    'Periksa koneksi internet lalu coba lagi.',
+                'Could not reach the server while signing in with Google. Check your internet connection and try again.',
+              ),
       );
     }
 

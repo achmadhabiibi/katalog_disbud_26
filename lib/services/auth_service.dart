@@ -888,6 +888,46 @@ class AuthService {
   }
 
   // =========================================================
+  // PROFIL PUBLIK (public.profiles)
+  // =========================================================
+
+  /// Salin nama & foto akun (mis. dari Google: full_name / name,
+  /// avatar_url / picture) ke public.profiles, yang di-join publik untuk
+  /// nama & avatar di ulasan. Urutan sumber sama dengan trigger
+  /// handle_profile_user_sync (migrasi 20261002000000): trigger itu
+  /// sudah menyinkronkan di server, ini cadangan bila trigger belum
+  /// terpasang.
+  ///
+  /// Email sengaja tidak disalin: profiles dapat dibaca siapa pun
+  /// (anon), jadi email tetap hanya di auth.users. Tidak pernah melempar.
+  Future<void> sinkronkanProfilPublik() async {
+    final user = currentUser;
+    if (user == null) return;
+
+    final meta = user.userMetadata ?? const <String, dynamic>{};
+    String? isian(String kunci) {
+      final nilai = meta[kunci]?.toString().trim() ?? '';
+      return nilai.isEmpty ? null : nilai;
+    }
+
+    try {
+      await supabase.from('profiles').upsert({
+        'id': user.id,
+        'user_name':
+            isian('nama') ??
+            isian('name') ??
+            isian('full_name') ??
+            user.email?.split('@').first ??
+            'Pengguna',
+        'avatar_url': isian('avatar_url') ?? isian('picture') ?? '',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    } catch (e) {
+      debugPrint('[Profil] Sinkron profil publik gagal: $e');
+    }
+  }
+
+  // =========================================================
   // LOGOUT
   // =========================================================
 
