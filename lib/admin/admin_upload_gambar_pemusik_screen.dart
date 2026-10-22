@@ -141,10 +141,20 @@ class _AdminUploadGambarPemusikScreenState
       });
 
       final url = await _uploadBinary(bytes, 'utama');
-      await supabase
+      // select() agar update yang diblokir RLS (0 baris) tidak lolos diam-diam.
+      final updated = await supabase
           .from('pemusik')
           .update({'foto_url': url})
-          .eq('id', widget.pemusikId);
+          .eq('id', widget.pemusikId)
+          .select('id');
+      if (updated.isEmpty) {
+        throw Exception(
+          tr(
+            'Foto utama tidak tersimpan. Periksa izin akun untuk mengubah pemusik ini.',
+            'The main photo was not saved. Check the account permissions to edit this musician.',
+          ),
+        );
+      }
 
       if (!mounted) return;
       setState(() {
@@ -508,11 +518,11 @@ class _AdminUploadGambarPemusikScreenState
         );
       });
 
-      final newRows = <Map<String, dynamic>>[];
-      for (var i = 0; i < files.length; i++) {
-        final bytes = await files[i].readAsBytes();
+      // Setiap foto langsung tampil begitu tersimpan, jadi bila unggahan
+      // berikutnya gagal, foto yang sudah masuk tetap terlihat.
+      for (final file in files) {
+        final bytes = await file.readAsBytes();
         final url = await _uploadBinary(bytes, 'penampilan');
-        final urutan = fotoPenampilanList.length + i + 1;
 
         final inserted = await supabase
             .from('pemusik_foto')
@@ -521,18 +531,16 @@ class _AdminUploadGambarPemusikScreenState
               'jenis_foto': 'penampilan',
               'foto_url': url,
               'keterangan': 'Foto Penampilan / Panggung',
-              'urutan': urutan,
+              'urutan': fotoPenampilanList.length + 1,
             })
             .select()
             .single();
 
-        newRows.add(Map<String, dynamic>.from(inserted));
+        fotoPenampilanList.add(Map<String, dynamic>.from(inserted));
+        if (mounted) setState(() {});
       }
 
       if (!mounted) return;
-      setState(() {
-        fotoPenampilanList.addAll(newRows);
-      });
       _showMessage(
         tr(
           '${files.length} foto penampilan berhasil ditambahkan.',

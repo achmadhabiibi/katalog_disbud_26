@@ -43,8 +43,10 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    if (mounted) setState(() => loading = true);
+  /// [diam]: muat ulang tanpa spinner (setelah simpan / hapus), jadi
+  /// tarian & foto barunya langsung menggantikan daftar lama.
+  Future<void> _load({bool diam = false}) async {
+    if (mounted && !diam) setState(() => loading = true);
     try {
       final karya = await supabase
           .from('sanggar_karya')
@@ -486,7 +488,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
             .eq('id', karyaId);
       }
 
-      await _load();
+      await _load(diam: true);
       _message(tr('Tarian berhasil disimpan.', 'Dance saved successfully.'));
     } catch (e) {
       _message(
@@ -502,7 +504,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
   Future<void> _deletePhoto(Map<String, dynamic> photo) async {
     try {
       await supabase.from('sanggar_karya_foto').delete().eq('id', photo['id']);
-      await _load();
+      await _load(diam: true);
     } catch (e) {
       _message(
         tr(
@@ -539,7 +541,7 @@ class _KelolaKaryaScreenState extends State<KelolaKaryaScreen> {
 
     try {
       await supabase.from('sanggar_karya').delete().eq('id', item['id']);
-      await _load();
+      await _load(diam: true);
     } catch (e) {
       _message(
         tr(

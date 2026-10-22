@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:katalog_disbud/utils/image_compress_helper.dart';
 import '../services/auth_service.dart' show masalahKoneksi;
 import '../widgets/gambar_jaringan.dart';
-import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
@@ -35,25 +34,28 @@ class _AdminUploadGambarSanggarScreenState
   final supabase = Supabase.instance.client;
   final picker = ImagePicker();
 
-  Uint8List? logoBytes;
-  Uint8List? fotoUtamaBytes;
-  Uint8List? ketuaBytes;
-  Uint8List? grupBytes;
+  // Foto tunggal per kolom tabel sanggar: logo_url, foto_url (utama),
+  // foto_ketua_url, foto_grup_url.
+  static const _kolomLogo = 'logo_url';
+  static const _kolomUtama = 'foto_url';
+  static const _kolomKetua = 'foto_ketua_url';
+  static const _kolomGrup = 'foto_grup_url';
 
+  final Map<String, String?> fotoTunggal = {};
+
+  // Foto yang sedang diunggah (pratinjau + indikator). Tidak ada antrean
+  // "Simpan": setiap foto langsung diunggah, dicatat di database, lalu
+  // pindah ke daftar tersimpan dan tampil di galeri publik.
+  final Map<String, Uint8List> tunggalDiunggah = {};
   final List<Uint8List> berandaBytes = [];
   final Map<String, List<Uint8List>> pendingTarianPhotos = {};
-
-  String? logoUrl;
-  String? fotoUtamaUrl;
-  String? ketuaUrl;
-  String? grupUrl;
 
   List<Map<String, dynamic>> beranda = [];
   List<Map<String, dynamic>> tarian = [];
   final Map<String, List<Map<String, dynamic>>> fotoTarian = {};
 
   bool loading = true;
-  bool saving = false;
+  bool uploading = false;
 
   @override
   void initState() {
@@ -65,7 +67,7 @@ class _AdminUploadGambarSanggarScreenState
     try {
       final sanggar = await supabase
           .from('sanggar')
-          .select('logo_url, foto_url, foto_ketua_url, foto_grup_url')
+          .select('$_kolomLogo, $_kolomUtama, $_kolomKetua, $_kolomGrup')
           .eq('id', widget.sanggarId)
           .single();
 
@@ -103,10 +105,14 @@ class _AdminUploadGambarSanggarScreenState
       if (!mounted) return;
 
       setState(() {
-        logoUrl = _cleanUrl(sanggar['logo_url']);
-        fotoUtamaUrl = _cleanUrl(sanggar['foto_url']);
-        ketuaUrl = _cleanUrl(sanggar['foto_ketua_url']);
-        grupUrl = _cleanUrl(sanggar['foto_grup_url']);
+        for (final kolom in [
+          _kolomLogo,
+          _kolomUtama,
+          _kolomKetua,
+          _kolomGrup,
+        ]) {
+          fotoTunggal[kolom] = _cleanUrl(sanggar[kolom]);
+        }
 
         beranda = _deduplicateRows(
           List<Map<String, dynamic>>.from(berandaRows),
@@ -168,112 +174,46 @@ class _AdminUploadGambarSanggarScreenState
     return file?.readAsBytes();
   }
 
-  Future<void> _pickBeranda() async {
-    try {
-      final files = await picker.pickMultiImage(
-        imageQuality: 80,
-        maxWidth: 1080,
-        maxHeight: 1080,
-      );
-
-      if (files.isEmpty) return;
-
-      final current = beranda.length + berandaBytes.length;
-      final available = maxPhotos - current;
-
-      if (available <= 0) {
-        _message(
-          tr(
-            'Foto halaman utama sudah mencapai maksimal 10 foto.',
-            'Home page photos have reached the maximum of 10 photos.',
-          ),
-        );
-        return;
-      }
-
-      final selected = files.take(available).toList();
-      final bytes = <Uint8List>[];
-
-      for (final file in selected) {
-        bytes.add(await file.readAsBytes());
-      }
-
-      if (!mounted) return;
-
-      setState(() => berandaBytes.addAll(bytes));
-
-      if (files.length > available) {
-        _message(
-          tr(
-            'Hanya $available foto yang ditambahkan karena batas 10 foto.',
-            'Only $available photos were added because of the 10-photo limit.',
-          ),
-        );
-      }
-    } catch (e) {
-      _message(
-        tr(
-          'Gagal memilih foto halaman utama: ${pesanGalatUmum(e)}',
-          'Failed to select home page photos: ${pesanGalatUmum(e)}',
-        ),
-        error: true,
-      );
+  /// Pilih beberapa foto, maksimal [tersedia]; kosong bila batal/gagal.
+  Future<List<Uint8List>> _pickMulti(
+    int tersedia, {
+    required String penuh,
+  }) async {
+    if (tersedia <= 0) {
+      _message(penuh);
+      return const [];
     }
-  }
 
-  Future<void> _pickTarian(String karyaId) async {
     try {
-      final existing = fotoTarian[karyaId]?.length ?? 0;
-      final pending = pendingTarianPhotos[karyaId]?.length ?? 0;
-      final available = maxPhotos - existing - pending;
-
-      if (available <= 0) {
-        _message(
-          tr(
-            'Foto tarian ini sudah mencapai maksimal 10 foto.',
-            'This dance\'s photos have reached the maximum of 10 photos.',
-          ),
-        );
-        return;
-      }
-
       final files = await picker.pickMultiImage(
         imageQuality: 80,
         maxWidth: 1080,
         maxHeight: 1080,
       );
 
-      if (files.isEmpty) return;
-
-      final selected = files.take(available).toList();
       final bytes = <Uint8List>[];
-
-      for (final file in selected) {
+      for (final file in files.take(tersedia)) {
         bytes.add(await file.readAsBytes());
       }
 
-      if (!mounted) return;
-
-      setState(() {
-        pendingTarianPhotos.putIfAbsent(karyaId, () => []).addAll(bytes);
-      });
-
-      if (files.length > available) {
+      if (files.length > tersedia) {
         _message(
           tr(
-            'Hanya $available foto yang ditambahkan karena batas 10 foto.',
-            'Only $available photos were added because of the 10-photo limit.',
+            'Hanya $tersedia foto yang ditambahkan karena batas 10 foto.',
+            'Only $tersedia photos were added because of the 10-photo limit.',
           ),
         );
       }
+      return bytes;
     } catch (e) {
       _message(
         tr(
-          'Gagal memilih foto tarian: ${pesanGalatUmum(e)}',
-          'Failed to select dance photos: ${pesanGalatUmum(e)}',
+          'Gagal memilih foto: ${pesanGalatUmum(e)}',
+          'Failed to select photos: ${pesanGalatUmum(e)}',
         ),
         error: true,
       );
+      return const [];
     }
   }
 
@@ -308,69 +248,97 @@ class _AdminUploadGambarSanggarScreenState
   Future<String> _uploadTarian(Uint8List bytes, String karyaId) =>
       _uploadBytes(bytes, 'tarian/$karyaId');
 
-  Future<void> _save() async {
-    if (saving) return;
+  void _galatUnggah(Object e) {
+    _message(
+      masalahKoneksi(e)
+          ? tr(
+              'Koneksi terputus saat mengunggah foto. Foto yang sudah '
+                  'tampil tetap tersimpan; pilih lagi foto yang belum masuk.',
+              'The connection dropped while uploading. Photos already shown '
+                  'are saved; select the missing photos again.',
+            )
+          : tr(
+              'Gagal mengunggah foto: ${pesanGalatUmum(e)}',
+              'Failed to upload photo: ${pesanGalatUmum(e)}',
+            ),
+      error: true,
+    );
+  }
 
-    setState(() => saving = true);
+  // ------------------------------------------------------------
+  // UNGGAH LANGSUNG
+  // ------------------------------------------------------------
+
+  /// Logo / foto utama / ketua / grup: pilih -> unggah -> kolom sanggar
+  /// diperbarui -> tampil. Tanpa tombol Simpan.
+  Future<void> _replaceSingle(String kolom, String folder) async {
+    final Uint8List? bytes;
+    try {
+      bytes = await _pickSingle();
+    } catch (e) {
+      _message(
+        tr(
+          'Gagal memilih foto: ${pesanGalatUmum(e)}',
+          'Failed to select photo: ${pesanGalatUmum(e)}',
+        ),
+        error: true,
+      );
+      return;
+    }
+    if (bytes == null || !mounted) return;
+
+    setState(() {
+      tunggalDiunggah[kolom] = bytes!;
+      uploading = true;
+    });
 
     try {
-      // Foto profil utama disimpan ke kolom tabel sanggar:
-      // logo -> logo_url, foto utama -> foto_url,
-      // ketua -> foto_ketua_url, grup -> foto_grup_url.
-      final payload = <String, dynamic>{};
+      final url = await _uploadBytes(bytes, folder);
 
-      if (logoBytes != null) {
-        payload['logo_url'] = await _uploadBytes(logoBytes!, 'logo');
-      }
-      if (fotoUtamaBytes != null) {
-        payload['foto_url'] = await _uploadBytes(fotoUtamaBytes!, 'foto-utama');
-      }
-      if (ketuaBytes != null) {
-        payload['foto_ketua_url'] = await _uploadBytes(ketuaBytes!, 'ketua');
-      }
-      if (grupBytes != null) {
-        payload['foto_grup_url'] = await _uploadBytes(grupBytes!, 'grup');
-      }
+      // select() agar update yang diblokir RLS (0 baris) tidak lolos diam-diam.
+      final updated = await supabase
+          .from('sanggar')
+          .update({kolom: url})
+          .eq('id', widget.sanggarId)
+          .select(kolom);
 
-      if (payload.isNotEmpty) {
-        // select() agar update yang diblokir RLS (0 baris) tidak lolos diam-diam.
-        final updated = await supabase
-            .from('sanggar')
-            .update(payload)
-            .eq('id', widget.sanggarId)
-            .select('logo_url, foto_url, foto_ketua_url, foto_grup_url');
-
-        if (updated.isEmpty) {
-          throw Exception(
-            tr(
-              'Data sanggar tidak berubah. Periksa izin akun untuk mengubah sanggar ini.',
-              'The studio data did not change. Check the account permissions to edit this studio.',
-            ),
-          );
-        }
-
-        final row = updated.first;
-
-        if (!mounted) return;
-
-        setState(() {
-          logoUrl = _cleanUrl(row['logo_url']);
-          fotoUtamaUrl = _cleanUrl(row['foto_url']);
-          ketuaUrl = _cleanUrl(row['foto_ketua_url']);
-          grupUrl = _cleanUrl(row['foto_grup_url']);
-
-          logoBytes = null;
-          fotoUtamaBytes = null;
-          ketuaBytes = null;
-          grupBytes = null;
-        });
+      if (updated.isEmpty) {
+        throw Exception(
+          tr(
+            'Data sanggar tidak berubah. Periksa izin akun untuk mengubah sanggar ini.',
+            'The studio data did not change. Check the account permissions to edit this studio.',
+          ),
+        );
       }
 
-      // Setiap foto yang sudah tersimpan langsung keluar dari antrean dan
-      // masuk ke daftar yang ada, supaya bila unggahan berikutnya gagal,
-      // menekan Simpan lagi tidak mengunggah (menggandakan) foto yang sama.
+      fotoTunggal[kolom] = _cleanUrl(updated.first[kolom]);
+      _message(tr('Foto berhasil diperbarui.', 'Photo updated.'));
+    } catch (e) {
+      _galatUnggah(e);
+    } finally {
+      tunggalDiunggah.remove(kolom);
+      if (mounted) setState(() => uploading = false);
+    }
+  }
 
-      // Galeri halaman utama/detail sanggar.
+  /// Galeri halaman utama: setiap foto yang dipilih langsung diunggah
+  /// dan dicatat satu per satu, lalu langsung tampil di daftar.
+  Future<void> _pickBeranda() async {
+    final bytes = await _pickMulti(
+      maxPhotos - beranda.length - berandaBytes.length,
+      penuh: tr(
+        'Foto halaman utama sudah mencapai maksimal 10 foto.',
+        'Home page photos have reached the maximum of 10 photos.',
+      ),
+    );
+    if (bytes.isEmpty || !mounted) return;
+
+    setState(() {
+      berandaBytes.addAll(bytes);
+      uploading = true;
+    });
+
+    try {
       while (berandaBytes.isNotEmpty) {
         final url = await _uploadBytes(berandaBytes.first, 'beranda');
 
@@ -390,83 +358,84 @@ class _AdminUploadGambarSanggarScreenState
         beranda.add(row);
         if (mounted) setState(() {});
       }
-
-      // Galeri foto setiap tarian.
-      for (final karyaId in pendingTarianPhotos.keys.toList()) {
-        final photos = pendingTarianPhotos[karyaId]!;
-        final currentPhotos = fotoTarian.putIfAbsent(karyaId, () => []);
-
-        while (photos.isNotEmpty) {
-          final url = await _uploadTarian(photos.first, karyaId);
-
-          final row = await supabase
-              .from('sanggar_karya_foto')
-              .insert({
-                'sanggar_karya_id': karyaId,
-                'foto_url': url,
-                'urutan': currentPhotos.length + 1,
-              })
-              .select('id, sanggar_karya_id, foto_url, urutan')
-              .single();
-
-          photos.removeAt(0);
-          currentPhotos.add(row);
-          if (mounted) setState(() {});
-        }
-
-        final after = await supabase
-            .from('sanggar_karya_foto')
-            .select('foto_url, urutan')
-            .eq('sanggar_karya_id', karyaId)
-            .order('urutan');
-
-        if (after.isNotEmpty) {
-          await supabase
-              .from('sanggar_karya')
-              .update({'foto_url': after.first['foto_url']})
-              .eq('id', karyaId);
-        } else {
-          await supabase
-              .from('sanggar_karya')
-              .update({'foto_url': null})
-              .eq('id', karyaId);
-        }
-
-        pendingTarianPhotos.remove(karyaId);
-      }
-
-      logoBytes = null;
-      fotoUtamaBytes = null;
-      ketuaBytes = null;
-      grupBytes = null;
-      berandaBytes.clear();
-      pendingTarianPhotos.clear();
-
-      await _load();
-
-      if (!mounted) return;
       _message(
-        tr('Semua foto berhasil disimpan.', 'All photos saved successfully.'),
+        tr('Foto halaman utama ditambahkan.', 'Home page photos added.'),
       );
     } catch (e) {
-      if (!mounted) return;
-      _message(
-        masalahKoneksi(e)
-            ? tr(
-                'Koneksi terputus saat mengunggah foto. Foto yang sudah '
-                    'tersimpan tidak akan diunggah ulang; tekan Simpan lagi.',
-                'The connection dropped while uploading photos. Photos already saved will not be uploaded again; press Save again.',
-              )
-            : tr(
-                'Gagal menyimpan foto: ${pesanGalatUmum(e)}',
-                'Failed to save photos: ${pesanGalatUmum(e)}',
-              ),
-        error: true,
-      );
+      _galatUnggah(e);
     } finally {
-      if (mounted) {
-        setState(() => saving = false);
+      berandaBytes.clear();
+      if (mounted) setState(() => uploading = false);
+    }
+  }
+
+  /// Galeri tarian: sama dengan galeri halaman utama, lalu sampul tarian
+  /// (sanggar_karya.foto_url) diselaraskan dengan foto pertamanya.
+  Future<void> _pickTarian(String karyaId) async {
+    final bytes = await _pickMulti(
+      maxPhotos -
+          (fotoTarian[karyaId]?.length ?? 0) -
+          (pendingTarianPhotos[karyaId]?.length ?? 0),
+      penuh: tr(
+        'Foto tarian ini sudah mencapai maksimal 10 foto.',
+        'This dance\'s photos have reached the maximum of 10 photos.',
+      ),
+    );
+    if (bytes.isEmpty || !mounted) return;
+
+    final antrean = pendingTarianPhotos.putIfAbsent(karyaId, () => []);
+    final tersimpan = fotoTarian.putIfAbsent(karyaId, () => []);
+    setState(() {
+      antrean.addAll(bytes);
+      uploading = true;
+    });
+
+    var ditambah = 0;
+    try {
+      while (antrean.isNotEmpty) {
+        final url = await _uploadTarian(antrean.first, karyaId);
+
+        final row = await supabase
+            .from('sanggar_karya_foto')
+            .insert({
+              'sanggar_karya_id': karyaId,
+              'foto_url': url,
+              'urutan': tersimpan.length + 1,
+            })
+            .select('id, sanggar_karya_id, foto_url, urutan')
+            .single();
+
+        antrean.removeAt(0);
+        tersimpan.add(row);
+        ditambah++;
+        if (mounted) setState(() {});
       }
+      _message(tr('Foto tarian ditambahkan.', 'Dance photos added.'));
+    } catch (e) {
+      _galatUnggah(e);
+    } finally {
+      pendingTarianPhotos.remove(karyaId);
+      if (mounted) setState(() => uploading = false);
+    }
+
+    if (ditambah > 0) await _selaraskanSampulTarian(karyaId);
+  }
+
+  /// Sampul tarian = foto tarian pertama (null bila tidak ada lagi).
+  Future<void> _selaraskanSampulTarian(String karyaId) async {
+    try {
+      final after = await supabase
+          .from('sanggar_karya_foto')
+          .select('foto_url, urutan')
+          .eq('sanggar_karya_id', karyaId)
+          .order('urutan');
+
+      await supabase
+          .from('sanggar_karya')
+          .update({'foto_url': after.isEmpty ? null : after.first['foto_url']})
+          .eq('id', karyaId);
+    } catch (e) {
+      debugPrint('[FotoSanggar] sampul tarian $karyaId tidak diperbarui: $e');
     }
   }
 
@@ -493,19 +462,7 @@ class _AdminUploadGambarSanggarScreenState
   ) async {
     try {
       await supabase.from('sanggar_karya_foto').delete().eq('id', photo['id']);
-
-      final remaining = await supabase
-          .from('sanggar_karya_foto')
-          .select('foto_url, urutan')
-          .eq('sanggar_karya_id', karyaId)
-          .order('urutan');
-
-      await supabase
-          .from('sanggar_karya')
-          .update({
-            'foto_url': remaining.isEmpty ? null : remaining.first['foto_url'],
-          })
-          .eq('id', karyaId);
+      await _selaraskanSampulTarian(karyaId);
 
       await _load();
       _message(tr('Foto tarian dihapus.', 'Dance photo deleted.'));
@@ -518,59 +475,6 @@ class _AdminUploadGambarSanggarScreenState
         error: true,
       );
     }
-  }
-
-  Future<void> _replaceSingle(String type) async {
-    try {
-      final bytes = await _pickSingle();
-
-      if (bytes == null || !mounted) return;
-
-      setState(() {
-        switch (type) {
-          case 'logo':
-            logoBytes = bytes;
-            break;
-          case 'foto_utama':
-            fotoUtamaBytes = bytes;
-            break;
-          case 'ketua':
-            ketuaBytes = bytes;
-            break;
-          case 'grup':
-            grupBytes = bytes;
-            break;
-        }
-      });
-    } catch (e) {
-      _message(
-        tr(
-          'Gagal memilih foto: ${pesanGalatUmum(e)}',
-          'Failed to select photo: ${pesanGalatUmum(e)}',
-        ),
-        error: true,
-      );
-    }
-  }
-
-  void _removePendingBeranda(int index) {
-    if (index < 0 || index >= berandaBytes.length) return;
-
-    setState(() => berandaBytes.removeAt(index));
-  }
-
-  void _removePendingTarian(String karyaId, int index) {
-    setState(() {
-      final list = pendingTarianPhotos[karyaId];
-
-      if (list == null || index < 0 || index >= list.length) return;
-
-      list.removeAt(index);
-
-      if (list.isEmpty) {
-        pendingTarianPhotos.remove(karyaId);
-      }
-    });
   }
 
   void _message(String text, {bool error = false}) {
@@ -625,9 +529,8 @@ class _AdminUploadGambarSanggarScreenState
                     '1 foto. Disarankan gambar persegi.',
                     '1 photo. A square image is recommended.',
                   ),
-                  currentUrl: logoUrl,
-                  pending: logoBytes,
-                  onPick: () => _replaceSingle('logo'),
+                  kolom: _kolomLogo,
+                  folder: 'logo',
                 ),
 
                 const SizedBox(height: 16),
@@ -638,9 +541,8 @@ class _AdminUploadGambarSanggarScreenState
                     'Foto cover/utama sanggar. Tidak otomatis masuk ke galeri.',
                     'The studio\'s cover/main photo. Not automatically added to the gallery.',
                   ),
-                  currentUrl: fotoUtamaUrl,
-                  pending: fotoUtamaBytes,
-                  onPick: () => _replaceSingle('foto_utama'),
+                  kolom: _kolomUtama,
+                  folder: 'foto-utama',
                 ),
 
                 const SizedBox(height: 16),
@@ -648,9 +550,8 @@ class _AdminUploadGambarSanggarScreenState
                 _singleSection(
                   title: tr('Foto Ketua Sanggar', 'Studio Leader Photo'),
                   subtitle: tr('1 foto.', '1 photo.'),
-                  currentUrl: ketuaUrl,
-                  pending: ketuaBytes,
-                  onPick: () => _replaceSingle('ketua'),
+                  kolom: _kolomKetua,
+                  folder: 'ketua',
                 ),
 
                 const SizedBox(height: 16),
@@ -661,9 +562,8 @@ class _AdminUploadGambarSanggarScreenState
                     '1 foto grup yang mewakili sanggar. Tidak mengganti foto utama.',
                     '1 group photo representing the studio. Does not replace the main photo.',
                   ),
-                  currentUrl: grupUrl,
-                  pending: grupBytes,
-                  onPick: () => _replaceSingle('grup'),
+                  kolom: _kolomGrup,
+                  folder: 'grup',
                 ),
 
                 const SizedBox(height: 16),
@@ -673,18 +573,6 @@ class _AdminUploadGambarSanggarScreenState
                 const SizedBox(height: 16),
 
                 _tarianSection(),
-
-                const SizedBox(height: 28),
-
-                TombolGradien(
-                  onPressed: _save,
-                  memuat: saving,
-                  height: 48,
-                  child: Text(
-                    tr('Simpan Semua Foto', 'Save All Photos'),
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                ),
               ],
             ),
     );
@@ -693,20 +581,24 @@ class _AdminUploadGambarSanggarScreenState
   Widget _singleSection({
     required String title,
     required String subtitle,
-    required String? currentUrl,
-    required Uint8List? pending,
-    required VoidCallback onPick,
+    required String kolom,
+    required String folder,
   }) {
+    final url = fotoTunggal[kolom];
+    final diunggah = tunggalDiunggah[kolom];
+
     return _section(
       title: title,
       subtitle: subtitle,
       child: Row(
         children: [
-          _imagePreview(pending: pending, url: currentUrl, size: 96),
+          diunggah != null
+              ? _uploadingPreview(diunggah, size: 96)
+              : _imagePreview(url: url, size: 96),
           const SizedBox(width: 14),
           Expanded(
             child: OutlinedButton(
-              onPressed: saving ? null : onPick,
+              onPressed: uploading ? null : () => _replaceSingle(kolom, folder),
               style: OutlinedButton.styleFrom(
                 foregroundColor: orange,
                 side: const BorderSide(color: orange),
@@ -714,7 +606,7 @@ class _AdminUploadGambarSanggarScreenState
                 shape: const RoundedRectangleBorder(),
               ),
               child: Text(
-                pending == null
+                url == null
                     ? tr('Pilih Foto', 'Select Photo')
                     : tr('Ganti Foto', 'Change Photo'),
               ),
@@ -746,20 +638,11 @@ class _AdminUploadGambarSanggarScreenState
                   ),
                 )
                 .toList(),
-            pending: berandaBytes
-                .asMap()
-                .entries
-                .map(
-                  (entry) => _PendingPhoto(
-                    bytes: entry.value,
-                    onDelete: () => _removePendingBeranda(entry.key),
-                  ),
-                )
-                .toList(),
+            pending: berandaBytes,
           ),
           const SizedBox(height: 12),
           OutlinedButton(
-            onPressed: saving || total >= maxPhotos ? null : _pickBeranda,
+            onPressed: uploading || total >= maxPhotos ? null : _pickBeranda,
             style: OutlinedButton.styleFrom(
               foregroundColor: orange,
               side: const BorderSide(color: orange),
@@ -856,20 +739,11 @@ class _AdminUploadGambarSanggarScreenState
                 ),
               )
               .toList(),
-          pending: pending
-              .asMap()
-              .entries
-              .map(
-                (entry) => _PendingPhoto(
-                  bytes: entry.value,
-                  onDelete: () => _removePendingTarian(karyaId, entry.key),
-                ),
-              )
-              .toList(),
+          pending: pending,
         ),
         const SizedBox(height: 10),
         OutlinedButton(
-          onPressed: saving || total >= maxPhotos
+          onPressed: uploading || total >= maxPhotos
               ? null
               : () => _pickTarian(karyaId),
           style: OutlinedButton.styleFrom(
@@ -890,7 +764,7 @@ class _AdminUploadGambarSanggarScreenState
 
   Widget _photoWrap({
     required List<_ExistingPhoto> existing,
-    required List<_PendingPhoto> pending,
+    required List<Uint8List> pending,
   }) {
     if (existing.isEmpty && pending.isEmpty) {
       return Container(
@@ -912,9 +786,7 @@ class _AdminUploadGambarSanggarScreenState
         ...existing.map(
           (photo) => _galleryItem(url: photo.url, onDelete: photo.onDelete),
         ),
-        ...pending.map(
-          (photo) => _pendingGalleryItem(photo.bytes, onDelete: photo.onDelete),
-        ),
+        ...pending.map((bytes) => _uploadingPreview(bytes, size: 82)),
       ],
     );
   }
@@ -992,7 +864,7 @@ class _AdminUploadGambarSanggarScreenState
           child: Material(
             color: Colors.black54,
             child: InkWell(
-              onTap: saving ? null : onDelete,
+              onTap: uploading ? null : onDelete,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
                 child: Text(
@@ -1007,25 +879,24 @@ class _AdminUploadGambarSanggarScreenState
     );
   }
 
-  Widget _pendingGalleryItem(
-    Uint8List bytes, {
-    required VoidCallback onDelete,
-  }) {
+  /// Foto yang sedang diunggah: pratinjau lokal + indikator. Begitu
+  /// tersimpan, foto ini diganti versi tersimpannya.
+  Widget _uploadingPreview(Uint8List bytes, {required double size}) {
     return Stack(
       children: [
-        _imagePreview(pending: bytes, size: 82),
-        Positioned(
-          right: 2,
-          top: 2,
-          child: Material(
-            color: Colors.black54,
-            child: InkWell(
-              onTap: saving ? null : onDelete,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                child: Text(
-                  tr('Batal', 'Cancel'),
-                  style: const TextStyle(color: Colors.white, fontSize: 9),
+        _imagePreview(pending: bytes, size: size),
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: const ColoredBox(
+              color: Colors.black38,
+              child: Center(
+                child: SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2.4,
+                  ),
                 ),
               ),
             ),
@@ -1041,11 +912,4 @@ class _ExistingPhoto {
   final VoidCallback onDelete;
 
   const _ExistingPhoto({required this.url, required this.onDelete});
-}
-
-class _PendingPhoto {
-  final Uint8List bytes;
-  final VoidCallback onDelete;
-
-  const _PendingPhoto({required this.bytes, required this.onDelete});
 }

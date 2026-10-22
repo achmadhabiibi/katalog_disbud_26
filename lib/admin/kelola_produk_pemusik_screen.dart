@@ -438,8 +438,8 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
     if (result != true || !mounted) return;
 
     // Ambil nilai sekarang: controller di-dispose saat dialog selesai
-    // animasi tutup (lihat PemilikController). Simpan dulu sampai
-    // selesai, baru muat ulang, supaya daftar memuat data terbaru.
+    // animasi tutup (lihat PemilikController). saveProduct langsung
+    // memasukkan baris tersimpan ke daftar.
     await saveProduct(
       existing: existing,
       nama: title.text.trim(),
@@ -462,8 +462,6 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
       fotoUrl: hapusFoto ? '' : photo.text.trim(),
       fotoBaru: fotoBaru,
     );
-
-    await loadData();
   }
 
   double? _parseHarga(String text) {
@@ -523,18 +521,36 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
         'foto_url': fotoUrl.isNotEmpty ? fotoUrl : null,
       };
 
+      // Baris tersimpan (beserta foto barunya) langsung masuk ke daftar,
+      // tanpa memuat ulang seluruh etalase.
+      final Map<String, dynamic> row;
       if (existing == null) {
         payload['is_unggulan'] = false;
         payload['urutan'] = _nextUrutan();
-        await supabase.from('pemusik_karya').insert(payload);
+        row = await supabase
+            .from('pemusik_karya')
+            .insert(payload)
+            .select()
+            .single();
       } else {
-        await supabase
+        row = await supabase
             .from('pemusik_karya')
             .update(payload)
-            .eq('id', existing['id']);
+            .eq('id', existing['id'])
+            .select()
+            .single();
       }
 
       if (!mounted) return;
+      setState(() {
+        final i = produk.indexWhere((p) => p['id'] == row['id']);
+        produk = [...produk];
+        if (i < 0) {
+          produk.add(row);
+        } else {
+          produk[i] = row;
+        }
+      });
       _snack(
         existing == null
             ? tr('Karya / jasa berhasil ditambahkan.', 'Work / service added.')
