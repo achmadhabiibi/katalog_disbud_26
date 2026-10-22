@@ -2,16 +2,20 @@ import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../auth/auth_guard.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../services/auth_service.dart';
+import '../services/kontak_profil.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/foto_sanggar.dart';
 import '../utils/lokasi.dart';
 import '../widgets/form_kode_otp.dart';
+import '../widgets/gambar_jaringan.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
 
@@ -47,9 +51,16 @@ enum _Akses { memuat, tamu, boleh, admin, pengelola }
 class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   final _auth = AuthService();
   final _catatan = TextEditingController();
-  final _nama = TextEditingController();
   final _email = TextEditingController();
   final _sandi = TextEditingController();
+
+  // Informasi Pendaftar / PIC (kolom pic_* pengajuan_sanggar). Nama PIC
+  // juga menjadi nama akun baru bagi tamu.
+  final _picNama = TextEditingController();
+  final _picTelepon = TextEditingController();
+  String? _picJabatan;
+
+  static const _pilihanJabatan = ['Ketua Sanggar', 'Pengurus', 'Anggota'];
 
   _Akses _akses = _Akses.memuat;
   String? _sanggarKelolaan;
@@ -69,16 +80,27 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   @override
   void initState() {
     super.initState();
+    _isiOtomatisPic();
     _muat();
   }
 
   @override
   void dispose() {
     _catatan.dispose();
-    _nama.dispose();
     _email.dispose();
     _sandi.dispose();
+    _picNama.dispose();
+    _picTelepon.dispose();
     super.dispose();
+  }
+
+  /// Nama & nomor dari Profil (atau akun Google) mengisi isian PIC yang
+  /// masih kosong; tidak menimpa yang sudah diketik.
+  void _isiOtomatisPic() {
+    if (_picNama.text.trim().isEmpty) _picNama.text = KontakProfil.nama ?? '';
+    if (_picTelepon.text.trim().isEmpty) {
+      _picTelepon.text = KontakProfil.nomor ?? '';
+    }
   }
 
   Future<void> _muat() async {
@@ -211,15 +233,34 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
         'Sign in with a personal account to register a studio account.',
       ),
     );
-    if (berhasil && mounted) await _muat();
+    if (berhasil && mounted) {
+      _isiOtomatisPic();
+      await _muat();
+    }
   }
 
   Future<void> _kirim() async {
     if (_pilihan == null) {
       return _info(
         tr(
-          'Pilih sanggar yang ingin diklaim.',
-          'Select the studio you want to claim.',
+          'Pilih sanggar yang ingin didaftarkan.',
+          'Select the studio you want to register.',
+        ),
+      );
+    }
+    if (_picNama.text.trim().isEmpty) {
+      return _info(
+        tr(
+          'Isi nama lengkap pendaftar / PIC.',
+          'Enter the full name of the applicant / PIC.',
+        ),
+      );
+    }
+    if (!KontakProfil.nomorValid(_picTelepon.text)) {
+      return _info(
+        tr(
+          'Isi nomor WhatsApp / telepon yang valid (9-15 digit).',
+          'Enter a valid WhatsApp / phone number (9-15 digits).',
         ),
       );
     }
@@ -255,7 +296,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
       final hasil = await _auth.register(
         email: email,
         password: _sandi.text,
-        nama: _nama.text,
+        nama: _picNama.text.trim(),
         dataTambahan: const {'klaim_sanggar': 'pending'},
       );
       if (!mounted) return;
@@ -313,7 +354,17 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
       await PengajuanSanggarService.ajukan(
         sanggarId: sanggar['id'].toString(),
         dokumen: dokumen,
+        picNama: _picNama.text,
+        picTelepon: _picTelepon.text,
+        picJabatan: _picJabatan,
         catatan: _catatan.text,
+      );
+      // Nama & nomor PIC melengkapi Profil yang masih kosong (latar).
+      unawaited(
+        KontakProfil.lengkapiBilaKosong(
+          nama: _picNama.text,
+          nomor: _picTelepon.text,
+        ),
       );
       if (!mounted) return;
       setState(() {
@@ -510,20 +561,6 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Label(tr('Nama lengkap (opsional)', 'Full name (optional)')),
-                  TextField(
-                    controller: _nama,
-                    enabled: !_mengirim,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    decoration: InputDecoration(
-                      hintText: tr(
-                        'Nama pengelola sanggar',
-                        'Studio manager name',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
                   _Label(tr('Email pribadi', 'Personal email')),
                   TextField(
                     controller: _email,
@@ -585,7 +622,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
           ],
           _JudulBagian(
             tamu || _pengajuan.isEmpty
-                ? tr('Data Klaim', 'Claim Details')
+                ? tr('Formulir Pendaftaran Sanggar', 'Studio Registration Form')
                 : tr('Ajukan Lagi', 'Submit Again'),
           ),
           _Kotak(
@@ -597,7 +634,73 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                   sanggar: _pilihan,
                   onTap: _sanggar.isEmpty || _mengirim ? null : _pilihSanggar,
                 ),
-                const SizedBox(height: 18),
+
+                // ---- Informasi Pendaftar / PIC (sebelum dokumen) ----
+                _SubJudul(
+                  tr(
+                    'Informasi Pendaftar / PIC',
+                    'Applicant / PIC Information',
+                  ),
+                ),
+                _Label(
+                  tr(
+                    'Nama Lengkap Pendaftar / PIC *',
+                    'Applicant / PIC Full Name *',
+                  ),
+                ),
+                TextField(
+                  controller: _picNama,
+                  enabled: !_mengirim,
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
+                  maxLength: 120,
+                  decoration: InputDecoration(
+                    hintText: tr('Sesuai KTP', 'As on ID card'),
+                    counterText: '',
+                    prefixIcon: const Icon(Icons.person_outline_rounded),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _Label(
+                  tr('Nomor WhatsApp / Telepon *', 'WhatsApp / Phone Number *'),
+                ),
+                TextField(
+                  controller: _picTelepon,
+                  enabled: !_mengirim,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  maxLength: 20,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\- ]')),
+                  ],
+                  decoration: const InputDecoration(
+                    hintText: '08xxxxxxxxxx',
+                    counterText: '',
+                    prefixIcon: Icon(Icons.phone_outlined),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _Label(tr('Jabatan di Sanggar', 'Position at the Studio')),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final jabatan in _pilihanJabatan)
+                      ChoiceChip(
+                        label: Text(jabatan),
+                        selected: _picJabatan == jabatan,
+                        onSelected: _mengirim
+                            ? null
+                            : (pilih) => setState(
+                                () => _picJabatan = pilih ? jabatan : null,
+                              ),
+                      ),
+                  ],
+                ),
+
+                _SubJudul(tr('Dokumen', 'Document')),
                 _Label(tr('Dokumen Profil Sanggar', 'Studio Profile Document')),
                 _KotakUnggah(
                   dokumen: _dokumen,
@@ -633,8 +736,8 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                   enabled: !_mengirim,
                   decoration: InputDecoration(
                     hintText: tr(
-                      'Mis. jabatan Anda di sanggar & nomor kontak',
-                      'E.g. your role at the studio & contact number',
+                      'Informasi tambahan untuk Admin Pusat',
+                      'Additional information for the Central Admin',
                     ),
                   ),
                 ),
@@ -717,6 +820,34 @@ class _JudulBagian extends StatelessWidget {
           fontWeight: FontWeight.w800,
           color: AppColors.ink,
         ),
+      ),
+    );
+  }
+}
+
+/// Pemisah bagian di dalam satu kotak formulir.
+class _SubJudul extends StatelessWidget {
+  const _SubJudul(this.teks);
+
+  final String teks;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 12),
+      child: Row(
+        children: [
+          Text(
+            teks,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.orangeDeep,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(child: Divider(color: AppColors.line, height: 1)),
+        ],
       ),
     );
   }
@@ -880,11 +1011,7 @@ class _PilihanSanggar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(
-                Icons.theater_comedy_rounded,
-                color: AppColors.orange,
-                size: 22,
-              ),
+              _ThumbnailSanggar(sanggar: s, ukuran: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: s == null
@@ -924,6 +1051,39 @@ class _PilihanSanggar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Foto / logo sanggar (lihat fotoSanggar); logo resmi Dinas
+/// Kebudayaan bila belum ada sanggar terpilih atau sanggar tanpa foto.
+class _ThumbnailSanggar extends StatelessWidget {
+  const _ThumbnailSanggar({required this.sanggar, required this.ukuran});
+
+  final Map<String, dynamic>? sanggar;
+  final double ukuran;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = sanggar == null ? '' : fotoSanggar(sanggar!);
+    const logo = LogoCadangan(latar: Colors.white, skala: 0.78);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox.square(
+        dimension: ukuran,
+        child: url.isEmpty
+            ? logo
+            : GambarJaringan(
+                url,
+                latar: AppColors.creamDeep,
+                saatGagal: logo,
+                lebarTampil: ukuran,
+                tinggiTampil: ukuran,
+                rasioDecodeMaks: GambarJaringan.rasioFotoKamera,
+                pudarMasuk: Duration.zero,
+              ),
       ),
     );
   }
@@ -1312,6 +1472,7 @@ class _PemilihSanggarState extends State<_PemilihSanggar> {
                         final lokasi = lokasiSingkat(s['alamat_sanggar']);
                         final grade = s['grade']?.toString() ?? '';
                         return ListTile(
+                          leading: _ThumbnailSanggar(sanggar: s, ukuran: 40),
                           title: Text(
                             s['nama_sanggar']?.toString() ??
                                 tr('Sanggar', 'Studio'),

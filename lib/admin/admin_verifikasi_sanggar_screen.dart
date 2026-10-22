@@ -350,6 +350,12 @@ class _KartuPengajuan extends StatelessWidget {
     final pdf = namaDokumen.toLowerCase().endsWith('.pdf');
     final catatan = p['catatan']?.toString().trim() ?? '';
     final alasan = p['alasan_penolakan']?.toString().trim() ?? '';
+    // Informasi Pendaftar / PIC (migrasi 20261022000000); kosong untuk
+    // pengajuan lama.
+    String isian(String kolom) => p[kolom]?.toString().trim() ?? '';
+    final picNama = isian('pic_nama');
+    final picJabatan = isian('pic_jabatan');
+    final picTelepon = isian('pic_telepon');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -377,6 +383,14 @@ class _KartuPengajuan extends StatelessWidget {
             ),
           const SizedBox(height: 12),
           _Baris(ikon: Icons.person_outline_rounded, teks: pemohon),
+          if (picNama.isNotEmpty)
+            _Baris(
+              ikon: Icons.badge_outlined,
+              teks:
+                  'PIC: $picNama${picJabatan.isEmpty ? '' : ' · $picJabatan'}',
+            ),
+          if (picTelepon.isNotEmpty)
+            _Baris(ikon: Icons.phone_outlined, teks: picTelepon),
           _Baris(
             ikon: Icons.schedule_rounded,
             teks: tr(

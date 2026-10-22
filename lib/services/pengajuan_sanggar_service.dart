@@ -119,11 +119,15 @@ class PengajuanSanggarService {
   // Pengaju
   // ------------------------------------------------------------
 
-  /// Semua sanggar di katalog untuk dipilih (nama urut abjad).
+  /// Semua sanggar di katalog untuk dipilih (nama urut abjad), dengan
+  /// kolom foto untuk thumbnail (lihat fotoSanggar).
   static Future<List<Map<String, dynamic>>> daftarSanggar() async {
     final rows = await _db
         .from('sanggar')
-        .select('id, nama_sanggar, alamat_sanggar, grade')
+        .select(
+          'id, nama_sanggar, alamat_sanggar, grade, '
+          'foto_url, foto_grup_url, logo_url',
+        )
         .order('nama_sanggar');
     return List<Map<String, dynamic>>.from(rows);
   }
@@ -151,11 +155,15 @@ class PengajuanSanggarService {
     }
   }
 
-  /// Unggah [dokumen] lalu simpan pengajuan berstatus pending. Bila
-  /// pengajuan gagal disimpan, berkas yang telanjur diunggah dihapus.
+  /// Unggah [dokumen] lalu simpan pengajuan berstatus pending, beserta
+  /// Informasi Pendaftar / PIC. Bila pengajuan gagal disimpan, berkas
+  /// yang telanjur diunggah dihapus.
   static Future<void> ajukan({
     required String sanggarId,
     required DokumenTerpilih dokumen,
+    required String picNama,
+    required String picTelepon,
+    String? picJabatan,
     String? catatan,
   }) async {
     final uid = _db.auth.currentUser?.id;
@@ -178,15 +186,39 @@ class PengajuanSanggarService {
       fileOptions: FileOptions(contentType: tipe),
     );
 
+    final jabatan = picJabatan?.trim() ?? '';
+    final catatanBersih = catatan?.trim() ?? '';
+    final dasar = <String, dynamic>{
+      'user_id': uid,
+      'sanggar_id': sanggarId,
+      'dokumen_url': path,
+      'nama_dokumen': dokumen.nama,
+    };
+
     try {
-      await _db.from('pengajuan_sanggar').insert({
-        'user_id': uid,
-        'sanggar_id': sanggarId,
-        'dokumen_url': path,
-        'nama_dokumen': dokumen.nama,
-        if (catatan != null && catatan.trim().isNotEmpty)
-          'catatan': catatan.trim(),
-      });
+      try {
+        await _db.from('pengajuan_sanggar').insert({
+          ...dasar,
+          'pic_nama': picNama.trim(),
+          'pic_telepon': picTelepon.trim(),
+          if (jabatan.isNotEmpty) 'pic_jabatan': jabatan,
+          if (catatanBersih.isNotEmpty) 'catatan': catatanBersih,
+        });
+      } on PostgrestException catch (e) {
+        // Migrasi 20261022000000 (kolom pic_*) belum dijalankan: data
+        // PIC tetap sampai ke Admin Pusat lewat catatan.
+        if (e.code != 'PGRST204' && e.code != '42703') rethrow;
+        debugPrint('[KlaimSanggar] kolom PIC belum ada, pakai catatan: $e');
+        await _db.from('pengajuan_sanggar').insert({
+          ...dasar,
+          'catatan': [
+            'PIC: ${picNama.trim()}'
+                '${jabatan.isEmpty ? '' : ' ($jabatan)'}'
+                ' · ${picTelepon.trim()}',
+            if (catatanBersih.isNotEmpty) catatanBersih,
+          ].join('\n'),
+        });
+      }
     } catch (e) {
       try {
         await berkas.remove([path]);
