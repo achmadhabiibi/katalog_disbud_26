@@ -31,7 +31,18 @@ class GambarJaringan extends StatelessWidget {
     this.pudarMasuk = const Duration(milliseconds: 250),
     this.lebarTampil,
     this.tinggiTampil,
+    this.rasioDecodeMaks = rasioFotoLebar,
   });
+
+  /// Rasio terlebar yang dijaga tetap tajam pada BoxFit.cover: foto
+  /// lanskap 16:9 di kotak besar (hero, galeri).
+  static const rasioFotoLebar = 16 / 9;
+
+  /// Untuk thumbnail kartu/daftar: foto kamera umumnya 4:3, jadi kotak
+  /// persegi 170 dp (3x) di-decode ~680 px, bukan ~910 px (16:9) --
+  /// ~45% piksel lebih sedikit per foto. Foto 16:9 tetap ~75% tajam,
+  /// tidak terlihat pada ukuran kartu.
+  static const rasioFotoKamera = 4 / 3;
 
   final String url;
   final BoxFit fit;
@@ -54,13 +65,15 @@ class GambarJaringan extends StatelessWidget {
   final double? lebarTampil;
   final double? tinggiTampil;
 
-  /// Rasio terlebar yang dijaga tetap tajam pada BoxFit.cover.
-  static const _rasioLebarMaks = 16 / 9;
+  /// Lihat [rasioFotoLebar] / [rasioFotoKamera]. Hanya lebar decode
+  /// (memCacheWidth) yang diset: mengisi juga memCacheHeight membuat
+  /// ResizeImage memaksa ukuran persis sehingga foto terdistorsi.
+  final double rasioDecodeMaks;
 
   int? _lebarDecode(double? lebar, double? tinggi, double dpr) {
     double? logis;
     if (fit == BoxFit.cover && tinggi != null) {
-      logis = math.max(lebar ?? 0, tinggi * _rasioLebarMaks);
+      logis = math.max(lebar ?? 0, tinggi * rasioDecodeMaks);
     } else {
       logis = lebar;
     }
@@ -195,7 +208,7 @@ class GambarMemori extends StatelessWidget {
 
   int? _lebarDecode(double? lebar, double? tinggi, double dpr) {
     final logis = fit == BoxFit.cover && tinggi != null
-        ? math.max(lebar ?? 0, tinggi * GambarJaringan._rasioLebarMaks)
+        ? math.max(lebar ?? 0, tinggi * GambarJaringan.rasioFotoLebar)
         : lebar;
     if (logis == null || logis <= 0) return null;
     return (logis * dpr).ceil();

@@ -120,14 +120,11 @@ class _SanggarScreenState extends State<SanggarScreen> {
             _header(context),
             _search(),
             _gradeFilter(),
-            Expanded(
-              child: KembaliKeAtas(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: _content(),
-                ),
-              ),
-            ),
+            // Tanpa AnimatedSwitcher: memudarkan silang dua grid penuh
+            // (kerangka <-> kartu berfoto) melukis keduanya lewat lapisan
+            // opasitas setiap frame -- sumber raster jank saat memilih
+            // Grade A/B atau wilayah.
+            Expanded(child: KembaliKeAtas(child: _content())),
           ],
         ),
       ),
@@ -293,6 +290,11 @@ class _SanggarScreenState extends State<SanggarScreen> {
             mainAxisSpacing: jarak + 4,
             mainAxisExtent: SanggarCard.gridExtent(context, lebar),
           ),
+          // Kartu tidak punya state yang perlu dipertahankan di luar
+          // layar; RepaintBoundary per kartu (bawaan, ditulis eksplisit)
+          // memisahkan lukisan tiap kartu saat menggulir.
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: true,
           itemCount: sanggarList.length,
           itemBuilder: (context, index) {
             final sanggar = sanggarList[index];
@@ -310,6 +312,8 @@ class _SanggarScreenState extends State<SanggarScreen> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+      addAutomaticKeepAlives: false,
+      addRepaintBoundaries: true,
       itemCount: sanggarList.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (context, index) {

@@ -113,7 +113,17 @@ class SanggarCard extends StatelessWidget {
 }
 
 /// Mode daftar: foto 96 px di kiri, judul/tagline/harga/ulasan di kanan.
+///
+/// Performa raster: satu klip saja (sudut foto). Kartu tanpa bayangan
+/// blur dan tanpa klip antiAlias di seluruh kartu; percikan InkWell
+/// dibatasi lewat customBorder (hanya selama diketuk).
 class _SanggarListTile extends StatelessWidget {
+  static const _bentuk = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(12)),
+    side: BorderSide(color: AppColors.line),
+  );
+  static const _ukuranFoto = 96.0;
+
   const _SanggarListTile({
     required this.fotoUrl,
     required this.nama,
@@ -136,72 +146,65 @@ class _SanggarListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final abu = Colors.grey[600];
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1016130F),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.white,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.line),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox.square(
-                    dimension: 96,
-                    child: fotoUrl.isEmpty
-                        ? const ColoredBox(color: AppColors.creamDeep)
-                        : GambarJaringan(fotoUrl, latar: AppColors.creamDeep),
-                  ),
+    return Material(
+      color: Colors.white,
+      shape: _bentuk,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: _bentuk,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(12)),
+                child: SizedBox.square(
+                  dimension: _ukuranFoto,
+                  child: fotoUrl.isEmpty
+                      ? const ColoredBox(color: AppColors.creamDeep)
+                      : GambarJaringan(
+                          fotoUrl,
+                          latar: AppColors.creamDeep,
+                          // Ukuran tetap: tanpa LayoutBuilder per baris.
+                          lebarTampil: _ukuranFoto,
+                          tinggiTampil: _ukuranFoto,
+                          rasioDecodeMaks: GambarJaringan.rasioFotoKamera,
+                          pudarMasuk: Duration.zero,
+                        ),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nama,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    if (tagline.isNotEmpty) ...[
+                      const SizedBox(height: 3),
                       Text(
-                        nama,
+                        tagline,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.ink,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: abu),
                       ),
-                      if (tagline.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          tagline,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12.5, color: abu),
-                        ),
-                      ],
-                      const SizedBox(height: 6),
-                      HargaTeks(harga, maxLines: 1),
-                      const SizedBox(height: 6),
-                      ulasan,
                     ],
-                  ),
+                    const SizedBox(height: 6),
+                    HargaTeks(harga, maxLines: 1),
+                    const SizedBox(height: 6),
+                    ulasan,
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

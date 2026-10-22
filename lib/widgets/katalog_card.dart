@@ -90,23 +90,18 @@ class KatalogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final skala = MediaQuery.textScalerOf(context).scale(1);
 
-    // Performa raster (kartu ini berjajar di daftar horizontal Beranda):
+    // Performa raster (kartu ini berjajar di grid Sanggar / Pemusik dan
+    // daftar horizontal Beranda):
     //   - klip sudut lewat ClipRRect (rounded-rect, cepat di GPU), bukan
     //     Material(shape:) yang mengklip dengan path;
     //   - garis tepi digambar di depan isi (foregroundDecoration) jadi
     //     foto tidak perlu klip kedua;
-    //   - bayangan blur kecil.
+    //   - tanpa bayangan blur: blur per kartu mahal saat menggulir /
+    //     transisi halaman, garis tepi sudah memisahkan kartu dari latar.
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: _sudut,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1016130F),
-            blurRadius: 6,
-            offset: Offset(0, 2),
-          ),
-        ],
       ),
       foregroundDecoration: const BoxDecoration(
         borderRadius: _sudut,
@@ -201,6 +196,11 @@ class KatalogCard extends StatelessWidget {
                 fotoUrl,
                 latar: AppColors.creamDeep,
                 saatGagal: cadangan,
+                rasioDecodeMaks: GambarJaringan.rasioFotoKamera,
+                // Tanpa pudar: selama pudar, setiap foto dilukis lewat
+                // lapisan opasitas (saveLayer) -- belasan sekaligus saat
+                // grid pertama tampil bersamaan dengan transisi halaman.
+                pudarMasuk: Duration.zero,
               ),
         // Gradasi halus di bawah foto: kesan dalam, tanpa menutupi foto.
         const DecoratedBox(

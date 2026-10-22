@@ -1885,6 +1885,10 @@ Widget _barisKartu(
     child: ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 0, 8, 14),
       scrollDirection: Axis.horizontal,
+      // Sama dengan grid Sanggar: kartu tanpa state, satu
+      // RepaintBoundary per kartu.
+      addAutomaticKeepAlives: false,
+      addRepaintBoundaries: true,
       itemCount: itemCount,
       itemExtent: _lebarKartuBeranda + 12,
       itemBuilder: (context, index) => Padding(
