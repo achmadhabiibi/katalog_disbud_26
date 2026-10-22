@@ -7,12 +7,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/auth_guard.dart';
 import '../theme/app_theme.dart';
 import '../services/auth_service.dart' show perubahanAkun;
-import '../services/booking_events.dart';
+import '../services/keranjang_service.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import 'profile_menu_screen.dart';
-import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 import 'ulasan_saya_screen.dart';
@@ -32,7 +31,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // STATISTIK (Orders & Bookings)
   // ============================================================
 
-  int jumlahBooking = 0;
   int jumlahOrder = 0;
   bool isLoadingStatistics = true;
   StreamSubscription<AuthState>? _authSub;
@@ -71,11 +69,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _loadStatistics();
 
-    // Auto-refresh jumlah booking kapan pun ada booking baru
-    // dibuat dari layar mana pun (mis. jadwal sanggar), tanpa
-    // bergantung pada jalur navigasi balik ke Profile.
-    BookingEvents.bookingChanged.addListener(_loadStatistics);
-
     // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
     // tamu login/daftar dari mana pun, atau saat keluar.
     // Hanya saat akun berganti atau datanya diperbarui; tokenRefreshed
@@ -93,7 +86,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
-    BookingEvents.bookingChanged.removeListener(_loadStatistics);
     _authSub?.cancel();
     super.dispose();
   }
@@ -106,7 +98,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!sudahLogin) {
       if (mounted) {
         setState(() {
-          jumlahBooking = 0;
           jumlahOrder = 0;
           isLoadingStatistics = false;
         });
@@ -114,17 +105,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
+    // Jumlah keranjang dibaca langsung dari KeranjangService.jumlahItem.
+    unawaited(KeranjangService.segarkanJumlahKeranjang());
+
     try {
-      final counts = await Future.wait([
-        SupabaseService.countBookingUser(),
-        SupabaseService.countOrderUser(),
-      ]);
+      final count = await SupabaseService.countOrderUser();
 
       if (!mounted) return;
 
       setState(() {
-        jumlahBooking = counts[0];
-        jumlahOrder = counts[1];
+        jumlahOrder = count;
         isLoadingStatistics = false;
       });
     } catch (e) {
@@ -301,12 +291,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
 
                     Expanded(
-                      child: _summaryItem(
-                        icon: Icons.calendar_month_outlined,
-                        title: l10n.translate('bookings'),
-                        value: isLoadingStatistics
-                            ? '-'
-                            : jumlahBooking.toString(),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: KeranjangService.jumlahItem,
+                        builder: (_, jumlahKeranjang, _) => _summaryItem(
+                          icon: Icons.shopping_cart_outlined,
+                          title: tr('Keranjang', 'Cart'),
+                          value: jumlahKeranjang.toString(),
+                        ),
                       ),
                     ),
                   ],
@@ -345,39 +336,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   context,
                   MaterialPageRoute(builder: (_) => const KeranjangScreen()),
                 );
-              },
-            ),
-
-            _menuCard(
-              icon: Icons.calendar_month_outlined,
-
-              title: l10n.translate('myBookings'),
-
-              subtitle: l10n.translate('myBookingsSubtitle'),
-
-              onTap: () async {
-                if (!await pastikanLogin(
-                  context,
-                  alasan: tr(
-                    'Masuk untuk melihat booking kamu.',
-                    'Sign in to see your bookings.',
-                  ),
-                )) {
-                  return;
-                }
-                if (!context.mounted) return;
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const booking.BookingSayaScreen(),
-                  ),
-                );
-
-                // Refresh jumlah booking setelah kembali dari halaman
-                // Booking Saya (mis. setelah membuat booking baru).
-                if (mounted) {
-                  _loadStatistics();
-                }
               },
             ),
 
