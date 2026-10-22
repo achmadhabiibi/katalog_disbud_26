@@ -27,7 +27,7 @@ import '../l10n/localized_text.dart';
 // Email yang sudah terdaftar (mis. akun pelanggan) dicoba masuk dengan
 // kata sandi yang diisi, lalu ditautkan ke pemusik baru.
 //
-// Dibuka dari kartu "Pilih Kategori Pengelolaan" (Beranda / Profil,
+// Dibuka dari "Pilih Kategori Pengelolaan" (kartu Beranda / Pengaturan,
 // widgets/kartu_pengelolaan.dart), oleh akun yang sudah masuk maupun
 // tamu. Layar ini sendiri yang pindah ke dashboard setelah profil
 // tersimpan.

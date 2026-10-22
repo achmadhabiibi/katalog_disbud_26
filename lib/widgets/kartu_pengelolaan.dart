@@ -23,7 +23,8 @@ import 'rute_ringan.dart';
 //   Pemusik      -> RegisterPemusikScreen (profil pemusik langsung
 //                   dibuat, lalu Dashboard Pemusik)
 // Kedua layar mendukung akun yang sudah masuk maupun tamu. Kartu bisa
-// ditutup ("Nanti saja"); pilihan yang sama tetap ada di Profil.
+// ditutup ("Nanti saja"); pilihan yang sama tetap ada di Pengaturan >
+// Kemitraan & Pengelola (DaftarPengelolaScreen).
 // ============================================================
 
 void bukaPengelolaanSanggar(BuildContext context) =>
@@ -31,36 +32,6 @@ void bukaPengelolaanSanggar(BuildContext context) =>
 
 void bukaPengelolaanPemusik(BuildContext context) =>
     Navigator.push(context, ruteRingan((_) => const RegisterPemusikScreen()));
-
-/// Lembar pilihan kategori pengelolaan (dipakai menu Profil).
-Future<void> pilihKategoriPengelolaan(BuildContext context) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const _JudulPengelolaan(),
-            const SizedBox(height: 16),
-            _PilihanKategori(
-              onPilih: (bukaLayar) {
-                Navigator.pop(sheetContext);
-                bukaLayar(context);
-              },
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
 
 /// Kartu panduan di Beranda: hanya untuk akun yang sudah masuk, belum
 /// punya peran (admin / sanggar / pemusik), dan belum menutup kartu.
@@ -173,7 +144,7 @@ class _KartuPilihPengelolaanState extends State<KartuPilihPengelolaan> {
             const SizedBox(height: 14),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: _PilihanKategori(
+              child: PilihanKategoriPengelolaan(
                 onPilih: (bukaLayar) => bukaLayar(context),
               ),
             ),
@@ -219,8 +190,11 @@ class _JudulPengelolaan extends StatelessWidget {
   }
 }
 
-class _PilihanKategori extends StatelessWidget {
-  const _PilihanKategori({required this.onPilih});
+/// Dua tombol kategori: Sanggar Tari & Pemusik. [onPilih] menerima
+/// fungsi pembuka layar pendaftarannya (bukaPengelolaanSanggar /
+/// bukaPengelolaanPemusik). Dipakai kartu Beranda & DaftarPengelolaScreen.
+class PilihanKategoriPengelolaan extends StatelessWidget {
+  const PilihanKategoriPengelolaan({super.key, required this.onPilih});
 
   final void Function(void Function(BuildContext) bukaLayar) onPilih;
 

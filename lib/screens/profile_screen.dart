@@ -15,7 +15,6 @@ import 'profile_menu_screen.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
-import '../widgets/kartu_pengelolaan.dart' show pilihKategoriPengelolaan;
 import 'ulasan_saya_screen.dart';
 import '../widgets/language_flag.dart';
 
@@ -435,19 +434,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
             ),
 
-            // Kategori pengelolaan (Sanggar Tari / Pemusik), sama dengan
-            // kartu panduan di Beranda: tetap bisa dibuka setelah kartu
-            // itu ditutup. Kedua layar tujuan juga melayani tamu.
-            _menuCard(
-              icon: Icons.storefront_outlined,
-              title: tr('Daftar sebagai Pengelola', 'Register as a Manager'),
-              subtitle: tr(
-                'Sanggar Tari atau Pemusik di Katalog Disbud',
-                'Dance Studio or Musician on Katalog Disbud',
-              ),
-              onTap: () => pilihKategoriPengelolaan(context),
-            ),
-
+            // Pendaftaran pengelola (Sanggar Tari / Pemusik) ada di
+            // Pengaturan > Kemitraan & Pengelola, bukan di sini.
             const SizedBox(height: 22),
 
             // Pengaturan dipusatkan di halaman Settings

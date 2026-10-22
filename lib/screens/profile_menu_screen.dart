@@ -14,6 +14,7 @@ import '../services/favorite_service.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/komunitas_card.dart';
 import 'daftar_alamat_screen.dart';
+import 'daftar_pengelola_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'location_picker_screen.dart';
 import '../utils/pesan_galat.dart';
@@ -778,6 +779,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   );
                 },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+          Text(
+            t(context, 'Kemitraan & Pengelola', 'Partnership & Managers'),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          _settingsCard(
+            children: [
+              // Tamu juga boleh: layar tujuan menyediakan daftar akun.
+              _settingTile(
+                context,
+                icon: Icons.storefront_outlined,
+                title: t(
+                  context,
+                  'Daftar sebagai Pengelola',
+                  'Register as a Manager',
+                ),
+                subtitle: t(
+                  context,
+                  'Daftarkan Sanggar Tari atau Pemusik di Katalog Disbud',
+                  'Register a Dance Studio or Musician on Katalog Disbud',
+                ),
+                onTap: () => Navigator.push(
+                  context,
+                  ruteRingan((_) => const DaftarPengelolaScreen()),
+                ),
               ),
             ],
           ),
