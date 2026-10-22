@@ -118,37 +118,33 @@ class GoogleAuthService {
       throw LoginGoogleGagal(_pesanUntuk(e.code));
     }
 
-    final GoogleSignInAccount akun;
+    GoogleSignInAccount? akun;
     try {
       // reportAllExceptions: sheet yang ditutup dilaporkan sebagai
       // `canceled`, bukan null, supaya tidak lanjut ke pemilih penuh.
-      final dariSheet = await _google.attemptLightweightAuthentication(
+      akun = await _google.attemptLightweightAuthentication(
         reportAllExceptions: true,
       );
-      if (dariSheet != null) {
-        akun = dariSheet;
-      } else {
-        _log('Bottom sheet tidak tersedia, pakai pemilih akun penuh.');
-        akun = await _google.authenticate(scopeHint: _scopes);
-      }
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
-        _log('Dibatalkan pengguna.');
-        return HasilLoginGoogle.dibatalkan;
+      // Sheet diblokir sementara oleh Android (terlalu sering ditutup):
+      // pengguna tidak menutup apa pun kali ini, jadi lanjut ke pemilih
+      // penuh yang tidak terkena blokir itu.
+      if (!_sheetDiblokirSementara(e)) return _gagalMemilihAkun(e);
+      _log('Bottom sheet diblokir sementara: ${e.description}');
+    }
+    if (akun == null) {
+      _log('Bottom sheet tidak tersedia, pakai pemilih akun penuh.');
+      try {
+        akun = await _google.authenticate(scopeHint: _scopes);
+      } on GoogleSignInException catch (e) {
+        return _gagalMemilihAkun(e);
       }
-      _log('GoogleSignInException code=${e.code} ${e.description}');
-      throw LoginGoogleGagal(_pesanUntuk(e.code));
     }
 
     final idToken = akun.authentication.idToken;
     if (idToken == null) {
-      _log('idToken kosong untuk ${akun.email} — cek webClientId.');
-      throw LoginGoogleGagal(
-        tr(
-          'Google tidak mengirim token masuk. Silakan coba lagi.',
-          'Google did not send a sign-in token. Please try again.',
-        ),
-      );
+      _log('idToken kosong untuk ${akun.email} — cek webClientId & SHA-1.');
+      throw LoginGoogleGagal(_pesanKonfigurasi);
     }
 
     // Supabase cukup dengan idToken; accessToken diambil hanya bila
@@ -178,7 +174,15 @@ class GoogleAuthService {
       // Jangan biarkan akun Google "menempel" bila sesi Supabase gagal.
       await _keluarDiam();
       throw LoginGoogleGagal(
-        e is AuthException
+        // "Unacceptable audience in id_token": webClientId belum terdaftar
+        // di Supabase > Authentication > Providers > Google.
+        e is AuthException && e.message.toLowerCase().contains('audience')
+            ? tr(
+                'Token Google ditolak server: Client ID Google di Supabase '
+                    'tidak cocok dengan aplikasi.',
+                'The server rejected the Google token: the Google Client ID in Supabase does not match the app.',
+              )
+            : e is AuthException
             ? tr(
                 'Akun Google tidak dapat digunakan untuk masuk saat ini. '
                     'Silakan coba lagi atau masuk dengan email.',
@@ -216,9 +220,54 @@ class GoogleAuthService {
     }
   }
 
+  // =========================================================
+  // GALAT PEMILIH AKUN
+  // =========================================================
+
+  /// Android (Credential Manager) melaporkan sebagian kegagalan
+  /// konfigurasi sebagai GetCredentialCancellationException, yang oleh
+  /// plugin dipetakan ke `canceled` — mis. "[16] Account reauth failed"
+  /// saat SHA-1 / Client ID tidak cocok, padahal akun sudah dipilih.
+  /// Hanya pesan pembatalan sungguhan ("... cancelled by the user") yang
+  /// dianggap dibatalkan; selain itu galat konfigurasi.
+  static bool _dibatalkanPengguna(GoogleSignInException e) {
+    if (e.code != GoogleSignInExceptionCode.canceled) return false;
+    final pesan = (e.description ?? '').toLowerCase();
+    if (pesan.contains('reauth')) return false;
+    return pesan.isEmpty || pesan.contains('cancel');
+  }
+
+  /// "[28436] Caller has been temporarily blocked due to too many
+  /// canceled sign-in prompts" — masa jeda bottom sheet di Android.
+  static bool _sheetDiblokirSementara(GoogleSignInException e) {
+    final pesan = (e.description ?? '').toLowerCase();
+    return pesan.contains('28436') || pesan.contains('temporarily blocked');
+  }
+
+  /// Pengguna menutup pemilih akun -> [HasilLoginGoogle.dibatalkan];
+  /// selain itu melempar [LoginGoogleGagal] dengan pesan yang sesuai.
+  static HasilLoginGoogle _gagalMemilihAkun(GoogleSignInException e) {
+    if (_dibatalkanPengguna(e)) {
+      _log('Dibatalkan pengguna: ${e.description}');
+      return HasilLoginGoogle.dibatalkan;
+    }
+    _log('GoogleSignInException code=${e.code} ${e.description}');
+    throw LoginGoogleGagal(
+      e.code == GoogleSignInExceptionCode.canceled
+          ? _pesanKonfigurasi
+          : _pesanUntuk(e.code),
+    );
+  }
+
+  static String get _pesanKonfigurasi => tr(
+    'Gagal mendapatkan token Google. Periksa SHA-1 & Google Service Config.',
+    'Failed to get a Google token. Check the SHA-1 & Google Service Config.',
+  );
+
   static String _pesanUntuk(GoogleSignInExceptionCode code) {
     switch (code) {
       case GoogleSignInExceptionCode.clientConfigurationError:
+        return _pesanKonfigurasi;
       case GoogleSignInExceptionCode.providerConfigurationError:
         return tr(
           'Login Google belum dapat digunakan di perangkat ini. '
