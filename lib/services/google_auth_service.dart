@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -171,6 +173,7 @@ class GoogleAuthService {
           .timeout(_batasSesi);
     } catch (e) {
       _log('signInWithIdToken gagal: $e');
+      _log('aud idToken: ${_klaimToken(idToken, 'aud')} (harus $webClientId)');
       // Jangan biarkan akun Google "menempel" bila sesi Supabase gagal.
       await _keluarDiam();
       throw LoginGoogleGagal(
@@ -257,6 +260,19 @@ class GoogleAuthService {
           ? _pesanKonfigurasi
           : _pesanUntuk(e.code),
     );
+  }
+
+  /// Klaim [nama] dari payload JWT [token] (tanpa verifikasi), untuk log
+  /// diagnosis: `aud` harus sama dengan [webClientId] dan terdaftar di
+  /// Supabase > Authentication > Providers > Google > Client IDs.
+  static Object? _klaimToken(String token, String nama) {
+    try {
+      final payload = token.split('.')[1];
+      final isi = utf8.decode(base64Url.decode(base64Url.normalize(payload)));
+      return (jsonDecode(isi) as Map<String, dynamic>)[nama];
+    } catch (_) {
+      return null;
+    }
   }
 
   static String get _pesanKonfigurasi => tr(
