@@ -500,7 +500,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           ?.toString() ??
       'Pemusik';
 
-  Future<void> _bukaBookingProduk(Map<String, dynamic> produk) async {
+  /// Pesan [produk] (null = tanpa produk terpilih). Seperti Tokopedia:
+  /// [langsungPesan] (Beli Langsung) berlanjut ke Checkout untuk pesanan
+  /// ini saja; false = + Keranjang.
+  Future<void> _bukaBookingProduk(
+    Map<String, dynamic>? produk, {
+    bool langsungPesan = true,
+  }) async {
     if (!await pastikanLogin(
       context,
       alasan: tr(
@@ -511,11 +517,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       return;
     }
     if (!mounted) return;
-    final judul = produk['judul_karya']?.toString().trim().isNotEmpty == true
-        ? produk['judul_karya'].toString()
+    final judul = produk?['judul_karya']?.toString().trim().isNotEmpty == true
+        ? produk!['judul_karya'].toString()
         : 'Produk Musik';
 
-    final instrumen = _arrayToString(produk['instrumen']);
+    final instrumen = _arrayToString(produk?['instrumen']);
 
     await Navigator.push(
       context,
@@ -524,10 +530,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           providerId: item['id']?.toString() ?? '',
           nama: _namaPenyedia,
           komunitas: _isKomunitas,
-          produkNama: judul,
+          produkNama: produk == null ? null : judul,
           produkInstrumen: instrumen.isEmpty ? null : instrumen,
-          produkId: produk['id']?.toString(),
-          produkHarga: _toDouble(produk['harga']),
+          produkId: produk?['id']?.toString(),
+          produkHarga: produk == null ? null : _toDouble(produk['harga']),
+          langsungPesan: langsungPesan,
         ),
       ),
     );
@@ -3023,39 +3030,48 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   ),
                 ),
               ),
+              const SizedBox(width: 6),
+
+              // + Keranjang: garis & teks jingga (sama dengan sanggar).
+              Expanded(
+                flex: 5,
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        _bukaBookingProduk(firstBookable, langsungPesan: false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: orange,
+                      side: const BorderSide(color: orange, width: 1.2),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        tr('+ Keranjang', '+ Cart'),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(width: 8),
 
-              // Primary CTA: Pesan Pemusik
+              // Primary CTA: Pesan Pemusik -> langsung Checkout
               Expanded(
+                flex: 6,
                 child: TombolGradien(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  onPressed: () async {
-                    if (firstBookable != null) {
-                      _bukaBookingProduk(firstBookable);
-                    } else {
-                      if (!await pastikanLogin(
-                        context,
-                        alasan: tr(
-                          'Masuk dulu untuk memesan layanan musik.',
-                          'Sign in first to order music services.',
-                        ),
-                      )) {
-                        return;
-                      }
-                      if (!mounted) return;
-                      // Fallback booking without preselected product
-                      Navigator.push(
-                        context,
-                        ruteRingan(
-                          (_) => BookingPemusikScreen(
-                            providerId: item['id']?.toString() ?? '',
-                            nama: _namaPenyedia,
-                            komunitas: _isKomunitas,
-                          ),
-                        ),
-                      );
-                    }
-                  },
+                  onPressed: () => _bukaBookingProduk(firstBookable),
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(

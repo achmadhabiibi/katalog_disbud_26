@@ -11,7 +11,7 @@ import '../services/kontak_profil.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
 import '../widgets/pilih_jam_dialog.dart';
-import 'keranjang_screen.dart';
+import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/rute_ringan.dart';
@@ -32,15 +32,12 @@ class BookingPemusikScreen extends StatefulWidget {
   final String? produkId;
   final double? produkHarga;
 
-  // true:
-  // setelah booking berhasil langsung
-  // menuju keranjang.
+  // true (Beli Langsung): setelah tersimpan langsung ke Checkout
+  // untuk pesanan ini saja.
   //
-  // false:
-  // setelah booking berhasil item terbang ke
-  // ikon keranjang dan muncul toast; user bisa
-  // lanjut belanja atau "Lihat Keranjang".
-  final bool langsungKeKeranjang;
+  // false (+ Keranjang): item terbang ke ikon keranjang dan muncul
+  // toast; user bisa lanjut belanja atau "Lihat Keranjang".
+  final bool langsungPesan;
 
   const BookingPemusikScreen({
     super.key,
@@ -51,7 +48,7 @@ class BookingPemusikScreen extends StatefulWidget {
     this.produkInstrumen,
     this.produkId,
     this.produkHarga,
-    this.langsungKeKeranjang = false,
+    this.langsungPesan = false,
   });
 
   @override
@@ -303,7 +300,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       // MASUK KERANJANG
       // ========================================================
 
-      await service.tambahKeKeranjang(
+      final keranjangId = await service.tambahKeKeranjang(
         pemusikKaryaId: widget.produkId,
 
         pemusikId: widget.komunitas ? null : providerId,
@@ -344,19 +341,17 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       }
 
       // ========================================================
-      // PESAN SEKARANG
+      // BELI LANGSUNG
       //
-      // Langsung menuju keranjang.
+      // Seperti Tokopedia: langsung ke Checkout untuk pesanan ini saja
+      // (bukan seluruh isi keranjang), sama dengan PilihPaketScreen.
       // ========================================================
 
-      if (widget.langsungKeKeranjang) {
+      if (widget.langsungPesan) {
         unawaited(KeranjangService.segarkanJumlahKeranjang());
-        // Sudah diarahkan ke keranjang: toast tanpa tombol "Lihat".
-        tampilkanToastKeranjang(context, denganAksi: false);
-
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const KeranjangScreen()),
+          ruteRingan((_) => CheckoutScreen(itemIds: {keranjangId})),
         );
 
         return;
@@ -636,13 +631,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                 memuat: submitting,
                 height: 52,
                 icon: Icon(
-                  widget.langsungKeKeranjang
+                  widget.langsungPesan
                       ? Icons.shopping_bag_outlined
                       : Icons.shopping_cart_outlined,
                 ),
                 label: Text(
-                  widget.langsungKeKeranjang
-                      ? tr('Pesan Sekarang', 'Order Now')
+                  widget.langsungPesan
+                      ? tr('Beli Langsung', 'Buy Now')
                       : tr('Tambahkan ke Keranjang', 'Add to Cart'),
                   style: const TextStyle(fontSize: 15),
                 ),

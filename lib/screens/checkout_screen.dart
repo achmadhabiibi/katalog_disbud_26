@@ -55,7 +55,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool isCreatingOrder = false;
   List<KeranjangItem> items = [];
 
-  String _metodePembayaran = 'Bayar di Tempat';
+  /// CatatanPesanan.transferBank atau CatatanPesanan.bayarDiTempat.
+  String _metodePembayaran = CatatanPesanan.bayarDiTempat;
 
   // Lokasi acara. Sumber, berurutan:
   //   1. [_alamatDipilih]: dipilih dari Daftar Alamat lewat "Ubah" di
@@ -835,47 +836,78 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // 3. Metode pembayaran
   // ------------------------------------------------------------
 
+  // Dua pilihan langsung: Transfer Bank (status menunggu_pembayaran,
+  // bukti diunggah dari Riwayat Pesanan) atau Bayar di Tempat (langsung
+  // menunggu_konfirmasi). Lihat KeranjangService.checkout.
   Widget _buildPembayaran() {
+    final transfer = _metodePembayaran == CatatanPesanan.transferBank;
+    final adaSanggar = items.any((item) => item.sanggarId != null);
+
     return Column(
       children: [
         _OpsiBayar(
-          terpilih: _metodePembayaran == 'Bayar di Tempat',
+          terpilih: transfer,
+          ikon: Icons.account_balance_outlined,
+          judul: t(context, 'Transfer Bank', 'Bank Transfer'),
+          keterangan: t(
+            context,
+            'Transfer ke rekening penyedia, lalu unggah bukti transfer di Riwayat Pesanan.',
+            'Transfer to the provider\'s account, then upload the receipt in Order History.',
+          ),
+          onTap: () =>
+              setState(() => _metodePembayaran = CatatanPesanan.transferBank),
+          // Nomor rekening belum tersimpan di aplikasi: ditanyakan lewat
+          // chat sanggar (pemusik/komunitas belum punya chat).
+          aksi: transfer && adaSanggar
+              ? TextButton.icon(
+                  onPressed: _tanyaRekening,
+                  icon: const Icon(Icons.forum_outlined, size: 16),
+                  label: Text(
+                    t(
+                      context,
+                      'Tanya nomor rekening via chat',
+                      'Ask for bank details via chat',
+                    ),
+                  ),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.orangeDeep,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        const SizedBox(height: 10),
+        _OpsiBayar(
+          terpilih: _metodePembayaran == CatatanPesanan.bayarDiTempat,
           ikon: Icons.payments_outlined,
           judul: t(context, 'Bayar di Tempat', 'Pay on Site'),
           keterangan: t(
             context,
-            'Pembayaran dilakukan langsung sesuai kesepakatan dengan sanggar.',
-            'Payment will be made directly according to the agreement with the studio.',
+            'Pembayaran dilakukan langsung di lokasi acara sesuai kesepakatan dengan penyedia.',
+            'Pay directly at the event location as agreed with the provider.',
           ),
-          onTap: () => setState(() => _metodePembayaran = 'Bayar di Tempat'),
-        ),
-        const SizedBox(height: 10),
-        _OpsiBayar(
-          terpilih: _metodePembayaran == _tanyaPembayaran,
-          ikon: Icons.forum_outlined,
-          judul: t(context, 'Tanya Pembayaran', 'Ask About Payment'),
-          keterangan: t(
-            context,
-            'Chat langsung dengan sanggar di aplikasi untuk menanyakan rekening atau metode pembayaran lain.',
-            'Chat with the studio in the app to ask for bank details or other payment methods.',
-          ),
-          onTap: _pilihTanyaPembayaran,
+          onTap: () =>
+              setState(() => _metodePembayaran = CatatanPesanan.bayarDiTempat),
         ),
       ],
     );
   }
 
-  static const _tanyaPembayaran = 'Tanya Pembayaran';
-  static const _drafTanyaPembayaran =
+  static const _drafTanyaRekening =
       'Halo Kak, saya berminat pesan paket dari sanggar ini. '
       'Boleh info nomor rekening untuk pembayarannya?';
 
   bool _membukaChat = false;
 
-  /// Memilih "Tanya Pembayaran" sekaligus membuka chat sanggar di
-  /// aplikasi dengan pesan yang sudah terisi (belum terkirim).
-  Future<void> _pilihTanyaPembayaran() async {
-    setState(() => _metodePembayaran = _tanyaPembayaran);
+  /// Buka chat sanggar di aplikasi dengan pesan menanyakan nomor
+  /// rekening yang sudah terisi (belum terkirim).
+  Future<void> _tanyaRekening() async {
     if (_membukaChat) return;
 
     // Satu sanggar per percakapan; pemusik/komunitas belum punya chat.
@@ -918,7 +950,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             fotoUrl: tujuan.fotoSanggarUrl,
             adaPengelola: mulai.adaPengelola,
             lawanId: tujuan.sanggarId,
-            draf: _drafTanyaPembayaran,
+            draf: _drafTanyaRekening,
           ),
         ),
       );
@@ -1021,17 +1053,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return _Kartu(
       child: Column(
         children: [
-          if (berharga > 0)
-            _BarisHarga(
-              label: t(
-                context,
-                'Subtotal ($berharga paket)',
-                'Subtotal ($berharga ${berharga == 1 ? 'package' : 'packages'})',
-              ),
-              nilai: formatRupiah(totalHarga),
-            ),
-          if (menunggu > 0) ...[
-            if (berharga > 0) const SizedBox(height: 12),
+          // Selalu tampil (pola checkout marketplace): Subtotal, Biaya
+          // Layanan, Total Tagihan.
+          _BarisHarga(
+            label: berharga > 0
+                ? t(
+                    context,
+                    'Subtotal ($berharga paket)',
+                    'Subtotal ($berharga ${berharga == 1 ? 'package' : 'packages'})',
+                  )
+                : t(context, 'Subtotal', 'Subtotal'),
+            nilai: berharga > 0
+                ? formatRupiah(totalHarga)
+                : t(context, 'Menyusul', 'To follow'),
+            aksen: berharga == 0,
+          ),
+          if (menunggu > 0 && berharga > 0) ...[
+            const SizedBox(height: 12),
             _BarisHarga(
               label: t(
                 context,
@@ -1044,7 +1082,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ],
           const SizedBox(height: 12),
           _BarisHarga(
-            label: t(context, 'Biaya layanan', 'Service fee'),
+            label: t(context, 'Biaya Layanan', 'Service Fee'),
             nilai: t(context, 'Gratis', 'Free'),
             aksen: true,
           ),
@@ -1311,6 +1349,7 @@ class _OpsiBayar extends StatelessWidget {
     required this.judul,
     required this.keterangan,
     required this.onTap,
+    this.aksi,
   });
 
   final bool terpilih;
@@ -1318,6 +1357,9 @@ class _OpsiBayar extends StatelessWidget {
   final String judul;
   final String keterangan;
   final VoidCallback onTap;
+
+  /// Tombol tambahan di bawah keterangan (mis. tanya rekening).
+  final Widget? aksi;
 
   @override
   Widget build(BuildContext context) {
@@ -1376,6 +1418,10 @@ class _OpsiBayar extends StatelessWidget {
                         color: AppColors.inkSoft,
                       ),
                     ),
+                    if (aksi case final aksi?) ...[
+                      const SizedBox(height: 6),
+                      aksi,
+                    ],
                   ],
                 ),
               ),
