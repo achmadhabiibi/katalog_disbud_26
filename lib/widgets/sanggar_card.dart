@@ -62,6 +62,7 @@ class SanggarCard extends StatelessWidget {
       idKeys: const ['tagline'],
       enKeys: const ['tagline_en', 'tagline_english'],
       fallback: '',
+      terjemahkanBawaan: true,
     );
     final grade = sanggar['grade']?.toString() ?? '';
     final harga = teksHarga(

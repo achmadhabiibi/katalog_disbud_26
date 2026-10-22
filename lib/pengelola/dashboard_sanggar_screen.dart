@@ -2114,20 +2114,24 @@ class _TautanDetail extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      child: const Padding(
-        padding: EdgeInsets.fromLTRB(4, 2, 0, 2),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 2, 0, 2),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Detail',
-              style: TextStyle(
+              tr('Detail', 'Details'),
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: _Ui.orange,
               ),
             ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: _Ui.orange),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: _Ui.orange,
+            ),
           ],
         ),
       ),

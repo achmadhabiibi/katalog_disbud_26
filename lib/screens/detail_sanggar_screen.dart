@@ -935,6 +935,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       idKeys: const ['tagline'],
       enKeys: const ['tagline_en', 'tagline_english', 'tagline_inggris'],
       fallback: '',
+      terjemahkanBawaan: true,
     );
 
     final deskripsi = localizedDataValue(
@@ -968,8 +969,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         sanggar!,
         idKeys: const ['alamat_sanggar', 'alamat'],
         enKeys: const ['alamat_sanggar', 'alamat'],
-        fallback: 'Kota Depok, Jawa Barat',
-      );
+        fallback: tr('Kota Depok, Jawa Barat', 'Depok City, West Java'),
+      ).terjemahan;
     }
 
     return Scaffold(
@@ -1555,7 +1556,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   Text(
                     namaPic.isNotEmpty
                         ? tr('Ketua: $namaPic', 'Leader: $namaPic')
-                        : 'Kota Depok',
+                        : tr('Kota Depok', 'Depok City'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: _textMuted),
@@ -1856,11 +1857,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                             ),
                                           ),
                                         ),
-                                        child: const FittedBox(
+                                        child: FittedBox(
                                           fit: BoxFit.scaleDown,
                                           child: Text(
-                                            'Detail',
-                                            style: TextStyle(
+                                            tr('Detail', 'Details'),
+                                            style: const TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -2259,11 +2260,11 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                               ),
-                              child: const FittedBox(
+                              child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Detail',
-                                  style: TextStyle(
+                                  tr('Detail', 'Details'),
+                                  style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -2545,7 +2546,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
   Widget _buildLokasiSection(String namaSanggar, String alamatSanggar) {
     final alamat = alamatSanggar.trim().isEmpty
-        ? 'Kota Depok, Jawa Barat'
+        ? tr('Kota Depok, Jawa Barat', 'Depok City, West Java')
         : alamatSanggar.trim();
 
     return Padding(

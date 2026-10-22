@@ -1,5 +1,8 @@
 import 'package:intl/intl.dart';
 
+import '../l10n/localized_text.dart';
+import 'localized_data.dart';
+
 // ============================================================
 // HARGA (format Rupiah + teks harga tampilan)
 // ============================================================
@@ -30,7 +33,9 @@ class IndonesianCurrencyFormatter {
 class HargaBawaan {
   HargaBawaan._();
 
-  /// Teks harga bawaan; juga isi awal kolom harga di form admin.
+  /// Teks harga bawaan; juga isi awal kolom harga di form admin, jadi
+  /// tetap Bahasa Indonesia (tersimpan di Supabase). Untuk tampilan
+  /// pakai `HargaBawaan.label.terjemahan`.
   static const String label = 'Rp 1.000.000 - Rp 20.000.000 / paket';
 }
 
@@ -46,11 +51,13 @@ double? hargaValid(Object? nilai) {
 
 /// Teks harga untuk kartu/detail. [min]/[max] = harga asli (boleh null);
 /// [label] = harga_label pertama yang terisi (tarian, lalu sanggar, ...).
+/// [satuan] bawaan "paket" / "package" mengikuti bahasa aktif; label
+/// admin ikut diterjemahkan lewat [terjemahkanTeksDinamis].
 String teksHarga({
   double? min,
   double? max,
   List<Object?> label = const [],
-  String satuan = 'paket',
+  String? satuan,
 }) {
   final bawah = min ?? max;
   final atas = max ?? min;
@@ -59,11 +66,11 @@ String teksHarga({
         ? IndonesianCurrencyFormatter.format(bawah)
         : '${IndonesianCurrencyFormatter.format(bawah)} - '
               '${IndonesianCurrencyFormatter.format(atas)}';
-    return '$rentang / $satuan';
+    return '$rentang / ${satuan ?? tr('paket', 'package')}';
   }
   for (final teks in label) {
     final isi = teks?.toString().trim() ?? '';
-    if (isi.isNotEmpty) return isi;
+    if (isi.isNotEmpty) return isi.terjemahan;
   }
-  return HargaBawaan.label;
+  return HargaBawaan.label.terjemahan;
 }

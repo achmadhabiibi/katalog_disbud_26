@@ -1555,7 +1555,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   Text(
                     panggung.isNotEmpty
                         ? tr('Panggung: $panggung', 'Stage name: $panggung')
-                        : (jenis.isNotEmpty ? jenis : 'Kota Depok'),
+                        : (jenis.isNotEmpty
+                              ? jenis
+                              : tr('Kota Depok', 'Depok City')),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: _textMuted),
@@ -2016,11 +2018,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                                                     BorderRadius.circular(6),
                                               ),
                                             ),
-                                            child: const FittedBox(
+                                            child: FittedBox(
                                               fit: BoxFit.scaleDown,
                                               child: Text(
-                                                'Detail',
-                                                style: TextStyle(
+                                                tr('Detail', 'Details'),
+                                                style: const TextStyle(
                                                   fontSize: 10,
                                                   fontWeight: FontWeight.w700,
                                                 ),
