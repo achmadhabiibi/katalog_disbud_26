@@ -17,6 +17,7 @@ import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/kartu_pengelolaan.dart';
 import '../widgets/katalog_card.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/sanggar_card.dart';
@@ -111,6 +112,10 @@ class HomeScreen extends StatelessWidget {
               const SliverToBoxAdapter(child: _SearchBox()),
 
               const SliverToBoxAdapter(child: SizedBox(height: 18)),
+
+              // Panduan pengelola (Sanggar Tari / Pemusik) untuk akun yang
+              // belum punya peran; kosong untuk tamu & pengelola.
+              const SliverToBoxAdapter(child: KartuPilihPengelolaan()),
 
               // Banner bergeser antarhalaman: layer sendiri.
               const SliverToBoxAdapter(

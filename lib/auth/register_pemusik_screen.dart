@@ -27,9 +27,10 @@ import '../l10n/localized_text.dart';
 // Email yang sudah terdaftar (mis. akun pelanggan) dicoba masuk dengan
 // kata sandi yang diisi, lalu ditautkan ke pemusik baru.
 //
-// Dibuka dari LoginScreen, yang tidak ikut bernavigasi selama layar ini
-// terbuka (event signedIn diabaikan): layar ini sendiri yang pindah ke
-// dashboard setelah profil tersimpan.
+// Dibuka dari kartu "Pilih Kategori Pengelolaan" (Beranda / Profil,
+// widgets/kartu_pengelolaan.dart), oleh akun yang sudah masuk maupun
+// tamu. Layar ini sendiri yang pindah ke dashboard setelah profil
+// tersimpan.
 // ============================================================
 
 class RegisterPemusikScreen extends StatefulWidget {
@@ -99,7 +100,7 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
   @override
   void dispose() {
     // Keluar sebelum profil tersimpan: jangan tinggalkan sesi akun tanpa
-    // peran di bawah LoginScreen.
+    // peran (tamu yang batal mendaftar kembali menjadi tamu).
     if (_sesiDariLayarIni && !_selesai && _sudahMasuk) {
       unawaited(_auth.logout());
     }

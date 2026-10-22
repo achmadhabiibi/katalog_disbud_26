@@ -15,7 +15,7 @@ import 'profile_menu_screen.dart';
 import 'booking_saya_screen.dart' as booking;
 import 'keranjang_screen.dart';
 import 'riwayat_pesanan_screen.dart';
-import 'sanggar_claim_screen.dart';
+import '../widgets/kartu_pengelolaan.dart' show pilihKategoriPengelolaan;
 import 'ulasan_saya_screen.dart';
 import '../widgets/language_flag.dart';
 
@@ -435,27 +435,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
             ),
 
-            // Pengelola sanggar mengklaim sanggarnya lewat dokumen profil.
-            // Hanya untuk tamu: layar klaim sekaligus formulir daftar akun
-            // baru (ada tautan "Masuk" di sana). Akun pelanggan yang sudah
-            // login tidak melihat menu ini.
-            if (!sudahLogin)
-              _menuCard(
-                icon: Icons.storefront_outlined,
-                title: tr('Daftar Akun Sanggar', 'Register Studio Account'),
-                subtitle: tr(
-                  'Kelola sanggar Anda di Katalog Disbud',
-                  'Manage your studio on Katalog Disbud',
-                ),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SanggarClaimScreen(),
-                    ),
-                  );
-                },
+            // Kategori pengelolaan (Sanggar Tari / Pemusik), sama dengan
+            // kartu panduan di Beranda: tetap bisa dibuka setelah kartu
+            // itu ditutup. Kedua layar tujuan juga melayani tamu.
+            _menuCard(
+              icon: Icons.storefront_outlined,
+              title: tr('Daftar sebagai Pengelola', 'Register as a Manager'),
+              subtitle: tr(
+                'Sanggar Tari atau Pemusik di Katalog Disbud',
+                'Dance Studio or Musician on Katalog Disbud',
               ),
+              onTap: () => pilihKategoriPengelolaan(context),
+            ),
 
             const SizedBox(height: 22),
 

@@ -9,11 +9,9 @@ import '../theme/app_theme.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/tombol_google.dart';
-import 'register_pemusik_screen.dart';
 import 'register_screen.dart';
 import 'lupa_password_screen.dart';
 import 'verify_email_screen.dart';
-import 'admin_login_screen.dart';
 import '../l10n/localized_text.dart';
 
 // ============================================================
@@ -71,11 +69,6 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void>? _navigasiSetelahLogin;
   StreamSubscription<AuthState>? _authStateSub;
 
-  // true selama Portal Pengelola (dibuka dari layar ini) masih terbuka:
-  // portal menavigasi sendiri setelah login dan menolak akun pelanggan
-  // (lalu logout), jadi layar ini tidak boleh ikut bernavigasi.
-  bool _portalTerbuka = false;
-
   @override
   void initState() {
     super.initState();
@@ -88,7 +81,6 @@ class _LoginScreenState extends State<LoginScreen> {
         // Sesi untuk email yang belum terverifikasi tidak dianggap masuk:
         // AuthService.register menghapusnya dan membuka layar kode OTP.
         if (data.event == AuthChangeEvent.signedIn &&
-            !_portalTerbuka &&
             emailTerverifikasi(data.session?.user)) {
           _lanjutkanSetelahLogin();
         }
@@ -98,7 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
       // tertangani dan pengguna tidak diberi tahu.
       onError: (Object e) {
         debugPrint('[Login] onAuthStateChange error: $e');
-        if (!mounted || _portalTerbuka) return;
+        if (!mounted) return;
         if (ModalRoute.of(context)?.isCurrent != true) return;
         _showError(pesanGagalAuth(e));
       },
@@ -111,41 +103,11 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _bukaPortalPengelola() async {
-    _portalTerbuka = true;
-    try {
-      await Navigator.push(
-        context,
-        ruteRingan((_) => const AdminLoginScreen()),
-      );
-    } finally {
-      _portalTerbuka = false;
-    }
-  }
-
-  /// Daftar mandiri pengelola pemusik. Seperti portal: layar itu sendiri
-  /// yang ke Dashboard Pemusik setelah profil tersimpan, jadi event
-  /// signedIn (sesi baru sebelum peran dibuat) tidak boleh membuat layar
-  /// ini bernavigasi ke beranda.
-  Future<void> _bukaDaftarPemusik() async {
-    _portalTerbuka = true;
-    try {
-      await Navigator.push(
-        context,
-        ruteRingan((_) => const RegisterPemusikScreen()),
-      );
-    } finally {
-      _portalTerbuka = false;
-    }
-  }
-
-  /// Satu pintu masuk "Daftar Akun": pendaftaran pengelola pemusik
-  /// dipilih dari dalam layar daftar, bukan tombol terpisah di sini.
+  /// Satu pintu masuk "Daftar Akun" untuk semua pengguna. Peran
+  /// pengelola (Sanggar Tari / Pemusik) dipilih setelah masuk, lewat
+  /// kartu panduan di Beranda (widgets/kartu_pengelolaan.dart).
   void _bukaDaftar() {
-    Navigator.push(
-      context,
-      ruteRingan((_) => RegisterScreen(onDaftarPemusik: _bukaDaftarPemusik)),
-    );
+    Navigator.push(context, ruteRingan((_) => const RegisterScreen()));
   }
 
   /// Tutup layar login (dan layar daftar di atasnya, bila ada) lalu
@@ -554,7 +516,8 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   ];
 
-  // ── Tautan: daftar, jelajah sebagai tamu, portal pengelola ──
+  // ── Tautan: Daftar Akun & jelajah sebagai tamu. Admin / pengelola
+  //    masuk lewat formulir yang sama (ruteAwal memilih dashboard). ──
   List<Widget> _buildTautan() => [
     // Wrap, bukan Row: dengan ukuran teks besar (aksesibilitas) di layar
     // sempit, tautan turun ke baris berikutnya alih-alih overflow.
@@ -592,19 +555,5 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
     ],
-    const SizedBox(height: 18),
-    Center(
-      child: TextButton(
-        onPressed: _bukaPortalPengelola,
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.muted,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        ),
-        child: Text(
-          tr('Masuk sebagai Pengelola / Admin', 'Sign in as Manager / Admin'),
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-        ),
-      ),
-    ),
   ];
 }
