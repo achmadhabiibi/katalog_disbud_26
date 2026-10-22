@@ -21,6 +21,9 @@ import '../widgets/ulasan_publik_section.dart';
 import '../widgets/terjual_teks.dart';
 import '../services/ulasan_publik_service.dart';
 import '../services/sanggar_service.dart';
+import '../services/auth_service.dart';
+import '../services/take_down_service.dart';
+import '../widgets/take_down.dart';
 import '../utils/localized_data.dart';
 import '../l10n/localized_text.dart';
 import '../services/whatsapp_helper.dart';
@@ -56,7 +59,13 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   List<Map<String, dynamic>> prestasi = [];
   List<Map<String, dynamic>> foto = [];
   Map<String, List<String>> fotoTarian = {};
+  // Baris sanggar_karya_foto (dengan id) sumber [fotoTarian]: dipakai
+  // take down foto tarian oleh Admin Pusat.
+  List<Map<String, dynamic>> fotoTarianBaris = [];
   List<Map<String, dynamic>> paketSanggar = [];
+
+  /// Admin Pusat: tombol take down konten tampil di galeri & karya.
+  bool _isAdmin = false;
   List<Map<String, dynamic>> paketKursus = [];
 
   // Ulasan semua pembeli (bukan hanya akun yang login); lihat
@@ -89,6 +98,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   void initState() {
     super.initState();
     loadData();
+    _cekAdmin();
     _muatTerjual();
     _terjualChannel = SanggarService.dengarTerjual(
       sanggarId: widget.sanggarId,
@@ -170,7 +180,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       }
 
       // 5. FOTO SETIAP TARIAN
-      final fotoTarianData = <String, List<String>>{};
+      var fotoTarianBarisData = <Map<String, dynamic>>[];
       try {
         final karyaIds = karyaData
             .map((item) => item['id']?.toString())
@@ -181,21 +191,10 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         if (karyaIds.isNotEmpty) {
           final result = await supabase
               .from('sanggar_karya_foto')
-              .select('sanggar_karya_id, foto_url, urutan')
+              .select('id, sanggar_karya_id, foto_url, urutan')
               .inFilter('sanggar_karya_id', karyaIds)
               .order('urutan');
-
-          final seenByKarya = <String, Set<String>>{};
-          for (final row in List<Map<String, dynamic>>.from(result)) {
-            final karyaId = row['sanggar_karya_id']?.toString().trim() ?? '';
-            final url = row['foto_url']?.toString().trim() ?? '';
-            if (karyaId.isEmpty || url.isEmpty) continue;
-
-            final seen = seenByKarya.putIfAbsent(karyaId, () => <String>{});
-            if (!seen.add(url)) continue;
-
-            fotoTarianData.putIfAbsent(karyaId, () => <String>[]).add(url);
-          }
+          fotoTarianBarisData = List<Map<String, dynamic>>.from(result);
         }
       } catch (e) {
         debugPrint('Foto tarian tidak tersedia: $e');
@@ -254,7 +253,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         karya = karyaData;
         prestasi = prestasiData;
         foto = fotoData;
-        fotoTarian = fotoTarianData;
+        fotoTarianBaris = fotoTarianBarisData;
+        fotoTarian = _kelompokkanFotoTarian(fotoTarianBarisData);
         paketSanggar = paketData;
         // Kelas sungguhan dari paket_kursus (yang aktif). Tanpa kelas,
         // bagian kursus menampilkan kelas umum + tanya lewat WhatsApp.
@@ -270,6 +270,149 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       debugPrint('Gagal mengambil data sanggar: $e');
       if (!mounted) return;
       setState(() => isLoading = false);
+    }
+  }
+
+  /// URL foto per tarian (tanpa duplikat), urut sesuai baris.
+  static Map<String, List<String>> _kelompokkanFotoTarian(
+    List<Map<String, dynamic>> baris,
+  ) {
+    final hasil = <String, List<String>>{};
+    final seenByKarya = <String, Set<String>>{};
+    for (final row in baris) {
+      final karyaId = row['sanggar_karya_id']?.toString().trim() ?? '';
+      final url = row['foto_url']?.toString().trim() ?? '';
+      if (karyaId.isEmpty || url.isEmpty) continue;
+
+      final seen = seenByKarya.putIfAbsent(karyaId, () => <String>{});
+      if (!seen.add(url)) continue;
+
+      hasil.putIfAbsent(karyaId, () => <String>[]).add(url);
+    }
+    return hasil;
+  }
+
+  // ============================================================
+  // TAKE DOWN KONTEN (ADMIN PUSAT)
+  // ============================================================
+
+  Future<void> _cekAdmin() async {
+    final admin = await AuthService().isAdmin();
+    if (mounted && admin != _isAdmin) setState(() => _isAdmin = admin);
+  }
+
+  static const _kolomFotoSanggar = [
+    'foto_url',
+    'foto_grup_url',
+    'foto_ketua_url',
+  ];
+
+  /// Take down satu foto galeri. URL yang sama bisa dipakai beberapa
+  /// sumber (kolom foto sanggar, galeri beranda, foto / sampul tarian):
+  /// semuanya dibersihkan agar foto benar-benar hilang dari halaman,
+  /// lalu berkasnya dihapus dari Storage.
+  Future<void> _takeDownFoto(String url) async {
+    final s = sanggar;
+    if (s == null) return;
+    bool sama(Object? nilai) => nilai?.toString().trim() == url;
+
+    final kolomSanggar = _kolomFotoSanggar.where((k) => sama(s[k])).toList();
+    final barisBeranda = foto.where((f) => sama(f['foto_url'])).toList();
+    final barisTarian = fotoTarianBaris
+        .where((f) => sama(f['foto_url']))
+        .toList();
+    final sisaTarian = fotoTarianBaris
+        .where((f) => !sama(f['foto_url']))
+        .toList();
+
+    // Sampul tarian yang terdampak diganti foto tarian pertama yang
+    // tersisa (seperti admin_upload_gambar_sanggar_screen), atau null.
+    final karyaTerdampak = {
+      for (final f in barisTarian) f['sanggar_karya_id']?.toString(),
+    };
+    final sampulBaru = <String, String?>{
+      for (final k in karya)
+        if (sama(k['foto_url']) || karyaTerdampak.contains(k['id']?.toString()))
+          k['id'].toString(): sisaTarian
+              .where(
+                (f) => f['sanggar_karya_id']?.toString() == k['id'].toString(),
+              )
+              .map((f) => f['foto_url']?.toString())
+              .firstOrNull,
+    };
+
+    final hasil = await jalankanTakeDown(context, () async {
+      if (kolomSanggar.isNotEmpty) {
+        await TakeDownService.ubahBaris('sanggar', s['id'], {
+          for (final k in kolomSanggar) k: null,
+        });
+      }
+      for (final f in barisBeranda) {
+        await TakeDownService.hapusBaris('sanggar_foto', f['id']);
+      }
+      for (final f in barisTarian) {
+        await TakeDownService.hapusBaris('sanggar_karya_foto', f['id']);
+      }
+      for (final MapEntry(key: id, value: sampul) in sampulBaru.entries) {
+        await TakeDownService.ubahBaris('sanggar_karya', id, {
+          'foto_url': sampul,
+        });
+      }
+      await TakeDownService.hapusBerkas([url]);
+    });
+
+    if (!mounted || hasil == null) return;
+    // Gagal di tengah jalan: sebagian sumber mungkin sudah berubah.
+    if (hasil == false) return loadData();
+
+    setState(() {
+      sanggar = {...s, for (final k in kolomSanggar) k: null};
+      foto = foto.where((f) => !sama(f['foto_url'])).toList();
+      fotoTarianBaris = sisaTarian;
+      fotoTarian = _kelompokkanFotoTarian(sisaTarian);
+      karya = [
+        for (final k in karya)
+          if (sampulBaru.containsKey(k['id']?.toString()))
+            {...k, 'foto_url': sampulBaru[k['id'].toString()]}
+          else
+            k,
+      ];
+      _cacheGaleri = null;
+    });
+    _rapikanIndeksCarousel();
+  }
+
+  /// Take down satu karya tari beserta foto-fotonya.
+  Future<void> _takeDownKarya(Map<String, dynamic> item) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+
+    final hasil = await jalankanTakeDown(context, () async {
+      await TakeDownService.hapusBaris('sanggar_karya', id);
+      await TakeDownService.hapusBerkas([
+        item['foto_url']?.toString(),
+        ...?fotoTarian[id],
+      ]);
+    });
+    if (!mounted || hasil != true) return;
+
+    setState(() {
+      karya = karya.where((k) => k['id']?.toString() != id).toList();
+      fotoTarianBaris = fotoTarianBaris
+          .where((f) => f['sanggar_karya_id']?.toString() != id)
+          .toList();
+      fotoTarian = _kelompokkanFotoTarian(fotoTarianBaris);
+      _cacheGaleri = null;
+    });
+    _rapikanIndeksCarousel();
+  }
+
+  /// Galeri menyusut: pil "1/N" tidak boleh menunjuk foto yang sudah
+  /// tidak ada (PageView sendiri menjepit posisinya ke halaman terakhir).
+  void _rapikanIndeksCarousel() {
+    final jumlah = _allFlattenedPhotos.length;
+    if (_indeksCarousel.value >= jumlah) {
+      _indeksCarousel.value = jumlah == 0 ? 0 : jumlah - 1;
     }
   }
 
@@ -1057,6 +1200,16 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                 ),
               ),
             ),
+
+            // Admin Pusat: take down foto yang sedang tampil
+            if (_isAdmin)
+              Positioned(
+                top: 12,
+                left: 14,
+                child: TombolTakeDown(
+                  onPressed: () => _takeDownFoto(photos[indeksTampil()]),
+                ),
+              ),
           ],
         ),
 
@@ -1632,6 +1785,14 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                               ),
                               if (youtubeUrl.isNotEmpty)
                                 Center(child: _tombolPutarVideo()),
+                              if (_isAdmin)
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: TombolTakeDown(
+                                    onPressed: () => _takeDownKarya(item),
+                                  ),
+                                ),
                             ],
                           ),
                         ),

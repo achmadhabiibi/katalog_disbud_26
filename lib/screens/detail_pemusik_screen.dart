@@ -27,6 +27,9 @@ import '../widgets/ulasan_publik_section.dart';
 import '../widgets/terjual_teks.dart';
 import '../services/ulasan_publik_service.dart';
 import '../services/pemusik_service.dart';
+import '../services/auth_service.dart';
+import '../services/take_down_service.dart';
+import '../widgets/take_down.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
@@ -167,26 +170,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Future<void> _checkAdmin() async {
-    try {
-      final user = supabase.auth.currentUser;
-      if (user == null) {
-        if (!mounted) return;
-        setState(() => isAdmin = false);
-        return;
-      }
-
-      final result = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id)
-          .maybeSingle();
-
-      final role = result?['role']?.toString().toLowerCase() ?? '';
-      await _terapkan(() => isAdmin = role == 'admin');
-    } catch (e) {
-      debugPrint('CEK ADMIN ERROR: $e');
-      await _terapkan(() => isAdmin = false);
-    }
+    // Admin Pusat saja (email admin utama atau role admin), sama dengan
+    // AuthService.isAdmin; gagal dicek = bukan admin.
+    final admin = await AuthService().isAdmin();
+    await _terapkan(() => isAdmin = admin);
   }
 
   // ============================================================
@@ -202,20 +189,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           .order('urutan', ascending: true);
 
       final list = List<Map<String, dynamic>>.from(data);
-      double? minP;
-      double? maxP;
-      for (final p in list) {
-        final h = _toDouble(p['harga']);
-        if (h > 0) {
-          if (minP == null || h < minP) minP = h;
-          if (maxP == null || h > maxP) maxP = h;
-        }
-      }
 
       await _terapkan(() {
-        produkList = list;
-        minHargaProduk = minP;
-        maxHargaProduk = maxP;
+        _setProduk(list);
         loadingProduk = false;
       });
     } catch (e) {
@@ -260,6 +236,111 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         fotoAlatMusikList = [];
         fotoPenampilanList = [];
       });
+    }
+  }
+
+  /// Ganti daftar produk beserta rentang harganya (panggil di setState).
+  void _setProduk(List<Map<String, dynamic>> list) {
+    double? minP;
+    double? maxP;
+    for (final p in list) {
+      final h = _toDouble(p['harga']);
+      if (h > 0) {
+        if (minP == null || h < minP) minP = h;
+        if (maxP == null || h > maxP) maxP = h;
+      }
+    }
+    produkList = list;
+    minHargaProduk = minP;
+    maxHargaProduk = maxP;
+  }
+
+  // ============================================================
+  // TAKE DOWN KONTEN (ADMIN PUSAT)
+  // ============================================================
+
+  /// Take down satu foto galeri. URL yang sama bisa dipakai beberapa
+  /// sumber (foto utama, foto alat musik / penampilan, sampul karya):
+  /// semuanya dibersihkan agar foto benar-benar hilang dari halaman,
+  /// lalu berkasnya dihapus dari Storage.
+  Future<void> _takeDownFoto(String url) async {
+    bool sama(Object? nilai) => nilai?.toString().trim() == url;
+
+    final fotoUtama = sama(item['foto_url']);
+    final barisFoto = [
+      ...fotoAlatMusikList,
+      ...fotoPenampilanList,
+    ].where((f) => sama(f['foto_url'])).toList();
+    final produkTerdampak = produkList
+        .where((p) => sama(p['foto_url']))
+        .toList();
+
+    final hasil = await jalankanTakeDown(context, () async {
+      if (fotoUtama) {
+        await TakeDownService.ubahBaris(
+          _isKomunitas ? 'komunitas_pemusik' : 'pemusik',
+          item['id'],
+          {'foto_url': null},
+        );
+      }
+      for (final f in barisFoto) {
+        await TakeDownService.hapusBaris('pemusik_foto', f['id']);
+      }
+      for (final p in produkTerdampak) {
+        await TakeDownService.ubahBaris('pemusik_karya', p['id'], {
+          'foto_url': null,
+        });
+      }
+      await TakeDownService.hapusBerkas([url]);
+    });
+
+    if (!mounted || hasil == null) return;
+    // Gagal di tengah jalan: sebagian sumber mungkin sudah berubah.
+    if (hasil == false) {
+      await Future.wait([_loadProduk(), _loadFotoPemusik()]);
+      return;
+    }
+
+    // List baru (bukan diubah di tempat): cache galeri dihitung ulang.
+    setState(() {
+      if (fotoUtama) item = {...item, 'foto_url': null};
+      fotoAlatMusikList = fotoAlatMusikList
+          .where((f) => !sama(f['foto_url']))
+          .toList();
+      fotoPenampilanList = fotoPenampilanList
+          .where((f) => !sama(f['foto_url']))
+          .toList();
+      _setProduk([
+        for (final p in produkList)
+          sama(p['foto_url']) ? {...p, 'foto_url': null} : p,
+      ]);
+    });
+    _rapikanIndeksCarousel();
+  }
+
+  /// Take down satu karya / jasa (pemusik_karya) beserta fotonya.
+  Future<void> _takeDownProduk(Map<String, dynamic> produk) async {
+    final id = produk['id'];
+    if (id == null) return;
+
+    final hasil = await jalankanTakeDown(context, () async {
+      await TakeDownService.hapusBaris('pemusik_karya', id);
+      await TakeDownService.hapusBerkas([produk['foto_url']?.toString()]);
+    });
+    if (!mounted || hasil != true) return;
+
+    setState(() {
+      _setProduk(produkList.where((p) => p['id'] != id).toList());
+    });
+    _rapikanIndeksCarousel();
+  }
+
+  /// Galeri menyusut: pil "1/N" tidak boleh menunjuk foto yang sudah
+  /// tidak ada (PageView sendiri menjepit posisinya ke halaman terakhir).
+  void _rapikanIndeksCarousel() {
+    final jumlah = _allFlattenedPhotos.length;
+    if (_indeksCarousel.value >= jumlah) {
+      _indeksCarousel.value = jumlah == 0 ? 0 : jumlah - 1;
     }
   }
 
@@ -1078,6 +1159,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 ),
               ),
             ),
+
+            // Admin Pusat: take down foto yang sedang tampil
+            if (isAdmin)
+              Positioned(
+                top: 12,
+                left: 14,
+                child: TombolTakeDown(
+                  onPressed: () => _takeDownFoto(photos[indeksTampil()]),
+                ),
+              ),
           ],
         ),
 
@@ -1836,6 +1927,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                                     ),
                                   ),
                                 ),
+                                // Admin Pusat: take down karya / jasa
+                                // (bukan kartu contoh).
+                                if (isAdmin && !contoh)
+                                  Positioned(
+                                    bottom: 6,
+                                    right: 6,
+                                    child: TombolTakeDown(
+                                      onPressed: () => _takeDownProduk(item),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
