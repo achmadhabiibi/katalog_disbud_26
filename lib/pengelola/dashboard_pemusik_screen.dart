@@ -6,31 +6,42 @@ import '../auth/login_screen.dart';
 import '../screens/detail_pemusik_screen.dart';
 import '../screens/edit_pemusik_screen.dart';
 import '../services/auth_service.dart';
-import '../widgets/dashboard_ui.dart' show KerangkaDashboard;
-import '../widgets/gambar_jaringan.dart';
+import '../services/pesanan_pemusik_service.dart';
+import '../services/pesanan_sanggar_service.dart'
+    show KeputusanSanggar, PesananSanggarX;
+import '../theme/app_theme.dart';
+import '../utils/etalase_pemusik.dart';
+import '../utils/harga.dart';
+import '../widgets/dashboard_ui.dart';
 import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
+import 'pesanan_pemusik_screen.dart';
 
 // ============================================================
 // DASHBOARD PENGELOLA PEMUSIK (Admin Pemusik)
 // ============================================================
 //
 // Untuk akun pemusik (user_roles.role = 'pemusik', migrasi
-// 20261016000500). Pemusik yang dikelola selalu diambil dari server
-// (AuthService.pemusikKelolaan), dan RLS membatasi perubahan ke
-// pemusik itu. Dari sini pengelola membuka form profil lengkap
-// (EditPemusikScreen) serta CRUD karya & jasa (KelolaProdukPemusikScreen)
-// yang sama dengan yang dipakai Admin Pusat.
+// 20261016000500). Semua data dimuat lewat id pemusik kelolaan
+// (user_roles.pemusik_id, AuthService.pemusikKelolaan), bukan id akun:
+// tabel pemusik & pemusik_karya tidak menyimpan user_id. RLS membatasi
+// perubahan ke pemusik itu.
+//
+// Susunannya sama dengan Dashboard Sanggar: hero, kelengkapan profil,
+// ringkasan, etalase karya & jasa, lalu menu kelola (profil, karya &
+// jasa, pesanan & booking, halaman publik). Etalase memakai daftar yang
+// sama dengan halaman publik (etalasePemusik): bila belum ada karya
+// tersimpan, jasa otomatis dari alat musik ikut tampil dan dihitung.
 // ============================================================
 
 class DashboardPemusikScreen extends StatefulWidget {
   const DashboardPemusikScreen({super.key, this.pemusikId});
 
-  /// Pemusik yang baru saja didaftarkan (id balikan RPC
-  /// daftar_pengelola_pemusik): langsung dimuat tanpa mencari peran
-  /// lebih dulu. null = cari lewat AuthService.pemusikKelolaan. Perubahan
-  /// data tetap dibatasi RLS ke pemusik kelolaan akun ini.
+  /// Pemusik kelolaan yang sudah diketahui pemanggil (mis. menu "Kelola
+  /// Pemusik" di Profil): langsung dimuat tanpa mencari peran lebih dulu.
+  /// null = cari lewat AuthService.pemusikKelolaan. Perubahan data tetap
+  /// dibatasi RLS ke pemusik kelolaan akun ini.
   final String? pemusikId;
 
   @override
@@ -38,29 +49,6 @@ class DashboardPemusikScreen extends StatefulWidget {
 }
 
 class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
-  static const orange = Color(0xFFE87519);
-  static const orangeTint = Color(0xFFFFF3E8);
-  static const ink = Color(0xFF1F1A16);
-  static const inkSoft = Color(0xFF6B625B);
-  static const canvas = Color(0xFFFAF8F6);
-  static const line = Color(0xFFEFE9E3);
-
-  /// Kolom yang dihitung untuk "Kelengkapan profil".
-  static const _kolomProfil = [
-    'nama_panggung',
-    'kontak_wa',
-    'email',
-    'alamat_lengkap',
-    'organisasi',
-    'link_instagram',
-    'genre_musik',
-    'alat_musik',
-    'layanan',
-    'deskripsi_biografi',
-    'prestasi_penghargaan',
-    'pengalaman_berkesenian',
-  ];
-
   final _supabase = Supabase.instance.client;
   final _auth = AuthService();
 
@@ -68,7 +56,12 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
   bool aksesDitolak = false;
   String? galat;
   Map<String, dynamic>? pemusik;
-  int jumlahKarya = 0;
+
+  /// Baris pemusik_karya tersimpan, urut seperti di halaman publik.
+  List<Map<String, dynamic>> karya = [];
+
+  List<Map<String, dynamic>> pesanan = [];
+  String? galatPesanan;
 
   @override
   void initState() {
@@ -108,10 +101,14 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
         return;
       }
 
-      final (row, karya) = await (
+      final (row, daftarKarya, hasilPesanan) = await (
         _supabase.from('pemusik').select('*').eq('id', id).single(),
-        // Jumlah saja (head/count), bukan seluruh baris karya.
-        _supabase.from('pemusik_karya').count().eq('pemusik_id', id),
+        _supabase
+            .from('pemusik_karya')
+            .select()
+            .eq('pemusik_id', id)
+            .order('urutan', ascending: true),
+        _muatPesanan(id),
       ).wait;
 
       if (!mounted) return;
@@ -119,7 +116,9 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
       if (!mounted) return;
       setState(() {
         pemusik = Map<String, dynamic>.from(row);
-        jumlahKarya = karya;
+        karya = List<Map<String, dynamic>>.from(daftarKarya);
+        pesanan = hasilPesanan.$1;
+        galatPesanan = hasilPesanan.$2;
         aksesDitolak = false;
         loading = false;
       });
@@ -132,6 +131,17 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
     }
   }
 
+  /// Pesanan dimuat terpisah: bila gagal (mis. migrasi RLS pesanan
+  /// pemusik belum dijalankan), profil & etalase tetap bisa dikelola.
+  Future<(List<Map<String, dynamic>>, String?)> _muatPesanan(String id) async {
+    try {
+      return (await PesananPemusikService.muat(id), null);
+    } catch (e) {
+      debugPrint('[DashboardPemusik] pesanan: $e');
+      return (const <Map<String, dynamic>>[], pesanGalatUmum(e));
+    }
+  }
+
   String get _id => pemusik!['id'].toString();
 
   String get _nama {
@@ -139,34 +149,32 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
     return nama.isEmpty ? tr('Pemusik', 'Musician') : nama;
   }
 
-  Future<void> _bukaProfil() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            EditPemusikScreen(pemusik: pemusik, modePengelola: true),
-      ),
-    );
-    await _muat();
+  /// Daftar yang tampil di halaman publik (karya, atau jasa otomatis).
+  List<Map<String, dynamic>> get _etalase => etalasePemusik(karya, pemusik!);
+
+  int _jumlah(KeputusanSanggar k) =>
+      pesanan.where((i) => i.keputusan == k).length;
+
+  Future<void> _buka(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) await _muat();
   }
 
-  Future<void> _bukaKarya() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            KelolaProdukPemusikScreen(pemusikId: _id, namaPemusik: _nama),
-      ),
-    );
-    await _muat();
-  }
+  void _bukaProfil() =>
+      _buka(EditPemusikScreen(pemusik: pemusik, modePengelola: true));
 
-  Future<void> _bukaHalamanPublik() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => DetailPemusikScreen(pemusik: pemusik!)),
-    );
-  }
+  void _bukaKarya() =>
+      _buka(KelolaProdukPemusikScreen(pemusikId: _id, namaPemusik: _nama));
+
+  void _bukaPesanan([KeputusanSanggar? saringan]) => _buka(
+    PesananPemusikScreen(
+      pemusikId: _id,
+      namaPemusik: _nama,
+      saringanAwal: saringan,
+    ),
+  );
+
+  void _bukaHalamanPublik() => _buka(DetailPemusikScreen(pemusik: pemusik!));
 
   Future<void> _keluar() async {
     final ya = await showDialog<bool>(
@@ -176,7 +184,7 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            style: TextButton.styleFrom(foregroundColor: inkSoft),
+            style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
             child: Text(tr('Batal', 'Cancel')),
           ),
           TextButton(
@@ -196,12 +204,6 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
     );
   }
 
-  bool _terisi(dynamic nilai) {
-    if (nilai == null) return false;
-    if (nilai is List) return nilai.isNotEmpty;
-    return nilai.toString().trim().isNotEmpty;
-  }
-
   // ============================================================
   // BUILD
   // ============================================================
@@ -209,28 +211,13 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: canvas,
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: canvas,
+        backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: ink,
-        title: Text(
-          tr('Dashboard Pemusik', 'Musician Dashboard'),
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
         actions: [
-          IconButton(
-            tooltip: tr('Muat ulang', 'Reload'),
-            onPressed: loading ? null : _muat,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: tr('Keluar', 'Sign Out'),
-            onPressed: _keluar,
-            icon: const Icon(Icons.logout_rounded),
-          ),
-          const SizedBox(width: 4),
+          TextButton(onPressed: _keluar, child: Text(tr('Keluar', 'Sign Out'))),
+          const SizedBox(width: 8),
         ],
       ),
       body: loading
@@ -252,108 +239,199 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
               galat!,
             )
           : RefreshIndicator(
-              color: orange,
+              color: AppColors.orange,
               onRefresh: _muat,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
-                children: [
-                  _kartuProfil(),
-                  const SizedBox(height: 14),
-                  _kelengkapan(),
-                  const SizedBox(height: 20),
-                  _menu(
-                    Icons.edit_note_rounded,
-                    tr('Profil Lengkap', 'Full Profile'),
-                    tr(
-                      'Kontak, media sosial, genre, alat musik, layanan, '
-                          'prestasi, pengalaman, dan biografi.',
-                      'Contact, social media, genres, instruments, services, achievements, experience and biography.',
-                    ),
-                    _bukaProfil,
-                  ),
-                  _menu(
-                    Icons.library_music_outlined,
-                    tr('Karya & Jasa Musik', 'Music Works & Services'),
-                    tr(
-                      '$jumlahKarya item di etalase · tambah, ubah, hapus, '
-                          'dan unggah foto sampul.',
-                      '$jumlahKarya items in the showcase · add, edit, delete and upload cover photos.',
-                    ),
-                    _bukaKarya,
-                  ),
-                  _menu(
-                    Icons.visibility_outlined,
-                    tr('Lihat Halaman Publik', 'View Public Page'),
-                    tr(
-                      'Tampilan profil Anda di katalog pelanggan.',
-                      'How your profile appears in the customer catalog.',
-                    ),
-                    _bukaHalamanPublik,
-                  ),
-                ],
-              ),
+              child: _isi(),
             ),
     );
   }
 
-  Widget _kartuProfil() {
+  Widget _isi() {
     final p = pemusik!;
-    final foto = p['foto_url']?.toString().trim() ?? '';
     final panggung = p['nama_panggung']?.toString().trim() ?? '';
-    final organisasi = p['organisasi']?.toString().trim() ?? '';
+    final wilayah = p['wilayah']?.toString().trim() ?? '';
+    final etalase = _etalase;
+    final otomatis = karya.isEmpty;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: line),
-      ),
-      child: Row(
+    return LayoutBuilder(
+      builder: (context, box) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: paddingDashboard(box.maxWidth, atas: 4, bawah: 40),
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              width: 72,
-              height: 72,
-              child: foto.isNotEmpty
-                  ? GambarJaringan(foto, saatGagal: _fotoKosong())
-                  : _fotoKosong(),
+          HeroDashboard(
+            label: tr('Dashboard Pemusik', 'Musician Dashboard'),
+            judul: _nama,
+            subjudul: [
+              if (panggung.isNotEmpty) '“$panggung”',
+              if (wilayah.isNotEmpty) wilayah,
+            ].join(' · '),
+            lencana: ChipHero(tr('Mitra Disbud', 'Disbud Partner')),
+          ),
+
+          // ── Kelengkapan profil ──
+          JudulBagianDashboard(
+            tr('Kelengkapan Profil', 'Profile Completeness'),
+            keterangan: tr(
+              'Profil lengkap lebih mudah ditemukan pelanggan',
+              'A complete profile is easier for customers to find',
             ),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _nama,
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+          _kelengkapan(KelengkapanPemusik.dari(p, jumlahKarya: karya.length)),
+
+          // ── Ringkasan ──
+          JudulBagianDashboard(tr('Ringkasan', 'Summary')),
+          GridKpi(
+            kartu: [
+              KartuKpi(
+                ikon: Icons.library_music_rounded,
+                gradien: GradienDashboard.emas,
+                label: tr('Karya & Jasa', 'Works & Services'),
+                nilai: '${etalase.length}',
+                keterangan: otomatis
+                    ? tr('Jasa otomatis dari alat musik', 'Automatic services')
+                    : tr('Tampil di halaman publik', 'Shown on public page'),
+                onTap: _bukaKarya,
+              ),
+              KartuKpi(
+                ikon: Icons.receipt_long_rounded,
+                gradien: GradienDashboard.jingga,
+                label: tr('Pesanan Masuk', 'Orders Received'),
+                nilai: galatPesanan == null ? '${pesanan.length}' : '–',
+                keterangan: tr('Semua pesanan', 'All orders'),
+                onTap: _bukaPesanan,
+              ),
+              KartuKpi(
+                ikon: Icons.hourglass_top_rounded,
+                gradien: GradienDashboard.terakota,
+                label: tr('Menunggu', 'Pending'),
+                nilai: galatPesanan == null
+                    ? '${_jumlah(KeputusanSanggar.menunggu)}'
+                    : '–',
+                keterangan: tr('Belum diputuskan', 'Awaiting decision'),
+                onTap: () => _bukaPesanan(KeputusanSanggar.menunggu),
+              ),
+              KartuKpi(
+                ikon: Icons.check_circle_rounded,
+                gradien: GradienDashboard.sage,
+                label: tr('Selesai', 'Completed'),
+                nilai: galatPesanan == null
+                    ? '${_jumlah(KeputusanSanggar.selesai)}'
+                    : '–',
+                keterangan: tr('Pentas selesai', 'Performances done'),
+                onTap: () => _bukaPesanan(KeputusanSanggar.selesai),
+              ),
+            ],
+          ),
+
+          // ── Etalase karya & jasa ──
+          JudulBagianDashboard(
+            tr('Karya & Jasa Musik', 'Music Works & Services'),
+            keterangan: otomatis
+                ? tr(
+                    'Belum ada karya tersimpan · tampil otomatis',
+                    'No saved works yet · shown automatically',
+                  )
+                : tr(
+                    '${etalase.length} item di halaman publik',
+                    '${etalase.length} items on the public page',
                   ),
-                ),
-                if (panggung.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    '“$panggung”',
-                    style: const TextStyle(
-                      color: inkSoft,
-                      fontStyle: FontStyle.italic,
+            aksi: tr('Kelola semua', 'Manage all'),
+            onAksi: _bukaKarya,
+          ),
+          KartuDashboard(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: Column(
+              children: [
+                for (var i = 0; i < etalase.length && i < 4; i++) ...[
+                  if (i > 0) const Divider(height: 1, color: AppColors.line),
+                  _BarisKarya(item: etalase[i], onTap: _bukaKarya),
+                ],
+                if (etalase.length > 4) ...[
+                  const Divider(height: 1, color: AppColors.line),
+                  InkWell(
+                    onTap: _bukaKarya,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: Text(
+                          tr(
+                            '+${etalase.length - 4} lainnya',
+                            '+${etalase.length - 4} more',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.orangeDeep,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
-                if (organisasi.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    organisasi,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: inkSoft, fontSize: 12),
+              ],
+            ),
+          ),
+
+          // ── Kelola ──
+          JudulBagianDashboard(tr('Kelola Pemusik', 'Manage Musician')),
+          KartuDashboard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                _MenuRow(
+                  ikon: Icons.person_outline_rounded,
+                  judul: tr('Profil Lengkap', 'Full Profile'),
+                  keterangan: tr(
+                    'Nama, wilayah, kontak, genre, alat musik, layanan, '
+                        'dan biografi',
+                    'Name, region, contact, genres, instruments, services '
+                        'and biography',
                   ),
-                ],
+                  onTap: _bukaProfil,
+                ),
+                _MenuRow(
+                  ikon: Icons.library_music_outlined,
+                  judul: tr('Karya & Jasa Musik', 'Music Works & Services'),
+                  keterangan: otomatis
+                      ? tr(
+                          '${etalase.length} jasa otomatis · simpan untuk '
+                              'mengatur harga & foto',
+                          '${etalase.length} automatic services · save them '
+                              'to set prices & photos',
+                        )
+                      : tr(
+                          '${karya.length} item · tambah, ubah, hapus, dan '
+                              'unggah foto sampul',
+                          '${karya.length} items · add, edit, delete and '
+                              'upload cover photos',
+                        ),
+                  onTap: _bukaKarya,
+                ),
+                _MenuRow(
+                  ikon: Icons.event_note_outlined,
+                  judul: tr('Pesanan & Booking', 'Orders & Bookings'),
+                  keterangan: galatPesanan != null
+                      ? tr('Pesanan belum bisa dimuat', 'Orders unavailable')
+                      : pesanan.isEmpty
+                      ? tr('Belum ada pesanan masuk', 'No orders yet')
+                      : tr(
+                          '${pesanan.length} pesanan · '
+                              '${_jumlah(KeputusanSanggar.menunggu)} menunggu',
+                          '${pesanan.length} orders · '
+                              '${_jumlah(KeputusanSanggar.menunggu)} pending',
+                        ),
+                  onTap: _bukaPesanan,
+                ),
+                _MenuRow(
+                  ikon: Icons.visibility_outlined,
+                  judul: tr('Lihat Halaman Publik', 'View Public Page'),
+                  keterangan: tr(
+                    'Tampilan profil Anda di katalog pelanggan',
+                    'How your profile appears in the customer catalog',
+                  ),
+                  terakhir: true,
+                  onTap: _bukaHalamanPublik,
+                ),
               ],
             ),
           ),
@@ -362,23 +440,10 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
     );
   }
 
-  Widget _fotoKosong() => Container(
-    color: orangeTint,
-    child: const Icon(Icons.music_note_rounded, color: orange, size: 30),
-  );
-
-  Widget _kelengkapan() {
-    final p = pemusik!;
-    final terisi = _kolomProfil.where((k) => _terisi(p[k])).length;
-    final rasio = terisi / _kolomProfil.length;
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: line),
-      ),
+  Widget _kelengkapan(KelengkapanPemusik k) {
+    final belum = k.belumTerisi;
+    return KartuDashboard(
+      onTap: _bukaProfil,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -386,109 +451,70 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
             children: [
               Expanded(
                 child: Text(
-                  tr('Kelengkapan profil', 'Profile completeness'),
+                  tr(
+                    '${k.terisi} dari ${k.total} bagian terisi',
+                    '${k.terisi} of ${k.total} sections filled',
+                  ),
                   style: const TextStyle(
-                    color: ink,
+                    color: AppColors.ink,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Text(
-                '${(rasio * 100).round()}%',
+                '${k.persen}%',
                 style: const TextStyle(
-                  color: orange,
+                  color: AppColors.orange,
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: rasio,
+              value: k.rasio,
               minHeight: 8,
-              color: orange,
-              backgroundColor: orangeTint,
+              color: AppColors.orange,
+              backgroundColor: AppColors.orangeTint,
             ),
           ),
-          if (terisi < _kolomProfil.length) ...[
-            const SizedBox(height: 8),
+          if (belum.isNotEmpty) ...[
+            const SizedBox(height: 12),
             Text(
-              tr(
-                '$terisi dari ${_kolomProfil.length} bagian terisi. Profil '
-                    'yang lengkap lebih mudah ditemukan pelanggan.',
-                '$terisi of ${_kolomProfil.length} sections filled. A complete profile is easier for customers to find.',
-              ),
-              style: const TextStyle(color: inkSoft, fontSize: 12),
+              tr('Belum diisi:', 'Not filled yet:'),
+              style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final label in belum)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.orangeTint,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.orangeDeep,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _menu(
-    IconData ikon,
-    String judul,
-    String keterangan,
-    VoidCallback onTap,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: line),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: orangeTint,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(ikon, color: orange),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        judul,
-                        style: const TextStyle(
-                          color: ink,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        keterangan,
-                        style: const TextStyle(
-                          color: inkSoft,
-                          fontSize: 12,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: inkSoft),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -500,12 +526,12 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(ikon, size: 48, color: orange),
+            Icon(ikon, size: 48, color: AppColors.orange),
             const SizedBox(height: 14),
             Text(
               judul,
               style: const TextStyle(
-                color: ink,
+                color: AppColors.ink,
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
               ),
@@ -514,7 +540,7 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
             Text(
               isi,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: inkSoft, height: 1.5),
+              style: const TextStyle(color: AppColors.inkSoft, height: 1.5),
             ),
             const SizedBox(height: 18),
             OutlinedButton.icon(
@@ -528,10 +554,146 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
                     : tr('Coba lagi', 'Retry'),
               ),
               style: OutlinedButton.styleFrom(
-                foregroundColor: orange,
-                side: const BorderSide(color: orange),
+                foregroundColor: AppColors.orange,
+                side: const BorderSide(color: AppColors.orange),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// KOMPONEN
+// ============================================================
+
+/// Satu karya / jasa di etalase dashboard: kategori, judul, harga.
+class _BarisKarya extends StatelessWidget {
+  const _BarisKarya({required this.item, required this.onTap});
+
+  final Map<String, dynamic> item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final jenis = item['jenis_karya']?.toString().trim().toLowerCase() ?? '';
+    final kategori = jenis == 'musik' || jenis == 'karya'
+        ? tr('Karya Musik', 'Music Work')
+        : tr('Jasa Musik', 'Music Service');
+    final harga = hargaValid(item['harga']);
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [
+                      kategori,
+                      if (jasaOtomatis(item)) tr('Otomatis', 'Automatic'),
+                    ].join(' · ').toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                      color: AppColors.orange,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    item['judul_karya']?.toString() ?? '-',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              harga == null
+                  ? tr('Harga bawaan', 'Default price')
+                  : IndonesianCurrencyFormatter.format(harga),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: harga == null ? AppColors.muted : AppColors.orangeDeep,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Baris menu "Kelola", sama dengan Dashboard Sanggar (plus ikon).
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.ikon,
+    required this.judul,
+    required this.keterangan,
+    required this.onTap,
+    this.terakhir = false,
+  });
+
+  final IconData ikon;
+  final String judul;
+  final String keterangan;
+  final VoidCallback onTap;
+  final bool terakhir;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        decoration: BoxDecoration(
+          border: terakhir
+              ? null
+              : const Border(bottom: BorderSide(color: AppColors.line)),
+        ),
+        child: Row(
+          children: [
+            Icon(ikon, size: 22, color: AppColors.orange),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    keterangan,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
           ],
         ),
       ),

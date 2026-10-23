@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../utils/etalase_pemusik.dart';
 import '../utils/harga.dart';
 import '../utils/image_compress_helper.dart';
 import '../widgets/gambar_jaringan.dart';
@@ -132,7 +133,12 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
     }
   }
 
+  /// [existing] jasa otomatis (lihat jasaOtomatisPemusik) = isian awal
+  /// form tambah; disimpan sebagai baris pemusik_karya baru.
   Future<void> showForm({Map<String, dynamic>? existing}) async {
+    final tersimpan = existing != null && !jasaOtomatis(existing)
+        ? existing
+        : null;
     final title = TextEditingController(
       text: existing?['judul_karya']?.toString() ?? '',
     );
@@ -209,7 +215,7 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
             builder: (context, setDialogState) {
               return AlertDialog(
                 title: Text(
-                  existing == null
+                  tersimpan == null
                       ? tr('Tambah Karya / Jasa', 'Add Work / Service')
                       : tr('Edit Karya / Jasa', 'Edit Work / Service'),
                 ),
@@ -441,7 +447,7 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
     // animasi tutup (lihat PemilikController). saveProduct langsung
     // memasukkan baris tersimpan ke daftar.
     await saveProduct(
-      existing: existing,
+      existing: tersimpan,
       nama: title.text.trim(),
       kategori: selectedKategori,
       // Alat utama sama: instrumen tambahan dari data lama tidak hilang.
@@ -837,54 +843,77 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
                 ],
               ),
             ),
-            PopupMenuButton<String>(
-              onSelected: (value) {
-                if (value == 'edit') showForm(existing: item);
-                if (value == 'delete') deleteProduct(item);
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(value: 'edit', child: Text(tr('Ubah', 'Edit'))),
-                PopupMenuItem(
-                  value: 'delete',
-                  child: Text(tr('Hapus', 'Delete')),
-                ),
-              ],
-            ),
+            if (jasaOtomatis(item))
+              IconButton(
+                tooltip: tr('Simpan ke etalase', 'Save to showcase'),
+                onPressed: saving ? null : () => showForm(existing: item),
+                icon: const Icon(Icons.add_circle_outline_rounded),
+                color: orange,
+              )
+            else
+              PopupMenuButton<String>(
+                onSelected: (value) {
+                  if (value == 'edit') showForm(existing: item);
+                  if (value == 'delete') deleteProduct(item);
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: 'edit', child: Text(tr('Ubah', 'Edit'))),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Text(tr('Hapus', 'Delete')),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
 
-  Widget _empty() => Container(
-    padding: const EdgeInsets.all(22),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: Colors.grey.shade200),
-    ),
-    child: Column(
-      children: [
-        const Icon(Icons.music_off_outlined, size: 42, color: Colors.grey),
-        const SizedBox(height: 10),
-        Text(
-          tr(
-            'Belum ada karya atau jasa di etalase.',
-            'No works or services in the showcase yet.',
-          ),
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+  /// Belum ada karya: halaman publik menampilkan jasa otomatis dari alat
+  /// musik, jadi daftar yang sama ditampilkan di sini beserta tombol untuk
+  /// menyimpannya (lalu harga & deskripsinya bisa diubah).
+  Widget _empty() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF3E8),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFFD9B8)),
         ),
-        const SizedBox(height: 5),
-        Text(
-          tr(
-            'Tekan Tambah Karya / Jasa untuk memasukkan karya musik atau jasa yang dapat dipesan.',
-            'Press Add Work / Service to add bookable music works or services.',
-          ),
-          textAlign: TextAlign.center,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.info_outline_rounded, color: orange, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr(
+                  'Belum ada karya atau jasa tersimpan. Halaman publik '
+                      'sementara menampilkan jasa otomatis dari alat musik '
+                      'di bawah ini. Tekan + untuk menyimpannya ke etalase, '
+                      'lalu atur harga dan deskripsinya.',
+                  'No works or services saved yet. The public page '
+                      'temporarily shows the automatic services below, based '
+                      'on your instruments. Press + to save one to the '
+                      'showcase, then set its price and description.',
+                ),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.45,
+                  color: textDark,
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
+      ),
+      for (final item in jasaOtomatisPemusik({'alat_musik': alatMusik}))
+        _productCard(item),
+    ],
   );
 
   Widget _imagePlaceholder(String alat) => _PlaceholderJasa(alat: alat);

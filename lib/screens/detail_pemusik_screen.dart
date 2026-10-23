@@ -17,6 +17,7 @@ import '../widgets/pratinjau_gambar.dart';
 import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
 import '../admin/admin_upload_gambar_pemusik_screen.dart';
+import '../utils/etalase_pemusik.dart';
 import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
@@ -1695,55 +1696,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // 5. KATALOG KARYA & LAYANAN MUSIK (Tokopedia Product Cards)
   // ============================================================
 
-  /// Contoh jasa untuk pemusik yang belum punya baris pemusik_karya: satu
-  /// jasa per alat musiknya (maks. 4), agar etalase tetap terisi. Tanpa id
-  /// dan harga: kartu memakai teks harga bawaan, dan pesanan dibuat tanpa
-  /// produk dengan harga dikonfirmasi pemusik.
-  List<Map<String, dynamic>> get _produkContoh {
-    final alat = _arrayToList(item['alat_musik']).take(4).toList();
-    if (alat.isEmpty) {
-      return [
-        {
-          '_contoh': true,
-          'jenis_karya': 'jasa',
-          'judul_karya': tr(
-            'Pertunjukan Musik Tradisional',
-            'Traditional Music Performance',
-          ),
-          'deskripsi': tr(
-            'Penampilan musik tradisional Betawi untuk acara dan pertunjukan.',
-            'Traditional Betawi music performance for events and shows.',
-          ),
-        },
-        {
-          '_contoh': true,
-          'jenis_karya': 'jasa',
-          'judul_karya': tr(
-            'Pengiring Tari & Acara',
-            'Dance & Event Accompaniment',
-          ),
-          'deskripsi': tr(
-            'Iringan musik langsung untuk tarian, hajatan, dan acara resmi.',
-            'Live music accompaniment for dances, celebrations, and formal events.',
-          ),
-        },
-      ];
-    }
-    return [
-      for (final a in alat)
-        {
-          '_contoh': true,
-          'jenis_karya': 'jasa',
-          'judul_karya': tr('Jasa Pemusik - $a', 'Musician Service - $a'),
-          'instrumen': [a],
-          'deskripsi': tr(
-            'Pemusik memainkan alat musik $a untuk pertunjukan atau acara.',
-            'The musician plays the $a for performances or events.',
-          ),
-        },
-    ];
-  }
-
   /// Label kategori dari jenis_karya ('jasa' / 'musik' / isian admin).
   String _labelKategori(Map<String, dynamic> produk) {
     final jenis = produk['jenis_karya']?.toString().trim() ?? '';
@@ -1769,8 +1721,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       );
     }
 
+    // Jasa otomatis dari alat musik bila belum ada karya (sama dengan
+    // daftar di Dashboard Pemusik).
     final contoh = produkList.isEmpty;
-    final daftar = contoh ? _produkContoh : produkList;
+    final daftar = etalasePemusik(produkList, item);
     final tampil = showAllKarya ? daftar : daftar.take(4).toList();
 
     return Padding(
