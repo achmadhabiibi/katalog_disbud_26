@@ -1557,15 +1557,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    // Tempat, jalan, atau wilayah.
-                                    switch (r['tingkat']) {
-                                      3 => Icons.storefront_outlined,
-                                      2 => Icons.signpost_outlined,
-                                      _ => Icons.map_outlined,
-                                    },
+                                  const Icon(
+                                    Icons.location_on_outlined,
                                     size: 21,
-                                    color: const Color(0xFF9E9E9E),
+                                    color: Color(0xFF9E9E9E),
                                   ),
                                   const SizedBox(width: 14),
                                   Expanded(
@@ -1833,8 +1828,12 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                             width: 0.8,
                           ),
                         ),
+                        // Hanya-baca: alamat selalu hasil titik pin
+                        // (reverse-geocoding / hasil cari), bukan ketikan.
                         child: TextField(
                           controller: _addressController,
+                          readOnly: true,
+                          enableInteractiveSelection: false,
                           maxLines: 2,
                           minLines: 1,
                           style: const TextStyle(

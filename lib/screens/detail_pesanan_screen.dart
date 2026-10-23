@@ -520,8 +520,10 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         ),
         content: Text(
           tr(
-            'Pesanan ${g['order_code'] ?? ''} akan dibatalkan dan tidak dapat dilanjutkan lagi.',
-            'Order ${g['order_code'] ?? ''} will be cancelled and cannot be resumed.',
+            'Yakin ingin membatalkan pesanan ini? Pesanan '
+                '${g['order_code'] ?? ''} tidak dapat dilanjutkan lagi.',
+            'Are you sure you want to cancel this order? Order '
+                '${g['order_code'] ?? ''} cannot be resumed.',
           ),
           style: const TextStyle(
             fontSize: 13.5,
@@ -1117,17 +1119,6 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
               subjudul: kontak.map(_namaProvider).join(', '),
               onTap: _tanyaPenyedia,
             ),
-          if (bisaBatal)
-            _TileAksi(
-              icon: Icons.cancel_outlined,
-              judul: tr('Batalkan Pesanan', 'Cancel Order'),
-              subjudul: tr(
-                'Bisa dibatalkan sebelum pembayaran dikonfirmasi',
-                'Can be cancelled before payment is confirmed',
-              ),
-              bahaya: true,
-              onTap: membatalkan ? null : _batalkan,
-            ),
           _TileAksi(
             icon: Icons.support_agent,
             judul: tr('Pusat Bantuan', 'Help Center'),
@@ -1137,6 +1128,47 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
             ),
             onTap: () => bukaPusatBantuan(context),
           ),
+          // Selama pesanan masih menunggu & belum diputuskan penyedia.
+          if (bisaBatal) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: membatalkan ? null : _batalkan,
+                icon: membatalkan
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: _Ui.danger,
+                        ),
+                      )
+                    : const Icon(Icons.cancel_outlined, size: 18),
+                label: Text(tr('Batalkan Pesanan', 'Cancel Order')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _Ui.danger,
+                  side: const BorderSide(color: _Ui.danger, width: 1.2),
+                  minimumSize: const Size(0, 46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tr(
+                'Bisa dibatalkan selama pesanan belum diputuskan penyedia.',
+                'Can be cancelled until the provider has decided on it.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11.5, color: _Ui.inkSoft),
+            ),
+          ],
         ],
       ),
     );
@@ -1797,19 +1829,15 @@ class _TileAksi extends StatelessWidget {
     required this.judul,
     required this.subjudul,
     required this.onTap,
-    this.bahaya = false,
   });
 
   final IconData icon;
   final String judul;
   final String subjudul;
   final VoidCallback? onTap;
-  final bool bahaya;
 
   @override
   Widget build(BuildContext context) {
-    final warna = bahaya ? _Ui.danger : _Ui.orange;
-
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -1817,7 +1845,7 @@ class _TileAksi extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: warna),
+            Icon(icon, size: 22, color: _Ui.orange),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -1825,10 +1853,10 @@ class _TileAksi extends StatelessWidget {
                 children: [
                   Text(
                     judul,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: bahaya ? _Ui.danger : _Ui.ink,
+                      color: _Ui.ink,
                     ),
                   ),
                   const SizedBox(height: 2),

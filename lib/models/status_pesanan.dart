@@ -126,11 +126,22 @@ enum StatusPesanan {
   static bool dibatalkan(Map<String, dynamic> group) =>
       group['status']?.toString().toLowerCase() == 'dibatalkan';
 
-  /// Pelanggan boleh membatalkan selama belum dibayar (atau bukti
-  /// ditolak admin) dan belum ada item yang diputuskan sanggar. Sama
-  /// dengan pemeriksaan RPC batalkan_pesanan.
+  /// Status pesanan_group yang masih boleh dibatalkan pelanggan.
+  static const _bisaBatal = {
+    'menunggu_pembayaran',
+    'ditolak',
+    'menunggu_konfirmasi',
+    'pending',
+  };
+
+  /// Pelanggan boleh membatalkan selama pesanan masih menunggu (belum
+  /// dibayar, bukti ditolak admin, atau bukti menunggu konfirmasi) dan
+  /// belum ada item yang diputuskan sanggar / pemusik. Sama dengan
+  /// pemeriksaan RPC batalkan_pesanan (migrasi 20261023000500).
   static bool bisaDibatalkan(Map<String, dynamic> group) {
-    if (!perluBuktiTransfer(group)) return false;
+    if (ditolakSanggar(group)) return false;
+    final status = group['status']?.toString().toLowerCase() ?? '';
+    if (!_bisaBatal.contains(status)) return false;
     return List<dynamic>.from(group['pesanan_item'] ?? []).every((item) {
       final status = item['status']?.toString().toLowerCase() ?? '';
       return item['diputuskan_at'] == null &&
