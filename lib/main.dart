@@ -18,6 +18,7 @@ import 'services/chat_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
 import 'services/layanan_notifikasi.dart';
+import 'services/navigasi_tab.dart';
 import 'services/pemantau_pesanan_selesai.dart';
 import 'services/sesi_aman.dart';
 import 'widgets/ikon_navigasi.dart';
@@ -271,7 +272,7 @@ class _MainScreenState extends State<MainScreen> {
   int currentIndex = 0;
   StreamSubscription<AuthState>? _authSub;
 
-  static const _tabSanggar = 1;
+  static const _tabSanggar = NavigasiTab.sanggar;
 
   // Tab dibangun saat pertama dikunjungi, lalu tetap hidup di
   // IndexedStack seperti sebelumnya. Tanpa ini kelima tab (beserta
@@ -286,9 +287,18 @@ class _MainScreenState extends State<MainScreen> {
     });
   }
 
+  /// Tab yang diminta layar lain lewat NavigasiTab.buka.
+  void _tabDiminta() {
+    final tab = NavigasiTab.diminta.value;
+    if (tab == null || !mounted) return;
+    NavigasiTab.diminta.value = null;
+    _pilihTab(tab);
+  }
+
   @override
   void initState() {
     super.initState();
+    NavigasiTab.diminta.addListener(_tabDiminta);
     _sinkronAkunNanti();
     // Hanya saat akun berganti (masuk/keluar), bukan tiap tokenRefreshed.
     _authSub = perubahanAkun().listen(
@@ -301,6 +311,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    NavigasiTab.diminta.removeListener(_tabDiminta);
     _authSub?.cancel();
     super.dispose();
   }

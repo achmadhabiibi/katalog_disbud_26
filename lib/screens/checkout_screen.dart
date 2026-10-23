@@ -21,6 +21,7 @@ import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/rute_ringan.dart';
 import 'daftar_alamat_screen.dart';
+import 'pesanan_berhasil_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 import '../utils/pesan_galat.dart';
 
@@ -341,13 +342,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
 
-      // Seperti Tokopedia: setelah pesanan dibuat, pelanggan langsung
-      // dibawa ke Riwayat Pesanan (di atas beranda) dengan pesanan
-      // barunya di urutan teratas.
+      // Bayar di Tempat: layar sukses (instruksi bayar tunai +
+      // rekomendasi). Transfer Bank: seperti Tokopedia, langsung ke
+      // Riwayat Pesanan dengan pesanan barunya di urutan teratas, tempat
+      // bukti transfer diunggah. Keduanya di atas beranda.
+      final pesananId = result['id']?.toString();
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) =>
-              RiwayatPesananScreen(pesananBaruId: result['id']?.toString()),
+          builder: (_) => _metodePembayaran == CatatanPesanan.bayarDiTempat
+              ? PesananBerhasilScreen(
+                  pesananGroupId: pesananId,
+                  totalTagihan: (result['total_harga'] as num?) ?? 0,
+                  adaHargaMenyusul: items.any((item) => item.harga <= 0),
+                  sanggarDipesan: {for (final item in items) ?item.sanggarId},
+                  pemusikDipesan: {for (final item in items) ?item.pemusikId},
+                )
+              : RiwayatPesananScreen(pesananBaruId: pesananId),
         ),
         (route) => route.isFirst,
       );
