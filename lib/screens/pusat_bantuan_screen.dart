@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../auth/auth_guard.dart';
 import '../l10n/localized_text.dart';
+import '../services/whatsapp_helper.dart';
 import '../theme/app_theme.dart';
 import 'riwayat_pesanan_screen.dart';
 
@@ -9,20 +10,150 @@ import 'riwayat_pesanan_screen.dart';
 // PUSAT BANTUAN
 // ============================================================
 //
-// Dibuka dari Profil (ikon headset), Pengaturan > Pusat Bantuan, dan
-// Detail Pesanan > Bantuan & Aksi ([bukaPusatBantuan]).
+// Dibuka dari Pengaturan > Pusat Bantuan, Detail Pesanan > Bantuan &
+// Aksi, dan tombol FAQ di lembar Kontak Kami ([bukaPusatBantuan]).
 //
 //   1. Sapaan + pintasan "Cek Status Pesanan".
 //   2. FAQ: Grade A & B, cara pesan & diskusi, pembayaran, pembatalan,
 //      penyelesaian & ulasan. Isinya mengikuti alur aplikasi yang
 //      sebenarnya (Checkout, Detail Pesanan, migrasi batalkan_pesanan).
-//   3. Kontak admin (belum ada nomor layanan di aplikasi).
+//   3. Bilah bawah tetap: "Hubungi Kami via WhatsApp".
+//
+// Lembar Kontak Kami ([bukaKontakKami], ikon headset di Profil):
+// WhatsApp Layanan Pelanggan + pintasan ke halaman ini.
 // ============================================================
+
+/// WhatsApp Layanan Pelanggan Katalog Disbud.
+const _nomorWaAdmin = '6281286458884';
+const _pesanWaAdmin = 'Halo Admin Katalog Disbud, saya butuh bantuan';
+
+/// Hijau WhatsApp: tombol langsung dikenali sebagai WhatsApp.
+const _hijauWa = Color(0xFF1FA855);
 
 Future<void> bukaPusatBantuan(BuildContext context) => Navigator.push(
   context,
   MaterialPageRoute<void>(builder: (_) => const PusatBantuanScreen()),
 );
+
+/// Buka chat WhatsApp admin dengan pesan pembuka terisi. WhatsApp tidak
+/// terpasang / gagal dibuka: beri tahu lewat SnackBar.
+Future<void> hubungiAdminWhatsApp(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final berhasil = await WhatsAppHelper.open(
+    nomor: _nomorWaAdmin,
+    pesan: _pesanWaAdmin,
+  );
+  if (!berhasil) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'WhatsApp tidak dapat dibuka. Hubungi +62 812-8645-8884.',
+            'WhatsApp could not be opened. Contact +62 812-8645-8884.',
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+}
+
+/// Lembar "Butuh bantuan langsung?": WhatsApp admin (utama) dan Pusat
+/// Bantuan / FAQ (kedua).
+Future<void> bukaKontakKami(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.white,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(
+                  color: AppColors.orangeTint,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.headset_mic_outlined,
+                  color: AppColors.orangeDeep,
+                  size: 28,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              tr('Butuh bantuan langsung?', 'Need help right away?'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tr(
+                'Tim Layanan Pelanggan Katalog Disbud siap membantu kamu '
+                    'seputar pemesanan, pembayaran, atau kendala acara.',
+                'The Katalog Disbud Customer Service team is ready to help '
+                    'with bookings, payments, or event issues.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13.5,
+                height: 1.55,
+                color: AppColors.inkSoft,
+              ),
+            ),
+            const SizedBox(height: 22),
+            _TombolWhatsApp(
+              label: tr('Chat via WhatsApp', 'Chat via WhatsApp'),
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                hubungiAdminWhatsApp(context);
+              },
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  bukaPusatBantuan(context);
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.orangeDeep,
+                  side: const BorderSide(color: AppColors.orange),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                icon: const Icon(Icons.help_outline_rounded, size: 20),
+                label: Text(
+                  tr('Lihat Pusat Bantuan (FAQ)', 'View Help Center (FAQ)'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
 
 class PusatBantuanScreen extends StatelessWidget {
   const PusatBantuanScreen({super.key});
@@ -194,9 +325,54 @@ class PusatBantuanScreen extends StatelessWidget {
               ),
             ]),
           ),
-          const SizedBox(height: 18),
-          _kontak(),
         ],
+      ),
+      bottomNavigationBar: _barKontak(context),
+    );
+  }
+
+  /// Bilah bawah tetap: tetap terlihat sepanjang FAQ digulir.
+  Widget _barKontak(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.line)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x0F1F1A16),
+            blurRadius: 16,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('Masih butuh bantuan?', 'Still need help?'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.inkSoft,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _TombolWhatsApp(
+                label: tr(
+                  'Hubungi Kami via WhatsApp',
+                  'Contact Us via WhatsApp',
+                ),
+                onPressed: () => hubungiAdminWhatsApp(context),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -270,58 +446,42 @@ class PusatBantuanScreen extends StatelessWidget {
       ),
     );
   }
-
-  Widget _kontak() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.headset_mic_outlined, color: AppColors.inkSoft),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Masih butuh bantuan?', 'Still need help?'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  tr(
-                    'Untuk sementara, hubungi admin melalui kontak layanan '
-                        'yang tersedia di aplikasi.',
-                    'For now, contact the admin through the service contact '
-                        'available in the app.',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.5,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ============================================================
 // KOMPONEN
 // ============================================================
+
+/// Tombol utama hijau WhatsApp (lembar Kontak Kami & bilah bawah).
+class _TombolWhatsApp extends StatelessWidget {
+  const _TombolWhatsApp({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 50,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: _hijauWa,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        icon: const Icon(Icons.chat_rounded, size: 20),
+        label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    );
+  }
+}
 
 /// Satu pertanyaan FAQ yang bisa dibuka-tutup.
 class _Faq extends StatelessWidget {

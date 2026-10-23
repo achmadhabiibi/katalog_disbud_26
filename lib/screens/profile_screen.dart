@@ -359,7 +359,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         actions: [
           IconButton(
             tooltip: tr('Pusat Bantuan', 'Help Center'),
-            onPressed: () => bukaPusatBantuan(context),
+            // Lembar Kontak Kami: WhatsApp admin + pintasan FAQ.
+            onPressed: () => bukaKontakKami(context),
             icon: const Icon(Icons.headset_mic_outlined, size: 23),
           ),
           IconButton(
