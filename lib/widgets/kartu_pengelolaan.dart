@@ -21,8 +21,8 @@ import 'rute_ringan.dart';
 // di Beranda untuk melengkapi pendaftaran pengelola:
 //   Sanggar Tari -> SanggarClaimScreen (Dokumen Profil, diverifikasi
 //                   Admin Pusat)
-//   Pemusik      -> RegisterPemusikScreen (profil pemusik langsung
-//                   dibuat, lalu Dashboard Pemusik)
+//   Pemusik      -> RegisterPemusikScreen (Dokumen Profil /
+//                   Portofolio, diverifikasi Admin Pusat)
 // Kedua layar mendukung akun yang sudah masuk maupun tamu. Kartu bisa
 // ditutup ("Nanti saja"); pilihan yang sama tetap ada di Profil >
 // Menu Lainnya > Daftar Pengelola (DaftarPengelolaScreen).
@@ -216,7 +216,7 @@ class PilihanKategoriPengelolaan extends StatelessWidget {
           child: _TombolKategori(
             ikon: JenisIkon.pemusik,
             judul: tr('Pemusik', 'Musician'),
-            keterangan: tr('Buat profil pemusik', 'Create musician profile'),
+            keterangan: tr('Daftar Akun Pemusik', 'Register Musician Account'),
             onTap: () => onPilih(bukaPengelolaanPemusik),
           ),
         ),

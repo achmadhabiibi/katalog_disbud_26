@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/pengajuan_pemusik_service.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/lokasi.dart';
@@ -11,21 +12,32 @@ import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
 // ============================================================
-// ADMIN PUSAT: VERIFIKASI KLAIM SANGGAR
+// ADMIN PUSAT: VERIFIKASI DAFTAR AKUN SANGGAR / PEMUSIK
 // ============================================================
 //
-// Pengajuan dari SanggarClaimScreen. Admin membuka Dokumen Profil
-// Sanggar (tautan sementara dari bucket privat), lalu:
-//   Setujui  akun pengaju ditautkan sebagai pengelola sanggar itu dan
-//            membuka Dashboard Sanggar saat login berikutnya
+// Pengajuan dari SanggarClaimScreen ([JenisPengajuan.sanggar]) atau
+// RegisterPemusikScreen ([JenisPengajuan.pemusik]). Admin membuka
+// dokumen pengajuan (tautan sementara dari bucket privat), lalu:
+//   Setujui  sanggar: akun pengaju ditautkan sebagai pengelola sanggar
+//            itu; pemusik: profil pemusik dibuat dari isian pengajuan
+//            dan akun ditautkan sebagai pengelolanya. Login berikutnya
+//            membuka dashboard masing-masing.
 //   Tolak    wajib alasan; pengaju melihat alasannya dan boleh
 //            mengajukan ulang
 // Keputusan lewat RPC putuskan_pengajuan_sanggar (migrasi
-// 20261012000000), dicek ulang di server.
+// 20261012000000) / putuskan_pengajuan_pemusik (20261023000100),
+// dicek ulang di server.
 // ============================================================
 
+enum JenisPengajuan { sanggar, pemusik }
+
 class AdminVerifikasiSanggarScreen extends StatefulWidget {
-  const AdminVerifikasiSanggarScreen({super.key});
+  const AdminVerifikasiSanggarScreen({
+    super.key,
+    this.jenis = JenisPengajuan.sanggar,
+  });
+
+  final JenisPengajuan jenis;
 
   @override
   State<AdminVerifikasiSanggarScreen> createState() =>
@@ -48,6 +60,12 @@ class _AdminVerifikasiSanggarScreenState
   final Set<String> _sibuk = {};
 
   StatusPengajuan get _status => StatusPengajuan.values[_tab.index];
+
+  bool get _pemusik => widget.jenis == JenisPengajuan.pemusik;
+
+  String? _pesanGalat(Object e) => _pemusik
+      ? PengajuanPemusikService.pesanGalat(e)
+      : PengajuanSanggarService.pesanGalat(e);
 
   @override
   void initState() {
@@ -72,7 +90,9 @@ class _AdminVerifikasiSanggarScreenState
       _galat = null;
     });
     try {
-      final data = await PengajuanSanggarService.daftarAdmin(status);
+      final data = _pemusik
+          ? await PengajuanPemusikService.daftarAdmin(status)
+          : await PengajuanSanggarService.daftarAdmin(status);
       if (!mounted || status != _status) return;
       setState(() {
         _daftar = data;
@@ -84,7 +104,7 @@ class _AdminVerifikasiSanggarScreenState
       setState(() {
         _memuat = false;
         _galat =
-            PengajuanSanggarService.pesanGalat(e) ??
+            _pesanGalat(e) ??
             tr(
               'Pengajuan gagal dimuat: ${pesanGalatUmum(e)}',
               'Failed to load requests: ${pesanGalatUmum(e)}',
@@ -101,9 +121,11 @@ class _AdminVerifikasiSanggarScreenState
 
   static String _id(Map<String, dynamic> p) => p['id'].toString();
 
-  static String _namaSanggar(Map<String, dynamic> p) =>
-      (p['sanggar'] as Map?)?['nama_sanggar']?.toString() ??
-      tr('Sanggar', 'Studio');
+  /// Nama yang diajukan: sanggar (dari katalog) atau pemusik baru.
+  String _namaSanggar(Map<String, dynamic> p) => _pemusik
+      ? p['nama_musisi']?.toString() ?? tr('Pemusik', 'Musician')
+      : (p['sanggar'] as Map?)?['nama_sanggar']?.toString() ??
+            tr('Sanggar', 'Studio');
 
   static String _pemohon(Map<String, dynamic> p) =>
       p['pemohon_nama']?.toString().trim().isNotEmpty == true
@@ -124,7 +146,9 @@ class _AdminVerifikasiSanggarScreenState
     final id = _id(p);
     setState(() => _sibuk.add(id));
     try {
-      final url = await PengajuanSanggarService.tautanDokumen(path);
+      final url = _pemusik
+          ? await PengajuanPemusikService.tautanDokumen(path)
+          : await PengajuanSanggarService.tautanDokumen(path);
       final terbuka = await launchUrl(
         Uri.parse(url),
         mode: LaunchMode.externalApplication,
@@ -155,18 +179,33 @@ class _AdminVerifikasiSanggarScreenState
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          tr(
-            'Setujui pendaftaran akun sanggar?',
-            'Approve studio account registration?',
-          ),
+          _pemusik
+              ? tr(
+                  'Setujui pendaftaran akun pemusik?',
+                  'Approve musician account registration?',
+                )
+              : tr(
+                  'Setujui pendaftaran akun sanggar?',
+                  'Approve studio account registration?',
+                ),
         ),
         content: Text(
-          tr(
-            '${_pemohon(p)} akan menjadi pengelola ${_namaSanggar(p)} dan '
-                'dapat membuka Dashboard Sanggar untuk mengubah profil, tarian, '
-                'paket, dan pesanan sanggar ini.',
-            '${_pemohon(p)} will become the manager of ${_namaSanggar(p)} and can open the Studio Dashboard to edit this studio\'s profile, dances, packages and orders.',
-          ),
+          _pemusik
+              ? tr(
+                  'Profil pemusik ${_namaSanggar(p)} dibuat di katalog dan '
+                      '${_pemohon(p)} menjadi pengelolanya: dapat membuka '
+                      'Dashboard Pemusik untuk mengubah profil, karya, dan jasa.',
+                  'The musician profile ${_namaSanggar(p)} is created in the '
+                      'catalog and ${_pemohon(p)} becomes its manager, able to '
+                      'open the Musician Dashboard to edit the profile, works '
+                      'and services.',
+                )
+              : tr(
+                  '${_pemohon(p)} akan menjadi pengelola ${_namaSanggar(p)} dan '
+                      'dapat membuka Dashboard Sanggar untuk mengubah profil, tarian, '
+                      'paket, dan pesanan sanggar ini.',
+                  '${_pemohon(p)} will become the manager of ${_namaSanggar(p)} and can open the Studio Dashboard to edit this studio\'s profile, dances, packages and orders.',
+                ),
         ),
         actions: [
           TextButton(
@@ -191,7 +230,8 @@ class _AdminVerifikasiSanggarScreenState
   Future<void> _tolak(Map<String, dynamic> p) async {
     final alasan = await showDialog<String>(
       context: context,
-      builder: (_) => _DialogTolak(namaSanggar: _namaSanggar(p)),
+      builder: (_) =>
+          _DialogTolak(namaSanggar: _namaSanggar(p), pemusik: _pemusik),
     );
     if (alasan == null || !mounted) return;
     await _putuskan(p, setuju: false, alasan: alasan);
@@ -205,11 +245,19 @@ class _AdminVerifikasiSanggarScreenState
     final id = _id(p);
     setState(() => _sibuk.add(id));
     try {
-      await PengajuanSanggarService.putuskan(
-        id: id,
-        setuju: setuju,
-        alasan: alasan,
-      );
+      if (_pemusik) {
+        await PengajuanPemusikService.putuskan(
+          id: id,
+          setuju: setuju,
+          alasan: alasan,
+        );
+      } else {
+        await PengajuanSanggarService.putuskan(
+          id: id,
+          setuju: setuju,
+          alasan: alasan,
+        );
+      }
       if (!mounted) return;
       _info(
         setuju
@@ -229,7 +277,7 @@ class _AdminVerifikasiSanggarScreenState
     } catch (e) {
       debugPrint('[VerifikasiSanggar] putuskan gagal: $e');
       _info(
-        PengajuanSanggarService.pesanGalat(e) ??
+        _pesanGalat(e) ??
             tr(
               'Keputusan gagal disimpan: ${pesanGalatUmum(e)}',
               'Failed to save decision: ${pesanGalatUmum(e)}',
@@ -254,10 +302,15 @@ class _AdminVerifikasiSanggarScreenState
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
         title: Text(
-          tr(
-            'Verifikasi Daftar Akun Sanggar',
-            'Studio Account Registration Verification',
-          ),
+          _pemusik
+              ? tr(
+                  'Verifikasi Daftar Akun Pemusik',
+                  'Musician Account Registration Verification',
+                )
+              : tr(
+                  'Verifikasi Daftar Akun Sanggar',
+                  'Studio Account Registration Verification',
+                ),
         ),
         bottom: TabBar(
           controller: _tab,
@@ -282,23 +335,28 @@ class _AdminVerifikasiSanggarScreenState
                     _Kosong(_galat!)
                   else if (_daftar.isEmpty)
                     _Kosong(switch (_status) {
+                      StatusPengajuan.pending when _pemusik => tr(
+                        'Tidak ada pendaftaran akun pemusik yang menunggu verifikasi.',
+                        'No musician account registrations awaiting verification.',
+                      ),
                       StatusPengajuan.pending => tr(
                         'Tidak ada pendaftaran akun sanggar yang menunggu verifikasi.',
                         'No studio account registrations awaiting verification.',
                       ),
                       StatusPengajuan.approved => tr(
-                        'Belum ada klaim yang disetujui.',
-                        'No approved claims yet.',
+                        'Belum ada pengajuan yang disetujui.',
+                        'No approved requests yet.',
                       ),
                       StatusPengajuan.rejected => tr(
-                        'Belum ada klaim yang ditolak.',
-                        'No rejected claims yet.',
+                        'Belum ada pengajuan yang ditolak.',
+                        'No rejected requests yet.',
                       ),
                     })
                   else
                     for (final p in _daftar) ...[
                       _KartuPengajuan(
                         pengajuan: p,
+                        pemusik: _pemusik,
                         pemohon: _pemohon(p),
                         sibuk: _sibuk.contains(_id(p)),
                         onDokumen: () => _bukaDokumen(p),
@@ -317,6 +375,7 @@ class _AdminVerifikasiSanggarScreenState
 class _KartuPengajuan extends StatelessWidget {
   const _KartuPengajuan({
     required this.pengajuan,
+    required this.pemusik,
     required this.pemohon,
     required this.sibuk,
     required this.onDokumen,
@@ -325,6 +384,9 @@ class _KartuPengajuan extends StatelessWidget {
   });
 
   final Map<String, dynamic> pengajuan;
+
+  /// Pengajuan pemusik baru (bukan klaim sanggar di katalog).
+  final bool pemusik;
   final String pemohon;
   final bool sibuk;
   final VoidCallback onDokumen;
@@ -343,7 +405,22 @@ class _KartuPengajuan extends StatelessWidget {
     final p = pengajuan;
     final status = StatusPengajuan.dari(p['status']);
     final sanggar = (p['sanggar'] as Map?) ?? const {};
-    final lokasi = lokasiSingkat(sanggar['alamat_sanggar']);
+    String daftar(String kolom) =>
+        (p[kolom] is List ? p[kolom] as List : const [])
+            .map((e) => e.toString())
+            .join(', ');
+    final judul = pemusik
+        ? p['nama_musisi']?.toString() ?? tr('Pemusik', 'Musician')
+        : sanggar['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio');
+    // Sanggar: lokasi di katalog. Pemusik: nama panggung · wilayah.
+    final keterangan = pemusik
+        ? [
+            p['nama_panggung']?.toString().trim() ?? '',
+            p['wilayah']?.toString().trim() ?? '',
+          ].where((s) => s.isNotEmpty).join(' · ')
+        : lokasiSingkat(sanggar['alamat_sanggar']);
+    final genre = pemusik ? daftar('genre_musik') : '';
+    final alat = pemusik ? daftar('alat_musik') : '';
     final namaDokumen =
         p['nama_dokumen']?.toString() ??
         tr('Dokumen Profil', 'Profile Document');
@@ -369,19 +446,22 @@ class _KartuPengajuan extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            sanggar['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'),
+            judul,
             style: const TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w800,
               color: AppColors.ink,
             ),
           ),
-          if (lokasi.isNotEmpty)
+          if (keterangan.isNotEmpty)
             Text(
-              lokasi,
+              keterangan,
               style: const TextStyle(fontSize: 12.5, color: AppColors.inkSoft),
             ),
           const SizedBox(height: 12),
+          if (genre.isNotEmpty)
+            _Baris(ikon: Icons.library_music_outlined, teks: genre),
+          if (alat.isNotEmpty) _Baris(ikon: Icons.piano_outlined, teks: alat),
           _Baris(ikon: Icons.person_outline_rounded, teks: pemohon),
           if (picNama.isNotEmpty)
             _Baris(
@@ -447,10 +527,15 @@ class _KartuPengajuan extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            tr(
-                              'Lihat / unduh Dokumen Profil Sanggar',
-                              'View / download Studio Profile Document',
-                            ),
+                            pemusik
+                                ? tr(
+                                    'Lihat / unduh Dokumen Profil / Portofolio',
+                                    'View / download Profile / Portfolio Document',
+                                  )
+                                : tr(
+                                    'Lihat / unduh Dokumen Profil Sanggar',
+                                    'View / download Studio Profile Document',
+                                  ),
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.orangeDeep,
@@ -570,9 +655,10 @@ class _Kosong extends StatelessWidget {
 
 /// Alasan penolakan wajib diisi.
 class _DialogTolak extends StatefulWidget {
-  const _DialogTolak({required this.namaSanggar});
+  const _DialogTolak({required this.namaSanggar, required this.pemusik});
 
   final String namaSanggar;
+  final bool pemusik;
 
   @override
   State<_DialogTolak> createState() => _DialogTolakState();
@@ -601,10 +687,15 @@ class _DialogTolakState extends State<_DialogTolak> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(
-        tr(
-          'Tolak pendaftaran akun sanggar?',
-          'Reject studio account registration?',
-        ),
+        widget.pemusik
+            ? tr(
+                'Tolak pendaftaran akun pemusik?',
+                'Reject musician account registration?',
+              )
+            : tr(
+                'Tolak pendaftaran akun sanggar?',
+                'Reject studio account registration?',
+              ),
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -628,10 +719,15 @@ class _DialogTolakState extends State<_DialogTolak> {
             },
             decoration: InputDecoration(
               labelText: tr('Alasan penolakan', 'Rejection reason'),
-              hintText: tr(
-                'Mis. dokumen tidak memuat daftar tarian',
-                'E.g. the document does not include the list of dances',
-              ),
+              hintText: widget.pemusik
+                  ? tr(
+                      'Mis. dokumen tidak memuat contoh karya',
+                      'E.g. the document does not include sample works',
+                    )
+                  : tr(
+                      'Mis. dokumen tidak memuat daftar tarian',
+                      'E.g. the document does not include the list of dances',
+                    ),
               errorText: _kosong
                   ? tr('Alasan wajib diisi', 'Reason is required')
                   : null,

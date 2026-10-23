@@ -1,36 +1,46 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import '../auth/auth_guard.dart';
 import '../pengelola/dashboard_pemusik_screen.dart';
 import '../services/auth_service.dart';
+import '../services/kontak_profil.dart';
+import '../services/pengajuan_pemusik_service.dart';
+import '../services/pengajuan_sanggar_service.dart'
+    show DokumenTerpilih, StatusPengajuan;
 import '../theme/app_theme.dart';
 import '../utils/lokasi.dart';
 import '../widgets/auth_ui.dart';
 import '../widgets/form_kode_otp.dart';
 import '../widgets/input_daftar_chip.dart';
+import '../widgets/kotak_unggah_dokumen.dart';
 import '../l10n/localized_text.dart';
 
 // ============================================================
-// DAFTAR MANDIRI PENGELOLA PEMUSIK
+// DAFTAR AKUN PEMUSIK (PENGAJUAN, DIVERIFIKASI ADMIN PUSAT)
 // ============================================================
 //
-// Pengelola pemusik membuat akun sekaligus profil pemusiknya:
+// Alurnya sama dengan Daftar Akun Sanggar (SanggarClaimScreen):
 //   A. akun didaftarkan (AuthService.register -> auth.signUp); bila
 //      'Confirm email' aktif, kode OTP diminta di layar ini juga
-//      (langkah B & C butuh sesi login);
-//   B+C. AuthService.daftarPengelolaPemusik: baris pemusik baru dan
-//      user_roles (role 'pemusik', pemusik_id) lewat satu RPC;
-//   lalu langsung ke Dashboard Pemusik.
+//      (unggah dokumen & simpan pengajuan butuh sesi login);
+//   B. Dokumen Profil / Portofolio diunggah dan pengajuan_pemusik
+//      disimpan berstatus 'pending' (menunggu verifikasi), beserta
+//      profil awal pemusik dan Informasi Pendaftar / PIC
+//      (PengajuanPemusikService, migrasi 20261023000100);
+//   C. Admin Pusat menyetujui (AdminVerifikasiSanggarScreen, jenis
+//      pemusik): profil pemusik dibuat dan akun ditautkan sebagai
+//      pengelolanya, jadi login berikutnya ke Dashboard Pemusik.
 //
 // Email yang sudah terdaftar (mis. akun pelanggan) dicoba masuk dengan
-// kata sandi yang diisi, lalu ditautkan ke pemusik baru.
+// kata sandi yang diisi, lalu pengajuannya dikirim dari akun itu.
 //
-// Dibuka dari "Pilih Kategori Pengelolaan" (kartu Beranda / Pengaturan,
-// widgets/kartu_pengelolaan.dart), oleh akun yang sudah masuk maupun
-// tamu. Layar ini sendiri yang pindah ke dashboard setelah profil
-// tersimpan.
+// Dibuka dari "Pilih Kategori Pengelolaan" (Profil > Daftar Pengelola /
+// kartu Beranda, widgets/kartu_pengelolaan.dart), oleh akun yang sudah
+// masuk maupun tamu.
 // ============================================================
 
 class RegisterPemusikScreen extends StatefulWidget {
@@ -67,6 +77,13 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
     'Kecapi',
   ];
 
+  /// Jabatan / peran pendaftar di grup musik (kolom pic_jabatan).
+  static const _pilihanJabatan = [
+    ('Leader / Musisi Utama', 'Leader / Lead Musician'),
+    ('Pengurus', 'Manager'),
+    ('Anggota', 'Member'),
+  ];
+
   final _auth = AuthService();
   final _formKey = GlobalKey<FormState>();
 
@@ -75,10 +92,19 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
   final _konfirmasi = TextEditingController();
   final _namaMusisi = TextEditingController();
   final _namaPanggung = TextEditingController();
-  final _kontakWa = TextEditingController();
   final _genre = DaftarChipController(null);
   final _alat = DaftarChipController(null);
   String? _wilayah;
+
+  // Informasi Pendaftar / PIC. Nomor PIC juga menjadi kontak WhatsApp
+  // pemusik saat pengajuan disetujui.
+  final _picNama = TextEditingController();
+  final _picTelepon = TextEditingController();
+  String? _picJabatan;
+
+  // Dokumen & catatan untuk Admin Pusat.
+  DokumenTerpilih? _dokumen;
+  final _catatan = TextEditingController();
 
   final _memuat = ValueNotifier<bool>(false);
   final _sandiTersembunyi = ValueNotifier<bool>(true);
@@ -87,20 +113,48 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
   /// Email yang menunggu kode OTP pendaftaran; null = langkah formulir.
   String? _emailVerifikasi;
 
-  /// Profil tersimpan & sedang pindah ke dashboard: sesi dipertahankan.
+  /// Pengajuan tersimpan: sesi dipertahankan saat layar ditutup.
   bool _selesai = false;
 
   /// Sesi dibuat layar ini (daftar / masuk akun lama / kode OTP).
   bool _sesiDariLayarIni = false;
 
-  /// Sesi sudah ada (akun dibuat / masuk) tetapi profil belum tersimpan:
-  /// isian akun dikunci, Kirim cukup mengulang langkah B & C.
+  /// Pengajuan milik akun yang login (terbaru dulu) dan pemusik yang
+  /// sudah dikelolanya; dimuat ulang setiap akun masuk / mengirim.
+  List<Map<String, dynamic>> _pengajuan = const [];
+  Map<String, dynamic>? _kelolaan;
+  bool _memuatStatus = false;
+
+  /// Sesi sudah ada (akun dibuat / masuk) tetapi pengajuan belum
+  /// tersimpan: isian akun dikunci, Kirim cukup mengulang langkah B.
   bool get _sudahMasuk => _auth.currentUser != null;
+
+  Map<String, dynamic>? get _menunggu => _pengajuan
+      .where(
+        (p) => StatusPengajuan.dari(p['status']) == StatusPengajuan.pending,
+      )
+      .firstOrNull;
+
+  /// Pengajuan terakhir ditolak: alasannya ditampilkan di atas formulir.
+  Map<String, dynamic>? get _ditolak {
+    final terakhir = _pengajuan.firstOrNull;
+    return terakhir != null &&
+            StatusPengajuan.dari(terakhir['status']) == StatusPengajuan.rejected
+        ? terakhir
+        : null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _isiOtomatisPic();
+    _muatStatus();
+  }
 
   @override
   void dispose() {
-    // Keluar sebelum profil tersimpan: jangan tinggalkan sesi akun tanpa
-    // peran (tamu yang batal mendaftar kembali menjadi tamu).
+    // Keluar sebelum pengajuan tersimpan: jangan tinggalkan sesi akun
+    // baru tanpa pengajuan (tamu yang batal mendaftar kembali menjadi tamu).
     if (_sesiDariLayarIni && !_selesai && _sudahMasuk) {
       unawaited(_auth.logout());
     }
@@ -109,13 +163,43 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
     _konfirmasi.dispose();
     _namaMusisi.dispose();
     _namaPanggung.dispose();
-    _kontakWa.dispose();
     _genre.dispose();
     _alat.dispose();
+    _picNama.dispose();
+    _picTelepon.dispose();
+    _catatan.dispose();
     _memuat.dispose();
     _sandiTersembunyi.dispose();
     _konfirmasiTersembunyi.dispose();
     super.dispose();
+  }
+
+  /// Nama & nomor dari Profil (atau akun Google) mengisi isian PIC yang
+  /// masih kosong; tidak menimpa yang sudah diketik.
+  void _isiOtomatisPic() {
+    if (_picNama.text.trim().isEmpty) _picNama.text = KontakProfil.nama ?? '';
+    if (_picTelepon.text.trim().isEmpty) {
+      _picTelepon.text = KontakProfil.nomor ?? '';
+    }
+  }
+
+  /// Pengajuan & pemusik kelolaan akun yang login (tamu: kosong).
+  Future<void> _muatStatus() async {
+    if (!_sudahMasuk) return;
+    setState(() => _memuatStatus = true);
+    final (pengajuan, kelolaan) = await (
+      PengajuanPemusikService.milikSaya().catchError((Object e) {
+        debugPrint('[DaftarPemusik] pengajuan tidak dimuat: $e');
+        return <Map<String, dynamic>>[];
+      }),
+      _auth.pemusikKelolaan(),
+    ).wait;
+    if (!mounted) return;
+    setState(() {
+      _pengajuan = pengajuan;
+      _kelolaan = kelolaan;
+      _memuatStatus = false;
+    });
   }
 
   // ------------------------------------------------------------
@@ -159,15 +243,28 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
     return null;
   }
 
+  static String? _validasiPicNama(String? v) {
+    if (v == null || v.trim().isEmpty) {
+      return tr(
+        'Nama lengkap pendaftar wajib diisi',
+        'Applicant full name is required',
+      );
+    }
+    return null;
+  }
+
   static String? _validasiWa(String? v) {
     final angka = (v ?? '').replaceAll(RegExp(r'[^0-9+]'), '');
     if (angka.isEmpty) {
-      return tr('Nomor WhatsApp wajib diisi', 'WhatsApp number is required');
+      return tr(
+        'Nomor WhatsApp / telepon wajib diisi',
+        'WhatsApp / phone number is required',
+      );
     }
     if (!RegExp(r'^\+?[0-9]{8,15}$').hasMatch(angka)) {
       return tr(
-        'Nomor WhatsApp tidak valid (8-15 digit)',
-        'Invalid WhatsApp number (8-15 digits)',
+        'Nomor WhatsApp / telepon tidak valid (8-15 digit)',
+        'Invalid WhatsApp / phone number (8-15 digits)',
       );
     }
     return null;
@@ -177,11 +274,46 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
   // Aksi
   // ------------------------------------------------------------
 
+  Future<void> _pilihDokumen() async {
+    final dokumen = await pilihDokumenPengajuan(
+      context,
+      judul: tr(
+        'Pilih Dokumen Profil / Portofolio Pemusik',
+        'Select Musician Profile / Portfolio Document',
+      ),
+    );
+    if (dokumen != null && mounted) setState(() => _dokumen = dokumen);
+  }
+
+  /// "Sudah punya akun? Masuk": buka layar login, lalu kembali ke
+  /// formulir ini (isian akun terkunci, status pengajuan dimuat).
+  Future<void> _masuk() async {
+    final berhasil = await bukaLogin(
+      context,
+      alasan: tr(
+        'Masuk untuk mendaftarkan akun pemusik.',
+        'Sign in to register a musician account.',
+      ),
+    );
+    if (!berhasil || !mounted) return;
+    _isiOtomatisPic();
+    setState(() {});
+    await _muatStatus();
+  }
+
   Future<void> _kirim() async {
     if (_memuat.value || !_formKey.currentState!.validate()) return;
+    if (_dokumen == null) {
+      return _galat(
+        tr(
+          'Unggah Dokumen Profil / Portofolio Pemusik terlebih dahulu.',
+          'Upload the Musician Profile / Portfolio Document first.',
+        ),
+      );
+    }
     FocusScope.of(context).unfocus();
 
-    if (_sudahMasuk) return _simpanProfil();
+    if (_sudahMasuk) return _ajukan();
 
     _memuat.value = true;
     final email = _email.text.trim();
@@ -190,8 +322,8 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
       final hasil = await _auth.register(
         email: email,
         password: _sandi.text,
-        nama: _namaMusisi.text,
-        dataTambahan: const {'daftar_pemusik': true},
+        nama: _picNama.text.trim(),
+        dataTambahan: const {'daftar_pemusik': 'pending'},
       );
       _sesiDariLayarIni = !perluVerifikasiEmail(hasil);
       if (!mounted) return;
@@ -222,12 +354,12 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
     }
 
     // Sesi sudah ada ('Confirm email' nonaktif / akun lama berhasil masuk).
-    await _simpanProfil();
+    await _ajukan();
   }
 
   /// Email sudah terdaftar: coba masuk dengan kata sandi yang diisi agar
-  /// akun itu ditautkan ke pemusik baru. true = sesi siap untuk langkah
-  /// B & C. Selain itu pesan / layar kode sudah ditangani di sini.
+  /// pengajuan dikirim dari akun itu. true = sesi siap untuk langkah B.
+  /// Selain itu pesan / layar kode sudah ditangani di sini.
   Future<bool> _masukAkunLama(String email) async {
     try {
       await _auth.login(email: email, password: _sandi.text);
@@ -264,88 +396,101 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
     }
   }
 
-  /// Kode OTP benar: kini ada sesi, jadi profil bisa disimpan.
+  /// Kode OTP benar: kini ada sesi, jadi dokumen bisa diunggah.
   Future<void> _verifikasi(String kode) async {
     await _auth.verifikasiEmail(email: _emailVerifikasi!, kode: kode);
     _sesiDariLayarIni = true;
     if (!mounted) return;
     setState(() => _emailVerifikasi = null);
-    // Di luar onVerifikasi: galat simpan profil tidak tampil sebagai
+    // Di luar onVerifikasi: galat pengajuan tidak tampil sebagai
     // "kode salah" di formulir OTP.
-    unawaited(_simpanProfil());
+    unawaited(_ajukan());
   }
 
-  /// Langkah B & C, lalu ke Dashboard Pemusik.
-  ///
-  /// RPC daftar_pengelola_pemusik bersifat upsert untuk akun yang
-  /// sedang login: akun yang sudah tertaut ke pemusik mendapat
-  /// pemusik_id yang ada, jadi Daftar ulang (mis. setelah jaringan putus)
-  /// aman dan langsung ke dashboard.
-  Future<void> _simpanProfil() async {
+  /// Langkah B: unggah dokumen & simpan pengajuan (menunggu verifikasi).
+  Future<void> _ajukan() async {
+    final dokumen = _dokumen;
+    if (dokumen == null) return;
+
     _memuat.value = true;
     try {
-      final pemusikId = await _auth.daftarPengelolaPemusik(
+      // Akun yang sudah mengelola pemusik / sanggar tidak mengajukan.
+      final kelolaan = await _auth.pemusikKelolaan();
+      if (kelolaan != null) {
+        _selesai = true;
+        if (mounted) setState(() => _kelolaan = kelolaan);
+        return;
+      }
+
+      await PengajuanPemusikService.ajukan(
         namaMusisi: _namaMusisi.text,
         namaPanggung: _namaPanggung.text,
-        kontakWa: _kontakWa.text,
         wilayah: _wilayah,
         genreMusik: _genre.ambil(),
         alatMusik: _alat.ambil(),
+        picNama: _picNama.text,
+        picTelepon: _picTelepon.text,
+        picJabatan: _picJabatan,
+        dokumen: dokumen,
+        catatan: _catatan.text,
+      );
+      _selesai = true;
+      // Nama & nomor PIC melengkapi Profil yang masih kosong (latar).
+      unawaited(
+        KontakProfil.lengkapiBilaKosong(
+          nama: _picNama.text,
+          nomor: _picTelepon.text,
+        ),
       );
       if (!mounted) return;
-      _selesai = true;
-      // ScaffoldMessenger aplikasi: SnackBar tetap tampil di dashboard.
+      setState(() {
+        _dokumen = null;
+        _catatan.clear();
+        _sandi.clear();
+        _konfirmasi.clear();
+      });
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             content: Text(
               tr(
-                'Profil pemusik berhasil disimpan. Selamat datang di '
-                    'Dashboard Pemusik!',
-                'Musician profile saved. Welcome to the Musician Dashboard!',
+                'Pengajuan terkirim. Admin Pusat akan memverifikasi dokumenmu.',
+                'Request sent. The Central Admin will verify your document.',
               ),
             ),
             behavior: SnackBarBehavior.floating,
           ),
         );
-      _bukaDashboard(pemusikId);
+      await _muatStatus();
     } catch (e) {
-      debugPrint('[DaftarPemusik] simpan profil gagal: $e');
+      debugPrint('[DaftarPemusik] kirim pengajuan gagal: $e');
       if (!mounted) return;
-      _memuat.value = false;
-      // Akun admin / pengelola sanggar ditolak server: jangan biarkan
-      // akun itu tetap masuk di layar daftar.
-      final aplikasi = e is AuthException && e.statusCode == null;
-      if (aplikasi && AuthService.kodeDaftarPemusikDitolak.contains(e.code)) {
-        await _auth.logout();
-      }
-      if (!mounted) return;
-      // Isian akun terkunci / terbuka sesuai sesi terkini.
+      // Isian akun terkunci / terbuka sesuai sesi terkini; isian lain
+      // tetap ada, jadi cukup menekan Kirim lagi.
       setState(() {});
       _galat(
-        aplikasi
-            ? e.message
-            : pesanGagalAuth(
-                e,
-                umum: tr(
-                  'Profil pemusik gagal disimpan. Akun Anda sudah dibuat; '
-                      'tekan Daftar lagi untuk mencoba ulang.',
-                  'The musician profile could not be saved. Your account '
-                      'was created; press Sign Up again to retry.',
-                ),
-              ),
+        e is ArgumentError
+            ? '${e.message}'
+            : PengajuanPemusikService.pesanGalat(e) ??
+                  tr(
+                    'Pengajuan gagal dikirim. Coba lagi.',
+                    'The request could not be sent. Please try again.',
+                  ),
       );
+    } finally {
+      if (mounted) _memuat.value = false;
     }
   }
 
-  void _bukaDashboard(String pemusikId) {
+  void _bukaDashboard() {
+    final id = _kelolaan?['id']?.toString();
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder<void>(
         settings: const RouteSettings(name: '/pemusik'),
         transitionDuration: const Duration(milliseconds: 150),
         reverseTransitionDuration: const Duration(milliseconds: 150),
-        pageBuilder: (_, _, _) => DashboardPemusikScreen(pemusikId: pemusikId),
+        pageBuilder: (_, _, _) => DashboardPemusikScreen(pemusikId: id),
         transitionsBuilder: (_, animasi, _, child) =>
             FadeTransition(opacity: animasi, child: child),
       ),
@@ -378,6 +523,56 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final menunggu = _menunggu;
+    final Widget isi;
+    if (_emailVerifikasi case final email?) {
+      isi = _buildVerifikasi(email);
+    } else if (_memuatStatus && _pengajuan.isEmpty && _kelolaan == null) {
+      isi = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 80),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.orange),
+        ),
+      );
+    } else if (_kelolaan != null) {
+      isi = _buildStatus(
+        ikon: Icons.verified_rounded,
+        judul: tr('Akun pemusik sudah aktif', 'Musician account is active'),
+        isi: tr(
+          'Akun ini sudah mengelola '
+              '${_kelolaan!['nama_musisi'] ?? 'seorang pemusik'}. Kelola '
+              'profil, karya, dan jasa dari Dashboard Pemusik.',
+          'This account already manages '
+              '${_kelolaan!['nama_musisi'] ?? 'a musician'}. Manage the '
+              'profile, works and services from the Musician Dashboard.',
+        ),
+        aksi: tr('Buka Dashboard Pemusik', 'Open Musician Dashboard'),
+        onAksi: _bukaDashboard,
+      );
+    } else if (menunggu != null) {
+      isi = _buildStatus(
+        ikon: Icons.hourglass_top_rounded,
+        judul: tr(
+          'Pengajuan menunggu verifikasi',
+          'Request awaiting verification',
+        ),
+        isi: tr(
+          'Pengajuan akun pemusik ${menunggu['nama_musisi'] ?? ''} '
+              '(${_waktu(menunggu['created_at'])}) sedang diperiksa Admin '
+              'Pusat. Setelah disetujui, akun ini langsung masuk ke '
+              'Dashboard Pemusik.',
+          'The musician account request for ${menunggu['nama_musisi'] ?? ''} '
+              '(${_waktu(menunggu['created_at'])}) is being reviewed by the '
+              'Central Admin. Once approved, this account opens the '
+              'Musician Dashboard.',
+        ),
+        aksi: tr('Kembali ke Beranda', 'Back to Home'),
+        onAksi: () => Navigator.of(context).popUntil((route) => route.isFirst),
+      );
+    } else {
+      isi = _buildForm();
+    }
+
     return Scaffold(
       backgroundColor: AppColors.cream,
       appBar: AppBar(
@@ -403,14 +598,50 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
-                child: _emailVerifikasi == null
-                    ? _buildForm()
-                    : _buildVerifikasi(_emailVerifikasi!),
+                child: isi,
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  static String _waktu(Object? nilai) {
+    final w = DateTime.tryParse(nilai?.toString() ?? '')?.toLocal();
+    return w == null ? '-' : DateFormat('d MMM y', lokalTanggal).format(w);
+  }
+
+  /// Keadaan setelah mengajukan / sudah aktif: ikon, judul, keterangan,
+  /// satu tombol.
+  Widget _buildStatus({
+    required IconData ikon,
+    required String judul,
+    required String isi,
+    required String aksi,
+    required VoidCallback onAksi,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 76,
+            height: 76,
+            decoration: const BoxDecoration(
+              color: AppColors.orangeTint,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(ikon, color: AppColors.orangeDeep, size: 36),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(judul, textAlign: TextAlign.center, style: gayaJudulMasuk),
+        const SizedBox(height: 8),
+        Text(isi, textAlign: TextAlign.center, style: gayaKeteranganMasuk),
+        const SizedBox(height: 28),
+        TombolUtamaMasuk(label: aksi, memuat: false, onTap: onAksi),
+      ],
     );
   }
 
@@ -433,11 +664,11 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
         Text(
           tr(
             'Masukkan ${FormKodeOtp.panjang} digit kode yang kami kirim ke '
-                '$email. Setelah terverifikasi, profil pemusik dibuat dan '
-                'Dashboard Pemusik langsung terbuka.',
+                '$email. Setelah terverifikasi, pengajuan akun pemusik '
+                'langsung dikirim ke Admin Pusat.',
             'Enter the ${FormKodeOtp.panjang}-digit code we sent to $email. '
-                'Once verified, the musician profile is created and the '
-                'Musician Dashboard opens right away.',
+                'Once verified, your musician account request is sent to '
+                'the Central Admin right away.',
           ),
           textAlign: TextAlign.center,
           style: gayaKeteranganMasuk,
@@ -450,7 +681,10 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
             'Kode baru telah dikirim ke $email.',
             'A new code has been sent to $email.',
           ),
-          labelTombol: tr('Verifikasi & Daftar', 'Verify & Sign Up'),
+          labelTombol: tr(
+            'Verifikasi & Kirim Pengajuan',
+            'Verify & Submit Request',
+          ),
         ),
         const SizedBox(height: 16),
         TextButton(
@@ -468,6 +702,9 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
 
   Widget _buildForm() {
     final terkunci = _sudahMasuk;
+    final ditolak = _ditolak;
+    final alasanDitolak = ditolak?['alasan_penolakan']?.toString().trim() ?? '';
+
     return Form(
       key: _formKey,
       child: Column(
@@ -480,22 +717,52 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            tr('Daftarkan Pemusik', 'Register a Musician'),
+            tr('Daftar Akun Pemusik', 'Register Musician Account'),
             textAlign: TextAlign.center,
             style: gayaJudulMasuk,
           ),
           const SizedBox(height: 8),
           Text(
             tr(
-              'Buat akun pengelola dan profil pemusik Anda. Profil, karya, '
-                  'dan jasa dapat dilengkapi dari Dashboard Pemusik.',
-              'Create a manager account and your musician profile. The '
-                  'profile, works and services can be completed from the '
-                  'Musician Dashboard.',
+              'Isi profil pemusik dan unggah dokumen profil / portofolio. '
+                  'Admin Pusat memverifikasi pengajuan sebelum Dashboard '
+                  'Pemusik dibuka.',
+              'Fill in the musician profile and upload a profile / '
+                  'portfolio document. The Central Admin verifies the '
+                  'request before the Musician Dashboard opens.',
             ),
             textAlign: TextAlign.center,
             style: gayaKeteranganMasuk,
           ),
+
+          if (ditolak != null) ...[
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.danger.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: AppColors.danger.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Text(
+                tr(
+                  'Pengajuan sebelumnya ditolak'
+                      '${alasanDitolak.isEmpty ? '' : ': $alasanDitolak'}. '
+                      'Perbaiki lalu ajukan lagi.',
+                  'Your previous request was rejected'
+                      '${alasanDitolak.isEmpty ? '' : ': $alasanDitolak'}. '
+                      'Fix it and submit again.',
+                ),
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.45,
+                  color: AppColors.danger,
+                ),
+              ),
+            ),
+          ],
 
           // ---- Akun ----
           _JudulBagian(tr('Akun Pengelola', 'Manager Account')),
@@ -508,7 +775,9 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
             autofillHints: const [AutofillHints.email],
             style: gayaIsian,
             decoration: dekorasiIsian(
-              hint: tr('nama@email.com', 'name@email.com'),
+              hint: terkunci
+                  ? _auth.currentUser?.email ?? ''
+                  : tr('nama@email.com', 'name@email.com'),
             ),
             validator: terkunci ? null : _validasiEmail,
           ),
@@ -533,15 +802,16 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
 
           // ---- Profil ----
           _JudulBagian(tr('Profil Pemusik', 'Musician Profile')),
-          LabelIsian(tr('Nama Musisi', 'Musician Name')),
+          LabelIsian(tr('Nama Musisi / Grup *', 'Musician / Group Name *')),
           TextFormField(
             controller: _namaMusisi,
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.words,
+            maxLength: 120,
             style: gayaIsian,
             decoration: dekorasiIsian(
               hint: tr('Nama lengkap / nama grup', 'Full name / group name'),
-            ),
+            ).copyWith(counterText: ''),
             validator: _validasiNama,
           ),
           const SizedBox(height: 16),
@@ -550,24 +820,14 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
             controller: _namaPanggung,
             textInputAction: TextInputAction.next,
             textCapitalization: TextCapitalization.words,
+            maxLength: 120,
             style: gayaIsian,
             decoration: dekorasiIsian(
               hint: tr('Nama yang dikenal penonton', 'Name known to fans'),
-            ),
+            ).copyWith(counterText: ''),
           ),
           const SizedBox(height: 16),
-          LabelIsian(tr('Nomor WhatsApp', 'WhatsApp Number')),
-          TextFormField(
-            controller: _kontakWa,
-            keyboardType: TextInputType.phone,
-            textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.telephoneNumber],
-            style: gayaIsian,
-            decoration: dekorasiIsian(hint: '08xxxxxxxxxx'),
-            validator: _validasiWa,
-          ),
-          const SizedBox(height: 16),
-          LabelIsian(tr('Wilayah', 'Area')),
+          LabelIsian(tr('Wilayah *', 'Area *')),
           DropdownButtonFormField<String>(
             initialValue: _wilayah,
             style: gayaIsian,
@@ -595,26 +855,168 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
             saran: _saranAlat,
             hintLainnya: tr('Alat musik lain…', 'Other instrument…'),
           ),
-          const SizedBox(height: 28),
+
+          // ---- Informasi Pendaftar / PIC ----
+          _JudulBagian(
+            tr('Informasi Pendaftar / PIC', 'Applicant / PIC Information'),
+          ),
+          LabelIsian(
+            tr('Nama Lengkap Pendaftar / PIC *', 'Applicant / PIC Full Name *'),
+          ),
+          TextFormField(
+            controller: _picNama,
+            textInputAction: TextInputAction.next,
+            textCapitalization: TextCapitalization.words,
+            autofillHints: const [AutofillHints.name],
+            maxLength: 120,
+            style: gayaIsian,
+            decoration: dekorasiIsian(
+              hint: tr('Sesuai KTP', 'As on ID card'),
+            ).copyWith(counterText: ''),
+            validator: _validasiPicNama,
+          ),
+          const SizedBox(height: 16),
+          LabelIsian(
+            tr('Nomor WhatsApp / Telepon *', 'WhatsApp / Phone Number *'),
+          ),
+          TextFormField(
+            controller: _picTelepon,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            maxLength: 20,
+            style: gayaIsian,
+            decoration: dekorasiIsian(
+              hint: '08xxxxxxxxxx',
+            ).copyWith(counterText: ''),
+            validator: _validasiWa,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'Juga dipakai sebagai kontak WhatsApp pemusik untuk pemesanan.',
+              'Also used as the musician\'s WhatsApp contact for bookings.',
+            ),
+            style: const TextStyle(fontSize: 11.5, color: AppColors.inkSoft),
+          ),
+          const SizedBox(height: 16),
+          LabelIsian(
+            tr('Jabatan / Peran di Musik', 'Position / Role in the Music'),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (id, en) in _pilihanJabatan)
+                ChoiceChip(
+                  label: Text(tr(id, en)),
+                  selected: _picJabatan == id,
+                  onSelected: (pilih) =>
+                      setState(() => _picJabatan = pilih ? id : null),
+                  selectedColor: AppColors.orangeSoft,
+                  backgroundColor: Colors.white,
+                  labelStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
+                  side: const BorderSide(color: AppColors.greyLight),
+                  shape: const StadiumBorder(),
+                  visualDensity: VisualDensity.compact,
+                ),
+            ],
+          ),
+
+          // ---- Dokumen ----
+          _JudulBagian(tr('Dokumen', 'Document')),
+          LabelIsian(
+            tr(
+              'Dokumen Profil / Portofolio Pemusik *',
+              'Musician Profile / Portfolio Document *',
+            ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: _memuat,
+            builder: (_, memuat, _) => KotakUnggahDokumen(
+              dokumen: _dokumen,
+              onPilih: memuat ? null : _pilihDokumen,
+              onHapus: memuat ? null : () => setState(() => _dokumen = null),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'Berisi profil, pengalaman tampil, dan contoh karya / foto '
+                  'penampilan, untuk verifikasi Admin Pusat. PDF, JPG, atau '
+                  'PNG, maksimal 10 MB.',
+              'Contains the profile, performance experience and sample works '
+                  '/ performance photos, for Central Admin verification. PDF, '
+                  'JPG or PNG, max 10 MB.',
+            ),
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.45,
+              color: AppColors.inkSoft,
+            ),
+          ),
+          const SizedBox(height: 18),
+          LabelIsian(
+            tr('Catatan untuk Admin (opsional)', 'Notes for Admin (optional)'),
+          ),
+          TextFormField(
+            controller: _catatan,
+            maxLines: 3,
+            // Penghitung karakter bawaan TextFormField ("12/500").
+            maxLength: 500,
+            textCapitalization: TextCapitalization.sentences,
+            style: gayaIsian,
+            decoration: dekorasiIsian(
+              hint: tr(
+                'Informasi tambahan untuk Admin Pusat',
+                'Additional information for the Central Admin',
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           ValueListenableBuilder<bool>(
             valueListenable: _memuat,
             builder: (_, memuat, _) => TombolUtamaMasuk(
-              label: tr('Daftar & Buka Dashboard', 'Sign Up & Open Dashboard'),
+              label: tr('Kirim Pengajuan', 'Submit Request'),
               memuat: memuat,
               onTap: _kirim,
             ),
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: TautanJingga(
-              label: tr(
-                'Sudah punya akun? Masuk',
-                'Already have an account? Sign in',
-              ),
-              ukuran: 13,
-              onTap: () => Navigator.pop(context),
+          const SizedBox(height: 10),
+          Text(
+            tr(
+              'Akun berstatus menunggu verifikasi sampai Admin Pusat '
+                  'menyetujui pengajuan. Setelah disetujui, akun ini masuk ke '
+                  'Dashboard Pemusik.',
+              'The account stays pending verification until the Central '
+                  'Admin approves the request. Once approved, this account '
+                  'opens the Musician Dashboard.',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.45,
+              color: AppColors.inkSoft,
             ),
           ),
+          if (!terkunci) ...[
+            const SizedBox(height: 16),
+            Center(
+              child: TautanJingga(
+                label: tr(
+                  'Sudah punya akun? Masuk',
+                  'Already have an account? Sign in',
+                ),
+                ukuran: 13,
+                // Buka LoginScreen; setelah masuk kembali ke formulir ini.
+                onTap: _masuk,
+              ),
+            ),
+          ],
         ],
       ),
     );

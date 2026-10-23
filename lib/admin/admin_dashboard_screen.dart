@@ -26,6 +26,7 @@ import 'admin_konfirmasi_pembayaran_screen.dart';
 import 'lembar_ekspor_laporan.dart';
 import 'admin_verifikasi_sanggar_screen.dart';
 import '../services/laporan_pesanan_service.dart';
+import '../services/pengajuan_pemusik_service.dart';
 import '../services/pengajuan_sanggar_service.dart';
 import 'admin_upload_gambar_screen.dart';
 import '../auth/login_screen.dart';
@@ -77,6 +78,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   /// Klaim sanggar (pengajuan_sanggar) yang menunggu verifikasi.
   int _klaimMenunggu = 0;
+
+  /// Pengajuan Daftar Akun Pemusik yang menunggu verifikasi.
+  int _daftarPemusikMenunggu = 0;
   List<TransaksiTren> _tren = const [];
 
   /// Pentas [_hariPentas] hari ke depan dari pesanan yang sudah dibayar,
@@ -461,6 +465,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         PengajuanSanggarService.jumlahMenunggu(),
         // Komunitas musik terdaftar (tabel komunitas_pemusik).
         supabase.from('komunitas_pemusik').count(),
+        // 0 bila migrasi pengajuan pemusik belum dijalankan.
+        PengajuanPemusikService.jumlahMenunggu(),
       ]);
 
       final totalSanggar = results[0] as int;
@@ -477,6 +483,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       final pentas = results[5] as List<Map<String, dynamic>>;
       final klaim = results[6] as int;
       final totalKomunitas = results[7] as int;
+      final daftarPemusik = results[8] as int;
 
       if (!mounted) {
         return;
@@ -500,6 +507,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _pelangganBerulang = ringkasan.pelangganBerulang;
         _menungguVerifikasi = ringkasan.menungguVerifikasi;
         _klaimMenunggu = klaim;
+        _daftarPemusikMenunggu = daftarPemusik;
         _tren = ringkasan.tren;
         _pentasMendatang = pentas;
 
@@ -1227,6 +1235,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ujung: JumlahAntre(_klaimMenunggu),
           onTap: () => _buka(const AdminVerifikasiSanggarScreen()),
         ),
+        BarisEksekutif(
+          ikon: Icons.queue_music_outlined,
+          sorot: _daftarPemusikMenunggu > 0,
+          judul: tr(
+            'Verifikasi Daftar Akun Pemusik',
+            'Musician Account Registration Verification',
+          ),
+          keterangan: _daftarPemusikMenunggu > 0
+              ? tr(
+                  'Periksa Dokumen Profil / Portofolio, lalu setujui atau tolak',
+                  'Check the Profile / Portfolio Document, then approve or reject',
+                )
+              : tr(
+                  'Tidak ada pendaftaran akun pemusik yang menunggu',
+                  'No musician account registrations pending',
+                ),
+          ujung: JumlahAntre(_daftarPemusikMenunggu),
+          onTap: () => _buka(
+            const AdminVerifikasiSanggarScreen(jenis: JenisPengajuan.pemusik),
+          ),
+        ),
       ],
     );
   }
@@ -1301,6 +1330,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           'Approve manager accounts from the Studio Profile Document',
         ),
         const AdminVerifikasiSanggarScreen(),
+      ),
+      (
+        Icons.queue_music_outlined,
+        tr(
+          'Verifikasi Daftar Akun Pemusik',
+          'Musician Account Registration Verification',
+        ),
+        tr(
+          'Setujui akun pemusik dari Dokumen Profil / Portofolio',
+          'Approve musician accounts from the Profile / Portfolio Document',
+        ),
+        const AdminVerifikasiSanggarScreen(jenis: JenisPengajuan.pemusik),
       ),
       (
         Icons.calendar_month_outlined,

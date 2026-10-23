@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:intl/intl.dart';
@@ -16,6 +15,7 @@ import '../utils/foto_sanggar.dart';
 import '../utils/lokasi.dart';
 import '../widgets/form_kode_otp.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/kotak_unggah_dokumen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../l10n/localized_text.dart';
 
@@ -188,40 +188,14 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
   }
 
   Future<void> _pilihDokumen() async {
-    final berkas = await FilePicker.pickFile(
-      dialogTitle: tr(
+    final dokumen = await pilihDokumenPengajuan(
+      context,
+      judul: tr(
         'Pilih Dokumen Profil Sanggar',
         'Select Studio Profile Document',
       ),
-      type: FileType.custom,
-      allowedExtensions: PengajuanSanggarService.ekstensiDiizinkan,
     );
-    if (berkas == null || !mounted) return;
-
-    final dokumen = DokumenTerpilih(
-      nama: berkas.name,
-      bytes: await berkas.readAsBytes(),
-    );
-    if (!mounted) return;
-    if (PengajuanSanggarService.tipeKonten(dokumen.ekstensi) == null) {
-      _info(
-        tr(
-          'Format dokumen harus PDF, JPG, atau PNG.',
-          'The document must be a PDF, JPG or PNG.',
-        ),
-      );
-      return;
-    }
-    if (dokumen.bytes.length > PengajuanSanggarService.ukuranMaks) {
-      _info(
-        tr(
-          'Ukuran dokumen melebihi 10 MB.',
-          'The document size exceeds 10 MB.',
-        ),
-      );
-      return;
-    }
-    setState(() => _dokumen = dokumen);
+    if (dokumen != null && mounted) setState(() => _dokumen = dokumen);
   }
 
   /// Sudah punya akun: masuk, lalu kembali ke layar ini.
@@ -702,7 +676,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
 
                 _SubJudul(tr('Dokumen', 'Document')),
                 _Label(tr('Dokumen Profil Sanggar', 'Studio Profile Document')),
-                _KotakUnggah(
+                KotakUnggahDokumen(
                   dokumen: _dokumen,
                   onPilih: _mengirim ? null : _pilihDokumen,
                   onHapus: _mengirim
@@ -1084,124 +1058,6 @@ class _ThumbnailSanggar extends StatelessWidget {
                 rasioDecodeMaks: GambarJaringan.rasioFotoKamera,
                 pudarMasuk: Duration.zero,
               ),
-      ),
-    );
-  }
-}
-
-class _KotakUnggah extends StatelessWidget {
-  const _KotakUnggah({
-    required this.dokumen,
-    required this.onPilih,
-    required this.onHapus,
-  });
-
-  final DokumenTerpilih? dokumen;
-  final VoidCallback? onPilih;
-  final VoidCallback? onHapus;
-
-  static String _ukuran(int byte) => byte >= 1024 * 1024
-      ? '${(byte / (1024 * 1024)).toStringAsFixed(1)} MB'
-      : '${(byte / 1024).ceil()} KB';
-
-  @override
-  Widget build(BuildContext context) {
-    final d = dokumen;
-    final radius = BorderRadius.circular(12);
-
-    if (d == null) {
-      return Material(
-        color: AppColors.orangeTint.withValues(alpha: 0.5),
-        borderRadius: radius,
-        child: InkWell(
-          onTap: onPilih,
-          borderRadius: radius,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(
-                color: AppColors.orange.withValues(alpha: 0.45),
-              ),
-            ),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.upload_file_rounded,
-                  color: AppColors.orangeDeep,
-                  size: 30,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  tr('Pilih dokumen', 'Select document'),
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.orangeDeep,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tr('PDF, JPG, atau PNG', 'PDF, JPG or PNG'),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
-      decoration: BoxDecoration(
-        color: AppColors.field,
-        borderRadius: radius,
-        border: Border.all(color: AppColors.greyLight),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            d.pdf ? Icons.picture_as_pdf_rounded : Icons.image_rounded,
-            color: d.pdf ? AppColors.danger : AppColors.blue,
-            size: 28,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  d.nama,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
-                  ),
-                ),
-                Text(
-                  _ukuran(d.bytes.length),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.inkSoft,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(onPressed: onPilih, child: Text(tr('Ganti', 'Change'))),
-          IconButton(
-            tooltip: tr('Hapus dokumen', 'Remove document'),
-            onPressed: onHapus,
-            icon: const Icon(Icons.close_rounded, color: AppColors.muted),
-          ),
-        ],
       ),
     );
   }

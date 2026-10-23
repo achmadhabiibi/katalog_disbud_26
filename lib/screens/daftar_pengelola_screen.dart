@@ -9,8 +9,8 @@ import '../widgets/kartu_pengelolaan.dart';
 // ============================================================
 //
 // Satu pintu pendaftaran pengelola: pilih Sanggar Tari (Daftar Akun
-// Sanggar, diverifikasi Admin Pusat) atau Pemusik (profil pemusik
-// langsung dibuat). Pilihan yang sama dengan kartu panduan di Beranda
+// Sanggar) atau Pemusik (Daftar Akun Pemusik); keduanya diverifikasi
+// Admin Pusat. Pilihan yang sama dengan kartu panduan di Beranda
 // (widgets/kartu_pengelolaan.dart); kedua layar tujuan melayani akun
 // yang sudah masuk maupun tamu.
 // ============================================================
@@ -80,12 +80,13 @@ class DaftarPengelolaScreen extends StatelessWidget {
             judulId: 'Pemusik',
             judulEn: 'Musician',
             isiId:
-                'Isi profil pemusik (nama, genre, alat musik, kontak). Profil '
-                'langsung dibuat dan Dashboard Pemusik terbuka.',
+                'Isi profil pemusik dan data PIC, lalu unggah Dokumen Profil / '
+                'Portofolio. Admin Pusat memverifikasi sebelum Dashboard '
+                'Pemusik dibuka.',
             isiEn:
-                'Fill in the musician profile (name, genre, instruments, '
-                'contact). The profile is created right away and the '
-                'Musician Dashboard opens.',
+                'Fill in the musician profile and PIC details, then upload '
+                'the Profile / Portfolio Document. The Central Admin verifies '
+                'it before the Musician Dashboard opens.',
           ),
         ],
       ),
