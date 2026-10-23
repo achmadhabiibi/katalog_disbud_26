@@ -746,16 +746,21 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Badge di kiri, "Lihat Invoice" rata dengan tepi kanan kartu.
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Flexible(
-                child: _StatusPil(
-                  label: badge.label,
-                  warna: badge.warna,
-                  latar: badge.latar,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: _StatusPil(
+                    label: badge.label,
+                    warna: badge.warna,
+                    latar: badge.latar,
+                  ),
                 ),
               ),
-              const Spacer(),
               _TombolPil(
                 label: tr('Lihat Invoice', 'View Invoice'),
                 onTap: _bukaInvoice,
@@ -821,22 +826,14 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
           // Nama "toko" + chat
           Row(
             children: [
-              Icon(
-                pertama['sanggar'] != null
-                    ? Icons.storefront_outlined
-                    : Icons.music_note_outlined,
-                size: 20,
-                color: _Ui.orange,
-              ),
-              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   _namaProvider(pertama),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
                     color: _Ui.ink,
                     letterSpacing: -0.2,
                   ),
@@ -865,9 +862,28 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
           ],
 
           const Divider(height: 26, color: _Ui.line),
-          _BarisHarga(
-            label: tr('Total Harga', 'Total Price'),
-            nilai: _hargaAtauMenyusul(total),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  tr('Total Harga', 'Total Price'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: _Ui.inkSoft,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                _hargaAtauMenyusul(total),
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                  color: _Ui.ink,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -913,7 +929,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: _Ui.ink,
                   height: 1.3,
@@ -926,7 +942,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     color: _Ui.inkSoft,
                     height: 1.35,
                   ),
@@ -936,7 +952,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
               Text(
                 '1 × ${_hargaAtauMenyusul(harga)}',
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: _Ui.ink,
                 ),
@@ -1748,13 +1764,17 @@ class _BarisIkon extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: const TextStyle(fontSize: 11.5, color: _Ui.muted),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: _Ui.muted,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   nilai,
                   style: TextStyle(
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: redup ? _Ui.muted : _Ui.ink,
                     height: 1.45,
