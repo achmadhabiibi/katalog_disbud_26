@@ -190,14 +190,23 @@ class AuthService {
   // REDIRECT URL
   // =========================================================
 
-  static const String mobileAuthRedirect = 'katalogdisbud://login-callback/';
+  // Tanpa garis miring di akhir: Supabase mencocokkan redirectTo dengan
+  // daftar Authentication > URL Configuration > Redirect URLs apa adanya,
+  // jadi '.../' dan '...' dianggap berbeda. Bila tidak cocok, Supabase
+  // diam-diam kembali ke Site URL.
+  static const String webAuthRedirect = 'https://katalog-disbud-26.vercel.app';
+  static const String mobileAuthRedirect = 'katalogdisbud://login-callback';
 
-  /// Web: kembali ke alamat aplikasi yang sedang dibuka (localhost saat
-  /// pengembangan, domain produksi saat rilis), bukan selalu ke Site URL
-  /// Supabase. Alamat ini harus ada di Authentication > URL Configuration
-  /// > Redirect URLs; bila tidak, Supabase memakai Site URL seperti dulu.
-  static String get _webRedirect => '${Uri.base.origin}${Uri.base.path}';
+  /// Web: domain produksi; saat pengembangan lokal (flutter run -d
+  /// chrome) kembali ke origin localhost yang sedang dibuka. Origin tidak
+  /// pernah berakhiran '/'.
+  static String get _webRedirect {
+    final host = Uri.base.host;
+    final lokal = host == 'localhost' || host == '127.0.0.1';
+    return lokal ? Uri.base.origin : webAuthRedirect;
+  }
 
+  /// Tujuan kembali setelah OAuth / tautan email: web vs Android & iOS.
   static String get _authRedirect => kIsWeb ? _webRedirect : mobileAuthRedirect;
 
   // =========================================================
@@ -357,16 +366,15 @@ class AuthService {
   Future<HasilLoginGoogle> signInWithGoogleNative() =>
       GoogleAuthService.masuk();
 
-  /// Khusus web. Tab ini pindah ke Google lalu kembali ke origin
-  /// aplikasi (Uri.base.origin = window.location.origin);
-  /// Supabase.initialize menukar kode di URL menjadi sesi. Alamat ini
-  /// harus terdaftar di Supabase > Authentication > URL Configuration >
-  /// Redirect URLs.
+  /// Khusus web. Tab ini pindah ke Google lalu kembali ke [_authRedirect]
+  /// (https://katalog-disbud-26.vercel.app, atau localhost saat
+  /// pengembangan); Supabase.initialize menukar ?code= di URL menjadi
+  /// sesi, dengan atau tanpa '/' sebelum '?'. Alamat ini harus terdaftar
+  /// di Supabase > Authentication > URL Configuration > Redirect URLs.
   Future<void> _signInWithGoogleWeb() async {
-    final currentOrigin = Uri.base.origin;
     final dibuka = await supabase.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: '$currentOrigin/',
+      redirectTo: _authRedirect,
     );
     if (!dibuka) {
       throw LoginGoogleGagal(
