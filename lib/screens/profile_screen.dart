@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../widgets/gambar_jaringan.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -36,11 +37,13 @@ import '../widgets/tombol_gradien.dart';
 //      dihitung dari pesanan_group milik pelanggan dan diperbarui
 //      real-time (pesanan_group & pesanan_item ada di publikasi
 //      supabase_realtime, lihat migrasi 20260929000500). Di bawahnya
-//      kartu pesanan yang masih berjalan + "Lihat semua transaksi".
+//      satu pesanan berjalan terbaru + "Transaksi lainnya".
 //   3. Menu Lainnya: Keranjang, Daftar Pengelola, Alamat, Ulasan.
 //
-// Tamu (belum login): kartu manfaat + "Masuk atau Daftar", banner
-// Daftar Pengelola, dan rekomendasi sanggar & pemusik (grid).
+// Tamu (belum login): kartu manfaat + "Masuk atau Daftar" dan banner
+// Daftar Pengelola.
+//
+// Keduanya diakhiri rekomendasi sanggar & pemusik (grid 2 kolom).
 // ============================================================
 
 /// Ringkasan pesanan pelanggan untuk kartu Transaksi: jumlah per tahap
@@ -51,31 +54,26 @@ class _RingkasanTransaksi {
     this.menunggu = 0,
     this.disetujui = 0,
     this.selesai = 0,
-    this.aktif = const [],
+    this.terbaru,
   });
 
   static const kosong = _RingkasanTransaksi();
 
-  /// Kartu pesanan aktif paling banyak sekian; sisanya lewat "Lihat
-  /// semua transaksi".
-  static const _maksAktif = 5;
-
   /// Pemetaan sama dengan Riwayat Pesanan ([StatusPesanan]): pesanan
   /// yang masih perlu bukti transfer dihitung "Belum Bayar", bukan
   /// "Menunggu"; pesanan yang ditolak sanggar atau dibatalkan tidak
-  /// dihitung. [groups] urut terbaru dulu, jadi [aktif] juga.
+  /// dihitung. [groups] urut terbaru dulu, jadi pesanan aktif pertama
+  /// yang ditemui adalah yang terbaru.
   factory _RingkasanTransaksi.dari(List<Map<String, dynamic>> groups) {
     var belumBayar = 0, menunggu = 0, disetujui = 0, selesai = 0;
-    final aktif = <Map<String, dynamic>>[];
+    Map<String, dynamic>? terbaru;
     for (final group in groups) {
       if (StatusPesanan.ditolakSanggar(group) ||
           StatusPesanan.dibatalkan(group)) {
         continue;
       }
       final tahap = StatusPesanan.fromGroup(group);
-      if (tahap != StatusPesanan.selesai && aktif.length < _maksAktif) {
-        aktif.add(group);
-      }
+      if (tahap != StatusPesanan.selesai) terbaru ??= group;
       if (StatusPesanan.perluBuktiTransfer(group)) {
         belumBayar++;
         continue;
@@ -94,7 +92,7 @@ class _RingkasanTransaksi {
       menunggu: menunggu,
       disetujui: disetujui,
       selesai: selesai,
-      aktif: aktif,
+      terbaru: terbaru,
     );
   }
 
@@ -103,8 +101,9 @@ class _RingkasanTransaksi {
   final int disetujui;
   final int selesai;
 
-  /// Pesanan Menunggu / Disetujui terbaru (beserta item & penyedianya).
-  final List<Map<String, dynamic>> aktif;
+  /// Satu pesanan Menunggu / Disetujui terbaru (beserta item &
+  /// penyedianya); null bila tidak ada pesanan yang masih berjalan.
+  final Map<String, dynamic>? terbaru;
 }
 
 class ProfileScreen extends StatefulWidget {
@@ -132,10 +131,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// Nilai terakhir, jadi initialData StreamBuilder saat dibangun ulang.
   _RingkasanTransaksi _jumlahTerakhir = _RingkasanTransaksi.kosong;
 
-  /// Rekomendasi untuk tamu; dimuat saat tampilan tamu pertama dibangun.
-  late final Future<List<Rekomendasi>> _rekomendasiTamu = muatRekomendasi(
-    maks: 6,
-  );
+  /// "Mungkin kamu suka ini" (tamu & akun login); dimuat sekali saat
+  /// pertama ditampilkan.
+  late final Future<List<Rekomendasi>> _rekomendasi = muatRekomendasi(maks: 6);
 
   RealtimeChannel? _transaksiChannel;
   Timer? _transaksiDebounce;
@@ -276,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       final rows = await client
           .from('pesanan_group')
           .select(
-            'id, status, created_at, '
+            'id, status, created_at, total_harga, '
             'pesanan_item(status, diputuskan_at, jumlah_tarian, '
             'sanggar(nama_sanggar, foto_url), '
             'pemusik(nama_musisi, foto_url), '
@@ -397,19 +395,21 @@ class _ProfileScreenState extends State<ProfileScreen>
               _kartuTamu(),
               const SizedBox(height: 14),
               _bannerPengelola(),
-              const SizedBox(height: 26),
-              BagianRekomendasi(
-                data: _rekomendasiTamu,
-                judul: tr('Mungkin kamu suka ini', 'You might like these'),
-                subjudul: tr(
-                  'Sanggar tari dan pemusik pilihan di Katalog Disbud',
-                  'Selected dance studios and musicians on Katalog Disbud',
-                ),
-                grid: true,
-                // ListView sudah berjarak 16 dari tepi.
-                jarakTepi: 0,
-              ),
             ],
+
+            // Tamu maupun akun login: rekomendasi mengisi bagian bawah.
+            const SizedBox(height: 26),
+            BagianRekomendasi(
+              data: _rekomendasi,
+              judul: tr('Mungkin kamu suka ini', 'You might like these'),
+              subjudul: tr(
+                'Sanggar tari dan pemusik pilihan di Katalog Disbud',
+                'Selected dance studios and musicians on Katalog Disbud',
+              ),
+              grid: true,
+              // ListView sudah berjarak 16 dari tepi.
+              jarakTepi: 0,
+            ),
 
             const SizedBox(height: 28),
 
@@ -837,9 +837,10 @@ class _ProfileScreenState extends State<ProfileScreen>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _barisStatus(jumlah),
-              if (jumlah.aktif.isNotEmpty) ...[
+              // Tidak ada pesanan berjalan: bagian ini tidak ditampilkan.
+              if (jumlah.terbaru case final terbaru?) ...[
                 const SizedBox(height: 12),
-                _barisPesananAktif(jumlah.aktif),
+                _barisPesananAktif(terbaru),
               ],
             ],
           );
@@ -880,38 +881,37 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
-  /// Pesanan yang masih berjalan, digeser horizontal, diakhiri kartu
-  /// "Lihat semua transaksi".
-  Widget _barisPesananAktif(List<Map<String, dynamic>> aktif) {
-    return SizedBox(
-      height: _KartuPesananAktif.tinggi(context),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: aktif.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          if (index == aktif.length) {
-            return _kartuLihatSemua();
-          }
-          final group = aktif[index];
-          return _KartuPesananAktif(
-            group: group,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    DetailPesananScreen(pesananGroupId: group['id'].toString()),
+  /// Pesanan berjalan terbaru (kiri) + "Transaksi lainnya" (kanan).
+  /// Tinggi baris mengikuti isi kartu (IntrinsicHeight), bukan angka
+  /// tetap, jadi teks besar tidak membuat kartu meluap.
+  Widget _barisPesananAktif(Map<String, dynamic> group) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _KartuPesananAktif(
+              group: group,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DetailPesananScreen(
+                    pesananGroupId: group['id'].toString(),
+                  ),
+                ),
               ),
             ),
-          );
-        },
+          ),
+          const SizedBox(width: 10),
+          _kartuTransaksiLainnya(),
+        ],
       ),
     );
   }
 
-  Widget _kartuLihatSemua() {
+  Widget _kartuTransaksiLainnya() {
     return SizedBox(
-      width: 104,
+      width: 92,
       child: Material(
         color: AppColors.orangeTint,
         borderRadius: BorderRadius.circular(14),
@@ -919,7 +919,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           onTap: _bukaPesanan,
           borderRadius: BorderRadius.circular(14),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -938,9 +938,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  tr('Lihat semua transaksi', 'See all transactions'),
+                  tr('Transaksi lainnya', 'Other transactions'),
                   textAlign: TextAlign.center,
                   maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11.5,
                     height: 1.25,
@@ -1107,20 +1108,20 @@ class _ProfileScreenState extends State<ProfileScreen>
 // KARTU PESANAN AKTIF
 // ============================================================
 
-/// Satu pesanan berjalan di kartu Transaksi: foto penyedia, badge tahap,
-/// nama penyedia, dan paketnya.
+/// Pesanan berjalan terbaru di kartu Transaksi: foto penyedia, badge
+/// tahap, nama penyedia + paket, dan total harga. Tingginya mengikuti
+/// isi; setiap baris teks satu baris dengan elipsis.
 class _KartuPesananAktif extends StatelessWidget {
   const _KartuPesananAktif({required this.group, required this.onTap});
 
   final Map<String, dynamic> group;
   final VoidCallback onTap;
 
-  /// Tinggi kartu: padding 2 x 10 + isi tertinggi (gambar 56, atau tiga
-  /// baris teks yang ikut skala huruf), jadi teks besar tidak terpotong.
-  static double tinggi(BuildContext context) {
-    final skala = MediaQuery.textScalerOf(context).scale(1);
-    return 20 + (54 * skala).clamp(56, double.infinity);
-  }
+  static final _rupiah = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
 
   List<Map<String, dynamic>> get _items =>
       List<Map<String, dynamic>>.from(group['pesanan_item'] ?? []);
@@ -1173,6 +1174,7 @@ class _KartuPesananAktif extends StatelessWidget {
       _ => '${penyedia.first} +${penyedia.length - 1}',
     };
     final badge = _badge;
+    final total = (group['total_harga'] as num?) ?? 0;
     final cadangan = Container(
       color: AppColors.orangeTint,
       alignment: Alignment.center,
@@ -1185,83 +1187,95 @@ class _KartuPesananAktif extends StatelessWidget {
       ),
     );
 
-    return SizedBox(
-      width: 252,
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppColors.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: foto.isEmpty
-                        ? cadangan
-                        : GambarJaringan(foto, saatGagal: cadangan),
-                  ),
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 60,
+                  height: 60,
+                  child: foto.isEmpty
+                      ? cadangan
+                      : GambarJaringan(foto, saatGagal: cadangan),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: badge.latar,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          badge.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: badge.warna,
-                          ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badge.latar,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        badge.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: badge.warna,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      judul,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    if (items.isNotEmpty)
                       Text(
-                        judul,
+                        _judulPaket(pertama),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.ink,
+                          fontSize: 11.5,
+                          color: AppColors.inkSoft,
                         ),
                       ),
-                      if (items.isNotEmpty)
-                        Text(
-                          _judulPaket(pertama),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppColors.inkSoft,
-                          ),
-                        ),
-                    ],
-                  ),
+                    const SizedBox(height: 2),
+                    Text(
+                      // Harga 0 = ditentukan penyedia (lihat Checkout).
+                      total > 0
+                          ? _rupiah.format(total)
+                          : tr('Harga menyusul', 'Price to follow'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.orangeDeep,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
