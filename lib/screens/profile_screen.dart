@@ -17,11 +17,11 @@ import 'profile_menu_screen.dart';
 import 'daftar_alamat_screen.dart';
 import 'daftar_pengelola_screen.dart';
 import 'keranjang_screen.dart';
+import 'pusat_bantuan_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 import 'ulasan_saya_screen.dart';
 import '../utils/foto_sanggar.dart';
 import '../widgets/language_flag.dart';
-import '../widgets/pusat_bantuan_sheet.dart';
 import '../widgets/rekomendasi_katalog.dart';
 import '../widgets/tombol_gradien.dart';
 
@@ -337,17 +337,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (mounted) setState(() {});
   }
 
-  void _bukaPusatBantuan() {
-    bukaPusatBantuan(
-      context,
-      aksi: (
-        icon: Icons.receipt_long_outlined,
-        label: tr('Lihat Status Pesanan', 'View Order Status'),
-        onTap: _bukaPesanan,
-      ),
-    );
-  }
-
   // ============================================================
   // BUILD
   // ============================================================
@@ -372,7 +361,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         actions: [
           IconButton(
             tooltip: tr('Pusat Bantuan', 'Help Center'),
-            onPressed: _bukaPusatBantuan,
+            onPressed: () => bukaPusatBantuan(context),
             icon: const Icon(Icons.headset_mic_outlined, size: 23),
           ),
           IconButton(

@@ -16,6 +16,8 @@ import '../widgets/komunitas_card.dart';
 import 'daftar_alamat_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'location_picker_screen.dart';
+import 'pusat_bantuan_screen.dart';
+import 'tentang_aplikasi_screen.dart';
 import '../utils/pesan_galat.dart';
 
 const kBackground = Color(0xFFFFFAF4);
@@ -801,15 +803,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Pertanyaan dan bantuan penggunaan aplikasi',
                   'Questions and help with using the app',
                 ),
-                onTap: () => _showInfo(
-                  context,
-                  t(context, 'Pusat Bantuan', 'Help Center'),
-                  t(
-                    context,
-                    'Untuk sementara, hubungi admin melalui kontak layanan yang tersedia di aplikasi.',
-                    'For now, contact the admin through the service contact available in the app.',
-                  ),
-                ),
+                onTap: () => bukaPusatBantuan(context),
               ),
               _divider(),
               _settingTile(
@@ -821,15 +815,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Informasi versi dan aplikasi',
                   'Version and app information',
                 ),
-                onTap: () => showAboutDialog(
-                  context: context,
-                  applicationName: 'Disbud',
-                  applicationVersion: '1.0.0',
-                  applicationLegalese: t(
-                    context,
-                    'Aplikasi layanan budaya dan kesenian.',
-                    'An app for cultural and arts services.',
-                  ),
+                onTap: () => Navigator.push(
+                  context,
+                  ruteRingan((_) => const TentangAplikasiScreen()),
                 ),
               ),
             ],
@@ -955,22 +943,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _divider() => Divider(height: 1, color: Colors.grey.shade200);
-
-  void _showInfo(BuildContext context, String title, String message) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(t(context, 'Tutup', 'Close')),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ============================================================
