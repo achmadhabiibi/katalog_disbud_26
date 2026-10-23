@@ -8,7 +8,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../auth/auth_guard.dart';
 import '../models/status_pesanan.dart';
 import '../theme/app_theme.dart';
-import '../services/auth_service.dart' show perubahanAkun;
+import '../pengelola/dashboard_pemusik_screen.dart';
+import '../services/auth_service.dart' show AuthService, perubahanAkun;
 import '../services/booking_events.dart';
 import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
@@ -138,6 +139,31 @@ class _ProfileScreenState extends State<ProfileScreen>
   RealtimeChannel? _transaksiChannel;
   Timer? _transaksiDebounce;
 
+  // ============================================================
+  // PERAN PENGELOLA PEMUSIK
+  // ============================================================
+
+  /// Pemusik yang dikelola akun ini ({id, nama_musisi}: user_roles role
+  /// 'pemusik' + pemusik_id, lihat AuthService.pemusikKelolaan); null
+  /// bila bukan pengelola pemusik. Menentukan "Kelola Pemusik" vs
+  /// "Daftar Pengelola" di Menu Lainnya.
+  Map<String, dynamic>? _pemusikKelolaan;
+
+  Future<void> _muatPeran() async {
+    final uid = sudahLogin
+        ? Supabase.instance.client.auth.currentUser?.id
+        : null;
+    // Tidak pernah melempar; null bila bukan pengelola / gagal dicek.
+    final kelolaan = uid == null ? null : await AuthService().pemusikKelolaan();
+    // Akun berganti selama memuat: hasil ini sudah basi.
+    if (!mounted || Supabase.instance.client.auth.currentUser?.id != uid) {
+      return;
+    }
+    if (kelolaan?['id'] != _pemusikKelolaan?['id']) {
+      setState(() => _pemusikKelolaan = kelolaan);
+    }
+  }
+
   User? get user => Supabase.instance.client.auth.currentUser;
 
   String get userName {
@@ -168,6 +194,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _pantauTransaksi();
+    _muatPeran();
     BookingEvents.bookingChanged.addListener(_jadwalkanMuatTransaksi);
 
     // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
@@ -179,6 +206,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         if (!mounted) return;
         setState(() {});
         _pantauTransaksi();
+        _muatPeran();
       },
       // Galat sesi (mis. refresh token saat offline) cukup dicatat.
       onError: (Object e) => debugPrint('[Profil] auth error: $e'),
@@ -377,7 +405,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       // =========================================================
       body: RefreshIndicator(
         onRefresh: () async {
-          await _muatTransaksi();
+          await (_muatTransaksi(), _muatPeran()).wait;
           if (mounted) setState(() {});
         },
 
@@ -983,16 +1011,31 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
           ),
-          // Satu-satunya pintu pendaftaran pengelola (tidak lagi di
-          // Pengaturan). Layar tujuan melayani tamu maupun akun login.
-          _ikonMenu(
-            icon: Icons.storefront_outlined,
-            label: tr('Daftar Pengelola', 'Become a Manager'),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const DaftarPengelolaScreen()),
+          // Pengelola pemusik: langsung ke Dashboard Pemusik. Selain itu
+          // satu-satunya pintu pendaftaran pengelola (tidak lagi di
+          // Pengaturan); layar tujuan melayani tamu maupun akun login.
+          if (_pemusikKelolaan?['id']?.toString() case final pemusikId?)
+            _ikonMenu(
+              icon: Icons.queue_music_outlined,
+              label: tr('Kelola Pemusik', 'Manage Musician'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DashboardPemusikScreen(pemusikId: pemusikId),
+                ),
+              ),
+            )
+          else
+            _ikonMenu(
+              icon: Icons.storefront_outlined,
+              label: tr('Daftar Pengelola', 'Become a Manager'),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DaftarPengelolaScreen(),
+                ),
+              ),
             ),
-          ),
           _ikonMenu(
             icon: Icons.location_on_outlined,
             label: tr('Alamat Saya', 'My Addresses'),
