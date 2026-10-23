@@ -14,10 +14,10 @@ import '../services/kontak_profil.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import 'profile_menu_screen.dart';
+import 'daftar_alamat_screen.dart';
+import 'daftar_pengelola_screen.dart';
 import 'keranjang_screen.dart';
-import 'pemusik_screen.dart';
 import 'riwayat_pesanan_screen.dart';
-import 'sanggar_screen.dart';
 import 'ulasan_saya_screen.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/pusat_bantuan_sheet.dart';
@@ -32,7 +32,7 @@ import '../widgets/pusat_bantuan_sheet.dart';
 //      dihitung dari pesanan_group milik pelanggan dan diperbarui
 //      real-time (pesanan_group & pesanan_item ada di publikasi
 //      supabase_realtime, lihat migrasi 20260929000500).
-//   3. Menu Lainnya: Keranjang, Sanggar / Pemusik, Favorit, Ulasan.
+//   3. Menu Lainnya: Keranjang, Daftar Pengelola, Alamat, Ulasan.
 // ============================================================
 
 /// Jumlah pesanan pelanggan per tahap Transaksi.
@@ -306,60 +306,6 @@ class _ProfileScreenState extends State<ProfileScreen>
         label: tr('Lihat Status Pesanan', 'View Order Status'),
         onTap: _bukaPesanan,
       ),
-    );
-  }
-
-  void _pilihKatalog() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) {
-        Widget pilihan(IconData icon, String judul, Widget tujuan) {
-          return ListTile(
-            leading: Icon(icon, color: _orange),
-            title: Text(
-              judul,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            trailing: const Icon(
-              Icons.chevron_right_rounded,
-              color: Colors.grey,
-            ),
-            onTap: () {
-              Navigator.pop(sheetContext);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => tujuan),
-              );
-            },
-          );
-        }
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                pilihan(
-                  Icons.theater_comedy_outlined,
-                  tr('Sanggar Tari', 'Dance Studios'),
-                  const SanggarScreen(),
-                ),
-                pilihan(
-                  Icons.music_note_outlined,
-                  tr('Pemusik', 'Musicians'),
-                  const PemusikScreen(),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -716,20 +662,25 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
           ),
+          // Satu-satunya pintu pendaftaran pengelola (tidak lagi di
+          // Pengaturan). Layar tujuan melayani tamu maupun akun login.
           _ikonMenu(
             icon: Icons.storefront_outlined,
-            label: tr('Sanggar / Pemusik', 'Studios / Musicians'),
-            onTap: _pilihKatalog,
+            label: tr('Daftar Pengelola', 'Become a Manager'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const DaftarPengelolaScreen()),
+            ),
           ),
           _ikonMenu(
-            icon: Icons.favorite_border_outlined,
-            label: tr('Favorit', 'Favorites'),
+            icon: Icons.location_on_outlined,
+            label: tr('Alamat Saya', 'My Addresses'),
             onTap: () => _bukaDenganLogin(
               tr(
-                'Masuk untuk melihat favoritmu.',
-                'Sign in to see your favorites.',
+                'Masuk untuk mengelola alamatmu.',
+                'Sign in to manage your addresses.',
               ),
-              const PemusikFavoritScreen(),
+              const DaftarAlamatScreen(),
             ),
           ),
           _ikonMenu(

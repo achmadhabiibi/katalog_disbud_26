@@ -9,6 +9,7 @@ import '../l10n/localized_text.dart';
 import '../screens/sanggar_claim_screen.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
+import 'ikon_navigasi.dart';
 import 'rute_ringan.dart';
 
 // ============================================================
@@ -23,8 +24,8 @@ import 'rute_ringan.dart';
 //   Pemusik      -> RegisterPemusikScreen (profil pemusik langsung
 //                   dibuat, lalu Dashboard Pemusik)
 // Kedua layar mendukung akun yang sudah masuk maupun tamu. Kartu bisa
-// ditutup ("Nanti saja"); pilihan yang sama tetap ada di Pengaturan >
-// Kemitraan & Pengelola (DaftarPengelolaScreen).
+// ditutup ("Nanti saja"); pilihan yang sama tetap ada di Profil >
+// Menu Lainnya > Daftar Pengelola (DaftarPengelolaScreen).
 // ============================================================
 
 void bukaPengelolaanSanggar(BuildContext context) =>
@@ -204,7 +205,7 @@ class PilihanKategoriPengelolaan extends StatelessWidget {
       children: [
         Expanded(
           child: _TombolKategori(
-            ikon: Icons.theater_comedy_outlined,
+            ikon: JenisIkon.sanggar,
             judul: tr('Sanggar Tari', 'Dance Studio'),
             keterangan: tr('Daftar Akun Sanggar', 'Register Studio Account'),
             onTap: () => onPilih(bukaPengelolaanSanggar),
@@ -213,7 +214,7 @@ class PilihanKategoriPengelolaan extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: _TombolKategori(
-            ikon: Icons.music_note_outlined,
+            ikon: JenisIkon.pemusik,
             judul: tr('Pemusik', 'Musician'),
             keterangan: tr('Buat profil pemusik', 'Create musician profile'),
             onTap: () => onPilih(bukaPengelolaanPemusik),
@@ -232,7 +233,8 @@ class _TombolKategori extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData ikon;
+  /// Ikon yang sama dengan navigasi bawah (topeng / not balok).
+  final JenisIkon ikon;
   final String judul;
   final String keterangan;
   final VoidCallback onTap;
@@ -250,7 +252,7 @@ class _TombolKategori extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(ikon, color: AppColors.orangeDeep, size: 24),
+              IkonNavigasi(ikon, aktif: true, ukuran: 24),
               const SizedBox(height: 8),
               Text(
                 judul,

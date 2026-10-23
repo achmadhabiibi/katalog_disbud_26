@@ -11,11 +11,9 @@ import '../widgets/tombol_gradien.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import '../services/favorite_service.dart';
-import '../services/pengajuan_sanggar_service.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/komunitas_card.dart';
 import 'daftar_alamat_screen.dart';
-import 'daftar_pengelola_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'location_picker_screen.dart';
 import '../utils/pesan_galat.dart';
@@ -571,33 +569,12 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   StreamSubscription<AuthState>? _akunSub;
 
-  /// Akun yang login punya klaim sanggar berstatus pending. Bagian
-  /// "Kemitraan & Pengelola" hanya untuk tamu dan akun seperti ini;
-  /// pelanggan biasa dan pengelola tidak melihatnya.
-  bool _pengajuanMenunggu = false;
-
   @override
   void initState() {
     super.initState();
-    _muatStatusPengajuan();
     _akunSub = perubahanAkun().listen((_) {
       if (mounted) setState(() {});
-      _muatStatusPengajuan();
     }, onError: (Object e) => debugPrint('[Pengaturan] auth error: $e'));
-  }
-
-  /// Dibaca dari pengajuan_sanggar, bukan metadata klaim_sanggar yang
-  /// tetap 'pending' setelah pengajuan diputuskan.
-  Future<void> _muatStatusPengajuan() async {
-    final terakhir = sudahLogin
-        ? await PengajuanSanggarService.terakhirSaya()
-        : null;
-    final menunggu =
-        terakhir != null &&
-        StatusPengajuan.dari(terakhir['status']) == StatusPengajuan.pending;
-    if (mounted && menunggu != _pengajuanMenunggu) {
-      setState(() => _pengajuanMenunggu = menunggu);
-    }
   }
 
   @override
@@ -805,42 +782,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
 
-          // Hanya tamu (layar tujuan menyediakan daftar akun) dan akun
-          // dengan klaim sanggar yang masih menunggu verifikasi.
-          if (tamu || _pengajuanMenunggu) ...[
-            const SizedBox(height: 20),
-            Text(
-              t(context, 'Kemitraan & Pengelola', 'Partnership & Managers'),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _settingsCard(
-              children: [
-                _settingTile(
-                  context,
-                  icon: Icons.storefront_outlined,
-                  title: t(
-                    context,
-                    'Daftar sebagai Pengelola',
-                    'Register as a Manager',
-                  ),
-                  subtitle: t(
-                    context,
-                    'Daftarkan Sanggar Tari atau Pemusik di Katalog Disbud',
-                    'Register a Dance Studio or Musician on Katalog Disbud',
-                  ),
-                  onTap: () => Navigator.push(
-                    context,
-                    ruteRingan((_) => const DaftarPengelolaScreen()),
-                  ),
-                ),
-              ],
-            ),
-          ],
-
+          // Pendaftaran pengelola ada di Profil > Menu Lainnya >
+          // Daftar Pengelola, bukan di Pengaturan.
           const SizedBox(height: 20),
           Text(
             t(context, 'Bantuan & Informasi', 'Help & Information'),

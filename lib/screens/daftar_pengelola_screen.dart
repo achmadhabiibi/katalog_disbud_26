@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 import '../widgets/kartu_pengelolaan.dart';
 
 // ============================================================
-// DAFTAR SEBAGAI PENGELOLA (Pengaturan > Kemitraan & Pengelola)
+// DAFTAR SEBAGAI PENGELOLA (Profil > Menu Lainnya > Daftar Pengelola)
 // ============================================================
 //
 // Satu pintu pendaftaran pengelola: pilih Sanggar Tari (Daftar Akun
