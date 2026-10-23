@@ -17,6 +17,7 @@ import 'checkout_screen.dart';
 import 'daftar_alamat_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/tombol_lihat_semua.dart';
 import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
@@ -100,6 +101,30 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
   /// Produk yang sedang dipilih; awalnya produk dari halaman pemusik.
   late _ProdukMusik? _produk = _produkAwal();
+
+  /// Semua pilihan paket tampil; false = hanya [batasDaftarRingkas]
+  /// pertama. Langsung terbuka bila produk dari halaman pemusik berada
+  /// di luar kartu yang tampil, supaya pilihannya terlihat.
+  late bool isExpanded =
+      _produk != null && _daftarProduk.indexOf(_produk!) >= batasDaftarRingkas;
+
+  final _judulPaketKey = GlobalKey();
+
+  void _bukaTutupPaket() {
+    final tutup = isExpanded;
+    setState(() => isExpanded = !isExpanded);
+    if (!tutup) return;
+    // Kembali ke awal bagian paket setelah daftar memendek.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final konteks = _judulPaketKey.currentContext;
+      if (konteks == null || !konteks.mounted) return;
+      Scrollable.ensureVisible(
+        konteks,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
 
   _ProdukMusik? _produkAwal() {
     final cocok = _daftarProduk
@@ -568,12 +593,19 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             if (_daftarProduk.isNotEmpty) ...[
               Text(
                 tr('Pilih Paket / Jasa Musik', 'Choose a Package / Service'),
+                key: _judulPaketKey,
                 style: Theme.of(
                   context,
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 12),
-              for (final p in _daftarProduk) _tileProduk(p),
+              for (final p in daftarRingkas(_daftarProduk, terbuka: isExpanded))
+                _tileProduk(p),
+              TombolLihatSemua(
+                terbuka: isExpanded,
+                jumlah: _daftarProduk.length,
+                onTap: _bukaTutupPaket,
+              ),
               const SizedBox(height: 14),
             ] else if (produk != null)
               Container(

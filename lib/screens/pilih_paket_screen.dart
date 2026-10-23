@@ -22,6 +22,7 @@ import '../utils/localized_data.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
+import '../widgets/tombol_lihat_semua.dart';
 import '../utils/pesan_galat.dart';
 
 // ============================================================
@@ -90,6 +91,27 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
   PaketSanggar? selectedPaket;
   final Set<String> selectedTarianIds = {};
+
+  /// Semua paket tampil; false = hanya [batasDaftarRingkas] pertama.
+  bool isExpanded = false;
+
+  final _judulPaketKey = GlobalKey();
+
+  void _bukaTutupPaket() {
+    final tutup = isExpanded;
+    setState(() => isExpanded = !isExpanded);
+    if (!tutup) return;
+    // Kembali ke awal bagian paket setelah daftar memendek.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final konteks = _judulPaketKey.currentContext;
+      if (konteks == null || !konteks.mounted) return;
+      Scrollable.ensureVisible(
+        konteks,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
 
   DateTime? tanggalAcara;
   List<TimeOfDay?> waktuTarian = [];
@@ -314,6 +336,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
 
     // Dipanggil di dalam setState _loadData (satu rebuild bersama data).
     selectedPaket = paketSatu;
+    // Paket terpilih di luar kartu yang tampil: daftar langsung terbuka.
+    if (paketList.indexOf(paketSatu) >= batasDaftarRingkas) isExpanded = true;
     selectedTarianIds
       ..clear()
       ..add(tarianId);
@@ -724,6 +748,7 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
         children: [
           Text(
             t(context, 'Pilih Paket', 'Choose a Package'),
+            key: _judulPaketKey,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
@@ -737,7 +762,13 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
           ),
           const SizedBox(height: 10),
 
-          ...paketList.map(_buildPaketCard),
+          ...daftarRingkas(paketList, terbuka: isExpanded).map(_buildPaketCard),
+          TombolLihatSemua(
+            terbuka: isExpanded,
+            jumlah: paketList.length,
+            onTap: _bukaTutupPaket,
+            warna: _orange,
+          ),
 
           if (selectedPaket != null) ...[
             const SizedBox(height: 20),
