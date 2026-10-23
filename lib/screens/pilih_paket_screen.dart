@@ -11,10 +11,10 @@ import '../services/paket_service.dart';
 import '../services/alamat_service.dart';
 import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
-import '../theme/app_theme.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
 import '../widgets/pilih_jam_dialog.dart';
+import '../widgets/pilihan_tujuan_acara.dart';
 import '../widgets/rute_ringan.dart';
 import '../l10n/localized_text.dart';
 import '../utils/jadwal_tarian.dart';
@@ -101,18 +101,10 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   /// pelanggan; tidak ditimpa isi otomatis.
   final Set<int> _jamManual = {};
 
-  // Tujuan acara: label Indonesia disimpan ke catatan item sebagai
-  // "Tujuan acara: ..." (diurai models/catatan_pesanan.dart), jadi
-  // ikut terbawa ke pesanan saat checkout.
-  static const _pilihanTujuan = [
-    ('Pernikahan', 'Wedding'),
-    ('Festival Budaya', 'Cultural Festival'),
-    ('Acara Perusahaan', 'Corporate Event'),
-    ('Grand Opening', 'Grand Opening'),
-    ('Penyambutan Tamu', 'Guest Welcoming'),
-    ('Lainnya', 'Other'),
-  ];
-  static const _tujuanLainnya = 'Lainnya';
+  // Tujuan acara (widgets/pilihan_tujuan_acara.dart): label Indonesia
+  // disimpan ke catatan item sebagai "Tujuan acara: ...", jadi ikut
+  // terbawa ke pesanan saat checkout.
+  static const _tujuanLainnya = tujuanAcaraLainnya;
 
   String? _tujuanDipilih;
   final _tujuanLainController = TextEditingController();
@@ -123,11 +115,8 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   final _ikonKeranjangKey = GlobalKey();
 
   /// Tujuan yang disimpan, atau null bila belum lengkap.
-  String? get _tujuanAcara {
-    if (_tujuanDipilih != _tujuanLainnya) return _tujuanDipilih;
-    final isian = _tujuanLainController.text.trim();
-    return isian.isEmpty ? null : isian;
-  }
+  String? get _tujuanAcara =>
+      tujuanAcaraTersimpan(_tujuanDipilih, _tujuanLainController.text);
 
   // Data dimuat SEKARANG (tanpa menambah latensi), tetapi formulir baru
   // dibangun setelah transisi masuk selesai: animasi buka halaman tidak
@@ -987,95 +976,17 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
   }
 
   Widget _buildTujuanAcara() {
-    final lainnya = _tujuanDipilih == _tujuanLainnya;
-
-    return Column(
+    return PilihanTujuanAcara(
       key: _kunciTujuan,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          t(context, 'Tujuan Acara', 'Event Purpose'),
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          t(
-            context,
-            'Membantu sanggar menyiapkan pertunjukan yang sesuai.',
-            'Helps the studio prepare the right performance.',
-          ),
-          style: const TextStyle(fontSize: 12, color: AppColors.inkSoft),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (id, en) in _pilihanTujuan)
-              _PilTujuan(
-                label: t(context, id, en),
-                terpilih: _tujuanDipilih == id,
-                onTap: () {
-                  setState(() => _tujuanDipilih = id);
-                  if (id == _tujuanLainnya) {
-                    _tujuanLainFocus.requestFocus();
-                  } else {
-                    _tujuanLainFocus.unfocus();
-                  }
-                },
-              ),
-          ],
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: lainnya
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: TextField(
-                    controller: _tujuanLainController,
-                    focusNode: _tujuanLainFocus,
-                    maxLength: 60,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.ink,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: t(
-                        context,
-                        'Contoh: Syukuran, wisuda, pentas sekolah',
-                        'e.g. Thanksgiving, graduation, school show',
-                      ),
-                      counterText: '',
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 15,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: AppColors.greyLight,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: AppColors.orange,
-                          width: 1.4,
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : const SizedBox(width: double.infinity),
-        ),
-      ],
+      terpilih: _tujuanDipilih,
+      onPilih: (id) => setState(() => _tujuanDipilih = id),
+      lainController: _tujuanLainController,
+      lainFocus: _tujuanLainFocus,
+      keterangan: t(
+        context,
+        'Membantu sanggar menyiapkan pertunjukan yang sesuai.',
+        'Helps the studio prepare the right performance.',
+      ),
     );
   }
 
@@ -1286,53 +1197,6 @@ class _PilihPaketScreenState extends State<PilihPaketScreen> {
             style: const TextStyle(fontSize: 11, color: Colors.grey),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Pilihan tujuan acara: pil teks tanpa ikon; terpilih = aksen jingga.
-class _PilTujuan extends StatelessWidget {
-  const _PilTujuan({
-    required this.label,
-    required this.terpilih,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool terpilih;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      selected: terpilih,
-      inMutuallyExclusiveGroup: true,
-      button: true,
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-          decoration: BoxDecoration(
-            color: terpilih ? AppColors.orangeTint : Colors.white,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: terpilih ? AppColors.orange : AppColors.greyLight,
-              width: terpilih ? 1.4 : 1,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: terpilih ? FontWeight.w700 : FontWeight.w500,
-              color: terpilih ? AppColors.orangeDeep : AppColors.inkSoft,
-            ),
-          ),
-        ),
       ),
     );
   }

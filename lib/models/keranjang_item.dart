@@ -64,6 +64,11 @@ class KeranjangItem {
   final String? catatan;
   final List<TarianDipilih> tarian;
 
+  /// WhatsApp penyedia (PIC sanggar, pemusik, atau komunitas): dipakai
+  /// Checkout untuk menanyakan nomor rekening ke pemusik/komunitas yang
+  /// belum punya chat di aplikasi.
+  final String? kontakPenyedia;
+
   KeranjangItem({
     required this.id,
     required this.sanggarId,
@@ -86,6 +91,7 @@ class KeranjangItem {
     required this.lokasiAcara,
     this.catatan,
     this.tarian = const [],
+    this.kontakPenyedia,
   });
 
   factory KeranjangItem.fromMap(
@@ -135,6 +141,15 @@ class KeranjangItem {
       lokasiAcara: (map['lokasi_acara'] ?? '-').toString(),
       catatan: map['catatan']?.toString(),
       tarian: tarian,
+      kontakPenyedia:
+          [
+                map['sanggar']?['nomor_pic'],
+                map['pemusik']?['kontak_wa'],
+                map['komunitas']?['nomor_kontak_pic'],
+              ]
+              .map((v) => v?.toString().trim() ?? '')
+              .where((v) => v.isNotEmpty)
+              .firstOrNull,
     );
   }
 

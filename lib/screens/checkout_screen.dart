@@ -16,6 +16,7 @@ import '../services/alamat_service.dart';
 import '../services/booking_events.dart';
 import '../services/chat_service.dart';
 import '../services/keranjang_service.dart';
+import '../services/whatsapp_helper.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
@@ -184,6 +185,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final utama = _alamatUtama;
     if (utama != null && alamat.length == 1 && alamat.first == utama.alamat) {
       return utama;
+    }
+    return null;
+  }
+
+  /// "Nama · nomor" pemesan yang diisi saat memesan, untuk kartu Lokasi
+  /// Acara bila tidak memakai alamat tersimpan; null bila kosong.
+  String? get _kontakPemesan {
+    for (final item in items) {
+      final nama = item.namaPemesan?.trim() ?? '';
+      final nomor = item.nomorTelepon?.trim() ?? '';
+      if (nama.isEmpty && nomor.isEmpty) continue;
+      return [nama, nomor].where((s) => s.isNotEmpty).join(' · ');
     }
     return null;
   }
@@ -600,6 +613,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ),
                           ),
                           const SizedBox(height: 4),
+                        ] else if (_kontakPemesan case final kontak?) ...[
+                          // Lokasi diketik/dipilih di peta saat memesan
+                          // (mis. booking pemusik): nama & nomor pemesan.
+                          Text(
+                            kontak,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: _Lokasi.teks,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
                         ],
                         for (final (i, a) in alamat.indexed) ...[
                           if (i > 0) const SizedBox(height: 8),
@@ -822,7 +847,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ),
                 if (musik && (item.instrumenProduk?.trim().isNotEmpty ?? false))
                   _BarisRincian(
-                    label: t(context, 'Instrumen', 'Instruments'),
+                    label: t(
+                      context,
+                      'Jenis Musik / Alat',
+                      'Music / Instruments',
+                    ),
                     nilai: item.instrumenProduk!,
                   ),
                 _BarisRincian(
@@ -848,7 +877,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // menunggu_konfirmasi). Lihat KeranjangService.checkout.
   Widget _buildPembayaran() {
     final transfer = _metodePembayaran == CatatanPesanan.transferBank;
-    final adaSanggar = items.any((item) => item.sanggarId != null);
+    final bisaDitanya = _penyediaBisaDitanya.isNotEmpty;
 
     return Column(
       children: [
@@ -864,8 +893,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           onTap: () =>
               setState(() => _metodePembayaran = CatatanPesanan.transferBank),
           // Nomor rekening belum tersimpan di aplikasi: ditanyakan lewat
-          // chat sanggar (pemusik/komunitas belum punya chat).
-          aksi: transfer && adaSanggar
+          // chat sanggar, atau WhatsApp pemusik/komunitas.
+          aksi: transfer && bisaDitanya
               ? TextButton.icon(
                   onPressed: _tanyaRekening,
                   icon: const Icon(Icons.forum_outlined, size: 16),
@@ -910,27 +939,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'Halo Kak, saya berminat pesan paket dari sanggar ini. '
       'Boleh info nomor rekening untuk pembayarannya?';
 
+  static const _drafTanyaRekeningMusik =
+      'Halo Kak, saya berminat memesan penampilan musik dari Kakak. '
+      'Boleh info nomor rekening untuk pembayarannya?';
+
   bool _membukaChat = false;
 
-  /// Buka chat sanggar di aplikasi dengan pesan menanyakan nomor
-  /// rekening yang sudah terisi (belum terkirim).
+  /// Satu item per penyedia yang bisa ditanya nomor rekeningnya: sanggar
+  /// (chat di aplikasi), atau pemusik/komunitas yang punya nomor
+  /// WhatsApp (belum ada chat di aplikasi untuk mereka).
+  List<KeranjangItem> get _penyediaBisaDitanya {
+    final hasil = <String, KeranjangItem>{};
+    for (final item in items) {
+      final kunci = item.sanggarId ?? item.pemusikId ?? item.komunitasId;
+      if (kunci == null) continue;
+      if (item.sanggarId == null && item.kontakPenyedia == null) continue;
+      hasil.putIfAbsent(kunci, () => item);
+    }
+    return hasil.values.toList();
+  }
+
+  /// Tanya nomor rekening dengan pesan yang sudah terisi (belum
+  /// terkirim): chat sanggar di aplikasi, atau WhatsApp pemusik.
   Future<void> _tanyaRekening() async {
     if (_membukaChat) return;
 
-    // Satu sanggar per percakapan; pemusik/komunitas belum punya chat.
-    final sanggar = <String, KeranjangItem>{
-      for (final item in items)
-        if (item.sanggarId != null) item.sanggarId!: item,
-    }.values.toList();
-
-    if (sanggar.isEmpty) {
+    final penyedia = _penyediaBisaDitanya;
+    if (penyedia.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             t(
               context,
-              'Chat di aplikasi baru tersedia untuk sanggar.',
-              'In-app chat is only available for studios.',
+              'Kontak penyedia belum tersedia.',
+              'The provider\'s contact is not available yet.',
             ),
           ),
         ),
@@ -938,10 +980,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    final tujuan = sanggar.length == 1
-        ? sanggar.first
-        : await _pilihSanggarChat(sanggar);
+    final tujuan = penyedia.length == 1
+        ? penyedia.first
+        : await _pilihSanggarChat(penyedia);
     if (tujuan == null || !mounted) return;
+
+    if (tujuan.sanggarId == null) {
+      final messenger = ScaffoldMessenger.of(context);
+      final berhasil = await WhatsAppHelper.open(
+        nomor: tujuan.kontakPenyedia,
+        pesan: _drafTanyaRekeningMusik,
+      );
+      if (!berhasil) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'WhatsApp tidak dapat dibuka untuk kontak ini.',
+                'WhatsApp could not be opened for this contact.',
+              ),
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
     _membukaChat = true;
     try {
@@ -991,7 +1054,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  /// Keranjang berisi beberapa sanggar: pilih yang ingin ditanya.
+  /// Pesanan berisi beberapa penyedia: pilih yang ingin ditanya.
   Future<KeranjangItem?> _pilihSanggarChat(List<KeranjangItem> sanggar) {
     return showModalBottomSheet<KeranjangItem>(
       context: context,
@@ -1011,8 +1074,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 child: Text(
                   t(
                     context,
-                    'Tanya pembayaran ke sanggar mana?',
-                    'Which studio do you want to ask?',
+                    'Tanya pembayaran ke siapa?',
+                    'Who do you want to ask?',
                   ),
                   style: const TextStyle(
                     fontSize: 16,
@@ -1034,6 +1097,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: AppColors.ink,
+                    ),
+                  ),
+                  subtitle: Text(
+                    s.sanggarId != null
+                        ? t(
+                            context,
+                            'Sanggar Tari · Chat',
+                            'Dance Studio · Chat',
+                          )
+                        : t(
+                            context,
+                            'Pemusik · WhatsApp',
+                            'Musician · WhatsApp',
+                          ),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
                     ),
                   ),
                   trailing: const Icon(

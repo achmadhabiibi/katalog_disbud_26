@@ -11,6 +11,7 @@ import '../services/kontak_profil.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/fly_to_cart.dart';
 import '../widgets/pilih_jam_dialog.dart';
+import '../widgets/pilihan_tujuan_acara.dart';
 import 'checkout_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
@@ -73,6 +74,13 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   final lokasiController = TextEditingController();
 
   final catatanController = TextEditingController();
+
+  // Tujuan acara (opsional): disimpan sebagai baris "Tujuan acara: ..."
+  // di catatan, sama dengan Pesan Paket sanggar, jadi tampil di
+  // Checkout & pesanan.
+  String? _tujuanDipilih;
+  final _tujuanLainController = TextEditingController();
+  final _tujuanLainFocus = FocusNode();
 
   DateTime? tanggalAcara;
 
@@ -202,8 +210,25 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     nomorController.dispose();
     lokasiController.dispose();
     catatanController.dispose();
+    _tujuanLainController.dispose();
+    _tujuanLainFocus.dispose();
 
     super.dispose();
+  }
+
+  /// Baris sistem (tujuan acara) di atas, catatan pelanggan di bawah;
+  /// CatatanPesanan memisahkannya kembali. null bila keduanya kosong.
+  String? _catatanLengkap() {
+    final tujuan = tujuanAcaraTersimpan(
+      _tujuanDipilih,
+      _tujuanLainController.text,
+    );
+    final catatan = catatanController.text.trim();
+    final bagian = [
+      if (tujuan != null) 'Tujuan acara: $tujuan',
+      if (catatan.isNotEmpty) catatan,
+    ];
+    return bagian.isEmpty ? null : bagian.join('\n\n');
   }
 
   // ============================================================
@@ -321,9 +346,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
         lokasiAcara: lokasiController.text.trim(),
 
-        catatan: catatanController.text.trim().isEmpty
-            ? null
-            : catatanController.text.trim(),
+        catatan: _catatanLengkap(),
 
         tarianDipilih: const [],
       );
@@ -572,7 +595,24 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
               ],
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 18),
+
+            // ==================================================
+            // TUJUAN ACARA (sama dengan Pesan Paket sanggar)
+            // ==================================================
+            PilihanTujuanAcara(
+              terpilih: _tujuanDipilih,
+              onPilih: (id) => setState(() => _tujuanDipilih = id),
+              lainController: _tujuanLainController,
+              lainFocus: _tujuanLainFocus,
+              keterangan: tr(
+                'Membantu pemusik menyiapkan lagu & formasi yang sesuai.',
+                'Helps the musician prepare the right songs & line-up.',
+              ),
+              opsional: true,
+            ),
+
+            const SizedBox(height: 18),
 
             // ==================================================
             // CATATAN

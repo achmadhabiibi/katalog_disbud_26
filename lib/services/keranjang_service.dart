@@ -168,6 +168,29 @@ class KeranjangService {
 
     final tarianRows = List<Map<String, dynamic>>.from(tarianData);
 
+    // Produk pemusik (judul, instrumen, foto) untuk item musik: dimuat
+    // terpisah lalu ditempel sebagai row['pemusik_karya'], yang sudah
+    // dibaca KeranjangItem.fromMap. Gagal dimuat tidak menggagalkan
+    // keranjang (judul jatuh ke "Pemesanan musik").
+    final karyaIds = {
+      for (final row in rows) ?_nullableUuid(row['pemusik_karya_id']),
+    };
+    if (karyaIds.isNotEmpty) {
+      try {
+        final karya = await supabase
+            .from('pemusik_karya')
+            .select('id, judul_karya, instrumen, foto_url')
+            .inFilter('id', karyaIds.toList());
+        final perId = {for (final k in karya) k['id'].toString(): k};
+        for (final row in rows) {
+          final k = perId[row['pemusik_karya_id']?.toString()];
+          if (k != null) row['pemusik_karya'] = k;
+        }
+      } catch (e) {
+        debugPrint('[Keranjang] produk pemusik tidak dimuat: $e');
+      }
+    }
+
     return rows.map((row) {
       final id = row['id'].toString();
 
