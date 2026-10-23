@@ -6,14 +6,18 @@ import '../l10n/localized_text.dart';
 // CHAT SERVICE
 // ============================================================
 //
-// Chat real-time pelanggan <-> pengelola sanggar di atas tabel
-// chat_percakapan & chat_pesan (migrasi 20260929000300_chat_sanggar).
-// Semua akses dijaga RLS; layanan ini hanya membungkus query,
-// RPC, dan langganan Realtime.
+// Chat real-time pelanggan <-> pengelola sanggar / pemusik di atas
+// tabel chat_percakapan & chat_pesan (migrasi 20260929000300_chat_sanggar,
+// 20261023000300_chat_pemusik). Satu percakapan milik satu penyedia:
+// sanggar_id, pemusik_id, atau komunitas_id. Semua akses dijaga RLS;
+// layanan ini hanya membungkus query, RPC, dan langganan Realtime.
 // ============================================================
 
 enum PeranChat {
   pelanggan('pelanggan'),
+
+  /// Pihak penyedia: pengelola sanggar ATAU pengelola pemusik (nilai
+  /// 'sanggar' di database dipakai keduanya).
   sanggar('sanggar');
 
   const PeranChat(this.nilai);
@@ -62,45 +66,100 @@ class ChatService {
     );
   }
 
+  /// Percakapan pelanggan dengan pemusik ([komunitas] false) atau
+  /// komunitas_pemusik ([komunitas] true), RPC mulai_chat_pemusik.
+  static Future<MulaiChat> mulaiChatPemusik(
+    String id, {
+    bool komunitas = false,
+  }) async {
+    _log('mulai_chat_pemusik $id komunitas=$komunitas');
+    final rows = await _db.rpc(
+      'mulai_chat_pemusik',
+      params: {'p_id': id, 'p_komunitas': komunitas},
+    );
+    if (rows is! List || rows.isEmpty || rows.first is! Map) {
+      throw StateError(
+        tr('Percakapan tidak dapat dibuka.', 'The chat could not be opened.'),
+      );
+    }
+    final row = Map<String, dynamic>.from(rows.first as Map);
+    kotakMasukBerubah.value++;
+    return MulaiChat(
+      percakapanId: row['percakapan_id'].toString(),
+      adaPengelola: row['ada_pengelola'] == true,
+    );
+  }
+
   /// Naik setiap kali pelanggan membuka/menautkan percakapan; kotak
   /// masuk pelanggan memuat ulang saat nilainya berubah.
   static final kotakMasukBerubah = ValueNotifier<int>(0);
 
-  /// Kotak masuk pelanggan: percakapan dengan data sanggarnya.
+  /// Kotak masuk pelanggan: percakapan dengan data penyedianya
+  /// (sanggar, pemusik, atau komunitas).
   ///
-  /// Termasuk percakapan yang baru dibuka lewat tombol chat sanggar
-  /// dan belum berisi pesan, supaya langsung tampil di kotak masuk.
+  /// Termasuk percakapan yang baru dibuka lewat tombol chat dan belum
+  /// berisi pesan, supaya langsung tampil di kotak masuk.
   static Future<List<Map<String, dynamic>>> percakapanPelanggan() async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return [];
 
-    final data = await _db
-        .from('chat_percakapan')
-        .select('*, sanggar(id, nama_sanggar, foto_url)')
-        .eq('user_id', uid)
-        .order('updated_at', ascending: false);
-    return List<Map<String, dynamic>>.from(data);
+    Future<List<Map<String, dynamic>>> muat(String kolom) async {
+      final data = await _db
+          .from('chat_percakapan')
+          .select(kolom)
+          .eq('user_id', uid)
+          .order('updated_at', ascending: false);
+      return List<Map<String, dynamic>>.from(data);
+    }
+
+    try {
+      return await muat(
+        '*, sanggar(id, nama_sanggar, foto_url), '
+        'pemusik(id, nama_musisi, foto_url), komunitas_pemusik(*)',
+      );
+    } on PostgrestException catch (e) {
+      // Migrasi chat pemusik belum dijalankan: chat sanggar tetap jalan.
+      _log('Kotak masuk tanpa pemusik: ${e.message}');
+      return muat('*, sanggar(id, nama_sanggar, foto_url)');
+    }
   }
 
   /// Kotak masuk pengelola untuk satu sanggar.
   static Future<List<Map<String, dynamic>>> percakapanSanggar(
     String sanggarId,
+  ) => _percakapanPenyedia('sanggar_id', sanggarId);
+
+  /// Kotak masuk pengelola untuk satu pemusik.
+  static Future<List<Map<String, dynamic>>> percakapanPemusik(
+    String pemusikId,
+  ) => _percakapanPenyedia('pemusik_id', pemusikId);
+
+  static Future<List<Map<String, dynamic>>> _percakapanPenyedia(
+    String kolom,
+    String id,
   ) async {
     final data = await _db
         .from('chat_percakapan')
         .select()
-        .eq('sanggar_id', sanggarId)
+        .eq(kolom, id)
         .not('pesan_terakhir', 'is', null)
         .order('updated_at', ascending: false);
     return List<Map<String, dynamic>>.from(data);
   }
 
   /// Total pesan pelanggan yang belum dibaca pengelola sanggar.
-  static Future<int> belumDibacaSanggar(String sanggarId) async {
+  static Future<int> belumDibacaSanggar(String sanggarId) =>
+      _belumDibacaPenyedia('sanggar_id', sanggarId);
+
+  /// Total pesan pelanggan yang belum dibaca pengelola pemusik.
+  static Future<int> belumDibacaPemusik(String pemusikId) =>
+      _belumDibacaPenyedia('pemusik_id', pemusikId);
+
+  static Future<int> _belumDibacaPenyedia(String kolom, String id) async {
     final rows = await _db
         .from('chat_percakapan')
         .select('belum_dibaca_sanggar')
-        .eq('sanggar_id', sanggarId);
+        .eq(kolom, id);
     return rows.fold<int>(
       0,
       (total, r) => total + ((r['belum_dibaca_sanggar'] as num?) ?? 0).toInt(),

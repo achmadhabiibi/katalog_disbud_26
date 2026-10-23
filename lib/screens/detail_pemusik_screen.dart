@@ -17,6 +17,8 @@ import '../widgets/pratinjau_gambar.dart';
 import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
 import '../admin/admin_upload_gambar_pemusik_screen.dart';
+import '../chat/chat_room_screen.dart';
+import '../services/chat_service.dart';
 import '../utils/etalase_pemusik.dart';
 import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
@@ -2885,6 +2887,73 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   // ============================================================
+  // CHAT DALAM APLIKASI
+  // ============================================================
+
+  bool _membukaChat = false;
+
+  /// Buka ruang chat dengan pemusik / komunitas ini (login diperlukan).
+  /// Percakapan dibuat lewat RPC mulai_chat_pemusik; WhatsApp tetap
+  /// tersedia di bagian Kontak & Media Sosial.
+  Future<void> _bukaChat() async {
+    final id = item['id']?.toString().trim() ?? '';
+    if (_membukaChat || id.isEmpty) return;
+    if (!await pastikanLogin(
+      context,
+      alasan: tr(
+        'Masuk dulu untuk chat dengan pemusik.',
+        'Sign in first to chat with the musician.',
+      ),
+    )) {
+      return;
+    }
+    if (!mounted) return;
+
+    final komunitas = _isKomunitas;
+    final foto = item['foto_url']?.toString().trim() ?? '';
+    setState(() => _membukaChat = true);
+    try {
+      final mulai = await ChatService.mulaiChatPemusik(
+        id,
+        komunitas: komunitas,
+      );
+      if (!mounted) return;
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatRoomScreen(
+            percakapanId: mulai.percakapanId,
+            peran: PeranChat.pelanggan,
+            judul: _namaPenyedia,
+            fotoUrl: foto.isEmpty ? null : foto,
+            adaPengelola: mulai.adaPengelola,
+            // Header membuka profil pemusik; komunitas tidak ada di
+            // tabel pemusik, jadi tanpa tautan profil.
+            lawanId: komunitas ? null : id,
+            jenisLawan: JenisLawanChat.pemusik,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('[Chat] mulai_chat_pemusik gagal: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Chat belum dapat dibuka: ${pesanGalatUmum(e)}',
+                'Chat could not be opened: ${pesanGalatUmum(e)}',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _membukaChat = false);
+    }
+  }
+
+  // ============================================================
   // WHATSAPP HELPER
   // ============================================================
 
@@ -2972,20 +3041,28 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
-              // WhatsApp Quick Button
+              // Chat dalam aplikasi (WhatsApp ada di Kontak & Media Sosial).
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: _borderColor),
                 ),
                 child: IconButton(
-                  tooltip: tr('Chat WhatsApp', 'WhatsApp Chat'),
-                  onPressed: () => _hubungiWhatsApp(kontak),
-                  icon: const Icon(
-                    Icons.chat_bubble_outline_rounded,
-                    color: orange,
-                    size: 20,
-                  ),
+                  tooltip: tr('Chat pemusik', 'Chat with musician'),
+                  onPressed: _membukaChat ? null : _bukaChat,
+                  icon: _membukaChat
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: orange,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          color: orange,
+                          size: 20,
+                        ),
                 ),
               ),
               const SizedBox(width: 6),

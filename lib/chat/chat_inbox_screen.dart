@@ -16,18 +16,26 @@ import '../l10n/localized_text.dart';
 // ============================================================
 //
 // Pelanggan: tab "Chat" di navigasi bawah dan ikon chat di header
-// beranda (daftar sanggar yang pernah dihubungi, termasuk yang baru
-// dibuka lewat tombol chat sanggar dan belum berisi pesan).
-// Pengelola: dibuka dari dashboard pengelola dengan [sanggarId]
-// (daftar pelanggan yang sudah mengirim pesan ke sanggarnya).
+// beranda (daftar sanggar / pemusik / komunitas yang pernah dihubungi,
+// termasuk yang baru dibuka lewat tombol chat dan belum berisi pesan).
+// Pengelola: dibuka dari dashboard pengelola dengan [sanggarId] atau
+// [pemusikId] (daftar pelanggan yang sudah mengirim pesan).
 // Daftar diperbarui otomatis lewat Supabase Realtime.
 // ============================================================
 
 class ChatInboxScreen extends StatefulWidget {
-  const ChatInboxScreen({super.key, this.sanggarId, this.onJelajahi});
+  const ChatInboxScreen({
+    super.key,
+    this.sanggarId,
+    this.pemusikId,
+    this.onJelajahi,
+  });
 
   /// Diisi untuk mode pengelola sanggar.
   final String? sanggarId;
+
+  /// Diisi untuk mode pengelola pemusik.
+  final String? pemusikId;
 
   /// Tab pelanggan: aksi "Jelajahi Sanggar" pada keadaan kosong.
   final VoidCallback? onJelajahi;
@@ -46,9 +54,17 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   StreamSubscription<AuthState>? _authSub;
   String? _userAktif;
 
-  bool get _modePengelola => widget.sanggarId != null;
+  bool get _modePengelola =>
+      widget.sanggarId != null || widget.pemusikId != null;
   PeranChat get _peran =>
       _modePengelola ? PeranChat.sanggar : PeranChat.pelanggan;
+
+  /// Kolom & nilai penyaring percakapan pengelola.
+  (String, String)? get _penyedia => widget.sanggarId != null
+      ? ('sanggar_id', widget.sanggarId!)
+      : widget.pemusikId != null
+      ? ('pemusik_id', widget.pemusikId!)
+      : null;
 
   @override
   void initState() {
@@ -100,8 +116,8 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
     // header beranda bisa hidup bersamaan.
     _channel = ChatService.dengarPercakapan(
       pemakai: 'inbox-${identityHashCode(this)}',
-      kolom: _modePengelola ? 'sanggar_id' : 'user_id',
-      nilai: _modePengelola ? widget.sanggarId! : uid!,
+      kolom: _penyedia?.$1 ?? 'user_id',
+      nilai: _penyedia?.$2 ?? uid!,
       onBerubah: _muatNanti,
     );
     await _muat();
@@ -114,8 +130,10 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
       _error = null;
     });
     try {
-      final data = _modePengelola
+      final data = widget.sanggarId != null
           ? await ChatService.percakapanSanggar(widget.sanggarId!)
+          : widget.pemusikId != null
+          ? await ChatService.percakapanPemusik(widget.pemusikId!)
           : await ChatService.percakapanPelanggan();
       if (!mounted) return;
       setState(() {
@@ -136,7 +154,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
   }
 
   Future<void> _buka(Map<String, dynamic> c) async {
-    final sanggar = c['sanggar'] as Map<String, dynamic>?;
+    final lawan = _lawan(c);
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -144,20 +162,53 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
           percakapanId: c['id'].toString(),
           peran: _peran,
           judul: _nama(c),
-          fotoUrl: _modePengelola ? null : sanggar?['foto_url']?.toString(),
+          fotoUrl: _modePengelola ? null : lawan.foto,
           // Pengelola membalas pelanggan: tidak ada profil untuk dibuka.
-          lawanId: _modePengelola ? null : c['sanggar_id']?.toString(),
+          lawanId: _modePengelola ? null : lawan.id,
+          jenisLawan: lawan.jenis,
+          // Komunitas belum punya akun pengelola.
+          adaPengelola: c['komunitas_id'] == null,
         ),
       ),
     );
     if (mounted) _muat();
   }
 
+  /// Penyedia lawan bicara pelanggan: sanggar, pemusik, atau komunitas.
+  /// [id] null = tidak ada profil yang dibuka dari header (komunitas).
+  ({String nama, String? foto, String? id, JenisLawanChat jenis}) _lawan(
+    Map<String, dynamic> c,
+  ) {
+    if (c['pemusik'] case final Map<String, dynamic> p) {
+      return (
+        nama: p['nama_musisi']?.toString() ?? tr('Pemusik', 'Musician'),
+        foto: p['foto_url']?.toString(),
+        id: c['pemusik_id']?.toString(),
+        jenis: JenisLawanChat.pemusik,
+      );
+    }
+    if (c['komunitas_pemusik'] case final Map<String, dynamic> k) {
+      return (
+        nama: k['nama_komunitas']?.toString() ?? tr('Komunitas', 'Community'),
+        foto: k['foto_url']?.toString(),
+        id: null,
+        jenis: JenisLawanChat.pemusik,
+      );
+    }
+    final s = c['sanggar'] as Map<String, dynamic>?;
+    return (
+      nama: s?['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'),
+      foto: s?['foto_url']?.toString(),
+      id: c['sanggar_id']?.toString(),
+      jenis: JenisLawanChat.sanggar,
+    );
+  }
+
   String _nama(Map<String, dynamic> c) => _modePengelola
       ? (c['nama_pelanggan']?.toString().trim().isNotEmpty == true
             ? c['nama_pelanggan'].toString()
             : tr('Pelanggan', 'Customer'))
-      : (c['sanggar']?['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio'));
+      : _lawan(c).nama;
 
   int _belumDibaca(Map<String, dynamic> c) =>
       ((_modePengelola
@@ -208,9 +259,9 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                         'Messages from customers will appear here.',
                       )
                     : tr(
-                        'Mulai chat dari halaman sanggar mana pun untuk '
-                            'menanyakan jadwal dan paket.',
-                        'Start a chat from any studio page to ask about schedules and packages.',
+                        'Mulai chat dari halaman sanggar atau pemusik mana '
+                            'pun untuk menanyakan jadwal dan paket.',
+                        'Start a chat from any studio or musician page to ask about schedules and packages.',
                       ),
                 aksi: widget.onJelajahi == null
                     ? null
@@ -231,7 +282,7 @@ class _ChatInboxScreenState extends State<ChatInboxScreen> {
                     nama: _nama(_percakapan[i]),
                     fotoUrl: _modePengelola
                         ? null
-                        : _percakapan[i]['sanggar']?['foto_url']?.toString(),
+                        : _lawan(_percakapan[i]).foto,
                     belumDibaca: _belumDibaca(_percakapan[i]),
                     peranSaya: _peran.nilai,
                     onTap: () => _buka(_percakapan[i]),

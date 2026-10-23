@@ -3,9 +3,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../admin/kelola_produk_pemusik_screen.dart';
 import '../auth/login_screen.dart';
+import '../chat/chat_inbox_screen.dart';
 import '../screens/detail_pemusik_screen.dart';
 import '../screens/edit_pemusik_screen.dart';
 import '../services/auth_service.dart';
+import '../services/chat_service.dart';
 import '../services/pesanan_pemusik_service.dart';
 import '../services/pesanan_sanggar_service.dart'
     show KeputusanSanggar, PesananSanggarX;
@@ -62,6 +64,8 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
 
   List<Map<String, dynamic>> pesanan = [];
   String? galatPesanan;
+
+  int chatBelumDibaca = 0;
 
   @override
   void initState() {
@@ -122,12 +126,24 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
         aksesDitolak = false;
         loading = false;
       });
+      await _hitungChat(id);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         galat = pesanGalatUmum(e);
         loading = false;
       });
+    }
+  }
+
+  /// Pesan pelanggan yang belum dibaca (migrasi chat pemusik belum
+  /// dijalankan = tetap 0).
+  Future<void> _hitungChat(String id) async {
+    try {
+      final jumlah = await ChatService.belumDibacaPemusik(id);
+      if (mounted) setState(() => chatBelumDibaca = jumlah);
+    } catch (e) {
+      debugPrint('[DashboardPemusik] chat: $e');
     }
   }
 
@@ -421,6 +437,20 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
                               '${_jumlah(KeputusanSanggar.menunggu)} pending',
                         ),
                   onTap: _bukaPesanan,
+                ),
+                _MenuRow(
+                  ikon: Icons.chat_bubble_outline_rounded,
+                  judul: tr('Chat Pelanggan', 'Customer Chats'),
+                  keterangan: chatBelumDibaca > 0
+                      ? tr(
+                          '$chatBelumDibaca pesan belum dibaca',
+                          '$chatBelumDibaca unread messages',
+                        )
+                      : tr(
+                          'Balas pertanyaan pelanggan',
+                          'Reply to customer questions',
+                        ),
+                  onTap: () => _buka(ChatInboxScreen(pemusikId: _id)),
                 ),
                 _MenuRow(
                   ikon: Icons.visibility_outlined,
