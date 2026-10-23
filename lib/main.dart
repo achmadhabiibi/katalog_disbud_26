@@ -19,7 +19,7 @@ import 'services/google_auth_service.dart';
 import 'services/keranjang_service.dart';
 import 'services/layanan_notifikasi.dart';
 import 'services/navigasi_tab.dart';
-import 'services/pemantau_pesanan_selesai.dart';
+import 'services/pemantau_status_pesanan.dart';
 import 'services/sesi_aman.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'widgets/rute_ringan.dart';
@@ -30,6 +30,7 @@ import 'screens/home_screen.dart';
 import 'screens/sanggar_screen.dart';
 import 'screens/pemusik_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/riwayat_pesanan_screen.dart' show DetailPesananScreen;
 
 final GlobalKey<EtalaseAppState> etalaseKey = GlobalKey<EtalaseAppState>();
 
@@ -295,10 +296,30 @@ class _MainScreenState extends State<MainScreen> {
     _pilihTab(tab);
   }
 
+  /// true setelah transisi masuk MainScreen selesai: Detail Pesanan dari
+  /// notifikasi baru dibuka sesudahnya, tidak menabrak animasi splash.
+  bool _siapBukaPesanan = false;
+
+  /// Notifikasi status pesanan diketuk (juga yang membuka aplikasi):
+  /// buka Detail Pesanan-nya.
+  void _bukaPesananDariNotifikasi() {
+    final id = LayananNotifikasi.pesananDibuka.value;
+    if (id == null || !mounted || !_siapBukaPesanan) return;
+    LayananNotifikasi.pesananDibuka.value = null;
+    // Sudah keluar akun: pesanan tidak bisa dibaca lagi (RLS).
+    if (Supabase.instance.client.auth.currentUser == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DetailPesananScreen(pesananGroupId: id),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
     NavigasiTab.diminta.addListener(_tabDiminta);
+    LayananNotifikasi.pesananDibuka.addListener(_bukaPesananDariNotifikasi);
     _sinkronAkunNanti();
     // Hanya saat akun berganti (masuk/keluar), bukan tiap tokenRefreshed.
     _authSub = perubahanAkun().listen(
@@ -312,13 +333,14 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     NavigasiTab.diminta.removeListener(_tabDiminta);
+    LayananNotifikasi.pesananDibuka.removeListener(_bukaPesananDariNotifikasi);
     _authSub?.cancel();
     super.dispose();
   }
 
   /// Data yang mengikuti akun: badge chat belum dibaca, badge keranjang
   /// (kosong saat keluar, dimuat ulang saat masuk), dan notifikasi
-  /// "Acara Selesai!".
+  /// status pesanan (Disetujui / Selesai).
   ///
   /// Dimulai SETELAH transisi masuk MainScreen (dari splash / login)
   /// tuntas dan satu frame tergambar: query + langganan realtime ketiganya
@@ -331,7 +353,9 @@ class _MainScreenState extends State<MainScreen> {
         if (!mounted) return;
         ChatService.pantauBelumDibaca();
         KeranjangService.segarkanJumlahKeranjang();
-        PemantauPesananSelesai.pantau();
+        PemantauStatusPesanan.pantau();
+        _siapBukaPesanan = true;
+        _bukaPesananDariNotifikasi();
       })
       // Dari listener akun bisa saja tidak ada frame terjadwal.
       ..scheduleFrame();

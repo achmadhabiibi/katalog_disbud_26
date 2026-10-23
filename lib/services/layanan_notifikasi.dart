@@ -12,15 +12,23 @@ import '../l10n/localized_text.dart';
 // Notifikasi sistem di perangkat pelanggan, tanpa server push:
 // * "Pesanan Berhasil Dibuat!" setelah pesanan benar-benar terkirim ke
 //   sanggar (checkout / booking jadwal / booking custom).
-// * "Acara Selesai!" saat pesanan berpindah ke status selesai -- oleh
-//   pelanggan, penyelesaian otomatis, atau sanggar/admin (lihat
-//   PemantauPesananSelesai). Hanya selama aplikasi masih berjalan.
+// * "Pesananmu disetujui!" dan "Acara berjalan lancar?" saat pesanan
+//   berpindah ke tahap Disetujui / Selesai -- oleh sanggar, admin,
+//   pelanggan, atau penyelesaian otomatis (lihat PemantauStatusPesanan).
+//   Hanya selama aplikasi masih berjalan.
+//
+// Kanal Android berprioritas maksimum, jadi notifikasi muncul sebagai
+// banner di atas layar (heads-up). Mengetuk notifikasi status membuka
+// Detail Pesanan: id pesanan diteruskan lewat [pesananDibuka], yang
+// didengarkan MainScreen -- juga bila ketukan itu membuka aplikasi.
 //
 // Aturan pakai:
 // * inisialisasi() dipanggil sekali dari main() tanpa await -- tidak
 //   menahan tampilan pertama dan tidak memunculkan dialog izin.
-// * Izin notifikasi baru diminta saat pesanan pertama berhasil, ketika
-//   pelanggan paham gunanya (Android 13+ / iOS / macOS).
+// * Izin notifikasi (Android 13+ / iOS / macOS) diminta saat pesanan
+//   pertama berhasil, atau saat pelanggan yang sudah punya pesanan
+//   membuka aplikasi ([mintaIzinBilaPerlu]) -- selalu saat aplikasi di
+//   depan, ketika pelanggan paham gunanya.
 // * Semua fungsi publik TIDAK PERNAH melempar error: izin ditolak,
 //   platform tidak didukung (web, Windows, Linux), atau plugin gagal
 //   hanya dicatat ke log, alur pesanan tetap berjalan.
@@ -31,19 +39,29 @@ class LayananNotifikasi {
 
   static final _plugin = FlutterLocalNotificationsPlugin();
 
-  static const _idKanal = 'high_importance_channel';
+  // Kepentingan kanal Android tidak bisa diubah setelah dibuat, jadi
+  // kanal heads-up memakai id baru dan kanal lama dihapus.
+  static const _idKanal = 'pesanan_heads_up';
+  static const _idKanalLama = 'high_importance_channel';
 
   /// Nama drawable ikon kecil (android/app/src/main/res/drawable).
   static const _ikon = 'ic_notifikasi';
 
   static const _warnaAksen = Color(0xFFE0530A);
 
+  /// Payload notifikasi status: `pesanan:<pesanan_group.id>`.
+  static const _awalanPayload = 'pesanan:';
+
   static Future<bool>? _siap;
 
-  /// Pesanan yang sudah diumumkan "Acara Selesai!" di sesi ini: satu
-  /// pesanan bisa dilaporkan selesai lebih dari sekali (tombol Selesai,
-  /// penyelesaian otomatis, gema realtime dari perubahan yang sama).
-  static final Set<String> _selesaiDiumumkan = {};
+  /// Notifikasi status yang sudah ditampilkan di sesi ini, berkunci
+  /// `<jenis>:<id pesanan>`: satu perubahan bisa dilaporkan lebih dari
+  /// sekali (tombol Selesai, penyelesaian otomatis, gema realtime).
+  static final Set<String> _diumumkan = {};
+
+  /// Id pesanan dari notifikasi yang diketuk; MainScreen membuka Detail
+  /// Pesanan lalu mengosongkannya kembali.
+  static final ValueNotifier<String?> pesananDibuka = ValueNotifier(null);
 
   /// false di web / desktop selain macOS: pemanggil boleh melewati
   /// pekerjaan yang hanya berguna untuk notifikasi.
@@ -69,7 +87,7 @@ class LayananNotifikasi {
       'Kabar pesanan & pemesananmu.',
       'Updates about your orders and bookings.',
     ),
-    importance: Importance.high,
+    importance: Importance.max,
   );
 
   /// Siapkan plugin & kanal. Aman dipanggil berkali-kali; hasilnya
@@ -92,8 +110,18 @@ class LayananNotifikasi {
           iOS: darwin,
           macOS: darwin,
         ),
+        // Diketuk saat aplikasi berjalan (depan atau latar).
+        onDidReceiveNotificationResponse: _saatDiketuk,
       );
+      await _android?.deleteNotificationChannel(channelId: _idKanalLama);
       await _android?.createNotificationChannel(_kanal);
+
+      // Aplikasi dibuka dari ketukan notifikasi (sebelumnya tertutup).
+      final peluncuran = await _plugin.getNotificationAppLaunchDetails();
+      if (peluncuran?.didNotificationLaunchApp ?? false) {
+        final respons = peluncuran?.notificationResponse;
+        if (respons != null) _saatDiketuk(respons);
+      }
       return true;
     } catch (e) {
       debugPrint('[Notifikasi] Inisialisasi gagal: $e');
@@ -101,6 +129,13 @@ class LayananNotifikasi {
       _siap = null;
       return false;
     }
+  }
+
+  static void _saatDiketuk(NotificationResponse respons) {
+    final payload = respons.payload ?? '';
+    if (!payload.startsWith(_awalanPayload)) return;
+    final id = payload.substring(_awalanPayload.length);
+    if (id.isNotEmpty) pesananDibuka.value = id;
   }
 
   /// true bila notifikasi boleh tampil. Dialog izin sistem hanya muncul
@@ -112,6 +147,8 @@ class LayananNotifikasi {
         final android = _android;
         if (android == null) return false;
         if (await android.areNotificationsEnabled() ?? false) return true;
+        // Android 13+: dialog POST_NOTIFICATIONS. Versi lama: izin sudah
+        // diberikan saat instalasi (kecuali dimatikan di Pengaturan).
         return await android.requestNotificationsPermission() ?? false;
       case TargetPlatform.iOS:
         return await _plugin
@@ -132,6 +169,20 @@ class LayananNotifikasi {
     }
   }
 
+  /// Minta izin notifikasi bila belum diputuskan. Dipanggil saat
+  /// aplikasi di depan (MainScreen, pelanggan yang sudah punya pesanan),
+  /// karena notifikasi status bisa tiba saat aplikasi di latar -- saat
+  /// itu dialog izin tidak bisa ditampilkan.
+  static Future<void> mintaIzinBilaPerlu() async {
+    if (!_didukung) return;
+    try {
+      if (!await inisialisasi()) return;
+      await _mintaIzin();
+    } catch (e) {
+      debugPrint('[Notifikasi] Permintaan izin gagal: $e');
+    }
+  }
+
   /// "Pesanan Berhasil Dibuat!" -- dipanggil tepat setelah Supabase
   /// mengonfirmasi pesanan tersimpan. Pemanggil tidak perlu menunggu
   /// (unawaited) dan tidak perlu try-catch.
@@ -145,20 +196,53 @@ class LayananNotifikasi {
     ),
   );
 
-  /// "Acara Selesai!" -- ajakan memberi ulasan saat pesanan
+  /// "Pesananmu disetujui!" -- pesanan [pesananGroupId] masuk tahap
+  /// Disetujui. Paling banyak sekali per pesanan per sesi.
+  static Future<void> pesananDisetujui(String pesananGroupId) =>
+      _tampilkanStatus(
+        jenis: 'disetujui',
+        pesananGroupId: pesananGroupId,
+        judul: tr('Pesananmu disetujui!', 'Your order is approved!'),
+        isi: tr(
+          'Sanggar/pemusik udah siap tampil di acaramu. Jangan lupa cek '
+              'rincian acaranya ya.',
+          'The studio/musician is ready to perform at your event. Don\'t '
+              'forget to check the event details.',
+        ),
+      );
+
+  /// "Acara berjalan lancar?" -- ajakan memberi ulasan saat pesanan
   /// [pesananGroupId] selesai. Paling banyak sekali per pesanan per sesi;
   /// pemanggil tidak perlu menunggu dan tidak perlu try-catch.
-  static Future<void> acaraSelesai(String pesananGroupId) async {
-    if (!_didukung || !_selesaiDiumumkan.add(pesananGroupId)) return;
+  static Future<void> acaraSelesai(String pesananGroupId) => _tampilkanStatus(
+    jenis: 'selesai',
+    pesananGroupId: pesananGroupId,
+    judul: tr('Acara berjalan lancar?', 'Did the event go well?'),
+    isi: tr(
+      'Makasih ya udah panggil seniman lokal! Luangkan waktu sebentar buat '
+          'kasih ulasan yuk.',
+      'Thanks for booking local artists! Take a moment to leave a review.',
+    ),
+  );
+
+  static Future<void> _tampilkanStatus({
+    required String jenis,
+    required String pesananGroupId,
+    required String judul,
+    required String isi,
+  }) async {
+    if (!_didukung || !_diumumkan.add('$jenis:$pesananGroupId')) return;
     await _tampilkan(
-      // Id tetap per pesanan: bila tetap muncul dua kali (mis. setelah
-      // aplikasi dibuka ulang), notifikasi lama diganti, bukan ditumpuk.
-      id: _idTetap('selesai:$pesananGroupId'),
-      judul: tr('Acara Selesai! ✨', 'Event Completed! ✨'),
-      isi: tr(
-        'Terima kasih! Bagaimana pengalamanmu? Yuk berikan ulasan sekarang.',
-        'Thank you! How was your experience? Leave a review now.',
-      ),
+      // Id tetap per pesanan & jenis: bila tetap muncul dua kali (mis.
+      // setelah aplikasi dibuka ulang), notifikasi lama diganti, bukan
+      // ditumpuk.
+      id: _idTetap('$jenis:$pesananGroupId'),
+      judul: judul,
+      isi: isi,
+      payload: '$_awalanPayload$pesananGroupId',
+      // Bisa tiba saat aplikasi di latar: izin sudah diminta lebih dulu
+      // (mintaIzinBilaPerlu / pesanan pertama), tidak diminta di sini.
+      mintaIzin: false,
     );
   }
 
@@ -171,11 +255,13 @@ class LayananNotifikasi {
     required int id,
     required String judul,
     required String isi,
+    String? payload,
+    bool mintaIzin = true,
   }) async {
     if (!_didukung) return;
     try {
       if (!await inisialisasi()) return;
-      if (!await _mintaIzin()) {
+      if (mintaIzin && !await _mintaIzin()) {
         debugPrint('[Notifikasi] Izin notifikasi tidak diberikan.');
         return;
       }
@@ -195,13 +281,18 @@ class LayananNotifikasi {
         id: id,
         title: judul,
         body: isi,
+        payload: payload,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             kanal.id,
             kanal.name,
             channelDescription: kanal.description,
-            importance: Importance.high,
+            // Heads-up: banner di atas layar, juga saat aplikasi dibuka.
+            importance: Importance.max,
             priority: Priority.high,
+            category: AndroidNotificationCategory.status,
+            visibility: NotificationVisibility.public,
+            autoCancel: true,
             icon: _ikon,
             color: _warnaAksen,
             // Isi panjang tetap terbaca utuh saat notifikasi dibuka.

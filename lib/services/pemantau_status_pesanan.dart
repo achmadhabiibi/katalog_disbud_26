@@ -3,28 +3,31 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/status_pesanan.dart';
 import 'layanan_notifikasi.dart';
 
 // ============================================================
-// PEMANTAU PESANAN SELESAI
+// PEMANTAU STATUS PESANAN
 // ============================================================
 //
 // Selama aplikasi pelanggan berjalan (MainScreen), dengarkan perubahan
-// pesanan_group milik akun ini. Begitu sebuah pesanan BERPINDAH ke
-// status selesai -- oleh sanggar, admin, atau penyelesaian otomatis --
-// tampilkan notifikasi "Acara Selesai!" (LayananNotifikasi.acaraSelesai).
+// pesanan_group milik akun ini. Begitu sebuah pesanan BERPINDAH tahap
+// (pemetaan StatusPesanan, sama dengan Riwayat Pesanan):
+//   -> Disetujui  (status 'dibayar' dsb., oleh sanggar / admin)
+//                 LayananNotifikasi.pesananDisetujui
+//   -> Selesai    (oleh pelanggan, sanggar, admin, atau otomatis)
+//                 LayananNotifikasi.acaraSelesai
 //
 // Status awal dimuat sekali saat mulai, jadi pembaruan lain pada baris
-// yang sudah selesai tidak memicu notifikasi lagi. Tanpa server push:
-// bila aplikasi ditutup sistem, perubahan tidak terdengar.
+// yang tahapnya tidak berubah tidak memicu notifikasi. Pesanan baru
+// (INSERT) hanya dicatat. Tanpa server push: bila aplikasi ditutup
+// sistem, perubahan tidak terdengar.
 // ============================================================
 
-class PemantauPesananSelesai {
-  PemantauPesananSelesai._();
+class PemantauStatusPesanan {
+  PemantauStatusPesanan._();
 
   static SupabaseClient get _db => Supabase.instance.client;
-
-  static const _statusSelesai = {'selesai', 'completed'};
 
   static RealtimeChannel? _channel;
   static String? _pemakai;
@@ -48,7 +51,7 @@ class PemantauPesananSelesai {
       try {
         await _db.removeChannel(lama);
       } catch (e) {
-        debugPrint('[PesananSelesai] Gagal menutup channel: $e');
+        debugPrint('[StatusPesanan] Gagal menutup channel: $e');
       }
     }
     if (uid == null) return;
@@ -62,14 +65,17 @@ class PemantauPesananSelesai {
       for (final row in rows) {
         _catat(row);
       }
+      // Sudah punya pesanan: notifikasi status relevan, minta izinnya
+      // sekarang selagi aplikasi di depan (Android 13+ / iOS).
+      if (rows.isNotEmpty) unawaited(LayananNotifikasi.mintaIzinBilaPerlu());
     } catch (e) {
-      debugPrint('[PesananSelesai] Gagal memuat status awal: $e');
+      debugPrint('[StatusPesanan] Gagal memuat status awal: $e');
     }
     if (_pemakai != uid) return;
 
     try {
       _channel = _db
-          .channel('pemantau-pesanan-selesai-$uid')
+          .channel('pemantau-status-pesanan-$uid')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -83,7 +89,7 @@ class PemantauPesananSelesai {
           )
           .subscribe();
     } catch (e) {
-      debugPrint('[PesananSelesai] Gagal berlangganan realtime: $e');
+      debugPrint('[StatusPesanan] Gagal berlangganan realtime: $e');
     }
   }
 
@@ -96,13 +102,28 @@ class PemantauPesananSelesai {
     return lama;
   }
 
+  /// Tahap dari status group saja (cukup untuk mendeteksi perpindahan).
+  static StatusPesanan _tahap(String status) =>
+      StatusPesanan.fromGroup({'status': status});
+
   static void _periksa(Map<String, dynamic> baru) {
     final id = baru['id']?.toString();
     if (id == null) return; // DELETE: newRecord kosong.
 
     final lama = _catat(baru);
-    if (!_statusSelesai.contains(_statusTerakhir[id])) return;
-    if (_statusSelesai.contains(lama)) return; // Sudah selesai sebelumnya.
-    unawaited(LayananNotifikasi.acaraSelesai(id));
+    if (lama == null) return; // Pesanan baru: belum ada perpindahan.
+
+    final sebelum = _tahap(lama);
+    final sesudah = _tahap(_statusTerakhir[id]!);
+    if (sesudah == sebelum) return;
+
+    switch (sesudah) {
+      case StatusPesanan.disetujui:
+        unawaited(LayananNotifikasi.pesananDisetujui(id));
+      case StatusPesanan.selesai:
+        unawaited(LayananNotifikasi.acaraSelesai(id));
+      case StatusPesanan.menungguKonfirmasi:
+        break;
+    }
   }
 }
