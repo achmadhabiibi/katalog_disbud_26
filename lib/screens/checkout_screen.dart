@@ -22,7 +22,6 @@ import '../widgets/kembali_ke_atas.dart';
 import '../widgets/rute_ringan.dart';
 import 'daftar_alamat_screen.dart';
 import 'pesanan_berhasil_screen.dart';
-import 'riwayat_pesanan_screen.dart';
 import '../utils/pesan_galat.dart';
 
 // ============================================================
@@ -342,22 +341,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
 
-      // Bayar di Tempat: layar sukses (instruksi bayar tunai +
-      // rekomendasi). Transfer Bank: seperti Tokopedia, langsung ke
-      // Riwayat Pesanan dengan pesanan barunya di urutan teratas, tempat
-      // bukti transfer diunggah. Keduanya di atas beranda.
-      final pesananId = result['id']?.toString();
+      // Layar sukses di atas beranda. Bayar di Tempat: instruksi bayar
+      // tunai. Transfer Bank: chat penyedia untuk nomor rekening, lalu
+      // unggah bukti di Daftar Transaksi (Riwayat Pesanan).
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (_) => _metodePembayaran == CatatanPesanan.bayarDiTempat
-              ? PesananBerhasilScreen(
-                  pesananGroupId: pesananId,
-                  totalTagihan: (result['total_harga'] as num?) ?? 0,
-                  adaHargaMenyusul: items.any((item) => item.harga <= 0),
-                  sanggarDipesan: {for (final item in items) ?item.sanggarId},
-                  pemusikDipesan: {for (final item in items) ?item.pemusikId},
-                )
-              : RiwayatPesananScreen(pesananBaruId: pesananId),
+          builder: (_) => PesananBerhasilScreen(
+            pesananGroupId: result['id']?.toString(),
+            kodePesanan: result['order_code']?.toString(),
+            totalTagihan: (result['total_harga'] as num?) ?? 0,
+            bayarDiTempat: _metodePembayaran == CatatanPesanan.bayarDiTempat,
+            adaHargaMenyusul: items.any((item) => item.harga <= 0),
+            sanggarDipesan: {for (final item in items) ?item.sanggarId},
+            pemusikDipesan: {for (final item in items) ?item.pemusikId},
+          ),
         ),
         (route) => route.isFirst,
       );

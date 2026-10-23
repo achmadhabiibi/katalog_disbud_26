@@ -154,18 +154,21 @@ String? _kontakProvider(Map<String, dynamic> item) {
   ]);
 }
 
+/// [pesan]: teks pembuka pengganti (mis. menanyakan nomor rekening).
 Future<void> _chatProvider(
   BuildContext context,
   Map<String, dynamic> group,
-  Map<String, dynamic> item,
-) async {
+  Map<String, dynamic> item, {
+  String? pesan,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final berhasil = await WhatsAppHelper.open(
     nomor: _kontakProvider(item),
     pesan:
+        pesan ??
         'Halo ${_namaProvider(item)}, saya ingin menanyakan pesanan '
-        '${group['order_code'] ?? ''} untuk acara pada '
-        '${_formatTanggal(item['tanggal_acara'], 'd MMMM y')}.',
+            '${group['order_code'] ?? ''} untuk acara pada '
+            '${_formatTanggal(item['tanggal_acara'], 'd MMMM y')}.',
   );
   if (!berhasil) {
     messenger.showSnackBar(
@@ -187,14 +190,18 @@ bool _bisaDihubungi(Map<String, dynamic> item) =>
     _kontakProvider(item) != null;
 
 /// Sanggar: buka chat di aplikasi (dengan draf menyebut kode pesanan).
-/// Pemusik/komunitas (belum punya chat): WhatsApp.
+/// Pemusik/komunitas (belum punya chat): WhatsApp. [pesan] mengganti
+/// draf bawaan.
 Future<void> _hubungiPenyedia(
   BuildContext context,
   Map<String, dynamic> group,
-  Map<String, dynamic> item,
-) async {
+  Map<String, dynamic> item, {
+  String? pesan,
+}) async {
   final sanggarId = item['sanggar_id']?.toString() ?? '';
-  if (sanggarId.isEmpty) return _chatProvider(context, group, item);
+  if (sanggarId.isEmpty) {
+    return _chatProvider(context, group, item, pesan: pesan);
+  }
 
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -210,8 +217,9 @@ Future<void> _hubungiPenyedia(
           adaPengelola: mulai.adaPengelola,
           lawanId: sanggarId,
           draf:
+              pesan ??
               'Halo, saya ingin menanyakan pesanan '
-              '${group['order_code'] ?? ''}.',
+                  '${group['order_code'] ?? ''}.',
         ),
       ),
     );

@@ -16,22 +16,22 @@ import 'detail_sanggar_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 
 // ============================================================
-// PESANAN BERHASIL (BAYAR DI TEMPAT)
+// PESANAN BERHASIL
 // ============================================================
 //
-// Tampil setelah Checkout dengan metode "Bayar di Tempat":
+// Tampil setelah Checkout, dua varian sesuai metode pembayaran:
 //
-//   1. Kartu sukses: judul + Total Tagihan.
-//   2. Instruksi: siapkan uang tunai, bayar langsung ke penyedia,
-//      lalu beri ulasan di aplikasi.
-//   3. Aksi: "Daftar Transaksi" (Riwayat Pesanan, pesanan baru di
-//      urutan teratas) dan "Cari Paket Lain" (tab Sanggar).
-//   4. "Lengkapi Acaramu": rekomendasi sanggar / pemusik lain.
-//      Pesan sanggar -> pemusik didahulukan, dan sebaliknya; penyedia
-//      yang baru dipesan tidak ditampilkan.
+//   Bayar di Tempat            Transfer Bank (via Chat)
+//   ------------------------   ------------------------------------
+//   Instruksi: siapkan uang    Instruksi: tanya nomor rekening via
+//   tunai, bayar ke penyedia   chat, kirim bukti transfer
+//   [Daftar Transaksi]         [Chat Sanggar / Pemusik]  (utama)
+//   [Cari Paket Lain]          [Daftar Transaksi]
 //
-// Transfer Bank tetap langsung ke Riwayat Pesanan (perlu unggah
-// bukti transfer di sana).
+// Keduanya: kartu sukses + Total Tagihan, lalu "Lengkapi Acaramu"
+// (rekomendasi sanggar / pemusik lain). Pesan sanggar -> pemusik
+// didahulukan, dan sebaliknya; penyedia yang baru dipesan tidak
+// ditampilkan.
 // ============================================================
 
 class PesananBerhasilScreen extends StatefulWidget {
@@ -39,6 +39,8 @@ class PesananBerhasilScreen extends StatefulWidget {
     super.key,
     required this.pesananGroupId,
     required this.totalTagihan,
+    this.bayarDiTempat = true,
+    this.kodePesanan,
     this.adaHargaMenyusul = false,
     this.sanggarDipesan = const {},
     this.pemusikDipesan = const {},
@@ -46,6 +48,12 @@ class PesananBerhasilScreen extends StatefulWidget {
 
   final String? pesananGroupId;
   final num totalTagihan;
+
+  /// false = Transfer Bank: pembayaran diatur lewat chat penyedia.
+  final bool bayarDiTempat;
+
+  /// Disebut di draf chat ("pesanan ORD-...").
+  final String? kodePesanan;
 
   /// Ada paket yang harganya masih ditentukan penyedia (harga 0).
   final bool adaHargaMenyusul;
@@ -139,6 +147,52 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
     NavigasiTab.buka(NavigasiTab.sanggar);
   }
 
+  bool _membukaChat = false;
+
+  /// Transfer Bank: chat penyedia pesanan ini dengan draf menanyakan
+  /// nomor rekening (nomor rekening belum tersimpan di aplikasi).
+  Future<void> _chatPenyedia() async {
+    final id = widget.pesananGroupId;
+    if (id == null || _membukaChat) return;
+
+    final kode = widget.kodePesanan == null ? '' : ' ${widget.kodePesanan}';
+    setState(() => _membukaChat = true);
+    try {
+      await chatPenyediaPesanan(
+        context,
+        id,
+        pesan:
+            'Halo Kak, saya baru membuat pesanan$kode dengan pembayaran '
+            'transfer. Boleh info nomor rekening untuk pembayarannya?',
+      );
+    } finally {
+      if (mounted) setState(() => _membukaChat = false);
+    }
+  }
+
+  Widget _tombolDaftarTransaksi() {
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: _bukaDaftarTransaksi,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.orangeDeep,
+          side: const BorderSide(color: AppColors.orange, width: 1.2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        child: Text(
+          tr('Daftar Transaksi', 'My Transactions'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
   void _bukaRekomendasi(_Rekomendasi r) {
     Navigator.push(
       context,
@@ -189,6 +243,7 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
 
   Widget _kartuSukses() {
     final total = widget.totalTagihan;
+    final tunai = widget.bayarDiTempat;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -218,10 +273,12 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
           ),
           const SizedBox(height: 18),
           Text(
-            tr(
-              'Sip, pesananmu berhasil dibuat!',
-              'Your order has been placed!',
-            ),
+            tunai
+                ? tr(
+                    'Sip, pesananmu berhasil dibuat!',
+                    'Your order has been placed!',
+                  )
+                : tr('Pesanan berhasil dibuat!', 'Order placed!'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 19,
@@ -241,8 +298,10 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.payments_outlined,
+                Icon(
+                  tunai
+                      ? Icons.payments_outlined
+                      : Icons.account_balance_outlined,
                   color: AppColors.orangeDeep,
                   size: 24,
                 ),
@@ -294,23 +353,36 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.account_balance_wallet_outlined,
+                Icon(
+                  tunai
+                      ? Icons.account_balance_wallet_outlined
+                      : Icons.chat_bubble_outline,
                   color: AppColors.inkSoft,
                   size: 20,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    tr(
-                      'Siapkan uang tunai pas acara ya! Jangan lupa bayar '
-                          'langsung ke pihak sanggar/pemusik, terus kasih '
-                          'ulasan terbaikmu di aplikasi biar acara '
-                          'selanjutnya makin seru!',
-                      'Have cash ready on the event day! Pay the studio/'
-                          'musician directly, then leave your best review in '
-                          'the app to make the next event even better!',
-                    ),
+                    tunai
+                        ? tr(
+                            'Siapkan uang tunai pas acara ya! Jangan lupa bayar '
+                                'langsung ke pihak sanggar/pemusik, terus kasih '
+                                'ulasan terbaikmu di aplikasi biar acara '
+                                'selanjutnya makin seru!',
+                            'Have cash ready on the event day! Pay the studio/'
+                                'musician directly, then leave your best review in '
+                                'the app to make the next event even better!',
+                          )
+                        : tr(
+                            'Hubungi sanggar/pemusik via Chat untuk konfirmasi '
+                                'nomor rekening dan kirim bukti transfer ya. '
+                                'Jangan lupa beri ulasan setelah acara selesai '
+                                'biar seniman lokal makin berkembang!',
+                            'Chat the studio/musician to confirm their bank '
+                                'account and send your transfer receipt. Don\'t '
+                                'forget to leave a review after the event so local '
+                                'artists keep growing!',
+                          ),
                     style: const TextStyle(
                       fontSize: 13,
                       height: 1.5,
@@ -324,52 +396,42 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
           const SizedBox(height: 20),
 
           // Aksi
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton(
-                    onPressed: _bukaDaftarTransaksi,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.orangeDeep,
-                      side: const BorderSide(
-                        color: AppColors.orange,
-                        width: 1.2,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      textStyle: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+          if (tunai)
+            Row(
+              children: [
+                Expanded(child: _tombolDaftarTransaksi()),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TombolGradien(
+                    onPressed: _cariPaketLain,
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      tr('Daftar Transaksi', 'My Transactions'),
+                      tr('Cari Paket Lain', 'Find More Packages'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14),
                     ),
                   ),
                 ),
+              ],
+            )
+          else ...[
+            TombolGradien.ikon(
+              onPressed: widget.pesananGroupId == null ? null : _chatPenyedia,
+              memuat: _membukaChat,
+              height: 50,
+              icon: const Icon(Icons.chat_bubble_outline, size: 20),
+              label: Text(
+                tr('Chat Sanggar / Pemusik', 'Chat Studio / Musician'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 14.5),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TombolGradien(
-                  onPressed: _cariPaketLain,
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    tr('Cari Paket Lain', 'Find More Packages'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            _tombolDaftarTransaksi(),
+          ],
         ],
       ),
     );

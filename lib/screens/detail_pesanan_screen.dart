@@ -143,6 +143,115 @@ void _salinTeks(BuildContext context, String teks, String pesan) {
 }
 
 // ============================================================
+// HUBUNGI PENYEDIA
+// ============================================================
+
+/// Satu item per penyedia yang bisa dihubungi.
+List<Map<String, dynamic>> _penyediaBerkontak(Map<String, dynamic> group) {
+  final terlihat = <String>{};
+  return [
+    for (final item in _itemsOf(group))
+      if (_bisaDihubungi(item) && terlihat.add(_kunciPenyedia(item))) item,
+  ];
+}
+
+/// Satu penyedia: langsung buka chat. Beberapa: pilih dulu. Mengembalikan
+/// false bila tidak ada penyedia yang bisa dihubungi.
+Future<bool> _pilihLaluHubungi(
+  BuildContext context,
+  Map<String, dynamic> group, {
+  String? pesan,
+}) async {
+  final kontak = _penyediaBerkontak(group);
+  if (kontak.isEmpty) return false;
+  if (kontak.length == 1) {
+    await _hubungiPenyedia(context, group, kontak.first, pesan: pesan);
+    return true;
+  }
+
+  final pilihan = await showModalBottomSheet<Map<String, dynamic>>(
+    context: context,
+    backgroundColor: Colors.white,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final item in kontak)
+              ListTile(
+                leading: Icon(
+                  item['sanggar'] != null
+                      ? Icons.storefront_outlined
+                      : Icons.music_note_outlined,
+                  color: _Ui.orange,
+                ),
+                title: Text(
+                  _namaProvider(item),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: _Ui.muted,
+                ),
+                onTap: () => Navigator.pop(sheetContext, item),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (pilihan != null && context.mounted) {
+    await _hubungiPenyedia(context, group, pilihan, pesan: pesan);
+  }
+  return true;
+}
+
+/// Untuk layar di luar Riwayat Pesanan (mis. Pesanan Berhasil): muat
+/// pesanan, lalu buka chat penyedianya (sanggar di aplikasi, pemusik
+/// lewat WhatsApp) dengan draf [pesan]. Galat ditampilkan di SnackBar.
+Future<void> chatPenyediaPesanan(
+  BuildContext context,
+  String pesananGroupId, {
+  String? pesan,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final group = await KeranjangService().getPesananGroupDetail(
+      pesananGroupId,
+    );
+    if (!context.mounted) return;
+    if (!await _pilihLaluHubungi(context, group, pesan: pesan)) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Kontak penyedia untuk pesanan ini belum tersedia.',
+              'No provider contact is available for this order yet.',
+            ),
+          ),
+        ),
+      );
+    }
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            'Chat belum dapat dibuka: ${pesanGalatUmum(e)}',
+            'Chat could not be opened: ${pesanGalatUmum(e)}',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
 // LAYAR DETAIL PESANAN
 // ============================================================
 
@@ -480,65 +589,14 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     );
   }
 
-  /// Satu item per penyedia yang bisa dihubungi.
-  List<Map<String, dynamic>> _penyediaBerkontak(Map<String, dynamic> g) {
-    final terlihat = <String>{};
-    return [
-      for (final item in _itemsOf(g))
-        if (_bisaDihubungi(item) && terlihat.add(_kunciPenyedia(item))) item,
-    ];
-  }
-
   String _labelTanya(List<Map<String, dynamic>> kontak) =>
       kontak.isNotEmpty && kontak.every((item) => item['sanggar'] == null)
       ? tr('Tanya Pemusik', 'Ask Musician')
       : tr('Tanya Sanggar', 'Ask Studio');
 
-  /// Satu penyedia: langsung buka chat. Beberapa: pilih dulu.
   Future<void> _tanyaPenyedia() async {
     final g = group;
-    if (g == null) return;
-    final kontak = _penyediaBerkontak(g);
-    if (kontak.isEmpty) return;
-    if (kontak.length == 1) return _hubungiPenyedia(context, g, kontak.first);
-
-    final pilihan = await showModalBottomSheet<Map<String, dynamic>>(
-      context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final item in kontak)
-                ListTile(
-                  leading: Icon(
-                    item['sanggar'] != null
-                        ? Icons.storefront_outlined
-                        : Icons.music_note_outlined,
-                    color: _Ui.orange,
-                  ),
-                  title: Text(
-                    _namaProvider(item),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  trailing: const Icon(
-                    Icons.chevron_right_rounded,
-                    color: _Ui.muted,
-                  ),
-                  onTap: () => Navigator.pop(sheetContext, item),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (pilihan != null && mounted) await _hubungiPenyedia(context, g, pilihan);
+    if (g != null) await _pilihLaluHubungi(context, g);
   }
 
   void _bukaInvoice() {
