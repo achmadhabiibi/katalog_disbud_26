@@ -71,6 +71,13 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   List<Map<String, dynamic>> _searchResults = [];
   bool _showResults = false;
 
+  /// Posisi GPS terakhir pengguna (tanpa meminta izin baru): pusat bias
+  /// pencarian. null = belum diketahui, bias memakai titik peta.
+  LatLng? _gps;
+
+  /// Titik acuan "dekat saya" untuk pencarian.
+  LatLng get _titikBias => _gps ?? _position;
+
   DateTime? _lastNominatimRequest;
   Timer? _autocompleteTimer;
   Timer? _geocodeDebounce;
@@ -97,6 +104,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
         lng >= -180 &&
         lng <= 180) {
       _position = LatLng(lat, lng);
+      // Peta tetap di titik tersimpan; GPS hanya untuk bias pencarian.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _initLocationQuietly(pindahkanPeta: false);
+      });
     } else {
       _position = _defaultCenter;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -125,7 +136,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     });
   }
 
-  Future<void> _initLocationQuietly() async {
+  /// Posisi terakhir yang diketahui, hanya bila izin lokasi sudah ada
+  /// (tidak memunculkan dialog izin). [pindahkanPeta] false: hanya
+  /// mengisi [_gps] untuk bias pencarian.
+  Future<void> _initLocationQuietly({bool pindahkanPeta = true}) async {
     try {
       final enabled = await Geolocator.isLocationServiceEnabled();
       if (!enabled) return;
@@ -135,6 +149,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
         final pos = await Geolocator.getLastKnownPosition();
         if (pos != null && mounted) {
           final pt = LatLng(pos.latitude, pos.longitude);
+          _gps = pt;
+          if (!pindahkanPeta) return;
           _position = pt;
           if (_mapReady) {
             _mapController.move(pt, 16);
@@ -167,7 +183,14 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     return match?.group(0)?.toUpperCase().trim() ?? '';
   }
 
-  List<String> _generateQueryVariations(String rawQuery) {
+  /// [longgar]: ikut buang kata POI umum (warkop, toko, ...). Hanya untuk
+  /// cari penuh sebagai upaya terakhir: tanpa kata itu "warkop kresek"
+  /// menjadi "kresek" dan yang muncul wilayah luas (Kresek, Kab.
+  /// Tangerang), bukan tempatnya.
+  List<String> _generateQueryVariations(
+    String rawQuery, {
+    bool longgar = false,
+  }) {
     final query = rawQuery.trim();
     if (query.isEmpty) return [];
 
@@ -223,6 +246,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
         .trim();
     if (withoutKampung.isNotEmpty) add(withoutKampung);
 
+    if (!longgar) return variations;
+
     // 4. Strip generic POI words (warkop, warung kopi, cafe, dll.)
     final withoutPoi = strippedRtRw
         .replaceAll(
@@ -272,7 +297,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       add(road);
     }
 
+    // Dari yang paling rinci: lingkungan, kelurahan / desa, kecamatan,
+    // kota / kabupaten, provinsi. Negara tidak ditulis (selalu Indonesia).
     add(address['neighbourhood'] ?? address['residential']);
+    add(address['quarter']);
     add(address['village'] ?? address['hamlet']);
     add(address['suburb']);
     add(address['town']);
@@ -281,7 +309,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     add(address['county']);
     add(address['state']);
     add(address['postcode']);
-    add(address['country']);
 
     return parts.join(', ');
   }
@@ -391,16 +418,21 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
 
     String value(String key) => properties[key]?.toString().trim() ?? '';
 
+    // Pengaman kedua selain bbox: hanya hasil di Indonesia.
+    final kodeNegara = value('countrycode').toUpperCase();
+    if (kodeNegara.isNotEmpty && kodeNegara != 'ID') return null;
+
     var name = value('name');
     final street = value('street');
     final housenumber = value('housenumber');
+    final locality = value('locality');
     final neighbourhood = value('neighbourhood');
     final village = value('village');
     final district = value('district');
     final suburb = value('suburb');
     final city = value('city');
+    final county = value('county');
     final state = value('state');
-    final country = value('country');
 
     if (name.isEmpty) {
       if (housenumber.isNotEmpty && street.isNotEmpty) {
@@ -409,6 +441,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
         name = street;
       } else if (village.isNotEmpty) {
         name = village;
+      } else if (locality.isNotEmpty) {
+        name = locality;
       } else if (district.isNotEmpty) {
         name = district;
       } else if (city.isNotEmpty) {
@@ -423,23 +457,29 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       }
     }
 
+    // Dari yang paling rinci: jalan, kelurahan / lingkungan, kecamatan,
+    // kota / kabupaten, provinsi. Nama negara tidak perlu (selalu
+    // Indonesia).
     if (housenumber.isNotEmpty && street.isNotEmpty) {
       add('$street No. $housenumber');
     } else {
       add(street);
     }
+    add(locality);
     add(neighbourhood);
     add(village);
     add(district);
     add(suburb);
     add(city);
+    add(county);
     add(state);
-    add(country);
+    addressParts.remove(name);
 
     final address = addressParts.join(', ');
 
     return <String, dynamic>{
       'source': 'photon',
+      'tingkat': _tingkatPhoton(value('type'), value('osm_key')),
       'name': name,
       'display_name': address.isNotEmpty ? address : name,
       'formatted_address': address,
@@ -448,17 +488,54 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     };
   }
 
+  /// Kerincian hasil: 3 tempat / bangunan / alamat rumah, 2 jalan,
+  /// 1 kelurahan / kecamatan, 0 kota / kabupaten / provinsi.
+  static int _tingkatPhoton(String type, String osmKey) {
+    const kunciTempat = {
+      'amenity',
+      'shop',
+      'tourism',
+      'leisure',
+      'office',
+      'craft',
+      'building',
+      'healthcare',
+      'historic',
+      'man_made',
+      'public_transport',
+      'railway',
+      'aeroway',
+    };
+    if (type == 'house' || kunciTempat.contains(osmKey)) return 3;
+    if (type == 'street') return 2;
+    if (type == 'locality' || type == 'district') return 1;
+    return 0;
+  }
+
+  /// Batas Indonesia (minLon, minLat, maxLon, maxLat) untuk Photon.
+  static const _bboxIndonesia = '94.7,-11.2,141.1,6.3';
+
   Future<List<Map<String, dynamic>>> _searchPhoton(String query) async {
     final languageCode = Localizations.localeOf(context).languageCode;
     final queryParams = <String, String>{
       'q': query,
       'limit': '20',
-      'lang': languageCode,
+      // Photon publik hanya mengenal default/en/de/fr/it; 'id' membuat
+      // permintaan gagal (lalu jatuh ke Nominatim dengan hasil kasar).
+      // 'default' = nama lokal (bahasa Indonesia).
+      'lang': languageCode == 'en' ? 'en' : 'default',
+      // Setara components=country:id: hanya hasil di Indonesia.
+      'bbox': _bboxIndonesia,
     };
 
-    if (_position.latitude.isFinite && _position.longitude.isFinite) {
-      queryParams['lat'] = _position.latitude.toString();
-      queryParams['lon'] = _position.longitude.toString();
+    final bias = _titikBias;
+    if (bias.latitude.isFinite && bias.longitude.isFinite) {
+      // Bias ke sekitar pengguna; radius 50 km ditegakkan lagi saat
+      // pemeringkatan (_rankResults).
+      queryParams['lat'] = bias.latitude.toString();
+      queryParams['lon'] = bias.longitude.toString();
+      queryParams['zoom'] = '12';
+      queryParams['location_bias_scale'] = '0.1';
     }
 
     final uri = Uri.https('photon.komoot.io', '/api/', queryParams);
@@ -510,6 +587,19 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       'accept-language': languageCode,
     };
 
+    // Bias (bukan batas) ke kotak ±0,45° (~50 km) di sekitar pengguna.
+    final bias = _titikBias;
+    if (bias.latitude.isFinite && bias.longitude.isFinite) {
+      const d = 0.45;
+      queryParams['viewbox'] = [
+        bias.longitude - d,
+        bias.latitude + d,
+        bias.longitude + d,
+        bias.latitude - d,
+      ].map((v) => v.toStringAsFixed(5)).join(',');
+      queryParams['bounded'] = '0';
+    }
+
     final uri = Uri.https(
       'nominatim.openstreetmap.org',
       '/search',
@@ -554,11 +644,24 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
         }
 
         copy['name'] = name;
-        copy['formatted_address'] = _formatAddress(address);
+        // Alamat tanpa nama tempatnya sendiri (sudah jadi judul).
+        copy['formatted_address'] = _formatAddress(
+          address,
+        ).split(', ').where((bagian) => bagian != name).join(', ');
         if (copy['formatted_address'].toString().trim().isEmpty) {
           copy['formatted_address'] = copy['display_name']?.toString() ?? '';
         }
         copy['source'] = 'nominatim';
+        // place_rank: 30 tempat / rumah, 26-27 jalan, 17-25 kelurahan /
+        // kecamatan, di bawahnya kota / kabupaten / provinsi.
+        final rank = int.tryParse(copy['place_rank']?.toString() ?? '') ?? 0;
+        copy['tingkat'] = rank >= 28
+            ? 3
+            : rank >= 26
+            ? 2
+            : rank >= 17
+            ? 1
+            : 0;
         results.add(copy);
       }
       return results;
@@ -568,6 +671,8 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
   }
 
   // ── Result Merge & Proximity Scoring ──
+
+  static const _jarak = Distance();
 
   String _resultKey(Map<String, dynamic> result) {
     final name = (result['name']?.toString() ?? '').trim().toLowerCase();
@@ -580,6 +685,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     List<Map<String, dynamic>> results,
     String query,
   ) {
+    final bias = _titikBias;
     final q = query.trim().toLowerCase();
     final words = q
         .split(RegExp(r'[^a-z0-9]+'))
@@ -604,22 +710,40 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       } else if (all.contains(q)) {
         s += 40;
       }
+      var kataHilang = 0;
       for (final w in words) {
-        s += name.contains(w) ? 25 : (all.contains(w) ? 10 : 0);
+        if (name.contains(w)) {
+          s += 25;
+        } else if (all.contains(w)) {
+          s += 10;
+        } else {
+          kataHilang++;
+        }
       }
 
+      // Tempat / alamat spesifik di atas wilayah luas. Wilayah luas yang
+      // tidak memuat semua kata yang diketik (mis. "Kresek, Kab.
+      // Tangerang" untuk "warkop kresek") turun jauh.
+      final tingkat = r['tingkat'] as int? ?? 1;
+      s += const [-30, 0, 20, 40][tingkat.clamp(0, 3)];
+      if (tingkat <= 1 && kataHilang > 0) s -= 60;
+
+      // Hasil dari kueri yang dilonggarkan (kata POI dibuang).
+      if (r['_longgar'] == true) s -= 40;
+
+      // Kedekatan dengan pengguna: radius 50 km diutamakan.
       final lat = double.tryParse(r['lat']?.toString() ?? '');
       final lng = double.tryParse(r['lon']?.toString() ?? '');
       if (lat != null && lng != null) {
-        final dLat = lat - _position.latitude;
-        final dLng = lng - _position.longitude;
-        final d2 = dLat * dLat + dLng * dLng;
-        if (d2 < 0.01) {
+        final km = _jarak.as(LengthUnit.Kilometer, bias, LatLng(lat, lng));
+        if (km <= 5) {
+          s += 70;
+        } else if (km <= 20) {
           s += 50;
-        } else if (d2 < 0.1) {
-          s += 25;
-        } else if (d2 < 1.0) {
-          s += 10;
+        } else if (km <= 50) {
+          s += 30;
+        } else if (km > 150) {
+          s -= 30;
         }
       }
 
@@ -693,18 +817,24 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
     setState(() => _searching = true);
 
     try {
-      final variations = _generateQueryVariations(query);
+      // Kueri ketat dulu; kueri tanpa kata POI hanya bila hasilnya kurang,
+      // dan hasilnya diberi peringkat lebih rendah.
+      final ketat = _generateQueryVariations(query);
+      final variations = _generateQueryVariations(query, longgar: true);
       final allResults = <Map<String, dynamic>>[];
 
       for (final v in variations) {
+        final longgar = !ketat.contains(v);
         final photon = await _searchPhoton(v);
-        allResults.addAll(photon);
+        allResults.addAll([
+          for (final r in photon) longgar ? {...r, '_longgar': true} : r,
+        ]);
         if (allResults.length >= 8) break;
       }
 
-      if (allResults.length < 3 && variations.isNotEmpty) {
+      if (allResults.length < 3 && ketat.isNotEmpty) {
         final nom = await _searchNominatim(
-          variations.length > 1 ? variations[1] : variations.first,
+          ketat.length > 1 ? ketat[1] : ketat.first,
         );
         allResults.addAll(nom);
       }
@@ -895,6 +1025,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
       if (!mounted) return;
 
       final point = LatLng(current.latitude, current.longitude);
+      _gps = point;
 
       // Tanpa setState: _position tidak ditampilkan langsung, dan
       // TextField alamat membangun ulang sendiri dari controller-nya.
@@ -1426,10 +1557,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(
-                                    Icons.place_outlined,
+                                  Icon(
+                                    // Tempat, jalan, atau wilayah.
+                                    switch (r['tingkat']) {
+                                      3 => Icons.storefront_outlined,
+                                      2 => Icons.signpost_outlined,
+                                      _ => Icons.map_outlined,
+                                    },
                                     size: 21,
-                                    color: Color(0xFF9E9E9E),
+                                    color: const Color(0xFF9E9E9E),
                                   ),
                                   const SizedBox(width: 14),
                                   Expanded(
@@ -1725,6 +1861,34 @@ class _LocationPickerScreenState extends State<LocationPickerScreen>
                             ),
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      // Hasil pencarian bisa meleset beberapa meter: pin
+                      // disesuaikan langsung di peta.
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.pan_tool_alt_outlined,
+                            size: 14,
+                            color: _textMuted,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              t(
+                                context,
+                                'Geser peta atau ketuk titik di peta untuk '
+                                    'menepatkan pin ke rumah / patokan.',
+                                'Pan or tap the map to place the pin exactly '
+                                    'on the house / landmark.',
+                              ),
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: _textMuted,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
 
