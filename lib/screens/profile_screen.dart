@@ -20,6 +20,7 @@ import 'riwayat_pesanan_screen.dart';
 import 'sanggar_screen.dart';
 import 'ulasan_saya_screen.dart';
 import '../widgets/language_flag.dart';
+import '../widgets/pusat_bantuan_sheet.dart';
 
 // ============================================================
 // PROFIL (TATA LETAK ALA TOKOPEDIA)
@@ -47,11 +48,14 @@ class _JumlahTransaksi {
 
   /// Pemetaan sama dengan Riwayat Pesanan ([StatusPesanan]): pesanan
   /// yang masih perlu bukti transfer dihitung "Belum Bayar", bukan
-  /// "Menunggu"; pesanan yang ditolak sanggar tidak dihitung.
+  /// "Menunggu"; pesanan yang ditolak sanggar atau dibatalkan tidak dihitung.
   factory _JumlahTransaksi.dari(List<Map<String, dynamic>> groups) {
     var belumBayar = 0, menunggu = 0, disetujui = 0, selesai = 0;
     for (final group in groups) {
-      if (StatusPesanan.ditolakSanggar(group)) continue;
+      if (StatusPesanan.ditolakSanggar(group) ||
+          StatusPesanan.dibatalkan(group)) {
+        continue;
+      }
       if (StatusPesanan.perluBuktiTransfer(group)) {
         belumBayar++;
         continue;
@@ -295,57 +299,12 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   void _bukaPusatBantuan() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.support_agent, color: _orange, size: 26),
-                  const SizedBox(width: 10),
-                  Text(
-                    tr('Pusat Bantuan', 'Help Center'),
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                tr(
-                  'Untuk sementara, hubungi admin melalui kontak layanan yang tersedia di aplikasi.',
-                  'For now, contact the admin through the service contact available in the app.',
-                ),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey.shade700,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 18),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.pop(sheetContext);
-                  _bukaPesanan();
-                },
-                icon: const Icon(Icons.receipt_long_outlined),
-                label: Text(tr('Lihat Status Pesanan', 'View Order Status')),
-              ),
-            ],
-          ),
-        ),
+    bukaPusatBantuan(
+      context,
+      aksi: (
+        icon: Icons.receipt_long_outlined,
+        label: tr('Lihat Status Pesanan', 'View Order Status'),
+        onTap: _bukaPesanan,
       ),
     );
   }

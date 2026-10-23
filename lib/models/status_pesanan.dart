@@ -121,6 +121,25 @@ enum StatusPesanan {
   static bool buktiDitolak(Map<String, dynamic> group) =>
       group['status']?.toString().toLowerCase() == 'ditolak';
 
+  /// Dibatalkan pelanggan (RPC batalkan_pesanan). Tetap dipetakan ke
+  /// tahap 1 oleh [fromGroup]; layar menampilkannya terpisah.
+  static bool dibatalkan(Map<String, dynamic> group) =>
+      group['status']?.toString().toLowerCase() == 'dibatalkan';
+
+  /// Pelanggan boleh membatalkan selama belum dibayar (atau bukti
+  /// ditolak admin) dan belum ada item yang diputuskan sanggar. Sama
+  /// dengan pemeriksaan RPC batalkan_pesanan.
+  static bool bisaDibatalkan(Map<String, dynamic> group) {
+    if (!perluBuktiTransfer(group)) return false;
+    return List<dynamic>.from(group['pesanan_item'] ?? []).every((item) {
+      final status = item['status']?.toString().toLowerCase() ?? '';
+      return item['diputuskan_at'] == null &&
+          !_disetujui.contains(status) &&
+          !_selesai.contains(status) &&
+          status != 'dikonfirmasi';
+    });
+  }
+
   // ============================================================
   // PENYELESAIAN PESANAN (otomatis & manual)
   // ============================================================

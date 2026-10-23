@@ -34,7 +34,9 @@ class PesananSanggarService {
           '*, pesanan_group(*), pesanan_item_tarian(nama_tarian)',
         )
         .eq('sanggar_id', sanggarId);
-    final hasil = List<Map<String, dynamic>>.from(data);
+    final hasil = List<Map<String, dynamic>>.from(data)
+      // Dibatalkan pelanggan sebelum diputuskan: tidak perlu ditinjau.
+      ..removeWhere((item) => item.statusMentah == 'dibatalkan');
     // Bukti transfer di bucket privat: path -> signed URL.
     await BuktiTransfer.tandatangani([
       for (final item in hasil)

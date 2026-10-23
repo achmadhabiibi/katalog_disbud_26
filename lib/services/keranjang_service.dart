@@ -577,10 +577,11 @@ class KeranjangService {
     final data = await supabase
         .from('pesanan_group')
         .select(
+          // foto_url penyedia: gambar mini produk di Detail Pesanan.
           '*, pesanan_item(*, '
           'sanggar(nama_sanggar, nama_pic, nomor_pic, foto_url), '
-          'pemusik(nama_musisi, nama_panggung, kontak_wa), '
-          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic), '
+          'pemusik(nama_musisi, nama_panggung, kontak_wa, foto_url), '
+          'komunitas:komunitas_pemusik(nama_komunitas, nomor_kontak_pic, foto_url), '
           'pesanan_item_tarian(nama_tarian))',
         )
         .eq('id', groupId)
@@ -650,6 +651,29 @@ class KeranjangService {
         .from('pesanan_item')
         .update({'status': 'ditolak'})
         .eq('pesanan_group_id', groupId);
+  }
+
+  // ============================================================
+  // BATALKAN PESANAN
+  // ============================================================
+
+  // Lewat RPC batalkan_pesanan (migrasi 20261023000000): penjaga
+  // pesanan_group menolak perubahan status langsung oleh pelanggan.
+  // Hanya pemilik, sebelum dibayar & sebelum diputuskan sanggar
+  // (StatusPesanan.bisaDibatalkan).
+  Future<void> batalkanPesanan(String groupId) async {
+    try {
+      await supabase.rpc('batalkan_pesanan', params: {'p_group': groupId});
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      // Migrasi belum diterapkan di server.
+      throw Exception(
+        tr(
+          'Pembatalan pesanan belum tersedia. Hubungi admin.',
+          'Order cancellation is not available yet. Please contact the admin.',
+        ),
+      );
+    }
   }
 
   // ============================================================
