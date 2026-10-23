@@ -491,21 +491,6 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF0E1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.music_note_rounded,
-                        color: Color(0xFFFF7A00),
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -666,22 +651,31 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             SizedBox(
               key: _tombolKeranjangKey,
               width: double.infinity,
-              child: TombolGradien.ikon(
-                onPressed: _submit,
-                memuat: submitting,
-                height: 52,
-                icon: Icon(
-                  widget.langsungPesan
-                      ? Icons.shopping_bag_outlined
-                      : Icons.shopping_cart_outlined,
-                ),
-                label: Text(
-                  widget.langsungPesan
-                      ? tr('Beli Langsung', 'Buy Now')
-                      : tr('Tambahkan ke Keranjang', 'Add to Cart'),
-                  style: const TextStyle(fontSize: 15),
-                ),
-              ),
+              // Beli Langsung: teks tebal saja di tengah, tanpa ikon.
+              child: widget.langsungPesan
+                  ? TombolGradien(
+                      onPressed: _submit,
+                      memuat: submitting,
+                      height: 52,
+                      child: Text(
+                        tr('Beli Langsung', 'Buy Now'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    )
+                  : TombolGradien.ikon(
+                      onPressed: _submit,
+                      memuat: submitting,
+                      height: 52,
+                      icon: const Icon(Icons.shopping_cart_outlined),
+                      label: Text(
+                        tr('Tambahkan ke Keranjang', 'Add to Cart'),
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                    ),
             ),
           ],
         ),

@@ -855,11 +855,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     nilai: item.instrumenProduk!,
                   ),
                 _BarisRincian(
-                  label: t(context, 'Tanggal', 'Date'),
+                  label: t(context, 'Tanggal Acara', 'Event Date'),
                   nilai: _formatTanggal(item.tanggalAcara),
                 ),
                 if (jam != null)
-                  _BarisRincian(label: t(context, 'Jam', 'Time'), nilai: jam),
+                  _BarisRincian(
+                    label: t(context, 'Jam Acara', 'Event Time'),
+                    nilai: jam,
+                  ),
               ],
             ),
           ),
@@ -1378,18 +1381,25 @@ class _BarisRincian extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Lebar label seragam (muat "Jenis Musik / Alat", "Tanggal
+          // Acara") supaya semua nilai mulai di garis yang sama.
           SizedBox(
-            width: 76,
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.45,
-                color: AppColors.muted,
+            width: 100,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  fontWeight: FontWeight.w500,
+                  // Lebih gelap dari muted: tetap terbaca di latar kanvas.
+                  color: AppColors.inkSoft,
+                ),
               ),
             ),
           ),
