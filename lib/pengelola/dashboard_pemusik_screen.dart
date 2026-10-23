@@ -25,7 +25,13 @@ import '../utils/pesan_galat.dart';
 // ============================================================
 
 class DashboardPemusikScreen extends StatefulWidget {
-  const DashboardPemusikScreen({super.key});
+  const DashboardPemusikScreen({super.key, this.pemusikId});
+
+  /// Pemusik yang baru saja didaftarkan (id balikan RPC
+  /// daftar_pengelola_pemusik): langsung dimuat tanpa mencari peran
+  /// lebih dulu. null = cari lewat AuthService.pemusikKelolaan. Perubahan
+  /// data tetap dibatasi RLS ke pemusik kelolaan akun ini.
+  final String? pemusikId;
 
   @override
   State<DashboardPemusikScreen> createState() => _DashboardPemusikScreenState();
@@ -88,8 +94,9 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
     }
 
     try {
-      final kelolaan = await _auth.pemusikKelolaan();
-      final id = kelolaan?['id']?.toString();
+      final id =
+          widget.pemusikId ??
+          (await _auth.pemusikKelolaan())?['id']?.toString();
       if (id == null) {
         if (!mounted) return;
         await tungguTransisiMasuk(context);

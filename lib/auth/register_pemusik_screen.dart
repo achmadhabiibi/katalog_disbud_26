@@ -276,10 +276,15 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
   }
 
   /// Langkah B & C, lalu ke Dashboard Pemusik.
+  ///
+  /// RPC daftar_pengelola_pemusik bersifat upsert untuk akun yang
+  /// sedang login: akun yang sudah tertaut ke pemusik mendapat
+  /// pemusik_id yang ada, jadi Daftar ulang (mis. setelah jaringan putus)
+  /// aman dan langsung ke dashboard.
   Future<void> _simpanProfil() async {
     _memuat.value = true;
     try {
-      await _auth.daftarPengelolaPemusik(
+      final pemusikId = await _auth.daftarPengelolaPemusik(
         namaMusisi: _namaMusisi.text,
         namaPanggung: _namaPanggung.text,
         kontakWa: _kontakWa.text,
@@ -289,7 +294,22 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
       );
       if (!mounted) return;
       _selesai = true;
-      _bukaDashboard();
+      // ScaffoldMessenger aplikasi: SnackBar tetap tampil di dashboard.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Profil pemusik berhasil disimpan. Selamat datang di '
+                    'Dashboard Pemusik!',
+                'Musician profile saved. Welcome to the Musician Dashboard!',
+              ),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      _bukaDashboard(pemusikId);
     } catch (e) {
       debugPrint('[DaftarPemusik] simpan profil gagal: $e');
       if (!mounted) return;
@@ -319,13 +339,13 @@ class _RegisterPemusikScreenState extends State<RegisterPemusikScreen> {
     }
   }
 
-  void _bukaDashboard() {
+  void _bukaDashboard(String pemusikId) {
     Navigator.of(context).pushAndRemoveUntil(
       PageRouteBuilder<void>(
         settings: const RouteSettings(name: '/pemusik'),
         transitionDuration: const Duration(milliseconds: 150),
         reverseTransitionDuration: const Duration(milliseconds: 150),
-        pageBuilder: (_, _, _) => const DashboardPemusikScreen(),
+        pageBuilder: (_, _, _) => DashboardPemusikScreen(pemusikId: pemusikId),
         transitionsBuilder: (_, animasi, _, child) =>
             FadeTransition(opacity: animasi, child: child),
       ),
