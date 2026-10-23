@@ -1109,7 +1109,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _FormTolak(item: item),
+      builder: (_) => FormTolakPesanan(item: item),
     );
     if (alasan == null || !mounted) return;
     await _putuskan(item, setuju: false, alasan: alasan);
@@ -1226,7 +1226,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black,
-        pageBuilder: (_, _, _) => _PenampilBukti(item: item, url: url),
+        pageBuilder: (_, _, _) => PenampilBuktiTransfer(item: item, url: url),
         transitionsBuilder: (_, animasi, _, child) =>
             FadeTransition(opacity: animasi, child: child),
       ),
@@ -1882,7 +1882,7 @@ class _BarisPesanan extends StatelessWidget {
             // Keputusan
             if (keputusan == KeputusanSanggar.menunggu) ...[
               const SizedBox(height: 16),
-              _TombolKeputusan(
+              TombolKeputusanPesanan(
                 memproses: memproses,
                 onSetujui: onSetujui,
                 onTolak: onTolak,
@@ -1910,16 +1910,21 @@ class _BarisPesanan extends StatelessWidget {
 }
 
 /// Tombol Tolak / Setujui: lebar penuh, mudah dijangkau ibu jari.
-class _TombolKeputusan extends StatelessWidget {
-  const _TombolKeputusan({
+class TombolKeputusanPesanan extends StatelessWidget {
+  const TombolKeputusanPesanan({
+    super.key,
     required this.memproses,
     required this.onSetujui,
     required this.onTolak,
+    this.labelTolak,
   });
 
   final bool memproses;
   final VoidCallback onSetujui;
   final VoidCallback onTolak;
+
+  /// null = "Tolak".
+  final String? labelTolak;
 
   @override
   Widget build(BuildContext context) {
@@ -1941,7 +1946,10 @@ class _TombolKeputusan extends StatelessWidget {
               ),
               textStyle: gayaLabel,
             ),
-            child: Text(tr('Tolak', 'Reject')),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(labelTolak ?? tr('Tolak', 'Reject')),
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -2344,7 +2352,7 @@ class _DetailPesanan extends StatelessWidget {
                 decoration: const BoxDecoration(
                   border: Border(top: BorderSide(color: _Ui.line)),
                 ),
-                child: _TombolKeputusan(
+                child: TombolKeputusanPesanan(
                   memproses: false,
                   onSetujui: onSetujui,
                   onTolak: onTolak,
@@ -2420,16 +2428,16 @@ class _BarisDetail extends StatelessWidget {
 }
 
 /// Lembar alasan penolakan (wajib diisi).
-class _FormTolak extends StatefulWidget {
-  const _FormTolak({required this.item});
+class FormTolakPesanan extends StatefulWidget {
+  const FormTolakPesanan({super.key, required this.item});
 
   final Map<String, dynamic> item;
 
   @override
-  State<_FormTolak> createState() => _FormTolakState();
+  State<FormTolakPesanan> createState() => _FormTolakState();
 }
 
-class _FormTolakState extends State<_FormTolak> {
+class _FormTolakState extends State<FormTolakPesanan> {
   static const _pilihan = [
     'Jadwal sudah penuh',
     'Lokasi di luar jangkauan',
@@ -2561,8 +2569,12 @@ class _FormTolakState extends State<_FormTolak> {
 }
 
 /// Bukti transfer layar penuh (bisa di-zoom).
-class _PenampilBukti extends StatelessWidget {
-  const _PenampilBukti({required this.item, required this.url});
+class PenampilBuktiTransfer extends StatelessWidget {
+  const PenampilBuktiTransfer({
+    super.key,
+    required this.item,
+    required this.url,
+  });
 
   final Map<String, dynamic> item;
   final String url;

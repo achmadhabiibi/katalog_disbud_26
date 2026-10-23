@@ -65,12 +65,20 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
   List<Map<String, dynamic>> pesanan = [];
   String? galatPesanan;
 
+  /// Pesan pelanggan yang belum dibaca; diperbarui real-time.
   int chatBelumDibaca = 0;
+  RealtimeChannel? _chatChannel;
 
   @override
   void initState() {
     super.initState();
     _muat(awal: true);
+  }
+
+  @override
+  void dispose() {
+    ChatService.berhenti(_chatChannel);
+    super.dispose();
   }
 
   /// [awal]: dipanggil dari initState. Query (termasuk RPC
@@ -127,6 +135,12 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
         loading = false;
       });
       await _hitungChat(id);
+      _chatChannel ??= ChatService.dengarPercakapan(
+        pemakai: 'dashboard-pemusik',
+        kolom: 'pemusik_id',
+        nilai: id,
+        onBerubah: () => _hitungChat(id),
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -268,6 +282,7 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
     final wilayah = p['wilayah']?.toString().trim() ?? '';
     final etalase = _etalase;
     final otomatis = karya.isEmpty;
+    final kelengkapan = KelengkapanPemusik.dari(p, jumlahKarya: karya.length);
 
     return LayoutBuilder(
       builder: (context, box) => ListView(
@@ -284,15 +299,27 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
             lencana: ChipHero(tr('Mitra Disbud', 'Disbud Partner')),
           ),
 
-          // ── Kelengkapan profil ──
+          // ── Pesan & chat masuk ──
           JudulBagianDashboard(
-            tr('Kelengkapan Profil', 'Profile Completeness'),
+            tr('Pesan & Chat Masuk', 'Messages & Chats'),
             keterangan: tr(
-              'Profil lengkap lebih mudah ditemukan pelanggan',
-              'A complete profile is easier for customers to find',
+              'Balas cepat agar pelanggan jadi memesan',
+              'Reply quickly so customers go ahead and book',
             ),
           ),
-          _kelengkapan(KelengkapanPemusik.dari(p, jumlahKarya: karya.length)),
+          _kartuChat(),
+
+          // ── Kelengkapan profil (hilang setelah 100%) ──
+          if (kelengkapan.persen < 100) ...[
+            JudulBagianDashboard(
+              tr('Kelengkapan Profil', 'Profile Completeness'),
+              keterangan: tr(
+                'Profil lengkap lebih mudah ditemukan pelanggan',
+                'A complete profile is easier for customers to find',
+              ),
+            ),
+            _kelengkapan(kelengkapan),
+          ],
 
           // ── Ringkasan ──
           JudulBagianDashboard(tr('Ringkasan', 'Summary')),
@@ -439,20 +466,6 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
                   onTap: _bukaPesanan,
                 ),
                 _MenuRow(
-                  ikon: Icons.chat_bubble_outline_rounded,
-                  judul: tr('Chat Pelanggan', 'Customer Chats'),
-                  keterangan: chatBelumDibaca > 0
-                      ? tr(
-                          '$chatBelumDibaca pesan belum dibaca',
-                          '$chatBelumDibaca unread messages',
-                        )
-                      : tr(
-                          'Balas pertanyaan pelanggan',
-                          'Reply to customer questions',
-                        ),
-                  onTap: () => _buka(ChatInboxScreen(pemusikId: _id)),
-                ),
-                _MenuRow(
                   ikon: Icons.visibility_outlined,
                   judul: tr('Lihat Halaman Publik', 'View Public Page'),
                   keterangan: tr(
@@ -463,6 +476,98 @@ class _DashboardPemusikScreenState extends State<DashboardPemusikScreen> {
                   onTap: _bukaHalamanPublik,
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _bukaChat() => _buka(ChatInboxScreen(pemusikId: _id));
+
+  /// Jumlah pesan belum dibaca + tombol ke kotak masuk chat pemusik.
+  Widget _kartuChat() {
+    final ada = chatBelumDibaca > 0;
+    return KartuDashboard(
+      onTap: _bukaChat,
+      warnaGaris: ada ? AppColors.orange.withValues(alpha: 0.45) : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IkonGradien(
+                Icons.chat_bubble_rounded,
+                gradien: ada ? GradienDashboard.jingga : GradienDashboard.sage,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ada
+                          ? tr(
+                              '$chatBelumDibaca pesan belum dibaca',
+                              '$chatBelumDibaca unread messages',
+                            )
+                          : tr('Tidak ada pesan baru', 'No new messages'),
+                      style: const TextStyle(
+                        color: AppColors.ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      ada
+                          ? tr(
+                              'Pelanggan menunggu balasan Anda',
+                              'Customers are waiting for your reply',
+                            )
+                          : tr(
+                              'Pertanyaan pelanggan muncul di sini',
+                              'Customer questions appear here',
+                            ),
+                      style: const TextStyle(
+                        color: AppColors.inkSoft,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (ada)
+                Container(
+                  constraints: const BoxConstraints(minWidth: 26),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.orange,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    chatBelumDibaca > 99 ? '99+' : '$chatBelumDibaca',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _bukaChat,
+            icon: const Icon(Icons.forum_outlined, size: 18),
+            label: Text(tr('Buka Chat', 'Open Chats')),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.orange,
+              minimumSize: const Size(0, 44),
             ),
           ),
         ],

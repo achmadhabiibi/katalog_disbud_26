@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/status_pesanan.dart';
@@ -9,14 +12,18 @@ import '../theme/app_theme.dart';
 import '../utils/harga.dart';
 import '../utils/pesan_galat.dart';
 import '../widgets/dashboard_ui.dart';
+import 'dashboard_sanggar_screen.dart'
+    show FormTolakPesanan, PenampilBuktiTransfer, TombolKeputusanPesanan;
 
 // ============================================================
-// PESANAN & BOOKING PEMUSIK (baca saja)
+// PESANAN & BOOKING PEMUSIK
 // ============================================================
 //
 // Dibuka dari Dashboard Pemusik. Pengelola pemusik melihat pesanan
-// untuk pemusiknya; konfirmasi pembayaran & status tetap wewenang
-// Admin Pusat (Admin > Booking Pemusik), sama dengan pengelola sanggar.
+// untuk pemusiknya, memeriksa bukti bayar, lalu menyetujui / menolak
+// pesanan yang menunggu (RPC putuskan_pesanan_pemusik), sama dengan
+// pengelola sanggar. Komponen keputusan & bukti dipakai bersama
+// Dashboard Sanggar.
 // ============================================================
 
 /// Warna (teks, latar) tiap keputusan; merah hanya untuk yang ditolak.
@@ -60,10 +67,186 @@ class _PesananPemusikScreenState extends State<PesananPemusikScreen> {
   List<Map<String, dynamic>> pesanan = [];
   late KeputusanSanggar? saringan = widget.saringanAwal;
 
+  /// Item yang sedang disetujui / ditolak (tombolnya dinonaktifkan).
+  final Set<String> _memproses = {};
+
   @override
   void initState() {
     super.initState();
     _muat();
+  }
+
+  void _info(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(pesan)));
+  }
+
+  // ------------------------------------------------------------
+  // Keputusan
+  // ------------------------------------------------------------
+
+  Future<void> _setujui(Map<String, dynamic> item) async {
+    final tanpaBukti = item.buktiUrl == null;
+    final tanggal = item.hariAcara == null
+        ? tr('acara ini', 'this event')
+        : DateFormat('EEEE, d MMMM y', lokalTanggal).format(item.hariAcara!);
+
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Setujui pesanan ini?', 'Approve this order?')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'Pesanan ${item.kodePesanan} dari '
+                    '${item['nama_pemesan'] ?? 'pelanggan'} untuk $tanggal '
+                    'akan dikonfirmasi dan pelanggan langsung melihat '
+                    'status "Disetujui".',
+                'Order ${item.kodePesanan} from '
+                    '${item['nama_pemesan'] ?? 'the customer'} for $tanggal '
+                    'will be confirmed and the customer will immediately see '
+                    'the status "Approved".',
+              ),
+            ),
+            if (tanpaBukti) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.orangeTint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  tr(
+                    'Pelanggan belum mengunggah bukti transfer.',
+                    'The customer has not uploaded a transfer receipt yet.',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.orangeDeep,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            style: TextButton.styleFrom(foregroundColor: AppColors.inkSoft),
+            child: Text(tr('Batal', 'Cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('Setujui', 'Approve')),
+          ),
+        ],
+      ),
+    );
+    if (ya != true || !mounted) return;
+    await _putuskan(item, setuju: true);
+  }
+
+  Future<void> _tolak(Map<String, dynamic> item) async {
+    final alasan = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => FormTolakPesanan(item: item),
+    );
+    if (alasan == null || !mounted) return;
+    await _putuskan(item, setuju: false, alasan: alasan);
+  }
+
+  Future<void> _putuskan(
+    Map<String, dynamic> item, {
+    required bool setuju,
+    String? alasan,
+  }) async {
+    final id = item.idItem;
+    setState(() => _memproses.add(id));
+    try {
+      await PesananPemusikService.putuskan(
+        itemId: id,
+        setuju: setuju,
+        alasan: alasan,
+      );
+      if (!mounted) return;
+
+      // Segarkan dari server, lalu pastikan keputusan benar-benar
+      // tercatat sebelum menyatakannya berhasil.
+      await _muat();
+      if (!mounted) return;
+      final diServer = pesanan.where((i) => i.idItem == id).firstOrNull;
+      if (galat == null &&
+          diServer != null &&
+          diServer.keputusan == KeputusanSanggar.menunggu) {
+        _info(
+          tr(
+            'Keputusan belum tercatat di server. Coba lagi.',
+            'The decision was not recorded on the server. Please try again.',
+          ),
+        );
+        return;
+      }
+      _info(
+        setuju
+            ? tr('Pesanan berhasil disetujui', 'Order approved successfully')
+            : tr('Pesanan berhasil ditolak', 'Order rejected successfully'),
+      );
+    } on PostgrestException catch (e) {
+      debugPrint('[PesananPemusik] putuskan gagal: ${e.message} (${e.code})');
+      _info(
+        e.code == 'PGRST202'
+            ? tr(
+                'Fitur persetujuan belum aktif di server. Hubungi admin.',
+                'The approval feature is not active on the server yet. '
+                    'Contact the admin.',
+              )
+            : e.message,
+      );
+      // Mis. "sudah diputuskan" dari perangkat lain: samakan tampilan.
+      await _muat();
+    } on TimeoutException {
+      _info(
+        tr(
+          'Server tidak merespons. Periksa koneksi, lalu coba lagi.',
+          'The server is not responding. Check your connection, then try '
+              'again.',
+        ),
+      );
+      await _muat();
+    } catch (e) {
+      _info(
+        tr(
+          'Keputusan belum tersimpan: ${pesanGalatUmum(e)}',
+          'The decision was not saved: ${pesanGalatUmum(e)}',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _memproses.remove(id));
+    }
+  }
+
+  void _lihatBukti(Map<String, dynamic> item) {
+    final url = item.buktiUrl;
+    if (url == null) return;
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (_, _, _) => PenampilBuktiTransfer(item: item, url: url),
+        transitionsBuilder: (_, animasi, _, child) =>
+            FadeTransition(opacity: animasi, child: child),
+      ),
+    );
   }
 
   Future<void> _muat() async {
@@ -155,23 +338,15 @@ class _PesananPemusikScreenState extends State<PesananPemusikScreen> {
                       )
                     else
                       for (final item in tampil) ...[
-                        _KartuPesanan(item: item),
+                        _KartuPesanan(
+                          item: item,
+                          memproses: _memproses.contains(item.idItem),
+                          onSetujui: () => _setujui(item),
+                          onTolak: () => _tolak(item),
+                          onLihatBukti: () => _lihatBukti(item),
+                        ),
                         const SizedBox(height: 10),
                       ],
-                    const SizedBox(height: 6),
-                    Text(
-                      tr(
-                        'Konfirmasi pembayaran dan perubahan status pesanan '
-                            'dilakukan Admin Dinas.',
-                        'Payment confirmation and order status changes are '
-                            'handled by the Culture Office admin.',
-                      ),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -181,9 +356,19 @@ class _PesananPemusikScreenState extends State<PesananPemusikScreen> {
 }
 
 class _KartuPesanan extends StatelessWidget {
-  const _KartuPesanan({required this.item});
+  const _KartuPesanan({
+    required this.item,
+    required this.memproses,
+    required this.onSetujui,
+    required this.onTolak,
+    required this.onLihatBukti,
+  });
 
   final Map<String, dynamic> item;
+  final bool memproses;
+  final VoidCallback onSetujui;
+  final VoidCallback onTolak;
+  final VoidCallback onLihatBukti;
 
   @override
   Widget build(BuildContext context) {
@@ -280,6 +465,45 @@ class _KartuPesanan extends StatelessWidget {
               ),
             ],
           ),
+
+          if (item.buktiUrl != null) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: onLihatBukti,
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: Text(tr('Lihat Bukti Bayar', 'View Payment Receipt')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.orangeDeep,
+                  side: const BorderSide(color: AppColors.line),
+                  minimumSize: const Size(0, 42),
+                ),
+              ),
+            ),
+          ],
+
+          // Keputusan pengelola
+          if (item.keputusan == KeputusanSanggar.menunggu) ...[
+            const SizedBox(height: 12),
+            TombolKeputusanPesanan(
+              memproses: memproses,
+              onSetujui: onSetujui,
+              onTolak: onTolak,
+              labelTolak: tr('Tolak Pesanan', 'Reject Order'),
+            ),
+          ] else if (item.keputusan == KeputusanSanggar.ditolak &&
+              item.alasanTolak != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              tr('Alasan: ${item.alasanTolak}', 'Reason: ${item.alasanTolak}'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.inkSoft,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
       ),
     );
