@@ -3,16 +3,9 @@ import 'package:intl/intl.dart';
 
 import '../l10n/localized_text.dart';
 import '../services/navigasi_tab.dart';
-import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/foto_sanggar.dart';
-import '../widgets/katalog_card.dart';
-import '../widgets/pemusik_card.dart';
-import '../widgets/rute_ringan.dart';
-import '../widgets/sanggar_card.dart';
+import '../widgets/rekomendasi_katalog.dart';
 import '../widgets/tombol_gradien.dart';
-import 'detail_pemusik_screen.dart';
-import 'detail_sanggar_screen.dart';
 import 'riwayat_pesanan_screen.dart';
 
 // ============================================================
@@ -66,70 +59,20 @@ class PesananBerhasilScreen extends StatefulWidget {
   State<PesananBerhasilScreen> createState() => _PesananBerhasilScreenState();
 }
 
-/// Satu kartu rekomendasi: sanggar atau pemusik.
-typedef _Rekomendasi = ({bool sanggar, Map<String, dynamic> data});
-
 class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
-  static const _lebarKartu = 170.0;
-  static const _rasioFoto = 1.25;
-  static const _maksRekomendasi = 8;
-
   static final _rupiah = NumberFormat.currency(
     locale: 'id_ID',
     symbol: 'Rp ',
     decimalDigits: 0,
   );
 
-  late final Future<List<_Rekomendasi>> _rekomendasi = _muatRekomendasi();
-
-  Future<List<_Rekomendasi>> _muatRekomendasi() async {
-    // Satu daftar gagal dimuat tidak menghilangkan daftar lainnya.
-    Future<List<Map<String, dynamic>>> aman(
-      Future<List<Map<String, dynamic>>> Function() muat,
-    ) async {
-      try {
-        return await muat();
-      } catch (e) {
-        debugPrint('[PesananBerhasil] rekomendasi gagal dimuat: $e');
-        return [];
-      }
-    }
-
-    final (sanggarSemua, pemusikSemua) = await (
-      aman(() => SupabaseService.getSanggar().then(urutkanSanggarUnggulan)),
-      aman(SupabaseService.getPemusik),
-    ).wait;
-
-    final sanggar = [
-      for (final s in sanggarSemua)
-        if (!widget.sanggarDipesan.contains(s['id']?.toString()))
-          (sanggar: true, data: s),
-    ];
-    final pemusik = [
-      for (final p in pemusikSemua)
-        if (!widget.pemusikDipesan.contains(p['id']?.toString()))
-          (sanggar: false, data: p),
-    ];
-
-    // "Lengkapi acara": pesan tari -> tawarkan musik, dan sebaliknya.
-    final (
-      utama,
-      pelengkap,
-    ) = widget.sanggarDipesan.isNotEmpty && widget.pemusikDipesan.isEmpty
-        ? (pemusik, sanggar)
-        : (sanggar, pemusik);
-
-    // Selang-seling, kategori utama lebih dulu.
-    final hasil = <_Rekomendasi>[];
-    for (var i = 0; hasil.length < _maksRekomendasi; i++) {
-      if (i >= utama.length && i >= pelengkap.length) break;
-      if (i < utama.length) hasil.add(utama[i]);
-      if (i < pelengkap.length && hasil.length < _maksRekomendasi) {
-        hasil.add(pelengkap[i]);
-      }
-    }
-    return hasil;
-  }
+  // "Lengkapi acara": pesan tari -> tawarkan musik dulu, dan sebaliknya.
+  late final Future<List<Rekomendasi>> _rekomendasi = muatRekomendasi(
+    utamakanPemusik:
+        widget.sanggarDipesan.isNotEmpty && widget.pemusikDipesan.isEmpty,
+    sanggarDikecualikan: widget.sanggarDipesan,
+    pemusikDikecualikan: widget.pemusikDipesan,
+  );
 
   void _bukaDaftarTransaksi() {
     // Menggantikan layar ini: "kembali" dari Riwayat Pesanan langsung
@@ -193,18 +136,6 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
     );
   }
 
-  void _bukaRekomendasi(_Rekomendasi r) {
-    Navigator.push(
-      context,
-      r.sanggar
-          ? MaterialPageRoute<void>(
-              builder: (_) =>
-                  DetailSanggarScreen(sanggarId: r.data['id'].toString()),
-            )
-          : ruteRingan<void>((_) => DetailPemusikScreen(data: r.data)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -231,7 +162,14 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
             child: _kartuSukses(),
           ),
           const SizedBox(height: 28),
-          _bagianRekomendasi(),
+          BagianRekomendasi(
+            data: _rekomendasi,
+            judul: tr('Lengkapi Acaramu', 'Complete Your Event'),
+            subjudul: tr(
+              'Mungkin kamu suka sanggar tari dan pemusik ini',
+              'You might like these dance studios and musicians',
+            ),
+          ),
         ],
       ),
     );
@@ -434,91 +372,6 @@ class _PesananBerhasilScreenState extends State<PesananBerhasilScreen> {
           ],
         ],
       ),
-    );
-  }
-
-  // ============================================================
-  // REKOMENDASI
-  // ============================================================
-
-  Widget _bagianRekomendasi() {
-    final tinggiBaris =
-        KatalogCard.tinggi(context, _lebarKartu, rasio: _rasioFoto) + 14;
-
-    return FutureBuilder<List<_Rekomendasi>>(
-      future: _rekomendasi,
-      builder: (context, snapshot) {
-        final memuat = snapshot.connectionState == ConnectionState.waiting;
-        final data = snapshot.data ?? const <_Rekomendasi>[];
-        // Tidak ada rekomendasi: bagian ini tidak ditampilkan sama sekali.
-        if (!memuat && data.isEmpty) return const SizedBox.shrink();
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tr('Lengkapi Acaramu', 'Complete Your Event'),
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.ink,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    tr(
-                      'Mungkin kamu suka sanggar tari dan pemusik ini',
-                      'You might like these dance studios and musicians',
-                    ),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.inkSoft,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              height: tinggiBaris,
-              child: memuat
-                  ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.orange),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 8, 14),
-                      scrollDirection: Axis.horizontal,
-                      addAutomaticKeepAlives: false,
-                      itemCount: data.length,
-                      itemExtent: _lebarKartu + 12,
-                      itemBuilder: (context, index) {
-                        final r = data[index];
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 12),
-                          child: r.sanggar
-                              ? SanggarCard(
-                                  sanggar: r.data,
-                                  rasioFoto: _rasioFoto,
-                                  onTap: () => _bukaRekomendasi(r),
-                                )
-                              : PemusikCard(
-                                  pemusik: r.data,
-                                  rasioFoto: _rasioFoto,
-                                  onTap: () => _bukaRekomendasi(r),
-                                ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        );
-      },
     );
   }
 }
