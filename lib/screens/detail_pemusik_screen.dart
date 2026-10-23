@@ -534,6 +534,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           produkInstrumen: instrumen.isEmpty ? null : instrumen,
           produkId: produk?['id']?.toString(),
           produkHarga: produk == null ? null : _toDouble(produk['harga']),
+          // Semua karya / jasa pemusik: bisa diganti di formulir pesanan.
+          pilihanProduk: produkList,
           langsungPesan: langsungPesan,
         ),
       ),

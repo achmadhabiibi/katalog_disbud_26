@@ -5,6 +5,7 @@ import '../auth/auth_guard.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/alamat_user.dart';
 import '../services/alamat_service.dart';
 import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
@@ -13,6 +14,7 @@ import '../widgets/fly_to_cart.dart';
 import '../widgets/pilih_jam_dialog.dart';
 import '../widgets/pilihan_tujuan_acara.dart';
 import 'checkout_screen.dart';
+import 'daftar_alamat_screen.dart';
 import 'location_picker_screen.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/rute_ringan.dart';
@@ -33,6 +35,11 @@ class BookingPemusikScreen extends StatefulWidget {
   final String? produkId;
   final double? produkHarga;
 
+  /// Semua karya / jasa pemusik ini (baris pemusik_karya). Bila ada,
+  /// tampil sebagai pilihan "Pilih Paket / Jasa Musik" (satu pilihan);
+  /// produk di atas menjadi pilihan awal.
+  final List<Map<String, dynamic>> pilihanProduk;
+
   // true (Beli Langsung): setelah tersimpan langsung ke Checkout
   // untuk pesanan ini saja.
   //
@@ -49,6 +56,7 @@ class BookingPemusikScreen extends StatefulWidget {
     this.produkInstrumen,
     this.produkId,
     this.produkHarga,
+    this.pilihanProduk = const [],
     this.langsungPesan = false,
   });
 
@@ -56,8 +64,89 @@ class BookingPemusikScreen extends StatefulWidget {
   State<BookingPemusikScreen> createState() => _BookingPemusikScreenState();
 }
 
+/// Satu karya / jasa yang bisa dipesan. [harga] 0 = dikonfirmasi pemusik.
+typedef _ProdukMusik = ({
+  String? id,
+  String nama,
+  String? instrumen,
+  double harga,
+});
+
 class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   final formKey = GlobalKey<FormState>();
+
+  static final _rupiah = NumberFormat.currency(
+    locale: 'id_ID',
+    symbol: 'Rp ',
+    decimalDigits: 0,
+  );
+
+  /// Pilihan dari [BookingPemusikScreen.pilihanProduk] (yang punya id).
+  late final List<_ProdukMusik> _daftarProduk = [
+    for (final p in widget.pilihanProduk)
+      if (p['id']?.toString().trim() case final id? when id.isNotEmpty)
+        (
+          id: id,
+          nama: p['judul_karya']?.toString().trim().isNotEmpty == true
+              ? p['judul_karya'].toString().trim()
+              : tr('Jasa Musik', 'Music Service'),
+          instrumen: _teksInstrumen(p['instrumen']),
+          harga:
+              (p['harga'] as num?)?.toDouble() ??
+              double.tryParse(p['harga']?.toString() ?? '') ??
+              0,
+        ),
+  ];
+
+  /// Produk yang sedang dipilih; awalnya produk dari halaman pemusik.
+  late _ProdukMusik? _produk = _produkAwal();
+
+  _ProdukMusik? _produkAwal() {
+    final cocok = _daftarProduk
+        .where((p) => p.id != null && p.id == widget.produkId)
+        .firstOrNull;
+    if (cocok != null) return cocok;
+    final nama = widget.produkNama?.trim() ?? '';
+    if (nama.isEmpty) return _daftarProduk.firstOrNull;
+    return (
+      id: widget.produkId,
+      nama: nama,
+      instrumen: _teksInstrumen(widget.produkInstrumen),
+      harga: widget.produkHarga ?? 0,
+    );
+  }
+
+  /// Kolom instrumen bisa berupa array atau teks.
+  static String? _teksInstrumen(dynamic nilai) {
+    final teks = nilai is List
+        ? nilai
+              .map((e) => e?.toString().trim() ?? '')
+              .where((e) => e.isNotEmpty)
+              .join(', ')
+        : nilai?.toString().trim() ?? '';
+    return teks.isEmpty ? null : teks;
+  }
+
+  /// Teks otomatis di Catatan untuk [p] (tetap dipakai pengelola untuk
+  /// membaca produk yang dipesan).
+  static String _catatanProduk(_ProdukMusik p) {
+    final instrumen = p.instrumen == null ? '' : ' (${p.instrumen})';
+    return 'Pesan produk: ${p.nama}$instrumen';
+  }
+
+  void _pilihProduk(_ProdukMusik p) {
+    final lama = _produk;
+    setState(() {
+      // Catatan yang masih berisi teks otomatis ikut berganti; catatan
+      // yang sudah diketik pelanggan tidak disentuh.
+      final catatan = catatanController.text.trim();
+      if (catatan.isEmpty ||
+          (lama != null && catatan == _catatanProduk(lama))) {
+        catatanController.text = _catatanProduk(p);
+      }
+      _produk = p;
+    });
+  }
 
   // Titik awal & tujuan animasi terbang ke keranjang.
   final _tombolKeranjangKey = GlobalKey();
@@ -101,18 +190,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
     _loadProfileData();
 
-    if (widget.produkNama != null && widget.produkNama!.trim().isNotEmpty) {
-      final instrumen =
-          widget.produkInstrumen != null &&
-              widget.produkInstrumen!.trim().isNotEmpty
-          ? ' (${widget.produkInstrumen})'
-          : '';
-
-      catatanController.text =
-          'Pesan produk: '
-          '${widget.produkNama}'
-          '$instrumen';
-    }
+    if (_produk case final p?) catatanController.text = _catatanProduk(p);
   }
 
   void _loadProfileData() {
@@ -163,6 +241,10 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   /// ini, pelanggan belum memilih lokasi sendiri.
   String _lokasiOtomatis = '';
 
+  /// Alamat tersimpan yang sedang dipakai (alamat utama, atau pilihan
+  /// lewat "Ubah"); null bila lokasi dari Profil lama atau dari peta.
+  AlamatUser? _alamatTersimpan;
+
   // Alamat utama Daftar Alamat menggantikan lokasi default Profil.
   // Diterapkan setelah transisi masuk selesai: tidak ada rebuild
   // formulir di tengah animasi buka halaman.
@@ -174,6 +256,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     // Jangan menimpa lokasi yang sudah dipilih / diketik pelanggan.
     if (lokasiController.text.trim() != _lokasiOtomatis) return;
     setState(() {
+      _alamatTersimpan = utama;
       lokasiController.text = utama.alamat;
       lokasiLatitude = utama.latitude;
       lokasiLongitude = utama.longitude;
@@ -198,6 +281,8 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
     if (!mounted || result == null) return;
 
     setState(() {
+      // Titik dari peta: bukan lagi alamat tersimpan.
+      _alamatTersimpan = null;
       lokasiController.text = result.address;
       lokasiLatitude = result.latitude;
       lokasiLongitude = result.longitude;
@@ -326,7 +411,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       // ========================================================
 
       final keranjangId = await service.tambahKeKeranjang(
-        pemusikKaryaId: widget.produkId,
+        pemusikKaryaId: _produk?.id,
 
         pemusikId: widget.komunitas ? null : providerId,
 
@@ -334,7 +419,7 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
         jumlahTarian: 0,
 
-        harga: widget.produkHarga ?? 0,
+        harga: _produk?.harga ?? 0,
 
         namaPemesan: namaController.text.trim(),
 
@@ -450,16 +535,16 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final adaProduk =
-        widget.produkNama != null && widget.produkNama!.trim().isNotEmpty;
+    final produk = _produk;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFFAF4),
 
       appBar: AppBar(
+        // Ada pilihan paket: judul tetap nama pemusik (paket bisa diganti).
         title: Text(
-          adaProduk
-              ? tr('Pesan ${widget.produkNama}', 'Order ${widget.produkNama}')
+          produk != null && _daftarProduk.isEmpty
+              ? tr('Pesan ${produk.nama}', 'Order ${produk.nama}')
               : tr('Pesan ${widget.nama}', 'Order ${widget.nama}'),
         ),
         backgroundColor: const Color(0xFFFFFAF4),
@@ -477,9 +562,20 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
           children: [
             // ==================================================
-            // PRODUK YANG DIPILIH
+            // PILIH PAKET / JASA MUSIK (semua karya pemusik), atau
+            // satu produk terpilih bila daftarnya tidak tersedia
             // ==================================================
-            if (adaProduk)
+            if (_daftarProduk.isNotEmpty) ...[
+              Text(
+                tr('Pilih Paket / Jasa Musik', 'Choose a Package / Service'),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              for (final p in _daftarProduk) _tileProduk(p),
+              const SizedBox(height: 14),
+            ] else if (produk != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 18),
                 padding: const EdgeInsets.all(15),
@@ -488,50 +584,32 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0xFFFFD6B0)),
                 ),
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('Produk yang dipilih', 'Selected product'),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey,
-                            ),
-                          ),
-
-                          const SizedBox(height: 3),
-
-                          Text(
-                            widget.produkNama!,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-
-                          if (widget.produkInstrumen != null &&
-                              widget.produkInstrumen!.trim().isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(
-                                tr(
-                                  'Instrumen: '
-                                      '${widget.produkInstrumen}',
-                                  'Instrument: ${widget.produkInstrumen}',
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade700,
-                                ),
-                              ),
-                            ),
-                        ],
+                    Text(
+                      tr('Produk yang dipilih', 'Selected product'),
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      produk.nama,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (produk.instrumen case final instrumen?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          tr('Instrumen: $instrumen', 'Instrument: $instrumen'),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -614,30 +692,73 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
             // ==================================================
             // INFO HARGA
             // ==================================================
+            // Harga ikut paket yang dipilih.
             Container(
               padding: const EdgeInsets.all(13),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFF4E9),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.info_outline,
-                    size: 18,
-                    color: Color(0xFFFF7A00),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      tr(
-                        'Harga dan ketersediaan akan '
-                            'dikonfirmasi oleh penyedia jasa.',
-                        'Price and availability will be confirmed by the service provider.',
-                      ),
-                      style: const TextStyle(fontSize: 11, height: 1.4),
+                  if (produk != null) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tr('Harga paket', 'Package price'),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Text(
+                            produk.harga > 0
+                                ? _rupiah.format(produk.harga)
+                                : tr('Dikonfirmasi pemusik', 'Set by musician'),
+                            key: ValueKey(produk.id ?? produk.nama),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFB94B0A),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.info_outline,
+                        size: 18,
+                        color: Color(0xFFFF7A00),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          produk != null && produk.harga > 0
+                              ? tr(
+                                  'Ketersediaan jadwal akan dikonfirmasi oleh '
+                                      'pemusik.',
+                                  'Schedule availability will be confirmed by '
+                                      'the musician.',
+                                )
+                              : tr(
+                                  'Harga dan ketersediaan akan '
+                                      'dikonfirmasi oleh penyedia jasa.',
+                                  'Price and availability will be confirmed by the service provider.',
+                                ),
+                          style: const TextStyle(fontSize: 11, height: 1.4),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -687,12 +808,110 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
   // FIELD
   // ============================================================
 
+  /// Satu pilihan paket / jasa: radio, nama + instrumen, harga.
+  Widget _tileProduk(_ProdukMusik p) {
+    const jingga = Color(0xFFFF7A00);
+    final dipilih = _produk?.id == p.id;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Semantics(
+        selected: dipilih,
+        inMutuallyExclusiveGroup: true,
+        button: true,
+        child: InkWell(
+          onTap: () => _pilihProduk(p),
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: dipilih ? jingga.withValues(alpha: 0.08) : Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: dipilih ? jingga : Colors.grey.shade300,
+                width: dipilih ? 1.6 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  dipilih ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: dipilih ? jingga : Colors.grey,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.nama,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      if (p.instrumen case final instrumen?)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            instrumen,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  p.harga > 0
+                      ? _rupiah.format(p.harga)
+                      : tr('Harga menyusul', 'Price TBA'),
+                  style: TextStyle(
+                    fontSize: p.harga > 0 ? 14 : 12,
+                    fontWeight: FontWeight.w800,
+                    color: dipilih ? const Color(0xFFB94B0A) : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// "Ubah": pilih dari Daftar Alamat (alamat tersimpan, termasuk
+  /// menambah alamat baru di sana).
+  Future<void> _pilihAlamatTersimpan() async {
+    final hasil = await Navigator.push<AlamatUser>(
+      context,
+      ruteRingan(
+        (_) =>
+            DaftarAlamatScreen(pilih: true, terpilihId: _alamatTersimpan?.id),
+      ),
+    );
+    if (!mounted || hasil == null) return;
+    setState(() {
+      _alamatTersimpan = hasil;
+      lokasiController.text = hasil.alamat;
+      lokasiLatitude = hasil.latitude;
+      lokasiLongitude = hasil.longitude;
+    });
+  }
+
+  /// Lokasi Acara: alamat tersimpan (default: alamat utama) dengan
+  /// tombol "Ubah", plus pintasan memilih titik lain di peta.
   Widget _locationCard() {
+    const jingga = Color(0xFFFF7A00);
     final lokasi = lokasiController.text.trim();
+    final tersimpan = _alamatTersimpan;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
@@ -701,56 +920,96 @@ class _BookingPemusikScreenState extends State<BookingPemusikScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr('Lokasi acara', 'Event location'),
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            lokasi.isEmpty
-                ? tr(
-                    'Belum ada lokasi. Pilih lokasi acara di peta.',
-                    'No location yet. Select the event location on the map.',
-                  )
-                : lokasi,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.4,
-              color: lokasi.isEmpty ? Colors.grey : Colors.black87,
-            ),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: _pickEventLocation,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFFF7A00),
-                side: const BorderSide(color: Color(0xFFFF7A00)),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+          Row(
+            children: [
+              const Icon(Icons.location_on_outlined, size: 18, color: jingga),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  tr('Lokasi Acara', 'Event Location'),
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              child: Text(
-                lokasi.isEmpty
-                    ? tr('Pilih Lokasi di Peta', 'Select Location on Map')
-                    : tr('Ubah Lokasi di Peta', 'Change Location on Map'),
+              TextButton(
+                onPressed: _pilihAlamatTersimpan,
+                style: TextButton.styleFrom(
+                  foregroundColor: jingga,
+                  minimumSize: const Size(0, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  textStyle: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Text(
+                  lokasi.isEmpty ? tr('Pilih', 'Choose') : tr('Ubah', 'Change'),
+                ),
               ),
+            ],
+          ),
+          Padding(
+            // Sejajar dengan judul (lebar ikon pin + jarak).
+            padding: const EdgeInsets.only(left: 26, right: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tersimpan != null) ...[
+                  Text(
+                    '${tersimpan.label} · ${tersimpan.namaPenanggungJawab} · '
+                    '${tersimpan.nomorHp}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                Text(
+                  lokasi.isEmpty
+                      ? tr('Belum ada lokasi acara.', 'No event location yet.')
+                      : lokasi,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.45,
+                    color: lokasi.isEmpty ? Colors.grey : Colors.black87,
+                  ),
+                ),
+                if (tersimpan?.patokan case final patokan?) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    patokan,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            tr(
-              'Lokasi default dari Profil otomatis dipakai. Untuk acara di tempat lain, ubah lokasi di sini.',
-              'The default location from your Profile is used automatically. For events elsewhere, change the location here.',
-            ),
-            style: const TextStyle(
-              fontSize: 10,
-              color: Colors.grey,
-              height: 1.35,
+          // Acara di tempat yang tidak disimpan: pilih titik di peta.
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: TextButton.icon(
+              onPressed: _pickEventLocation,
+              icon: const Icon(Icons.map_outlined, size: 16),
+              label: Text(
+                tr('Pilih lokasi lain di peta', 'Pick another spot on the map'),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.grey.shade700,
+                textStyle: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
             ),
           ),
         ],
