@@ -517,11 +517,15 @@ Future<bool> _konfirmasiSelesai(BuildContext context) async {
 // ============================================================
 
 class RiwayatPesananScreen extends StatefulWidget {
-  const RiwayatPesananScreen({super.key, this.pesananBaruId});
+  const RiwayatPesananScreen({super.key, this.pesananBaruId, this.filterAwal});
 
   /// Diisi saat datang langsung dari checkout: pesanan ini ditandai
   /// "Baru" di urutan teratas.
   final String? pesananBaruId;
+
+  /// Tahap yang langsung disaring saat dibuka (mis. dari ikon status
+  /// Transaksi di Profil); null = semua tahap.
+  final StatusPesanan? filterAwal;
 
   @override
   State<RiwayatPesananScreen> createState() => _RiwayatPesananScreenState();
@@ -536,7 +540,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   Map<String, Map<String, dynamic>> ulasanByItem = {};
 
   /// null = tampilkan semua tahap.
-  StatusPesanan? filter;
+  late StatusPesanan? filter = widget.filterAwal;
 
   /// Pesanan yang sedang diselesaikan manual (tombol loading).
   final Set<String> _sedangDiselesaikan = {};
