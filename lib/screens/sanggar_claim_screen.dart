@@ -573,23 +573,6 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        tr('Sudah punya akun?', 'Already have an account?'),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.inkSoft,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: _mengirim ? null : _masuk,
-                        child: Text(tr('Masuk', 'Sign In')),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -719,6 +702,9 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                 TombolGradien(
                   onPressed: _mengirim ? null : _kirim,
                   memuat: _mengirim,
+                  width: double.infinity,
+                  height: 50,
+                  radius: 12,
                   child: Text(
                     tamu
                         ? tr(
@@ -729,7 +715,7 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                   ),
                 ),
                 if (tamu) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     tr(
                       'Akun berstatus menunggu verifikasi sampai Admin Pusat '
@@ -737,10 +723,46 @@ class _SanggarClaimScreenState extends State<SanggarClaimScreen> {
                           'Dashboard Sanggar.',
                       'The account stays pending verification until the Central Admin approves the claim. Once approved, this account opens the Studio Dashboard.',
                     ),
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 12,
                       height: 1.45,
                       color: AppColors.inkSoft,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  // Buka LoginScreen; setelah masuk kembali ke formulir ini.
+                  Center(
+                    child: TextButton(
+                      onPressed: _mengirim ? null : _masuk,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          text: tr(
+                            'Sudah punya akun? ',
+                            'Already have an account? ',
+                          ),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w400,
+                            color: AppColors.inkSoft,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: tr('Masuk', 'Sign In'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFD35400),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],
