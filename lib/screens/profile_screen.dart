@@ -48,9 +48,14 @@ import '../widgets/tombol_gradien.dart';
 // Keduanya diakhiri rekomendasi sanggar & pemusik (grid 2 kolom).
 // ============================================================
 
-/// Ringkasan pesanan pelanggan untuk kartu Transaksi: jumlah pembaruan
-/// status yang belum dilihat per tahap (badge merah, PesananDilihat) dan
-/// pesanan yang masih berjalan (kartu pesanan aktif).
+/// Ringkasan pesanan pelanggan untuk kartu Transaksi (badge merah) dan
+/// pesanan yang masih berjalan (kartu pesanan aktif):
+///
+///   Belum Bayar, Menunggu, Disetujui  jumlah pesanan aktif di tahap itu
+///                                     (selalu tampil selama > 0)
+///   Selesai                           pesanan selesai yang belum dilihat
+///                                     (PesananDilihat); hilang begitu
+///                                     ikon Selesai diketuk
 class _RingkasanTransaksi {
   const _RingkasanTransaksi({
     this.belumBayar = 0,
@@ -68,19 +73,20 @@ class _RingkasanTransaksi {
   /// [groups] urut terbaru dulu, jadi pesanan aktif pertama yang ditemui
   /// adalah yang terbaru.
   factory _RingkasanTransaksi.dari(List<Map<String, dynamic>> groups) {
+    final total = {for (final t in TahapTransaksi.values) t: 0};
     Map<String, dynamic>? terbaru;
     for (final group in groups) {
       final tahap = PesananDilihat.tahap(group);
-      if (tahap != null && tahap != TahapTransaksi.selesai) {
-        terbaru ??= group;
-      }
+      if (tahap == null) continue;
+      total[tahap] = total[tahap]! + 1;
+      if (tahap != TahapTransaksi.selesai) terbaru ??= group;
     }
-    final baru = PesananDilihat.hitung(groups);
     return _RingkasanTransaksi(
-      belumBayar: baru[TahapTransaksi.belumBayar]!,
-      menunggu: baru[TahapTransaksi.menunggu]!,
-      disetujui: baru[TahapTransaksi.disetujui]!,
-      selesai: baru[TahapTransaksi.selesai]!,
+      belumBayar: total[TahapTransaksi.belumBayar]!,
+      menunggu: total[TahapTransaksi.menunggu]!,
+      disetujui: total[TahapTransaksi.disetujui]!,
+      // Pesanan selesai menumpuk terus: hanya yang baru selesai.
+      selesai: PesananDilihat.hitung(groups)[TahapTransaksi.selesai]!,
       terbaru: terbaru,
     );
   }
@@ -344,8 +350,10 @@ class _ProfileScreenState extends State<ProfileScreen>
     RiwayatPesananScreen(filterAwal: tab),
   );
 
-  /// Ikon status Transaksi: badge [tahap] langsung hilang (pembaruannya
-  /// ditandai dilihat), lalu Riwayat Pesanan dibuka di tab yang sama.
+  /// Ikon status Transaksi: buka Riwayat Pesanan di tab [tahap]. Pesanan
+  /// di tahap itu ditandai dilihat; untuk Selesai badge-nya (jumlah yang
+  /// belum dilihat) langsung hilang, sedangkan badge tahap aktif tetap
+  /// menghitung pesanan yang masih berjalan.
   void _bukaTahap(TahapTransaksi tahap) {
     unawaited(PesananDilihat.tandai(_groupsTerakhir, {tahap}));
     _bukaPesanan(tahap);
