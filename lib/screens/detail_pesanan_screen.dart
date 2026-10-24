@@ -481,7 +481,13 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     setState(() => menyelesaikan = true);
     try {
       await _service.selesaikanPesanan(g['id'].toString());
-      unawaited(LayananNotifikasi.acaraSelesai(g['id'].toString()));
+      unawaited(
+        LayananNotifikasi.acaraSelesai(
+          g['id'].toString(),
+          kode: g['order_code']?.toString(),
+          penyedia: LayananNotifikasi.labelPenyedia(g),
+        ),
+      );
       if (!mounted) return;
       setState(() {
         _tandaiSelesaiLokal(g);

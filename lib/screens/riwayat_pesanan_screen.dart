@@ -464,7 +464,13 @@ Future<int> _selesaikanOtomatis(
     try {
       await service.selesaikanPesanan(id);
       _tandaiSelesaiLokal(group);
-      unawaited(LayananNotifikasi.acaraSelesai(id));
+      unawaited(
+        LayananNotifikasi.acaraSelesai(
+          id,
+          kode: group['order_code']?.toString(),
+          penyedia: LayananNotifikasi.labelPenyedia(group),
+        ),
+      );
       jumlah++;
     } catch (e) {
       gagal.add(id);
@@ -777,7 +783,13 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     setState(() => _sedangDiselesaikan.add(id));
     try {
       await _service.selesaikanPesanan(id);
-      unawaited(LayananNotifikasi.acaraSelesai(id));
+      unawaited(
+        LayananNotifikasi.acaraSelesai(
+          id,
+          kode: group['order_code']?.toString(),
+          penyedia: LayananNotifikasi.labelPenyedia(group),
+        ),
+      );
       if (!mounted) return;
       setState(() {
         _tandaiSelesaiLokal(group);

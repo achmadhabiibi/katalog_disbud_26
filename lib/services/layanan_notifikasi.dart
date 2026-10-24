@@ -12,10 +12,12 @@ import '../l10n/localized_text.dart';
 // Notifikasi sistem di perangkat pelanggan, tanpa server push:
 // * "Pesanan Berhasil Dibuat!" setelah pesanan benar-benar terkirim ke
 //   sanggar (checkout / booking jadwal / booking custom).
-// * "Pesananmu disetujui!" dan "Acara berjalan lancar?" saat pesanan
-//   berpindah ke tahap Disetujui / Selesai -- oleh sanggar, admin,
-//   pelanggan, atau penyelesaian otomatis (lihat PemantauStatusPesanan).
-//   Hanya selama aplikasi masih berjalan.
+// * "Pesanan Disetujui! 🎉" dan "Pesanan Selesai" (dengan kode pesanan
+//   & penyedianya) saat pesanan berpindah ke tahap Disetujui / Selesai
+//   -- oleh sanggar, pemusik, admin, pelanggan, atau penyelesaian
+//   otomatis (lihat PemantauStatusPesanan). Langsung selama aplikasi
+//   berjalan (depan / latar); perubahan saat aplikasi tertutup
+//   diberitahukan begitu aplikasi dibuka lagi.
 //
 // Kanal Android berprioritas maksimum, jadi notifikasi muncul sebagai
 // banner di atas layar (heads-up). Mengetuk notifikasi status membuka
@@ -33,6 +35,10 @@ import '../l10n/localized_text.dart';
 //   platform tidak didukung (web, Windows, Linux), atau plugin gagal
 //   hanya dicatat ke log, alur pesanan tetap berjalan.
 // ============================================================
+
+/// Label penyedia di isi notifikasi status: bahasa Indonesia (huruf
+/// besar, "oleh Sanggar") dan Inggris ("by the studio").
+typedef PenyediaNotifikasi = ({String id, String en});
 
 class LayananNotifikasi {
   LayananNotifikasi._();
@@ -196,34 +202,68 @@ class LayananNotifikasi {
     ),
   );
 
-  /// "Pesananmu disetujui!" -- pesanan [pesananGroupId] masuk tahap
-  /// Disetujui. Paling banyak sekali per pesanan per sesi.
-  static Future<void> pesananDisetujui(String pesananGroupId) =>
-      _tampilkanStatus(
-        jenis: 'disetujui',
-        pesananGroupId: pesananGroupId,
-        judul: tr('Pesananmu disetujui!', 'Your order is approved!'),
-        isi: tr(
-          'Sanggar/pemusik udah siap tampil di acaramu. Jangan lupa cek '
-              'rincian acaranya ya.',
-          'The studio/musician is ready to perform at your event. Don\'t '
-              'forget to check the event details.',
-        ),
-      );
+  /// "Pesanan" + kode bila ada: "Pesanan ORD-123" / "Order ORD-123".
+  static String _pesanan(String? kode) {
+    final k = kode?.trim() ?? '';
+    return k.isEmpty || k == '-'
+        ? tr('Pesananmu', 'Your order')
+        : tr('Pesanan $k', 'Order $k');
+  }
 
-  /// "Acara berjalan lancar?" -- ajakan memberi ulasan saat pesanan
-  /// [pesananGroupId] selesai. Paling banyak sekali per pesanan per sesi;
-  /// pemanggil tidak perlu menunggu dan tidak perlu try-catch.
-  static Future<void> acaraSelesai(String pesananGroupId) => _tampilkanStatus(
-    jenis: 'selesai',
+  /// "Pesanan Disetujui! 🎉" -- pesanan [pesananGroupId] masuk tahap
+  /// Disetujui. [kode] = order_code, [penyedia] = label penyedia
+  /// (lihat [labelPenyedia]). Paling banyak sekali per pesanan per sesi.
+  static Future<void> pesananDisetujui(
+    String pesananGroupId, {
+    String? kode,
+    PenyediaNotifikasi? penyedia,
+  }) => _tampilkanStatus(
+    jenis: 'disetujui',
     pesananGroupId: pesananGroupId,
-    judul: tr('Acara berjalan lancar?', 'Did the event go well?'),
+    judul: tr('Pesanan Disetujui! 🎉', 'Order Approved! 🎉'),
     isi: tr(
-      'Makasih ya udah panggil seniman lokal! Luangkan waktu sebentar buat '
-          'kasih ulasan yuk.',
-      'Thanks for booking local artists! Take a moment to leave a review.',
+      '${_pesanan(kode)} telah disetujui oleh '
+          '${penyedia?.id ?? 'penyedia'}. Cek rincian acaranya ya.',
+      '${_pesanan(kode)} has been approved by the '
+          '${penyedia?.en ?? 'provider'}. Check the event details.',
     ),
   );
+
+  /// "Pesanan Selesai" -- pesanan [pesananGroupId] selesai, sekaligus
+  /// ajakan memberi ulasan. Paling banyak sekali per pesanan per sesi;
+  /// pemanggil tidak perlu menunggu dan tidak perlu try-catch.
+  static Future<void> acaraSelesai(
+    String pesananGroupId, {
+    String? kode,
+    PenyediaNotifikasi? penyedia,
+  }) => _tampilkanStatus(
+    jenis: 'selesai',
+    pesananGroupId: pesananGroupId,
+    judul: tr('Pesanan Selesai', 'Order Completed'),
+    isi: tr(
+      '${_pesanan(kode)} telah selesai. Makasih sudah memanggil seniman '
+          'lokal! Yuk beri ulasan untuk ${penyedia?.id ?? 'penyedia'}.',
+      '${_pesanan(kode)} is complete. Thanks for booking local artists! '
+          'Leave a review for the ${penyedia?.en ?? 'provider'}.',
+    ),
+  );
+
+  /// Penyedia pesanan [group] (pesanan_group + pesanan_item) untuk isi
+  /// notifikasi: Sanggar, Pemusik, atau Komunitas; null bila campuran /
+  /// tidak diketahui (isi memakai "penyedia").
+  static PenyediaNotifikasi? labelPenyedia(Map<String, dynamic> group) {
+    final jenis = <PenyediaNotifikasi>{
+      for (final item in List<dynamic>.from(group['pesanan_item'] ?? []))
+        if (item is Map)
+          if (item['sanggar_id'] != null || item['sanggar'] != null)
+            (id: 'Sanggar', en: 'studio')
+          else if (item['pemusik_id'] != null || item['pemusik'] != null)
+            (id: 'Pemusik', en: 'musician')
+          else if (item['komunitas_id'] != null || item['komunitas'] != null)
+            (id: 'Komunitas', en: 'community'),
+    };
+    return jenis.length == 1 ? jenis.first : null;
+  }
 
   static Future<void> _tampilkanStatus({
     required String jenis,

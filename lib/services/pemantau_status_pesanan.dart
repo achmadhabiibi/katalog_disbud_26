@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/status_pesanan.dart';
@@ -10,18 +12,23 @@ import 'layanan_notifikasi.dart';
 // PEMANTAU STATUS PESANAN
 // ============================================================
 //
-// Selama aplikasi pelanggan berjalan (MainScreen), dengarkan perubahan
-// pesanan_group milik akun ini. Begitu sebuah pesanan BERPINDAH tahap
-// (pemetaan StatusPesanan, sama dengan Riwayat Pesanan):
-//   -> Disetujui  (status 'dibayar' dsb., oleh sanggar / admin)
-//                 LayananNotifikasi.pesananDisetujui
-//   -> Selesai    (oleh pelanggan, sanggar, admin, atau otomatis)
-//                 LayananNotifikasi.acaraSelesai
+// Dimulai dari akar aplikasi pelanggan (MainScreen) setelah login:
+// dengarkan perubahan pesanan_group milik akun ini lewat Supabase
+// Realtime. Begitu sebuah pesanan BERPINDAH tahap (pemetaan
+// StatusPesanan, sama dengan Riwayat Pesanan):
+//   -> Disetujui  (status 'dibayar', oleh sanggar / pemusik / admin)
+//                 "Pesanan Disetujui! 🎉"
+//   -> Selesai    (oleh pelanggan, penyedia, admin, atau otomatis)
+//                 "Pesanan Selesai"
+// Isi notifikasi menyebut kode pesanan (order_code) dan penyedianya
+// ("... telah disetujui oleh Sanggar"). Notifikasi tampil sebagai banner
+// heads-up Android, juga saat aplikasi di depan atau di latar.
 //
-// Status awal dimuat sekali saat mulai, jadi pembaruan lain pada baris
-// yang tahapnya tidak berubah tidak memicu notifikasi. Pesanan baru
-// (INSERT) hanya dicatat. Tanpa server push: bila aplikasi ditutup
-// sistem, perubahan tidak terdengar.
+// Status terakhir disimpan per akun di perangkat (SharedPreferences):
+// perubahan yang terjadi saat aplikasi tertutup diberitahukan begitu
+// aplikasi dibuka lagi. Pemakaian pertama di sebuah akun hanya mencatat
+// (tidak ada notifikasi untuk pesanan lama). Tanpa server push (FCM),
+// tidak ada notifikasi selagi aplikasi benar-benar tertutup.
 // ============================================================
 
 class PemantauStatusPesanan {
@@ -34,6 +41,12 @@ class PemantauStatusPesanan {
 
   /// Status terakhir yang diketahui per pesanan_group.
   static final Map<String, String> _statusTerakhir = {};
+
+  /// Batas notifikasi susulan saat aplikasi dibuka (tidak membanjiri
+  /// laci notifikasi setelah lama tidak dibuka).
+  static const _maksSusulan = 3;
+
+  static String _kunci(String uid) => 'status_pesanan_terakhir_$uid';
 
   /// Mulai/berhenti memantau sesuai sesi login saat ini. Aman dipanggil
   /// berkali-kali; tidak pernah melempar error.
@@ -56,21 +69,7 @@ class PemantauStatusPesanan {
     }
     if (uid == null) return;
 
-    try {
-      final rows = await _db
-          .from('pesanan_group')
-          .select('id, status')
-          .eq('user_id', uid);
-      if (_pemakai != uid) return; // Akun berganti selama memuat.
-      for (final row in rows) {
-        _catat(row);
-      }
-      // Sudah punya pesanan: notifikasi status relevan, minta izinnya
-      // sekarang selagi aplikasi di depan (Android 13+ / iOS).
-      if (rows.isNotEmpty) unawaited(LayananNotifikasi.mintaIzinBilaPerlu());
-    } catch (e) {
-      debugPrint('[StatusPesanan] Gagal memuat status awal: $e');
-    }
+    await _muatAwal(uid);
     if (_pemakai != uid) return;
 
     try {
@@ -93,6 +92,42 @@ class PemantauStatusPesanan {
     }
   }
 
+  /// Status awal + notifikasi susulan untuk perubahan selama aplikasi
+  /// tertutup.
+  static Future<void> _muatAwal(String uid) async {
+    try {
+      final tersimpan = await _bacaTersimpan(uid);
+      final rows = List<Map<String, dynamic>>.from(
+        await _db
+            .from('pesanan_group')
+            .select(
+              'id, status, order_code, '
+              'pesanan_item(sanggar_id, pemusik_id, komunitas_id)',
+            )
+            .eq('user_id', uid)
+            .order('created_at', ascending: false),
+      );
+      if (_pemakai != uid) return; // Akun berganti selama memuat.
+
+      var susulan = 0;
+      for (final row in rows) {
+        final id = row['id']?.toString();
+        if (id == null) continue;
+        final lama = tersimpan?[id];
+        _catat(row);
+        if (lama == null || susulan >= _maksSusulan) continue;
+        if (_umumkan(row, lama)) susulan++;
+      }
+      await _simpan(uid);
+
+      // Sudah punya pesanan: notifikasi status relevan, minta izinnya
+      // sekarang selagi aplikasi di depan (Android 13+ / iOS).
+      if (rows.isNotEmpty) unawaited(LayananNotifikasi.mintaIzinBilaPerlu());
+    } catch (e) {
+      debugPrint('[StatusPesanan] Gagal memuat status awal: $e');
+    }
+  }
+
   /// Simpan status baris; kembalikan status sebelumnya (null bila baru).
   static String? _catat(Map<String, dynamic> row) {
     final id = row['id']?.toString();
@@ -106,24 +141,83 @@ class PemantauStatusPesanan {
   static StatusPesanan _tahap(String status) =>
       StatusPesanan.fromGroup({'status': status});
 
-  static void _periksa(Map<String, dynamic> baru) {
+  /// Pesan realtime: catat, lalu beri tahu bila tahapnya berpindah.
+  static Future<void> _periksa(Map<String, dynamic> baru) async {
     final id = baru['id']?.toString();
-    if (id == null) return; // DELETE: newRecord kosong.
+    final uid = _pemakai;
+    if (id == null || uid == null) return; // DELETE: newRecord kosong.
 
     final lama = _catat(baru);
+    unawaited(_simpan(uid));
     if (lama == null) return; // Pesanan baru: belum ada perpindahan.
+    if (_tahap(lama) == _tahap(_statusTerakhir[id]!)) return;
 
-    final sebelum = _tahap(lama);
-    final sesudah = _tahap(_statusTerakhir[id]!);
-    if (sesudah == sebelum) return;
+    // Penyedia dari item pesanan (payload realtime hanya baris group).
+    var row = baru;
+    try {
+      final items = await _db
+          .from('pesanan_item')
+          .select('sanggar_id, pemusik_id, komunitas_id')
+          .eq('pesanan_group_id', id);
+      row = {...baru, 'pesanan_item': items};
+    } catch (e) {
+      debugPrint('[StatusPesanan] Penyedia $id tidak termuat: $e');
+    }
+    if (_pemakai != uid) return;
+    _umumkan(row, lama);
+  }
 
+  /// Notifikasi bila [row] berpindah ke Disetujui / Selesai dari
+  /// [statusLama]; true bila ada yang diumumkan.
+  static bool _umumkan(Map<String, dynamic> row, String statusLama) {
+    final id = row['id'].toString();
+    final status = row['status']?.toString().toLowerCase() ?? '';
+    final sesudah = _tahap(status);
+    if (sesudah == _tahap(statusLama)) return false;
+
+    final kode = row['order_code']?.toString();
+    final penyedia = LayananNotifikasi.labelPenyedia(row);
     switch (sesudah) {
       case StatusPesanan.disetujui:
-        unawaited(LayananNotifikasi.pesananDisetujui(id));
+        unawaited(
+          LayananNotifikasi.pesananDisetujui(
+            id,
+            kode: kode,
+            penyedia: penyedia,
+          ),
+        );
+        return true;
       case StatusPesanan.selesai:
-        unawaited(LayananNotifikasi.acaraSelesai(id));
+        unawaited(
+          LayananNotifikasi.acaraSelesai(id, kode: kode, penyedia: penyedia),
+        );
+        return true;
       case StatusPesanan.menungguKonfirmasi:
-        break;
+        return false;
+    }
+  }
+
+  static Future<Map<String, String>?> _bacaTersimpan(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final mentah = prefs.getString(_kunci(uid));
+      if (mentah == null) return null;
+      final data = jsonDecode(mentah);
+      return data is Map
+          ? data.map((k, v) => MapEntry(k.toString(), v.toString()))
+          : null;
+    } catch (e) {
+      debugPrint('[StatusPesanan] Status tersimpan tidak terbaca: $e');
+      return null;
+    }
+  }
+
+  static Future<void> _simpan(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kunci(uid), jsonEncode(_statusTerakhir));
+    } catch (e) {
+      debugPrint('[StatusPesanan] Gagal menyimpan status: $e');
     }
   }
 }
