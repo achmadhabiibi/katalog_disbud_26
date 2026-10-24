@@ -302,22 +302,37 @@ class _ProfileScreenState extends State<ProfileScreen>
       return;
     }
 
+    Future<List<Map<String, dynamic>>> muat(String kolom) async {
+      final rows = await client
+          .from('pesanan_group')
+          .select(kolom)
+          .eq('user_id', uid)
+          .order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(rows);
+    }
+
     try {
       // Satu query untuk hitungan tahap dan kartu pesanan aktif (nama,
       // foto penyedia, paket), terbaru dulu.
-      final rows = await client
-          .from('pesanan_group')
-          .select(
-            'id, status, created_at, total_harga, '
-            'pesanan_item(status, diputuskan_at, jumlah_tarian, '
-            'sanggar(nama_sanggar, foto_url), '
-            'pemusik(nama_musisi, foto_url), '
-            'komunitas:komunitas_pemusik(nama_komunitas, foto_url), '
-            'pesanan_item_tarian(nama_tarian))',
-          )
-          .eq('user_id', uid)
-          .order('created_at', ascending: false);
-      final groups = List<Map<String, dynamic>>.from(rows);
+      List<Map<String, dynamic>> groups;
+      try {
+        groups = await muat(
+          'id, status, created_at, total_harga, '
+          'pesanan_item(status, diputuskan_at, jumlah_tarian, '
+          'sanggar(nama_sanggar, foto_url), '
+          'pemusik(nama_musisi, foto_url), '
+          'komunitas:komunitas_pemusik(nama_komunitas, foto_url), '
+          'pesanan_item_tarian(nama_tarian))',
+        );
+      } on PostgrestException catch (e) {
+        // Mis. relasi / kolom penyedia tidak dikenali: badge tetap
+        // dihitung dari kolom status saja (kartu pesanan aktif tanpa foto).
+        debugPrint('[Profil] Query transaksi lengkap gagal: ${e.message}');
+        groups = await muat(
+          'id, status, created_at, total_harga, '
+          'pesanan_item(status, diputuskan_at, jumlah_tarian)',
+        );
+      }
       await PesananDilihat.siapkan(groups);
       // Akun berganti selama memuat: hasil ini sudah basi.
       if (!mounted || client.auth.currentUser?.id != uid) return;

@@ -863,7 +863,12 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
       ? pesananList
       : pesananList.where((g) => PesananDilihat.tahap(g) == tab).toList();
 
-  int _jumlah(TahapTransaksi? tab) => _pesananDi(tab).length;
+  /// Penghitung tab. Semua tidak menghitung pesanan yang dibatalkan
+  /// (kartunya tetap tampil di daftar Semua sebagai riwayat); tab tahap
+  /// memang tidak pernah memuatnya (PesananDilihat.tahap -> null).
+  int _jumlah(TahapTransaksi? tab) => tab == null
+      ? pesananList.where((g) => !StatusPesanan.dibatalkan(g)).length
+      : _pesananDi(tab).length;
 
   /// Pembaruan status yang belum dilihat di tab [tab] (badge merah).
   int _baru(TahapTransaksi? tab) {

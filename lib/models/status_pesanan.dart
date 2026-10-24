@@ -124,7 +124,11 @@ enum StatusPesanan {
   /// Dibatalkan pelanggan (RPC batalkan_pesanan). Tetap dipetakan ke
   /// tahap 1 oleh [fromGroup]; layar menampilkannya terpisah.
   static bool dibatalkan(Map<String, dynamic> group) =>
-      group['status']?.toString().toLowerCase() == 'dibatalkan';
+      _batal.contains(group['status']?.toString().trim().toLowerCase() ?? '');
+
+  /// Ejaan lain dari data lama (constraint status pesanan_group dipasang
+  /// NOT VALID, jadi baris lama bisa berstatus 'cancelled').
+  static const _batal = {'dibatalkan', 'cancelled', 'canceled'};
 
   /// Status pesanan_group yang masih boleh dibatalkan pelanggan.
   static const _bisaBatal = {
