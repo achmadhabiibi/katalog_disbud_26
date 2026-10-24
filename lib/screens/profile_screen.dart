@@ -13,6 +13,7 @@ import '../services/auth_service.dart' show AuthService, perubahanAkun;
 import '../services/booking_events.dart';
 import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
+import '../services/pesanan_dilihat.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import 'profile_menu_screen.dart';
@@ -47,8 +48,9 @@ import '../widgets/tombol_gradien.dart';
 // Keduanya diakhiri rekomendasi sanggar & pemusik (grid 2 kolom).
 // ============================================================
 
-/// Ringkasan pesanan pelanggan untuk kartu Transaksi: jumlah per tahap
-/// dan pesanan yang masih berjalan (kartu pesanan aktif).
+/// Ringkasan pesanan pelanggan untuk kartu Transaksi: jumlah pembaruan
+/// status yang belum dilihat per tahap (badge merah, PesananDilihat) dan
+/// pesanan yang masih berjalan (kartu pesanan aktif).
 class _RingkasanTransaksi {
   const _RingkasanTransaksi({
     this.belumBayar = 0,
@@ -60,39 +62,25 @@ class _RingkasanTransaksi {
 
   static const kosong = _RingkasanTransaksi();
 
-  /// Pemetaan sama dengan Riwayat Pesanan ([StatusPesanan]): pesanan
-  /// yang masih perlu bukti transfer dihitung "Belum Bayar", bukan
-  /// "Menunggu"; pesanan yang ditolak sanggar atau dibatalkan tidak
-  /// dihitung. [groups] urut terbaru dulu, jadi pesanan aktif pertama
-  /// yang ditemui adalah yang terbaru.
+  /// Tahap tiap pesanan dari [PesananDilihat.tahap] (sama dengan Riwayat
+  /// Pesanan): pesanan yang masih perlu bukti transfer masuk "Belum
+  /// Bayar"; yang ditolak sanggar atau dibatalkan tidak dihitung.
+  /// [groups] urut terbaru dulu, jadi pesanan aktif pertama yang ditemui
+  /// adalah yang terbaru.
   factory _RingkasanTransaksi.dari(List<Map<String, dynamic>> groups) {
-    var belumBayar = 0, menunggu = 0, disetujui = 0, selesai = 0;
     Map<String, dynamic>? terbaru;
     for (final group in groups) {
-      if (StatusPesanan.ditolakSanggar(group) ||
-          StatusPesanan.dibatalkan(group)) {
-        continue;
-      }
-      final tahap = StatusPesanan.fromGroup(group);
-      if (tahap != StatusPesanan.selesai) terbaru ??= group;
-      if (StatusPesanan.perluBuktiTransfer(group)) {
-        belumBayar++;
-        continue;
-      }
-      switch (tahap) {
-        case StatusPesanan.menungguKonfirmasi:
-          menunggu++;
-        case StatusPesanan.disetujui:
-          disetujui++;
-        case StatusPesanan.selesai:
-          selesai++;
+      final tahap = PesananDilihat.tahap(group);
+      if (tahap != null && tahap != TahapTransaksi.selesai) {
+        terbaru ??= group;
       }
     }
+    final baru = PesananDilihat.hitung(groups);
     return _RingkasanTransaksi(
-      belumBayar: belumBayar,
-      menunggu: menunggu,
-      disetujui: disetujui,
-      selesai: selesai,
+      belumBayar: baru[TahapTransaksi.belumBayar]!,
+      menunggu: baru[TahapTransaksi.menunggu]!,
+      disetujui: baru[TahapTransaksi.disetujui]!,
+      selesai: baru[TahapTransaksi.selesai]!,
       terbaru: terbaru,
     );
   }
@@ -131,6 +119,13 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   /// Nilai terakhir, jadi initialData StreamBuilder saat dibangun ulang.
   _RingkasanTransaksi _jumlahTerakhir = _RingkasanTransaksi.kosong;
+
+  /// Pesanan terakhir dimuat; badge dihitung ulang dari sini saat ada
+  /// pesanan yang ditandai dilihat (di sini atau di Riwayat Pesanan).
+  List<Map<String, dynamic>> _groupsTerakhir = const [];
+
+  void _hitungUlangBadge() =>
+      _kirimJumlah(_RingkasanTransaksi.dari(_groupsTerakhir));
 
   /// "Mungkin kamu suka ini" (tamu & akun login); dimuat sekali saat
   /// pertama ditampilkan.
@@ -196,6 +191,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     _pantauTransaksi();
     _muatPeran();
     BookingEvents.bookingChanged.addListener(_jadwalkanMuatTransaksi);
+    PesananDilihat.versi.addListener(_hitungUlangBadge);
 
     // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
     // tamu login/daftar dari mana pun, atau saat keluar.
@@ -217,6 +213,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     BookingEvents.bookingChanged.removeListener(_jadwalkanMuatTransaksi);
+    PesananDilihat.versi.removeListener(_hitungUlangBadge);
     _authSub?.cancel();
     _transaksiDebounce?.cancel();
     _tutupChannelTransaksi();
@@ -292,6 +289,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     final client = Supabase.instance.client;
     final uid = sudahLogin ? client.auth.currentUser?.id : null;
     if (uid == null) {
+      _groupsTerakhir = const [];
       _kirimJumlah(_RingkasanTransaksi.kosong);
       return;
     }
@@ -311,11 +309,12 @@ class _ProfileScreenState extends State<ProfileScreen>
           )
           .eq('user_id', uid)
           .order('created_at', ascending: false);
+      final groups = List<Map<String, dynamic>>.from(rows);
+      await PesananDilihat.siapkan(groups);
       // Akun berganti selama memuat: hasil ini sudah basi.
       if (!mounted || client.auth.currentUser?.id != uid) return;
-      _kirimJumlah(
-        _RingkasanTransaksi.dari(List<Map<String, dynamic>>.from(rows)),
-      );
+      _groupsTerakhir = groups;
+      _hitungUlangBadge();
     } catch (e) {
       debugPrint('[Profil] Gagal memuat transaksi: $e');
     }
@@ -342,6 +341,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     tr('Masuk untuk memantau pesananmu.', 'Sign in to track your orders.'),
     RiwayatPesananScreen(filterAwal: filter),
   );
+
+  /// Ikon status Transaksi: badge [tahap] langsung hilang (pembaruannya
+  /// ditandai dilihat), lalu Riwayat Pesanan dibuka di tab [filter].
+  void _bukaTahap(TahapTransaksi tahap, StatusPesanan filter) {
+    unawaited(PesananDilihat.tandai(_groupsTerakhir, {tahap}));
+    _bukaPesanan(filter);
+  }
 
   Future<void> _bukaUbahProfil() async {
     await Navigator.push(
@@ -886,25 +892,33 @@ class _ProfileScreenState extends State<ProfileScreen>
           icon: Icons.account_balance_wallet_outlined,
           label: tr('Belum Bayar', 'Unpaid'),
           jumlah: jumlah.belumBayar,
-          onTap: () => _bukaPesanan(StatusPesanan.menungguKonfirmasi),
+          onTap: () => _bukaTahap(
+            TahapTransaksi.belumBayar,
+            StatusPesanan.menungguKonfirmasi,
+          ),
         ),
         _ikonMenu(
           icon: Icons.hourglass_top_outlined,
           label: tr('Menunggu', 'Pending'),
           jumlah: jumlah.menunggu,
-          onTap: () => _bukaPesanan(StatusPesanan.menungguKonfirmasi),
+          onTap: () => _bukaTahap(
+            TahapTransaksi.menunggu,
+            StatusPesanan.menungguKonfirmasi,
+          ),
         ),
         _ikonMenu(
           icon: Icons.verified_outlined,
           label: tr('Disetujui', 'Approved'),
           jumlah: jumlah.disetujui,
-          onTap: () => _bukaPesanan(StatusPesanan.disetujui),
+          onTap: () =>
+              _bukaTahap(TahapTransaksi.disetujui, StatusPesanan.disetujui),
         ),
         _ikonMenu(
           icon: Icons.task_alt_outlined,
           label: tr('Selesai', 'Completed'),
           jumlah: jumlah.selesai,
-          onTap: () => _bukaPesanan(StatusPesanan.selesai),
+          onTap: () =>
+              _bukaTahap(TahapTransaksi.selesai, StatusPesanan.selesai),
         ),
       ],
     );

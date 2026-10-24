@@ -21,6 +21,7 @@ import '../services/chat_service.dart';
 import '../services/maps_launcher_helper.dart';
 import '../services/keranjang_service.dart';
 import '../services/layanan_notifikasi.dart';
+import '../services/pesanan_dilihat.dart';
 import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/kembali_ke_atas.dart';
@@ -614,12 +615,15 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         _gagalOtomatis,
       );
       final ulasan = await _muatUlasan(data);
+      await PesananDilihat.siapkan(data);
       if (!mounted) return;
       setState(() {
         pesananList = data;
         ulasanByItem = ulasan;
         loading = false;
       });
+      // Pembaruan yang masuk ke tab yang sedang dilihat langsung terbaca.
+      _tandaiTabDilihat();
       if (otomatis > 0) _infoSelesaiOtomatis(otomatis);
     } catch (e) {
       if (!mounted) return;
@@ -725,7 +729,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
           label: tr('Beri Ulasan', 'Write a Review'),
           textColor: _Ui.orange,
           onPressed: () {
-            if (mounted) setState(() => filter = StatusPesanan.selesai);
+            if (mounted) _pilihTab(StatusPesanan.selesai);
           },
         ),
       ),
@@ -749,6 +753,9 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         // Disetujui, supaya kartunya tidak tiba-tiba hilang.
         if (filter == StatusPesanan.disetujui) filter = StatusPesanan.selesai;
       });
+      // Diselesaikan sendiri oleh pelanggan: bukan pembaruan yang perlu
+      // ber-badge.
+      unawaited(_tandaiTabDilihat());
       _infoBerhasilSelesai(context);
 
       // Seperti Tokopedia: begitu pesanan selesai, langsung minta ulasan.
@@ -823,6 +830,25 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         .length;
   }
 
+  /// Pembaruan status yang belum dilihat di tab [status] (badge merah).
+  int _baru(StatusPesanan? status) {
+    final tahap = PesananDilihat.tahapDiTab(status);
+    final jumlah = PesananDilihat.hitung(pesananList);
+    return tahap.fold(0, (total, t) => total + jumlah[t]!);
+  }
+
+  /// Tab yang sedang tampil dianggap sudah dilihat: badge-nya (dan badge
+  /// tahap yang sama di Profil) langsung hilang.
+  Future<void> _tandaiTabDilihat() async {
+    await PesananDilihat.tandai(pesananList, PesananDilihat.tahapDiTab(filter));
+    if (mounted) setState(() {});
+  }
+
+  void _pilihTab(StatusPesanan? tab) {
+    setState(() => filter = tab);
+    _tandaiTabDilihat();
+  }
+
   @override
   Widget build(BuildContext context) {
     final siap = !loading && errorMessage == null;
@@ -849,7 +875,8 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                 child: _TabStatus(
                   terpilih: filter,
                   jumlah: _jumlah,
-                  onPilih: (s) => setState(() => filter = s),
+                  baru: _baru,
+                  onPilih: _pilihTab,
                 ),
               )
             : null,
@@ -907,7 +934,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
               'No orders with status "${filter!.labelT}".',
             ),
             aksi: tr('Lihat Semua Pesanan', 'View All Orders'),
-            onAksi: () => setState(() => filter = null),
+            onAksi: () => _pilihTab(null),
           )
         else
           for (final (i, group) in tampil.indexed) ...[
@@ -2055,11 +2082,15 @@ class _TabStatus extends StatelessWidget {
   const _TabStatus({
     required this.terpilih,
     required this.jumlah,
+    required this.baru,
     required this.onPilih,
   });
 
   final StatusPesanan? terpilih;
   final int Function(StatusPesanan?) jumlah;
+
+  /// Pembaruan status yang belum dilihat (badge merah di label tab).
+  final int Function(StatusPesanan?) baru;
   final ValueChanged<StatusPesanan?> onPilih;
 
   @override
@@ -2091,15 +2122,23 @@ class _TabStatus extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      s?.shortT ?? tr('Semua', 'All'),
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: s == terpilih
-                            ? FontWeight.w800
-                            : FontWeight.w600,
-                        color: s == terpilih ? _Ui.ink : _Ui.inkSoft,
-                        letterSpacing: -0.1,
+                    Badge(
+                      // Tab yang sedang dibuka langsung ditandai dilihat.
+                      isLabelVisible: s != terpilih && baru(s) > 0,
+                      label: Text(baru(s) > 99 ? '99+' : '${baru(s)}'),
+                      backgroundColor: _Ui.danger,
+                      textColor: Colors.white,
+                      offset: const Offset(10, -8),
+                      child: Text(
+                        s?.shortT ?? tr('Semua', 'All'),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: s == terpilih
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          color: s == terpilih ? _Ui.ink : _Ui.inkSoft,
+                          letterSpacing: -0.1,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 7),

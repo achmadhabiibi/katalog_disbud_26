@@ -353,6 +353,12 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         ulasanByItem = ulasan;
         loading = false;
       });
+      // Detail pesanan sedang dilihat: status terbarunya tidak perlu
+      // ber-badge (termasuk perubahan oleh pelanggan sendiri, mis. kirim
+      // bukti transfer atau batalkan).
+      await PesananDilihat.siapkan([data], lengkap: false);
+      final tahap = PesananDilihat.tahap(data);
+      if (tahap != null) await PesananDilihat.tandai([data], {tahap});
     } catch (e) {
       if (!mounted) return;
       setState(() {
