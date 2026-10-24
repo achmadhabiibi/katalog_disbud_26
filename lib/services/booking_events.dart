@@ -34,4 +34,42 @@ class BookingEvents {
   static void notifyBookingChanged() {
     bookingChanged.value++;
   }
+
+  /// Status pesanan_group yang baru saja diubah pelanggan dari aplikasi
+  /// (dibatalkan, bukti dikirim, diselesaikan). Riwayat Pesanan & Profil
+  /// langsung menerapkannya ke daftar yang sudah dimuat, jadi hitungan
+  /// semua tab berubah seketika, lalu memuat ulang dari server lewat
+  /// [bookingChanged].
+  static final ValueNotifier<({String id, String status})?> statusPesanan =
+      ValueNotifier(null);
+
+  static void notifyStatusPesanan(String groupId, String status) {
+    statusPesanan.value = (id: groupId, status: status);
+    bookingChanged.value++;
+  }
+
+  /// Terapkan [perubahan] ke [groups] (daftar pesanan_group yang sudah
+  /// dimuat); true bila ada yang berubah.
+  static bool terapkan(
+    List<Map<String, dynamic>> groups,
+    ({String id, String status})? perubahan,
+  ) {
+    if (perubahan == null) return false;
+    var berubah = false;
+    for (final g in groups) {
+      if (g['id']?.toString() != perubahan.id) continue;
+      g['status'] = perubahan.status;
+      // Selesai: item yang tidak ditolak ikut selesai (sama dengan RPC
+      // selesaikan_pesanan), karena tahap juga dibaca dari item.
+      if (perubahan.status == 'selesai') {
+        for (final item in List<dynamic>.from(g['pesanan_item'] ?? [])) {
+          if (item is Map && item['status']?.toString() != 'ditolak') {
+            item['status'] = 'selesai';
+          }
+        }
+      }
+      berubah = true;
+    }
+    return berubah;
+  }
 }

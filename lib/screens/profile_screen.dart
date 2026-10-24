@@ -192,6 +192,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     _muatPeran();
     BookingEvents.bookingChanged.addListener(_jadwalkanMuatTransaksi);
     PesananDilihat.versi.addListener(_hitungUlangBadge);
+    BookingEvents.statusPesanan.addListener(_terapkanStatusLokal);
 
     // Tab ini tetap hidup di IndexedStack: perbarui tampilan saat
     // tamu login/daftar dari mana pun, atau saat keluar.
@@ -214,6 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     WidgetsBinding.instance.removeObserver(this);
     BookingEvents.bookingChanged.removeListener(_jadwalkanMuatTransaksi);
     PesananDilihat.versi.removeListener(_hitungUlangBadge);
+    BookingEvents.statusPesanan.removeListener(_terapkanStatusLokal);
     _authSub?.cancel();
     _transaksiDebounce?.cancel();
     _tutupChannelTransaksi();
@@ -337,16 +339,28 @@ class _ProfileScreenState extends State<ProfileScreen>
     await Navigator.push(context, MaterialPageRoute(builder: (_) => tujuan));
   }
 
-  Future<void> _bukaPesanan([StatusPesanan? filter]) => _bukaDenganLogin(
+  Future<void> _bukaPesanan([TahapTransaksi? tab]) => _bukaDenganLogin(
     tr('Masuk untuk memantau pesananmu.', 'Sign in to track your orders.'),
-    RiwayatPesananScreen(filterAwal: filter),
+    RiwayatPesananScreen(filterAwal: tab),
   );
 
   /// Ikon status Transaksi: badge [tahap] langsung hilang (pembaruannya
-  /// ditandai dilihat), lalu Riwayat Pesanan dibuka di tab [filter].
-  void _bukaTahap(TahapTransaksi tahap, StatusPesanan filter) {
+  /// ditandai dilihat), lalu Riwayat Pesanan dibuka di tab yang sama.
+  void _bukaTahap(TahapTransaksi tahap) {
     unawaited(PesananDilihat.tandai(_groupsTerakhir, {tahap}));
-    _bukaPesanan(filter);
+    _bukaPesanan(tahap);
+  }
+
+  /// Pesanan diubah pelanggan (mis. dibatalkan di Detail Pesanan):
+  /// terapkan ke data terakhir sekarang juga; muat ulang menyusul lewat
+  /// BookingEvents.bookingChanged.
+  void _terapkanStatusLokal() {
+    if (BookingEvents.terapkan(
+      _groupsTerakhir,
+      BookingEvents.statusPesanan.value,
+    )) {
+      _hitungUlangBadge();
+    }
   }
 
   Future<void> _bukaUbahProfil() async {
@@ -892,33 +906,25 @@ class _ProfileScreenState extends State<ProfileScreen>
           icon: Icons.account_balance_wallet_outlined,
           label: tr('Belum Bayar', 'Unpaid'),
           jumlah: jumlah.belumBayar,
-          onTap: () => _bukaTahap(
-            TahapTransaksi.belumBayar,
-            StatusPesanan.menungguKonfirmasi,
-          ),
+          onTap: () => _bukaTahap(TahapTransaksi.belumBayar),
         ),
         _ikonMenu(
           icon: Icons.hourglass_top_outlined,
           label: tr('Menunggu', 'Pending'),
           jumlah: jumlah.menunggu,
-          onTap: () => _bukaTahap(
-            TahapTransaksi.menunggu,
-            StatusPesanan.menungguKonfirmasi,
-          ),
+          onTap: () => _bukaTahap(TahapTransaksi.menunggu),
         ),
         _ikonMenu(
           icon: Icons.verified_outlined,
           label: tr('Disetujui', 'Approved'),
           jumlah: jumlah.disetujui,
-          onTap: () =>
-              _bukaTahap(TahapTransaksi.disetujui, StatusPesanan.disetujui),
+          onTap: () => _bukaTahap(TahapTransaksi.disetujui),
         ),
         _ikonMenu(
           icon: Icons.task_alt_outlined,
           label: tr('Selesai', 'Completed'),
           jumlah: jumlah.selesai,
-          onTap: () =>
-              _bukaTahap(TahapTransaksi.selesai, StatusPesanan.selesai),
+          onTap: () => _bukaTahap(TahapTransaksi.selesai),
         ),
       ],
     );

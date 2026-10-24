@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../l10n/localized_text.dart';
 import '../models/status_pesanan.dart';
 
 // ============================================================
@@ -26,7 +27,20 @@ import '../models/status_pesanan.dart';
 // ============================================================
 
 /// Kelompok pesanan di kartu Transaksi Profil.
-enum TahapTransaksi { belumBayar, menunggu, disetujui, selesai }
+/// Juga tab Riwayat Pesanan. Pesanan dibatalkan / ditolak penyedia
+/// tidak masuk tahap mana pun (hanya di tab Semua).
+enum TahapTransaksi {
+  belumBayar('Belum Bayar', 'Unpaid'),
+  menunggu('Menunggu', 'Waiting'),
+  disetujui('Disetujui', 'Approved'),
+  selesai('Selesai', 'Completed');
+
+  const TahapTransaksi(this._labelId, this._labelEn);
+
+  final String _labelId, _labelEn;
+
+  String get label => tr(_labelId, _labelEn);
+}
 
 class PesananDilihat {
   PesananDilihat._();
@@ -57,17 +71,9 @@ class PesananDilihat {
     };
   }
 
-  /// Tahap Riwayat Pesanan -> tahap Transaksi yang tampil di tab itu.
-  /// Tab Menunggu juga memuat pesanan Belum Bayar; null = semua.
-  static Set<TahapTransaksi> tahapDiTab(StatusPesanan? tab) => switch (tab) {
-    null => TahapTransaksi.values.toSet(),
-    StatusPesanan.menungguKonfirmasi => {
-      TahapTransaksi.belumBayar,
-      TahapTransaksi.menunggu,
-    },
-    StatusPesanan.disetujui => {TahapTransaksi.disetujui},
-    StatusPesanan.selesai => {TahapTransaksi.selesai},
-  };
+  /// Tahap yang tampil di tab Riwayat Pesanan [tab]; null = Semua.
+  static Set<TahapTransaksi> tahapDiTab(TahapTransaksi? tab) =>
+      tab == null ? TahapTransaksi.values.toSet() : {tab};
 
   static String? _tanda(Map<String, dynamic> group) {
     final t = tahap(group);

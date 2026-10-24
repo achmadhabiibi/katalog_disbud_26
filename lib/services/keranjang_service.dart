@@ -6,6 +6,7 @@ import '../models/keranjang_item.dart';
 import '../models/media_ulasan.dart';
 import '../models/paket_sanggar.dart';
 import '../utils/image_compress_helper.dart';
+import 'booking_events.dart';
 import 'bukti_transfer.dart';
 import 'kontak_profil.dart';
 import 'laporan_pesanan_service.dart';
@@ -535,6 +536,7 @@ class KeranjangService {
         .from('pesanan_group')
         .update({'bukti_transfer_url': path, 'status': 'menunggu_konfirmasi'})
         .eq('id', pesananGroupId);
+    BookingEvents.notifyStatusPesanan(pesananGroupId, 'menunggu_konfirmasi');
 
     await _tandaiTransferBank(pesananGroupId);
   }
@@ -687,6 +689,8 @@ class KeranjangService {
   Future<void> batalkanPesanan(String groupId) async {
     try {
       await supabase.rpc('batalkan_pesanan', params: {'p_group': groupId});
+      // Riwayat & Profil langsung mengeluarkannya dari tab aktif.
+      BookingEvents.notifyStatusPesanan(groupId, 'dibatalkan');
     } on PostgrestException catch (e) {
       if (e.code != 'PGRST202') rethrow;
       // Migrasi belum diterapkan di server.
@@ -721,6 +725,7 @@ class KeranjangService {
       debugPrint('[Pesanan] selesaikan_pesanan belum ada, pakai update');
       await _selesaikanLangsung(groupId);
     }
+    BookingEvents.notifyStatusPesanan(groupId, 'selesai');
   }
 
   Future<void> _selesaikanLangsung(String groupId) async {

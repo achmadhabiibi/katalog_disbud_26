@@ -17,6 +17,7 @@ import '../models/catatan_pesanan.dart';
 import '../models/media_ulasan.dart';
 import '../widgets/media_ulasan_viewer.dart';
 import '../models/status_pesanan.dart';
+import '../services/booking_events.dart';
 import '../services/chat_service.dart';
 import '../services/maps_launcher_helper.dart';
 import '../services/keranjang_service.dart';
@@ -537,9 +538,9 @@ class RiwayatPesananScreen extends StatefulWidget {
   /// "Baru" di urutan teratas.
   final String? pesananBaruId;
 
-  /// Tahap yang langsung disaring saat dibuka (mis. dari ikon status
-  /// Transaksi di Profil); null = semua tahap.
-  final StatusPesanan? filterAwal;
+  /// Tab yang langsung dibuka (mis. dari ikon status Transaksi di
+  /// Profil); null = Semua.
+  final TahapTransaksi? filterAwal;
 
   @override
   State<RiwayatPesananScreen> createState() => _RiwayatPesananScreenState();
@@ -553,8 +554,10 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   List<Map<String, dynamic>> pesananList = [];
   Map<String, Map<String, dynamic>> ulasanByItem = {};
 
-  /// null = tampilkan semua tahap.
-  late StatusPesanan? filter = widget.filterAwal;
+  /// Tab aktif; null = Semua. Tab tahap memakai pemetaan yang sama dengan
+  /// kartu Transaksi Profil (PesananDilihat.tahap): pesanan dibatalkan /
+  /// ditolak penyedia hanya ada di Semua.
+  late TahapTransaksi? filter = widget.filterAwal;
 
   /// Pesanan yang sedang diselesaikan manual (tombol loading).
   final Set<String> _sedangDiselesaikan = {};
@@ -581,6 +584,8 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
       (_) => _cekJadwal(),
     );
     _subscribeRealtime();
+    BookingEvents.statusPesanan.addListener(_terapkanStatusLokal);
+    BookingEvents.bookingChanged.addListener(_muatNanti);
 
     if (widget.pesananBaruId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -654,6 +659,8 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    BookingEvents.statusPesanan.removeListener(_terapkanStatusLokal);
+    BookingEvents.bookingChanged.removeListener(_muatNanti);
     _jadwalTimer?.cancel();
     _realtimeDebounce?.cancel();
     if (_realtimeChannel != null) {
@@ -669,7 +676,30 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     if (state == AppLifecycleState.resumed && mounted && !loading) _load();
   }
 
-  /// Muat ulang saat admin/sanggar mengubah status pesanan pelanggan.
+  /// Beberapa perubahan beruntun (group + item, event lokal + realtime)
+  /// cukup dimuat sekali.
+  void _muatNanti() {
+    _realtimeDebounce?.cancel();
+    _realtimeDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _load();
+    });
+  }
+
+  /// Pesanan diubah pelanggan dari layar lain (mis. dibatalkan di Detail
+  /// Pesanan): terapkan ke daftar sekarang, jadi hitungan semua tab
+  /// langsung berubah sebelum muat ulang selesai.
+  void _terapkanStatusLokal() {
+    if (!mounted) return;
+    if (BookingEvents.terapkan(
+      pesananList,
+      BookingEvents.statusPesanan.value,
+    )) {
+      setState(() {});
+    }
+  }
+
+  /// Muat ulang saat admin/sanggar/pemusik mengubah status pesanan
+  /// pelanggan.
   void _subscribeRealtime() {
     final client = Supabase.instance.client;
     final userId = client.auth.currentUser?.id;
@@ -686,12 +716,15 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
             column: 'user_id',
             value: userId,
           ),
-          callback: (_) {
-            _realtimeDebounce?.cancel();
-            _realtimeDebounce = Timer(const Duration(milliseconds: 400), () {
-              if (mounted) _load();
-            });
-          },
+          callback: (_) => _muatNanti(),
+        )
+        // Penyedia menyetujui/menolak per item tanpa selalu mengubah
+        // status group. RLS membatasi ke baris yang boleh dibaca.
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'pesanan_item',
+          callback: (_) => _muatNanti(),
         )
         .subscribe();
   }
@@ -729,7 +762,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
           label: tr('Beri Ulasan', 'Write a Review'),
           textColor: _Ui.orange,
           onPressed: () {
-            if (mounted) _pilihTab(StatusPesanan.selesai);
+            if (mounted) _pilihTab(TahapTransaksi.selesai);
           },
         ),
       ),
@@ -751,7 +784,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
         _sedangDiselesaikan.remove(id);
         // Pesanan pindah ke tahap Selesai: ikuti bila sedang menyaring
         // Disetujui, supaya kartunya tidak tiba-tiba hilang.
-        if (filter == StatusPesanan.disetujui) filter = StatusPesanan.selesai;
+        if (filter == TahapTransaksi.disetujui) filter = TahapTransaksi.selesai;
       });
       // Diselesaikan sendiri oleh pelanggan: bukan pembaruan yang perlu
       // ber-badge.
@@ -823,18 +856,21 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     );
   }
 
-  int _jumlah(StatusPesanan? status) {
-    if (status == null) return pesananList.length;
-    return pesananList
-        .where((group) => StatusPesanan.fromGroup(group) == status)
-        .length;
-  }
+  /// Pesanan di tab [tab], langsung dari [pesananList] (yang diperbarui
+  /// real-time & oleh event lokal). Satu sumber untuk daftar dan
+  /// penghitung tab, jadi keduanya selalu sama.
+  List<Map<String, dynamic>> _pesananDi(TahapTransaksi? tab) => tab == null
+      ? pesananList
+      : pesananList.where((g) => PesananDilihat.tahap(g) == tab).toList();
 
-  /// Pembaruan status yang belum dilihat di tab [status] (badge merah).
-  int _baru(StatusPesanan? status) {
-    final tahap = PesananDilihat.tahapDiTab(status);
+  int _jumlah(TahapTransaksi? tab) => _pesananDi(tab).length;
+
+  /// Pembaruan status yang belum dilihat di tab [tab] (badge merah).
+  int _baru(TahapTransaksi? tab) {
     final jumlah = PesananDilihat.hitung(pesananList);
-    return tahap.fold(0, (total, t) => total + jumlah[t]!);
+    return PesananDilihat.tahapDiTab(
+      tab,
+    ).fold(0, (total, t) => total + jumlah[t]!);
   }
 
   /// Tab yang sedang tampil dianggap sudah dilihat: badge-nya (dan badge
@@ -844,7 +880,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     if (mounted) setState(() {});
   }
 
-  void _pilihTab(StatusPesanan? tab) {
+  void _pilihTab(TahapTransaksi? tab) {
     setState(() => filter = tab);
     _tandaiTabDilihat();
   }
@@ -902,15 +938,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   }
 
   Widget _buildList() {
-    final tampil = filter == null
-        ? pesananList
-        : pesananList
-              .where(
-                (group) =>
-                    !StatusPesanan.dibatalkan(group) &&
-                    StatusPesanan.fromGroup(group) == filter,
-              )
-              .toList();
+    final tampil = _pesananDi(filter);
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -930,8 +958,8 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
           _PesanKosong(
             judul: tr('Tidak ada pesanan', 'No orders'),
             pesan: tr(
-              'Belum ada pesanan dengan status "${filter!.labelT}".',
-              'No orders with status "${filter!.labelT}".',
+              'Belum ada pesanan dengan status "${filter!.label}".',
+              'No orders with status "${filter!.label}".',
             ),
             aksi: tr('Lihat Semua Pesanan', 'View All Orders'),
             onAksi: () => _pilihTab(null),
@@ -2086,12 +2114,13 @@ class _TabStatus extends StatelessWidget {
     required this.onPilih,
   });
 
-  final StatusPesanan? terpilih;
-  final int Function(StatusPesanan?) jumlah;
+  /// null = Semua.
+  final TahapTransaksi? terpilih;
+  final int Function(TahapTransaksi?) jumlah;
 
   /// Pembaruan status yang belum dilihat (badge merah di label tab).
-  final int Function(StatusPesanan?) baru;
-  final ValueChanged<StatusPesanan?> onPilih;
+  final int Function(TahapTransaksi?) baru;
+  final ValueChanged<TahapTransaksi?> onPilih;
 
   @override
   Widget build(BuildContext context) {
@@ -2104,7 +2133,7 @@ class _TabStatus extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         children: [
-          for (final s in <StatusPesanan?>[null, ...StatusPesanan.values])
+          for (final s in <TahapTransaksi?>[null, ...TahapTransaksi.values])
             InkWell(
               onTap: () => onPilih(s),
               child: AnimatedContainer(
@@ -2130,7 +2159,7 @@ class _TabStatus extends StatelessWidget {
                       textColor: Colors.white,
                       offset: const Offset(10, -8),
                       child: Text(
-                        s?.shortT ?? tr('Semua', 'All'),
+                        s?.label ?? tr('Semua', 'All'),
                         style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: s == terpilih
