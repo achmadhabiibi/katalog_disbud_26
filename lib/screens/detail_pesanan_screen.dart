@@ -1409,10 +1409,15 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         onPressed: bisaSelesai ? _selesaikanManual : null,
       );
       if (!bisaSelesai) {
-        petunjuk = tr(
-          'Dapat diselesaikan setelah acara dimulai',
-          'Can be completed after the event starts',
-        );
+        petunjuk = StatusPesanan.sudahLunas(g)
+            ? tr(
+                'Dapat diselesaikan setelah acara dimulai',
+                'Can be completed after the event starts',
+              )
+            : tr(
+                'Menunggu penyedia mengonfirmasi pembayaran lunas',
+                'Waiting for the provider to confirm full payment',
+              );
       }
     } else {
       final belumDiulas = _belumDiulas(g);

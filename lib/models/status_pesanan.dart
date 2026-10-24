@@ -226,19 +226,41 @@ enum StatusPesanan {
     DateTime sekarang,
   ) {
     if (fromGroup(group) != StatusPesanan.disetujui) return false;
+    if (!sudahLunas(group)) return false;
     final jadwal = jadwalSelesaiOtomatis(group);
     return jadwal != null && !sekarang.isBefore(jadwal);
   }
 
-  /// Pelanggan boleh menekan "Selesai" setelah acara terakhirnya
-  /// dimulai (sama dengan pemeriksaan RPC selesaikan_pesanan).
+  /// Pelanggan boleh menekan "Selesai" setelah pembayarannya lunas dan
+  /// acara terakhirnya dimulai (sama dengan pemeriksaan RPC
+  /// selesaikan_pesanan).
   static bool bisaDiselesaikanManual(
     Map<String, dynamic> group,
     DateTime sekarang,
   ) {
     if (fromGroup(group) != StatusPesanan.disetujui) return false;
+    if (!sudahLunas(group)) return false;
     final mulaiTerakhir = _terakhir(group, _mulaiAcara);
     if (mulaiTerakhir == null) return false;
     return !sekarang.isBefore(mulaiTerakhir);
+  }
+
+  // ============================================================
+  // PEMBAYARAN (migrasi 20261024000000_bayar_di_tempat_lunas)
+  // ============================================================
+
+  /// Tanpa bukti transfer: dibayar langsung ke penyedia (Bayar di Tempat
+  /// / tunai / transfer langsung).
+  static bool bayarDiTempat(Map<String, dynamic> group) =>
+      (group['bukti_transfer_url']?.toString().trim() ?? '').isEmpty;
+
+  /// Pembayaran lunas: bukti transfer yang sudah disetujui, atau Bayar
+  /// di Tempat yang dikonfirmasi lunas penyedia (lunas_at). Tanpa kolom
+  /// lunas_at (migrasi belum dijalankan): seperti dulu, disetujui = lunas.
+  static bool sudahLunas(Map<String, dynamic> group) {
+    if (group['lunas_at'] != null) return true;
+    if (fromGroup(group) == StatusPesanan.menungguKonfirmasi) return false;
+    if (!group.containsKey('lunas_at')) return true;
+    return !bayarDiTempat(group);
   }
 }

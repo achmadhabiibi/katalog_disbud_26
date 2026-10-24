@@ -108,6 +108,16 @@ class PesananSanggarService {
     return hasil?.toString() ?? '';
   }
 
+  /// "Konfirmasi Pembayaran Lunas" untuk pesanan Bayar di Tempat (RPC
+  /// konfirmasi_lunas_pesanan, migrasi 20261024000000). Dipakai pengelola
+  /// sanggar dan pemusik; server memeriksa item disetujui milik akun ini.
+  static Future<void> konfirmasiLunas(String pesananGroupId) async {
+    debugPrint('[Pesanan] konfirmasi lunas $pesananGroupId');
+    await _db
+        .rpc('konfirmasi_lunas_pesanan', params: {'p_group': pesananGroupId})
+        .timeout(const Duration(seconds: 20));
+  }
+
   static Future<void> berhenti(RealtimeChannel? channel) async {
     if (channel != null) await _db.removeChannel(channel);
   }
@@ -188,14 +198,37 @@ extension PesananSanggarX on Map<String, dynamic> {
   DateTime? get dikonfirmasiPada => _waktu(_group['confirmed_at']);
   DateTime? get diputuskanPada => _waktu(this['diputuskan_at']);
 
+  /// Bayar di Tempat / tunai / transfer langsung: tanpa bukti transfer.
+  bool get bayarDiTempat => buktiUrl == null;
+
+  /// Pembayaran Bayar di Tempat sudah dikonfirmasi lunas penyedia.
+  DateTime? get lunasPada => _waktu(_group['lunas_at']);
+
+  /// Tombol "Konfirmasi Pembayaran Lunas": pesanan Bayar di Tempat yang
+  /// sudah disetujui penyedia ini dan belum lunas. Kolom lunas_at belum
+  /// ada (migrasi 20261024000000 belum dijalankan): tombol disembunyikan.
+  bool get perluKonfirmasiLunas =>
+      _group.containsKey('lunas_at') &&
+      bayarDiTempat &&
+      lunasPada == null &&
+      keputusan == KeputusanSanggar.disetujui;
+
   /// Keadaan pembayaran yang mudah dibaca pengelola.
   String get statusPembayaran => switch (statusMentah) {
+    _ when lunasPada != null => tr(
+      'Lunas · dibayar di tempat',
+      'Paid in full · paid on site',
+    ),
     'menunggu_pembayaran' => tr('Belum dibayar', 'Unpaid'),
     'menunggu_konfirmasi' when buktiUrl != null => tr(
       'Bukti transfer diunggah',
       'Transfer receipt uploaded',
     ),
     'menunggu_konfirmasi' => tr('Bayar di tempat', 'Pay on site'),
+    'dibayar' when perluKonfirmasiLunas => tr(
+      'Bayar di tempat · belum lunas',
+      'Pay on site · not yet paid',
+    ),
     'dibayar' => tr('Terkonfirmasi', 'Confirmed'),
     'ditolak' => tr('Bukti ditolak admin', 'Receipt rejected by admin'),
     'selesai' ||

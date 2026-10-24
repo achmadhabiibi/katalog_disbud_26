@@ -1115,6 +1115,46 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
     await _putuskan(item, setuju: false, alasan: alasan);
   }
 
+  /// "Konfirmasi Pembayaran Lunas" (Bayar di Tempat): setelah ini
+  /// pelanggan bisa menyelesaikan pesanan lalu memberi ulasan.
+  Future<void> _konfirmasiLunas(Map<String, dynamic> item) async {
+    final groupId = item['pesanan_group_id']?.toString();
+    if (groupId == null || !await konfirmasiLunasDialog(context, item)) return;
+    if (!mounted) return;
+
+    final id = item.idItem;
+    setState(() => _memproses.add(id));
+    try {
+      await PesananSanggarService.konfirmasiLunas(groupId);
+      await _load();
+      _info(
+        tr(
+          'Pembayaran ${item.kodePesanan} dicatat lunas',
+          'Payment for ${item.kodePesanan} marked as paid',
+        ),
+      );
+    } on PostgrestException catch (e) {
+      _info(
+        e.code == 'PGRST202'
+            ? tr(
+                'Konfirmasi lunas belum aktif di server. Hubungi admin.',
+                'Payment confirmation is not active on the server yet. '
+                    'Contact the admin.',
+              )
+            : e.message,
+      );
+    } catch (e) {
+      _info(
+        tr(
+          'Pembayaran belum tercatat: ${pesanGalatUmum(e)}',
+          'The payment was not recorded: ${pesanGalatUmum(e)}',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _memproses.remove(id));
+    }
+  }
+
   Future<void> _putuskan(
     Map<String, dynamic> item, {
     required bool setuju,
@@ -1250,6 +1290,10 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
           Navigator.pop(sheetContext);
           _tolak(item);
         },
+        onKonfirmasiLunas: () {
+          Navigator.pop(sheetContext);
+          _konfirmasiLunas(item);
+        },
       ),
     );
   }
@@ -1264,6 +1308,7 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       onLihatBukti: () => _lihatBukti(item),
       onSetujui: () => _setujui(item),
       onTolak: () => _tolak(item),
+      onKonfirmasiLunas: () => _konfirmasiLunas(item),
     );
   }
 
@@ -1740,6 +1785,7 @@ class _BarisPesanan extends StatelessWidget {
     required this.onLihatBukti,
     required this.onSetujui,
     required this.onTolak,
+    required this.onKonfirmasiLunas,
     this.tampilkanTanggal = false,
   });
 
@@ -1750,6 +1796,7 @@ class _BarisPesanan extends StatelessWidget {
   final VoidCallback onLihatBukti;
   final VoidCallback onSetujui;
   final VoidCallback onTolak;
+  final VoidCallback onKonfirmasiLunas;
 
   /// Tampilkan tanggal acara di baris jam (daftar yang tidak
   /// dikelompokkan per tanggal acara, mis. Pesanan Terbaru).
@@ -1887,6 +1934,12 @@ class _BarisPesanan extends StatelessWidget {
                 onSetujui: onSetujui,
                 onTolak: onTolak,
               ),
+            ] else if (item.perluKonfirmasiLunas) ...[
+              const SizedBox(height: 16),
+              TombolKonfirmasiLunas(
+                memproses: memproses,
+                onPressed: onKonfirmasiLunas,
+              ),
             ] else if (keputusan == KeputusanSanggar.ditolak &&
                 item.alasanTolak != null) ...[
               const SizedBox(height: 10),
@@ -1904,6 +1957,70 @@ class _BarisPesanan extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Konfirmasi sebelum mencatat pesanan Bayar di Tempat lunas. Dipakai
+/// juga Pesanan & Booking pemusik.
+Future<bool> konfirmasiLunasDialog(
+  BuildContext context,
+  Map<String, dynamic> item,
+) async {
+  final ya = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(tr('Pembayaran sudah lunas?', 'Payment received in full?')),
+      content: Text(
+        tr(
+          'Catat pesanan ${item.kodePesanan} dari '
+              '${item['nama_pemesan'] ?? 'pelanggan'} sebagai LUNAS (dibayar '
+              'di tempat / tunai / transfer langsung). Setelah itu pelanggan '
+              'bisa menyelesaikan pesanan dan memberi ulasan.',
+          'Mark order ${item.kodePesanan} from '
+              '${item['nama_pemesan'] ?? 'the customer'} as PAID IN FULL '
+              '(paid on site / cash / direct transfer). The customer can then '
+              'complete the order and leave a review.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          style: TextButton.styleFrom(foregroundColor: _Ui.inkSoft),
+          child: Text(tr('Batal', 'Cancel')),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(tr('Ya, Lunas', 'Yes, Paid')),
+        ),
+      ],
+    ),
+  );
+  return ya == true;
+}
+
+/// "Konfirmasi Pembayaran Lunas" untuk pesanan Bayar di Tempat yang sudah
+/// disetujui. Dipakai juga Pesanan & Booking pemusik.
+class TombolKonfirmasiLunas extends StatelessWidget {
+  const TombolKonfirmasiLunas({
+    super.key,
+    required this.memproses,
+    required this.onPressed,
+  });
+
+  final bool memproses;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TombolGradien(
+      onPressed: onPressed,
+      memuat: memproses,
+      height: 48,
+      child: Text(
+        tr('Konfirmasi Pembayaran Lunas', 'Confirm Full Payment'),
+        style: const TextStyle(fontSize: 14.5),
       ),
     );
   }
@@ -2158,6 +2275,7 @@ class _DetailPesanan extends StatelessWidget {
     required this.onHubungi,
     required this.onSetujui,
     required this.onTolak,
+    required this.onKonfirmasiLunas,
   });
 
   final Map<String, dynamic> item;
@@ -2165,6 +2283,7 @@ class _DetailPesanan extends StatelessWidget {
   final VoidCallback onHubungi;
   final VoidCallback onSetujui;
   final VoidCallback onTolak;
+  final VoidCallback onKonfirmasiLunas;
 
   @override
   Widget build(BuildContext context) {
@@ -2356,6 +2475,17 @@ class _DetailPesanan extends StatelessWidget {
                   memproses: false,
                   onSetujui: onSetujui,
                   onTolak: onTolak,
+                ),
+              )
+            else if (item.perluKonfirmasiLunas)
+              Container(
+                padding: const EdgeInsets.fromLTRB(22, 12, 22, 14),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: _Ui.line)),
+                ),
+                child: TombolKonfirmasiLunas(
+                  memproses: false,
+                  onPressed: onKonfirmasiLunas,
                 ),
               ),
           ],

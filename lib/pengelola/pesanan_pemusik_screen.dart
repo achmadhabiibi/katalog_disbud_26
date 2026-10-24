@@ -13,7 +13,12 @@ import '../utils/harga.dart';
 import '../utils/pesan_galat.dart';
 import '../widgets/dashboard_ui.dart';
 import 'dashboard_sanggar_screen.dart'
-    show FormTolakPesanan, PenampilBuktiTransfer, TombolKeputusanPesanan;
+    show
+        FormTolakPesanan,
+        PenampilBuktiTransfer,
+        TombolKeputusanPesanan,
+        TombolKonfirmasiLunas,
+        konfirmasiLunasDialog;
 
 // ============================================================
 // PESANAN & BOOKING PEMUSIK
@@ -234,6 +239,46 @@ class _PesananPemusikScreenState extends State<PesananPemusikScreen> {
     }
   }
 
+  /// "Konfirmasi Pembayaran Lunas" (Bayar di Tempat): setelah ini
+  /// pelanggan bisa menyelesaikan pesanan lalu memberi ulasan.
+  Future<void> _konfirmasiLunas(Map<String, dynamic> item) async {
+    final groupId = item['pesanan_group_id']?.toString();
+    if (groupId == null || !await konfirmasiLunasDialog(context, item)) return;
+    if (!mounted) return;
+
+    final id = item.idItem;
+    setState(() => _memproses.add(id));
+    try {
+      await PesananSanggarService.konfirmasiLunas(groupId);
+      await _muat();
+      _info(
+        tr(
+          'Pembayaran ${item.kodePesanan} dicatat lunas',
+          'Payment for ${item.kodePesanan} marked as paid',
+        ),
+      );
+    } on PostgrestException catch (e) {
+      _info(
+        e.code == 'PGRST202'
+            ? tr(
+                'Konfirmasi lunas belum aktif di server. Hubungi admin.',
+                'Payment confirmation is not active on the server yet. '
+                    'Contact the admin.',
+              )
+            : e.message,
+      );
+    } catch (e) {
+      _info(
+        tr(
+          'Pembayaran belum tercatat: ${pesanGalatUmum(e)}',
+          'The payment was not recorded: ${pesanGalatUmum(e)}',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _memproses.remove(id));
+    }
+  }
+
   void _lihatBukti(Map<String, dynamic> item) {
     final url = item.buktiUrl;
     if (url == null) return;
@@ -344,6 +389,7 @@ class _PesananPemusikScreenState extends State<PesananPemusikScreen> {
                           onSetujui: () => _setujui(item),
                           onTolak: () => _tolak(item),
                           onLihatBukti: () => _lihatBukti(item),
+                          onKonfirmasiLunas: () => _konfirmasiLunas(item),
                         ),
                         const SizedBox(height: 10),
                       ],
@@ -362,6 +408,7 @@ class _KartuPesanan extends StatelessWidget {
     required this.onSetujui,
     required this.onTolak,
     required this.onLihatBukti,
+    required this.onKonfirmasiLunas,
   });
 
   final Map<String, dynamic> item;
@@ -369,6 +416,7 @@ class _KartuPesanan extends StatelessWidget {
   final VoidCallback onSetujui;
   final VoidCallback onTolak;
   final VoidCallback onLihatBukti;
+  final VoidCallback onKonfirmasiLunas;
 
   @override
   Widget build(BuildContext context) {
@@ -491,6 +539,12 @@ class _KartuPesanan extends StatelessWidget {
               onSetujui: onSetujui,
               onTolak: onTolak,
               labelTolak: tr('Tolak Pesanan', 'Reject Order'),
+            ),
+          ] else if (item.perluKonfirmasiLunas) ...[
+            const SizedBox(height: 12),
+            TombolKonfirmasiLunas(
+              memproses: memproses,
+              onPressed: onKonfirmasiLunas,
             ),
           ] else if (item.keputusan == KeputusanSanggar.ditolak &&
               item.alasanTolak != null) ...[
