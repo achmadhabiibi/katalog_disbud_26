@@ -48,3 +48,13 @@ app.*.map.json
 # Supabase CLI local state (start-secrets holds local dev keys)
 supabase/.temp/
 supabase/.branches/
+
+# Android local configuration & secrets
+/android/local.properties
+/android/key.properties
+*.keystore
+*.jks
+
+# Environment variables
+.env
+.
