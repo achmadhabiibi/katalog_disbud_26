@@ -2,12 +2,15 @@
 <resources>
     <!-- Android 12+ selalu menampilkan splash sistem (ikon aplikasi di atas
          warna latar). Latarnya disamakan dengan splash Flutter (krem) agar
-         peralihan ke SplashPage tidak berkedip. -->
+         peralihan ke SplashPage tidak berkedip. Selalu terang, juga saat
+         mode gelap sistem/vendor aktif (lihat values/styles.xml). -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:windowSplashScreenBackground">@color/latar_splash</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/latar_splash</item>
+        <item name="android:forceDarkAllowed">false</item>
     </style>
 </resources>

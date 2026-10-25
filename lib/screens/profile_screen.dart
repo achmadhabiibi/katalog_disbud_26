@@ -112,9 +112,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen>
     with WidgetsBindingObserver {
-  static const _background = Color(0xFFFFFAF4);
-  static const _orange = Color(0xFFFF7A00);
-
   StreamSubscription<AuthState>? _authSub;
 
   // ============================================================
@@ -415,13 +412,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: AppColors.canvas,
 
       // =========================================================
       // APP BAR
       // =========================================================
       appBar: AppBar(
-        backgroundColor: _background,
+        backgroundColor: AppColors.canvas,
         elevation: 0,
         title: Text(
           l10n.translate('profileTitle'),
@@ -554,7 +551,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           const SizedBox(width: 5),
                           const Icon(
                             Icons.verified_rounded,
-                            color: _orange,
+                            color: AppColors.primary,
                             size: 15,
                           ),
                         ],
@@ -566,7 +563,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: _orange.withValues(alpha: 0.1),
+                          color: AppColors.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
@@ -574,14 +571,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                           children: [
                             const Icon(
                               Icons.add_circle_outline_rounded,
-                              color: _orange,
+                              color: AppColors.primary,
                               size: 14,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               tr('Tambah nomor HP', 'Add phone number'),
                               style: const TextStyle(
-                                color: _orange,
+                                color: AppColors.primary,
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -774,7 +771,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [AppColors.orangeDeep, Color(0xFF8F3F07)],
+            colors: [AppColors.orangeDeep, AppColors.rust],
           ),
         ),
         child: InkWell(
@@ -871,11 +868,15 @@ class _ProfileScreenState extends State<ProfileScreen>
       height: 60,
 
       decoration: BoxDecoration(
-        color: _orange.withValues(alpha: 0.12),
+        color: AppColors.primary.withValues(alpha: 0.12),
         shape: BoxShape.circle,
       ),
 
-      child: const Icon(Icons.person_rounded, size: 33, color: _orange),
+      child: const Icon(
+        Icons.person_rounded,
+        size: 33,
+        color: AppColors.primary,
+      ),
     );
   }
 
@@ -889,7 +890,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       aksi: TextButton(
         onPressed: _bukaPesanan,
         style: TextButton.styleFrom(
-          foregroundColor: _orange,
+          foregroundColor: AppColors.primary,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           minimumSize: const Size(0, 32),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1168,7 +1169,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 backgroundColor: AppColors.danger,
                 textColor: Colors.white,
                 offset: const Offset(8, -6),
-                child: Icon(icon, color: _orange, size: 27),
+                child: Icon(icon, color: AppColors.primary, size: 27),
               ),
               const SizedBox(height: 8),
               Text(
@@ -1413,9 +1414,9 @@ class _LanguageScreenState extends State<LanguageScreen> {
     final selected = Localizations.localeOf(context).languageCode;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFAF4),
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFFFFAF4),
+        backgroundColor: AppColors.canvas,
         elevation: 0,
         title: Text(
           l10n.translate('languageTitle'),
@@ -1473,13 +1474,13 @@ class _LanguageScreenState extends State<LanguageScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: selected ? const Color(0xFFFF7A00) : Colors.grey.shade200,
+          color: selected ? AppColors.primary : Colors.grey.shade200,
           width: selected ? 1.5 : 1,
         ),
       ),
       child: RadioListTile<String>(
         value: locale.languageCode,
-        activeColor: const Color(0xFFFF7A00),
+        activeColor: AppColors.primary,
         title: Row(
           children: [
             LanguageFlag(languageCode: locale.languageCode),

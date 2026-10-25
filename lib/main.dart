@@ -217,7 +217,12 @@ class EtalaseAppState extends State<EtalaseApp> {
 
       title: 'Katalog Disbud',
 
+      // Selalu terang: mode gelap sistem / vendor (MIUI, ColorOS) tidak
+      // boleh mengganti palet. Sisi Android: forceDarkAllowed=false di
+      // android/app/src/main/res/values*/styles.xml.
       theme: AppTheme.theme,
+      darkTheme: AppTheme.theme,
+      themeMode: ThemeMode.light,
 
       locale: _locale,
 
@@ -408,12 +413,12 @@ class _MainScreenState extends State<MainScreen> {
         // Garis rambut + bayangan tipis: bar terasa ringan, tidak
         // seperti balok yang menutupi konten.
         decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.line)),
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
           boxShadow: [
             // Blur kecil: bar ini dilukis di atas Beranda yang digulir.
             BoxShadow(
-              color: Color(0x0A16130F),
+              color: AppColors.shadowSoft,
               blurRadius: 8,
               offset: Offset(0, -2),
             ),

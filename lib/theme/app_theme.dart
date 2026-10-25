@@ -14,30 +14,65 @@ import 'package:flutter/material.dart';
 // ============================================================
 
 class AppColors {
-  // Aksen
-  static const orange = Color(0xFFE87519);
+  // ── Palet inti ──────────────────────────────────────────────
+  /// Aksen utama: Warm Heritage Orange.
+  static const primary = Color(0xFFE0531D);
+
+  /// Latar layar: putih gading hangat (tidak silau, tidak kusam).
+  static const canvas = Color(0xFFFBF9F5);
+
+  /// Kartu & permukaan: putih bersih dengan garis [border].
+  static const surface = Color(0xFFFFFFFF);
+  static const border = Color(0xFFF0EFEA);
+
+  /// Teks judul (arang gelap) & subjudul (abu batu).
+  static const textPrimary = Color(0xFF1F2937);
+  static const textSecondary = Color(0xFF6B7280);
+
+  // ── Aksen ───────────────────────────────────────────────────
+  static const orange = primary;
   static const orangeDeep = Color(0xFFB94B0A);
+  static const rust = Color(0xFF8F3F07);
   static const orangeSoft = Color(0xFFFFE5C7);
   static const orangeTint = Color(0xFFFFF3E8);
   static const yellow = Color(0xFFF2B84B);
   static const magenta = Color(0xFFB84D43);
   static const blue = Color(0xFF527A78);
 
-  // Netral
+  // Aksen kategori katalog (ikon + latar lembutnya).
+  static const violet = Color(0xFF673AB7);
+  static const violetTint = Color(0xFFE9DEFF);
+  static const info = Color(0xFF2E6FE0);
+  static const infoTint = Color(0xFFEAF1FF);
+  static const success = Color(0xFF1B8755);
+  static const successTint = Color(0xFFDDF5E9);
+
+  // ── Netral ──────────────────────────────────────────────────
   static const dark = Color(0xFF1B1A17);
   static const darkSoft = Color(0xFF2E2A26);
-  static const ink = Color(0xFF16130F);
-  static const inkSoft = Color(0xFF6B625B);
+  static const ink = textPrimary;
+  static const inkSoft = textSecondary;
   static const muted = Color(0xFFA39A92);
   static const cream = Color(0xFFFFF8F1);
   static const creamDeep = Color(0xFFF5E9DC);
-  static const canvas = Color(0xFFFAF8F5);
   static const field = Color(0xFFFCFAF7);
   static const grey = Color(0xFF6D625D);
   static const greyLight = Color(0xFFE9E1D9);
-  static const line = Color(0xFFEFE9E3);
-  static const white = Color(0xFFFFFFFF);
+  static const line = border;
+  static const white = surface;
   static const danger = Color(0xFFB3261E);
+
+  // ── Bayangan (arang transparan) ─────────────────────────────
+  static const shadowSoft = Color(0x0A1F2937); // 4%
+  static const shadow = Color(0x0F1F2937); // 6%
+  static const shadowStrong = Color(0x1F1F2937); // 12%
+
+  // ── Di atas foto (banner) ───────────────────────────────────
+  static const scrim = Color(0xE016130F);
+  static const scrimSoft = Color(0x5516130F);
+  static const scrimWarm = Color(0x662A1405);
+  static const onImage = Color(0xDBFFFFFF);
+  static const onImageLine = Color(0x1AFFFFFF);
 }
 
 class AppRadius {
@@ -50,8 +85,12 @@ class AppRadius {
 class AppShadow {
   /// Bayangan kartu: lembut dan lebar, bukan gelap dan tajam.
   static const card = [
-    BoxShadow(color: Color(0x0A16130F), blurRadius: 24, offset: Offset(0, 8)),
-    BoxShadow(color: Color(0x0516130F), blurRadius: 3, offset: Offset(0, 1)),
+    BoxShadow(
+      color: AppColors.shadowSoft,
+      blurRadius: 24,
+      offset: Offset(0, 8),
+    ),
+    BoxShadow(color: Color(0x051F2937), blurRadius: 3, offset: Offset(0, 1)),
   ];
 }
 
@@ -131,6 +170,7 @@ class AppTheme {
 
   static ThemeData theme = ThemeData(
     useMaterial3: true,
+    brightness: Brightness.light,
     fontFamily: _fontFamily,
     textTheme: _textTheme,
     scaffoldBackgroundColor: AppColors.canvas,
@@ -144,7 +184,7 @@ class AppTheme {
       primaryContainer: AppColors.orangeTint,
       onPrimaryContainer: AppColors.orangeDeep,
       secondary: AppColors.orangeDeep,
-      surface: Colors.white,
+      surface: AppColors.surface,
       onSurface: AppColors.ink,
       onSurfaceVariant: AppColors.inkSoft,
       outline: AppColors.greyLight,
@@ -180,7 +220,7 @@ class AppTheme {
     ),
 
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       indicatorColor: AppColors.orangeTint,
       indicatorShape: RoundedRectangleBorder(
@@ -209,7 +249,7 @@ class AppTheme {
     ),
 
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
@@ -339,7 +379,7 @@ class AppTheme {
 
     // ── Pilihan & tab ──
     chipTheme: const ChipThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       selectedColor: AppColors.orangeTint,
       disabledColor: AppColors.line,
       side: BorderSide(color: AppColors.greyLight),
@@ -364,7 +404,7 @@ class AppTheme {
         backgroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
               ? AppColors.orangeTint
-              : Colors.white,
+              : AppColors.surface,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
@@ -403,9 +443,9 @@ class AppTheme {
 
     // ── Permukaan melayang ──
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      modalBackgroundColor: Colors.white,
+      modalBackgroundColor: AppColors.surface,
       elevation: 0,
       modalElevation: 0,
       shape: RoundedRectangleBorder(
@@ -413,7 +453,7 @@ class AppTheme {
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -433,10 +473,10 @@ class AppTheme {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: Colors.white,
+      color: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 6,
-      shadowColor: const Color(0x2216130F),
+      shadowColor: AppColors.shadowStrong,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
@@ -471,9 +511,9 @@ class AppTheme {
 
     // ── Kalender & jam (formulir booking) ──
     datePickerTheme: DatePickerThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
-      headerBackgroundColor: Colors.white,
+      headerBackgroundColor: AppColors.surface,
       headerForegroundColor: AppColors.ink,
       dividerColor: AppColors.line,
       shape: RoundedRectangleBorder(
@@ -496,7 +536,7 @@ class AppTheme {
       ),
     ),
     timePickerTheme: TimePickerThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       dialBackgroundColor: AppColors.canvas,
       dialHandColor: AppColors.orange,
       hourMinuteColor: WidgetStateColor.resolveWith(

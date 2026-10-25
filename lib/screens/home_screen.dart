@@ -30,12 +30,6 @@ import 'sanggar_screen.dart';
 import '../l10n/localized_text.dart';
 
 class _T {
-  static const bg = Color(0xFFFFF8F1);
-  static const orange = Color(0xFFE87519);
-  static const orangeDeep = Color(0xFFB94B0A);
-  static const ink = Color(0xFF1F2937);
-  static const muted = Color(0xFF6B7280);
-  static const border = Color(0xFFEAD7C2);
   static const cardRadius = 20.0;
   static const chipRadius = 10.0;
 }
@@ -97,7 +91,7 @@ class HomeScreen extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFFFF8F1), Color(0xFFFFF3E8)],
+              colors: [AppColors.canvas, AppColors.orangeTint],
             ),
           ),
           child: CustomScrollView(
@@ -275,7 +269,7 @@ class _LogoBadge extends StatelessWidget {
       errorBuilder: (_, _, _) {
         return const Icon(
           Icons.account_balance_rounded,
-          color: _T.orange,
+          color: AppColors.primary,
           size: _LogoCluster._height * 0.7,
         );
       },
@@ -335,7 +329,7 @@ class _HomeHeader extends StatelessWidget {
                       style: TextStyle(
                         fontSize: sempit ? 16 : 17,
                         fontWeight: FontWeight.w800,
-                        color: _T.ink,
+                        color: AppColors.textPrimary,
                         letterSpacing: -0.2,
                         height: 1.1,
                       ),
@@ -347,7 +341,7 @@ class _HomeHeader extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: sempit ? 11 : 12,
-                        color: _T.muted,
+                        color: AppColors.textSecondary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -402,20 +396,20 @@ class _HomeHeader extends StatelessWidget {
           valueListenable: ChatService.belumDibaca,
           builder: (context, jumlah, child) => Badge(
             isLabelVisible: jumlah > 0,
-            backgroundColor: _T.orangeDeep,
+            backgroundColor: AppColors.orangeDeep,
             textColor: Colors.white,
             label: Text(jumlah > 99 ? '99+' : '$jumlah'),
             child: child,
           ),
           child: const Icon(
             Icons.chat_bubble_outline_rounded,
-            color: _T.ink,
+            color: AppColors.textPrimary,
             size: 23,
           ),
         ),
       ),
       SizedBox(width: jarak),
-      const CartIconButton(color: _T.ink, compact: true),
+      const CartIconButton(color: AppColors.textPrimary, compact: true),
       SizedBox(width: jarak),
       _LanguageButton(onLanguageChanged: onLanguageChanged),
     ];
@@ -644,13 +638,13 @@ class _SearchBoxState extends State<_SearchBox> {
           gradient: const LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [Color(0xFFFFFFFF), Color(0xFFFFF5EE)],
+            colors: [AppColors.surface, AppColors.orangeTint],
           ),
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: const Color(0xFFEAD8C7), width: 1),
+          border: Border.all(color: AppColors.border, width: 1),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x0F111827),
+              color: AppColors.shadow,
               blurRadius: 8,
               offset: Offset(0, 3),
             ),
@@ -659,7 +653,11 @@ class _SearchBoxState extends State<_SearchBox> {
         child: Row(
           children: [
             const SizedBox(width: 12),
-            const Icon(Icons.search_rounded, color: _T.orange, size: 21),
+            const Icon(
+              Icons.search_rounded,
+              color: AppColors.primary,
+              size: 21,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: TextField(
@@ -670,13 +668,16 @@ class _SearchBoxState extends State<_SearchBox> {
                 onSubmitted: (_) => search(),
                 onTapOutside: (_) => _focusNode.unfocus(),
                 style: const TextStyle(
-                  color: _T.ink,
+                  color: AppColors.textPrimary,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
                 decoration: InputDecoration(
                   hintText: l10n.translate('homeSearchPlaceholder'),
-                  hintStyle: const TextStyle(color: _T.muted, fontSize: 13.5),
+                  hintStyle: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13.5,
+                  ),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -691,7 +692,7 @@ class _SearchBoxState extends State<_SearchBox> {
               child: FilledButton(
                 onPressed: search,
                 style: FilledButton.styleFrom(
-                  backgroundColor: _T.orange,
+                  backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 40),
@@ -721,9 +722,9 @@ class _SearchBoxState extends State<_SearchBox> {
 // ----------------------------------------------------------------------------
 
 enum _JenisKatalog {
-  sanggar(Icons.theater_comedy_rounded, _T.orange, 'sanggarLabel'),
-  pemusik(Icons.music_note_rounded, Colors.deepPurple, 'pemusikLabel'),
-  komunitas(Icons.groups_rounded, Color(0xFF2E6FE0), 'categoryCommunity');
+  sanggar(Icons.theater_comedy_rounded, AppColors.primary, 'sanggarLabel'),
+  pemusik(Icons.music_note_rounded, AppColors.violet, 'pemusikLabel'),
+  komunitas(Icons.groups_rounded, AppColors.info, 'categoryCommunity');
 
   const _JenisKatalog(this.ikon, this.warna, this.labelKey);
 
@@ -812,7 +813,7 @@ class _AvatarSaran extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _T.border),
+        border: Border.all(color: AppColors.border),
       ),
       child: foto.isEmpty
           ? ikon
@@ -871,7 +872,7 @@ class _SaranPencarian extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1F1F2937),
+            color: AppColors.shadowStrong,
             blurRadius: 12,
             offset: Offset(0, 4),
           ),
@@ -882,7 +883,7 @@ class _SaranPencarian extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: _T.border),
+          side: const BorderSide(color: AppColors.border),
         ),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: tinggiMaks),
@@ -894,7 +895,7 @@ class _SaranPencarian extends StatelessWidget {
                 height: 2,
                 child: memuat
                     ? const LinearProgressIndicator(
-                        color: _T.orange,
+                        color: AppColors.primary,
                         backgroundColor: Colors.transparent,
                       )
                     : null,
@@ -918,7 +919,7 @@ class _SaranPencarian extends StatelessWidget {
                       for (final item in saran![jenis.name]!)
                         _baris(context, jenis, item),
                     ],
-                    const Divider(height: 1, color: _T.border),
+                    const Divider(height: 1, color: AppColors.border),
                     InkWell(
                       onTap: onCariSemua,
                       child: Padding(
@@ -931,7 +932,7 @@ class _SaranPencarian extends StatelessWidget {
                             const Icon(
                               Icons.search_rounded,
                               size: 20,
-                              color: _T.orangeDeep,
+                              color: AppColors.orangeDeep,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -945,7 +946,7 @@ class _SaranPencarian extends StatelessWidget {
                                 style: const TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: FontWeight.w700,
-                                  color: _T.orangeDeep,
+                                  color: AppColors.orangeDeep,
                                 ),
                               ),
                             ),
@@ -966,7 +967,10 @@ class _SaranPencarian extends StatelessWidget {
   Widget _info(String teks) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Text(teks, style: const TextStyle(fontSize: 13, color: _T.muted)),
+      child: Text(
+        teks,
+        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+      ),
     );
   }
 
@@ -979,7 +983,7 @@ class _SaranPencarian extends StatelessWidget {
           fontSize: 11,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.8,
-          color: _T.muted,
+          color: AppColors.textSecondary,
         ),
       ),
     );
@@ -1005,7 +1009,11 @@ class _SaranPencarian extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20, color: _T.muted),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: AppColors.textSecondary,
+            ),
           ],
         ),
       ),
@@ -1017,7 +1025,7 @@ class _SaranPencarian extends StatelessWidget {
     const biasa = TextStyle(
       fontSize: 14,
       fontWeight: FontWeight.w500,
-      color: _T.ink,
+      color: AppColors.textPrimary,
     );
     final i = kata.isEmpty
         ? -1
@@ -1389,14 +1397,14 @@ class _LatarBanner extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFF6EBDD), Color(0xFFEBD6BF)],
+          colors: [AppColors.creamDeep, AppColors.greyLight],
         ),
       ),
       child: Center(
         child: Icon(
           gagal ? Icons.image_not_supported_outlined : Icons.image_outlined,
           size: 34,
-          color: _T.orange.withValues(alpha: 0.28),
+          color: AppColors.primary.withValues(alpha: 0.28),
         ),
       ),
     );
@@ -1423,7 +1431,9 @@ class _TitikHalaman extends StatelessWidget {
           width: selected ? 20 : 6,
           height: 6,
           decoration: BoxDecoration(
-            color: selected ? _T.orange : _T.orange.withValues(alpha: 0.22),
+            color: selected
+                ? AppColors.primary
+                : AppColors.primary.withValues(alpha: 0.22),
             borderRadius: BorderRadius.circular(10),
           ),
         );
@@ -1505,7 +1515,7 @@ class _BannerCard extends StatelessWidget {
         borderRadius: _radius,
         boxShadow: [
           BoxShadow(
-            color: Color(0x1F16130F),
+            color: AppColors.shadowStrong,
             blurRadius: 10,
             offset: Offset(0, 4),
           ),
@@ -1575,7 +1585,11 @@ class _BannerCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.bottomCenter,
               end: Alignment.topCenter,
-              colors: [Color(0xE016130F), Color(0x5516130F), Color(0x00000000)],
+              colors: [
+                AppColors.scrim,
+                AppColors.scrimSoft,
+                Colors.transparent,
+              ],
               stops: [0, 0.5, 0.9],
             ),
           ),
@@ -1585,7 +1599,7 @@ class _BannerCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [Color(0x662A1405), Color(0x00000000)],
+              colors: [AppColors.scrimWarm, Colors.transparent],
               stops: [0, 0.65],
             ),
           ),
@@ -1641,7 +1655,7 @@ class _BannerCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Color(0xDBFFFFFF),
+                      color: AppColors.onImage,
                       fontSize: 12,
                       height: 1.35,
                     ),
@@ -1658,7 +1672,7 @@ class _BannerCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: _radius,
               border: Border.fromBorderSide(
-                BorderSide(color: Color(0x1AFFFFFF)),
+                BorderSide(color: AppColors.onImageLine),
               ),
             ),
           ),
@@ -1707,11 +1721,11 @@ class _CategoryList extends StatelessWidget {
             return const Icon(
               Icons.theater_comedy_rounded,
               size: 26,
-              color: _T.orangeDeep,
+              color: AppColors.orangeDeep,
             );
           },
         ),
-        backgroundColor: const Color(0xFFFFE7CF),
+        backgroundColor: AppColors.orangeSoft,
         onTap: () {
           Navigator.push(
             context,
@@ -1732,11 +1746,11 @@ class _CategoryList extends StatelessWidget {
             return const Icon(
               Icons.music_note_rounded,
               size: 26,
-              color: Colors.deepPurple,
+              color: AppColors.violet,
             );
           },
         ),
-        backgroundColor: const Color(0xFFE9DEFF),
+        backgroundColor: AppColors.violetTint,
         onTap: () {
           Navigator.push(
             context,
@@ -1757,11 +1771,11 @@ class _CategoryList extends StatelessWidget {
             return const Icon(
               Icons.groups_rounded,
               size: 26,
-              color: Color(0xFF1B8755),
+              color: AppColors.success,
             );
           },
         ),
-        backgroundColor: const Color(0xFFDDF5E9),
+        backgroundColor: AppColors.successTint,
         onTap: () {
           Navigator.push(
             context,
@@ -1784,11 +1798,11 @@ class _CategoryList extends StatelessWidget {
             return const Icon(
               Icons.confirmation_number_rounded,
               size: 26,
-              color: _T.orangeDeep,
+              color: AppColors.orangeDeep,
             );
           },
         ),
-        backgroundColor: const Color(0xFFFFE9CF),
+        backgroundColor: AppColors.orangeSoft,
         onTap: () {
           Navigator.push(
             context,
@@ -1839,7 +1853,7 @@ class _CategoryList extends StatelessWidget {
                           fontSize: 12,
                           height: 1.2,
                           fontWeight: FontWeight.w700,
-                          color: _T.ink,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ],
@@ -1955,7 +1969,7 @@ class _SanggarHorizontalState extends State<_SanggarHorizontal> {
           return SizedBox(
             height: _tinggiBarisKartu(context),
             child: const Center(
-              child: CircularProgressIndicator(color: _T.orange),
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
           );
         }
@@ -2020,7 +2034,7 @@ class _PemusikHorizontalState extends State<_PemusikHorizontal> {
           return SizedBox(
             height: _tinggiBarisKartu(context),
             child: const Center(
-              child: CircularProgressIndicator(color: _T.orange),
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
           );
         }
@@ -2081,7 +2095,9 @@ class _KomunitasHorizontalState extends State<_KomunitasHorizontal> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const SizedBox(
             height: 240,
-            child: Center(child: CircularProgressIndicator(color: _T.orange)),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
           );
         }
 
@@ -2172,10 +2188,10 @@ class _KomunitasHomeCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(_T.cardRadius),
-              border: Border.all(color: _T.border),
+              border: Border.all(color: AppColors.border),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x0A1F2937),
+                  color: AppColors.shadowSoft,
                   blurRadius: 6,
                   offset: Offset(0, 2),
                 ),
@@ -2188,12 +2204,12 @@ class _KomunitasHomeCard extends StatelessWidget {
                 Container(
                   height: 104,
                   width: double.infinity,
-                  color: const Color(0xFFEAF1FF),
+                  color: AppColors.infoTint,
                   child: const Center(
                     child: Icon(
                       Icons.groups_rounded,
                       size: 46,
-                      color: Color(0xFF2E6FE0),
+                      color: AppColors.info,
                     ),
                   ),
                 ),
@@ -2211,7 +2227,7 @@ class _KomunitasHomeCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w800,
-                            color: _T.ink,
+                            color: AppColors.textPrimary,
                           ),
                         ),
 
@@ -2227,7 +2243,7 @@ class _KomunitasHomeCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 10.5,
-                              color: _T.muted,
+                              color: AppColors.textSecondary,
                             ),
                           ),
 
@@ -2252,7 +2268,7 @@ class _KomunitasHomeCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 10,
-                              color: _T.muted,
+                              color: AppColors.textSecondary,
                             ),
                           ),
 
@@ -2277,7 +2293,7 @@ class _KomunitasHomeCard extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Color(0xFF2E6FE0),
+                                color: AppColors.info,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -2342,7 +2358,7 @@ class _SectionTitle extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
-                    color: _T.ink,
+                    color: AppColors.textPrimary,
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -2351,7 +2367,10 @@ class _SectionTitle extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _T.muted, fontSize: 11),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -2368,7 +2387,7 @@ class _SectionTitle extends StatelessWidget {
                 child: Text(
                   l10n.translate('seeAll'),
                   style: const TextStyle(
-                    color: _T.orangeDeep,
+                    color: AppColors.orangeDeep,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -2389,7 +2408,7 @@ Widget _emptyBox(String text) {
   return SizedBox(
     height: 150,
     child: Center(
-      child: Text(text, style: const TextStyle(color: _T.muted)),
+      child: Text(text, style: const TextStyle(color: AppColors.textSecondary)),
     ),
   );
 }
@@ -2401,9 +2420,13 @@ Widget _errorBox(String text, {VoidCallback? onRetry}) {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline_rounded, color: _T.muted, size: 30),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.textSecondary,
+            size: 30,
+          ),
           const SizedBox(height: 8),
-          Text(text, style: const TextStyle(color: _T.muted)),
+          Text(text, style: const TextStyle(color: AppColors.textSecondary)),
           if (onRetry != null)
             TextButton(
               onPressed: onRetry,
@@ -2440,23 +2463,26 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: _T.bg,
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        backgroundColor: _T.bg,
+        backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: Text(
           l10n.translate('searchResultsTitle'),
-          style: const TextStyle(color: _T.ink, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        iconTheme: const IconThemeData(color: _T.ink),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
       ),
       body: FutureBuilder<Map<String, List<Map<String, dynamic>>>>(
         future: _hasil,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: _T.orange),
+              child: CircularProgressIndicator(color: AppColors.primary),
             );
           }
 
@@ -2466,7 +2492,7 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
             return Center(
               child: Text(
                 l10n.translate('searchFail'),
-                style: const TextStyle(color: _T.muted),
+                style: const TextStyle(color: AppColors.textSecondary),
               ),
             );
           }
@@ -2497,7 +2523,10 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
                 jarakJudul,
                 if (data.isEmpty)
                   teks(
-                    Text(teksKosong, style: const TextStyle(color: _T.muted)),
+                    Text(
+                      teksKosong,
+                      style: const TextStyle(color: AppColors.textSecondary),
+                    ),
                   )
                 else
                   SliverList.builder(
@@ -2521,7 +2550,7 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
                         style: const TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w900,
-                          color: _T.ink,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -2571,7 +2600,7 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
       style: const TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w800,
-        color: _T.ink,
+        color: AppColors.textPrimary,
       ),
     );
   }
@@ -2594,7 +2623,7 @@ class _SearchResultCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: _T.border),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
           children: [
@@ -2605,7 +2634,7 @@ class _SearchResultCard extends StatelessWidget {
                 jenis.nama(context, item),
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: _T.ink,
+                  color: AppColors.textPrimary,
                 ),
               ),
             ),
