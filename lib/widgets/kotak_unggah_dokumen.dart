@@ -33,10 +33,11 @@ Future<DokumenTerpilih?> pilihDokumenPengajuan(
   );
   if (!context.mounted) return null;
 
-  final galat = PengajuanSanggarService.tipeKonten(dokumen.ekstensi) == null
+  final galat = dokumen.tipeKonten == null
       ? tr(
-          'Format dokumen harus PDF, JPG, atau PNG.',
-          'The document must be a PDF, JPG or PNG.',
+          'Format dokumen harus PDF, JPG, atau PNG (berkas asli, bukan '
+              'sekadar diganti namanya).',
+          'The document must be a genuine PDF, JPG or PNG file.',
         )
       : dokumen.bytes.length > PengajuanSanggarService.ukuranMaks
       ? tr('Ukuran dokumen melebihi 10 MB.', 'The document size exceeds 10 MB.')

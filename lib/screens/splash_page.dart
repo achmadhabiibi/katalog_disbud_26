@@ -10,6 +10,7 @@ import '../services/auth_service.dart';
 import '../widgets/ornamen_budaya.dart';
 
 import '../admin/admin_dashboard_screen.dart';
+import '../auth/penjaga_admin.dart';
 import '../pengelola/dashboard_pemusik_screen.dart';
 import '../pengelola/dashboard_sanggar_screen.dart';
 import '../main.dart'; // Untuk MainScreen
@@ -150,7 +151,9 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     }
     final rute = await _authService.ruteAwalCepat();
     return switch (rute) {
-      '/admin' => const AdminDashboardScreen(),
+      // Rute bisa berasal dari cadangan tersimpan (server tak terjangkau):
+      // peran admin dicek ulang oleh penjaga.
+      '/admin' => const PenjagaAdmin(child: AdminDashboardScreen()),
       '/sanggar' => const DashboardSanggarScreen(),
       '/pemusik' => const DashboardPemusikScreen(),
       _ => const MainScreen(),

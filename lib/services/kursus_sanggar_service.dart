@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/kursus_sanggar.dart';
 import '../l10n/localized_text.dart';
+import '../utils/image_compress_helper.dart';
 
 // ============================================================
 // KURSUS & LATIHAN UNTUK PENGELOLA SANGGAR
@@ -76,12 +77,15 @@ class KursusSanggarService {
   /// Unggah foto sampul kelas ke `kursus_images/<sanggarId>/...`;
   /// mengembalikan URL publiknya.
   static Future<String> unggahFoto(String sanggarId, Uint8List bytes) async {
+    // Didecode & di-encode ulang ke JPEG <= 1 MB: berkas bukan gambar
+    // ditolak (GambarTidakValid), bukan diunggah berlabel image/jpeg.
+    final jpeg = await ImageCompressHelper.compressImage(bytes);
     final path = '$sanggarId/${DateTime.now().microsecondsSinceEpoch}.jpg';
     await _db.storage
         .from(_bucket)
         .uploadBinary(
           path,
-          bytes,
+          jpeg,
           fileOptions: const FileOptions(
             contentType: 'image/jpeg',
             upsert: false,

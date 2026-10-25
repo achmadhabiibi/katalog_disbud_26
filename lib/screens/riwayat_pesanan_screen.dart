@@ -1425,6 +1425,14 @@ class _UlasanSheetState extends State<_UlasanSheet> {
           continue;
         }
 
+        // Ditolak sebelum dibaca/diunggah, bukan gagal di tengah unggah.
+        if (await f.length() > KeranjangService.maksBytesMediaUlasan) {
+          pesan.add(
+            tr('${f.name} melebihi 15 MB.', '${f.name} exceeds 15 MB.'),
+          );
+          continue;
+        }
+
         VideoPlayerController? video;
         if (jenis.jenis == JenisMediaUlasan.video) {
           if (jumlahVideo >= KeranjangService.maksVideoUlasan) {

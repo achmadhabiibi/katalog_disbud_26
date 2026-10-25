@@ -105,7 +105,7 @@ class PengajuanPemusikService {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) throw StateError(tr('Belum login.', 'Not signed in.'));
 
-    final tipe = PengajuanSanggarService.tipeKonten(dokumen.ekstensi);
+    final tipe = dokumen.tipeKonten;
     if (tipe == null) {
       throw ArgumentError(
         tr(

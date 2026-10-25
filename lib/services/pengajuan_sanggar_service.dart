@@ -46,6 +46,42 @@ class DokumenTerpilih {
   }
 
   bool get pdf => ekstensi == 'pdf';
+
+  /// MIME bila ekstensinya PDF/JPG/PNG DAN isi berkas memang format itu
+  /// (tanda tangan berkas); selain itu null. Bucket hanya memeriksa
+  /// contentType kiriman aplikasi, jadi berkas lain yang sekadar diganti
+  /// namanya (mis. .exe -> .pdf) harus ditolak di sini.
+  String? get tipeKonten {
+    bool awalan(List<int> tanda) {
+      if (bytes.length < tanda.length) return false;
+      for (var i = 0; i < tanda.length; i++) {
+        if (bytes[i] != tanda[i]) return false;
+      }
+      return true;
+    }
+
+    return switch (ekstensi) {
+      // Pembaca PDF menerima "%PDF-" di 1024 byte pertama.
+      'pdf' when _cari(bytes.take(1024).toList(), '%PDF-'.codeUnits) =>
+        'application/pdf',
+      'jpg' || 'jpeg' when awalan(const [0xFF, 0xD8, 0xFF]) => 'image/jpeg',
+      'png'
+          when awalan(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]) =>
+        'image/png',
+      _ => null,
+    };
+  }
+
+  static bool _cari(List<int> isi, List<int> pola) {
+    for (var i = 0; i + pola.length <= isi.length; i++) {
+      var cocok = true;
+      for (var j = 0; j < pola.length && cocok; j++) {
+        cocok = isi[i + j] == pola[j];
+      }
+      if (cocok) return true;
+    }
+    return false;
+  }
 }
 
 class PengajuanSanggarService {
@@ -61,13 +97,6 @@ class PengajuanSanggarService {
   static const _umurTautan = 10 * 60;
 
   static const _kolomSanggar = 'sanggar(id, nama_sanggar, alamat_sanggar)';
-
-  static String? tipeKonten(String ekstensi) => switch (ekstensi) {
-    'pdf' => 'application/pdf',
-    'jpg' || 'jpeg' => 'image/jpeg',
-    'png' => 'image/png',
-    _ => null,
-  };
 
   /// Pesan galat untuk pengguna; null bila galat tak dikenal.
   static String? pesanGalat(Object e) {
@@ -169,7 +198,7 @@ class PengajuanSanggarService {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) throw StateError(tr('Belum login.', 'Not signed in.'));
 
-    final tipe = tipeKonten(dokumen.ekstensi);
+    final tipe = dokumen.tipeKonten;
     if (tipe == null) {
       throw ArgumentError('Format dokumen harus PDF, JPG, atau PNG.');
     }

@@ -11,6 +11,7 @@ import '../services/whatsapp_helper.dart';
 import '../widgets/tombol_gradien.dart';
 import 'upload_bukti_booking_screen.dart';
 import '../l10n/localized_text.dart';
+import '../utils/image_compress_helper.dart';
 import '../utils/pesan_galat.dart';
 
 class BookingSayaScreen extends StatefulWidget {
@@ -366,11 +367,17 @@ class _BookingSayaScreenState extends State<BookingSayaScreen> {
                               // Foto ulasan tampil publik: bucket media
                               // ulasan, bukan bukti_transfer (privat).
                               const bucket = KeranjangService.bucketMediaUlasan;
+                              // Bukan gambar -> GambarTidakValid; selain
+                              // itu JPEG <= 1 MB, sesuai label contentType.
+                              final jpeg =
+                                  await ImageCompressHelper.compressImage(
+                                    fotoBytes!,
+                                  );
                               await supabase.storage
                                   .from(bucket)
                                   .uploadBinary(
                                     storagePath,
-                                    fotoBytes!,
+                                    jpeg,
                                     fileOptions: const FileOptions(
                                       contentType: 'image/jpeg',
                                       upsert: false,

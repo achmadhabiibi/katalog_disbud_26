@@ -912,6 +912,9 @@ class KeranjangService {
   static const bucketMediaUlasan = 'ulasan-media';
   static const maksMediaUlasan = 3;
   static const maksVideoUlasan = 1;
+
+  /// Sama dengan file_size_limit bucket ulasan-media (15 MB).
+  static const maksBytesMediaUlasan = 15 * 1024 * 1024;
   static const maksDurasiVideoUlasan = Duration(seconds: 15);
   static const maksUkuranVideoUlasan = 15 * 1024 * 1024;
 }

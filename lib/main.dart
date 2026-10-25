@@ -23,6 +23,7 @@ import 'services/pemantau_status_pesanan.dart';
 import 'services/sesi_aman.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'widgets/rute_ringan.dart';
+import 'auth/penjaga_admin.dart';
 import 'auth/reset_password_screen.dart';
 
 import 'screens/splash_page.dart';
@@ -236,7 +237,9 @@ class EtalaseAppState extends State<EtalaseApp> {
       onGenerateRoute: (settings) {
         final halaman = switch (settings.name) {
           '/home' => const MainScreen(),
-          '/admin' => const AdminDashboardScreen(),
+          // Dashboard pengelola memeriksa perannya sendiri; dashboard
+          // admin lewat penjaga (rute ini bisa dibuka dari URL web).
+          '/admin' => const PenjagaAdmin(child: AdminDashboardScreen()),
           '/sanggar' => const DashboardSanggarScreen(),
           '/pemusik' => const DashboardPemusikScreen(),
           _ => null,
