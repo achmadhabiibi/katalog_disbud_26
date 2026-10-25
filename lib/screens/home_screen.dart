@@ -12,6 +12,8 @@ import '../services/chat_service.dart';
 import '../services/supabase_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/foto_sanggar.dart';
+import '../utils/localized_data.dart' show localizedDataList;
+import '../utils/lokasi.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
@@ -717,19 +719,17 @@ class _SearchBoxState extends State<_SearchBox> {
 }
 
 // ----------------------------------------------------------------------------
-// Jenis katalog di pencarian: ikon, label, nama tampil, dan halaman detail.
+// Jenis katalog di pencarian: label, nama & subjudul tampil, halaman detail.
 // Dipakai saran langsung dan halaman hasil supaya keduanya selalu sama.
 // ----------------------------------------------------------------------------
 
 enum _JenisKatalog {
-  sanggar(Icons.theater_comedy_rounded, AppColors.primary, 'sanggarLabel'),
-  pemusik(Icons.music_note_rounded, AppColors.violet, 'pemusikLabel'),
-  komunitas(Icons.groups_rounded, AppColors.info, 'categoryCommunity');
+  sanggar('sanggarLabel'),
+  pemusik('pemusikLabel'),
+  komunitas('categoryCommunity');
 
-  const _JenisKatalog(this.ikon, this.warna, this.labelKey);
+  const _JenisKatalog(this.labelKey);
 
-  final IconData ikon;
-  final Color warna;
   final String labelKey;
 
   String nama(BuildContext context, Map<String, dynamic> item) {
@@ -768,6 +768,38 @@ enum _JenisKatalog {
     };
   }
 
+  /// Subjudul hasil pencarian: genre (pemusik/komunitas) dan wilayah;
+  /// tanpa keduanya -> nama jenis katalog.
+  String subjudul(BuildContext context, Map<String, dynamic> item) {
+    final genre = switch (this) {
+      _JenisKatalog.sanggar => const <String>[],
+      _JenisKatalog.pemusik => localizedDataList(
+        context,
+        item,
+        idKeys: const ['genre_musik'],
+        enKeys: const ['genre_musik_en'],
+      ),
+      _JenisKatalog.komunitas => localizedDataList(
+        context,
+        item,
+        idKeys: const ['jenis_musik'],
+        enKeys: const ['jenis_musik_en'],
+      ),
+    };
+    final wilayah = item['wilayah']?.toString().trim() ?? '';
+    final lokasi = wilayah.isNotEmpty
+        ? wilayah
+        : lokasiSingkat(
+            item['alamat_sanggar'] ?? item['alamat_lengkap'] ?? item['alamat'],
+          );
+
+    final bagian = [if (genre.isNotEmpty) genre.first, lokasi]
+      ..removeWhere((s) => s.trim().isEmpty);
+    return bagian.isEmpty
+        ? AppLocalizations.of(context).translate(labelKey)
+        : bagian.join(' · ');
+  }
+
   void buka(BuildContext context, Map<String, dynamic> item) {
     Navigator.push(context, switch (this) {
       _JenisKatalog.sanggar => MaterialPageRoute<void>(
@@ -780,15 +812,19 @@ enum _JenisKatalog {
   }
 }
 
-/// Avatar saran: logo sanggar (utuh, di atas putih), atau foto sampul
-/// (dipotong rapi); tanpa gambar / gagal dimuat -> ikon jenis.
-class _AvatarSaran extends StatelessWidget {
-  const _AvatarSaran({required this.jenis, required this.item});
+/// Avatar saran & hasil pencarian: logo sanggar (utuh, di atas putih),
+/// atau foto sampul (dipotong rapi); tanpa gambar / gagal dimuat ->
+/// huruf pertama nama di atas latar jingga lembut.
+class _AvatarKatalog extends StatelessWidget {
+  const _AvatarKatalog({
+    required this.jenis,
+    required this.item,
+    this.ukuran = 40,
+  });
 
   final _JenisKatalog jenis;
   final Map<String, dynamic> item;
-
-  static const double _ukuran = 40;
+  final double ukuran;
 
   @override
   Widget build(BuildContext context) {
@@ -801,32 +837,42 @@ class _AvatarSaran extends StatelessWidget {
         ? fotoSanggar(item)
         : urlFotoValid(item['foto_url']);
 
-    final ikon = ColoredBox(
-      color: jenis.warna.withValues(alpha: 0.1),
-      child: Center(child: Icon(jenis.ikon, size: 20, color: jenis.warna)),
+    final nama = jenis.nama(context, item).trim();
+    final inisial = ColoredBox(
+      color: AppColors.orangeDeep.withValues(alpha: 0.1),
+      child: Center(
+        child: Text(
+          nama.isEmpty ? '?' : nama.characters.first.toUpperCase(),
+          style: TextStyle(
+            color: AppColors.orangeDeep,
+            fontSize: ukuran * 0.42,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
     );
 
     return Container(
-      width: _ukuran,
-      height: _ukuran,
+      width: ukuran,
+      height: ukuran,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.border),
       ),
       child: foto.isEmpty
-          ? ikon
+          ? inisial
           // Cache disk; decode seukuran avatar x kepadatan layar.
           : GambarJaringan(
               foto,
               // Logo jangan terpotong; foto boleh dipotong mengisi kotak.
               fit: logo.isNotEmpty ? BoxFit.contain : BoxFit.cover,
-              latar: Colors.white,
-              lebarTampil: _ukuran,
-              tinggiTampil: _ukuran,
+              latar: AppColors.surface,
+              lebarTampil: ukuran,
+              tinggiTampil: ukuran,
               pudarMasuk: const Duration(milliseconds: 150),
-              saatGagal: ikon,
+              saatGagal: inisial,
             ),
     );
   }
@@ -1000,7 +1046,7 @@ class _SaranPencarian extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            _AvatarSaran(jenis: jenis, item: item),
+            _AvatarKatalog(jenis: jenis, item: item),
             const SizedBox(width: 12),
             Expanded(
               child: Text.rich(
@@ -2468,11 +2514,21 @@ class _SearchResultScreenState extends State<SearchResultScreen> {
         backgroundColor: AppColors.canvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        // Tanpa tooltip (label "Kembali" yang muncul di bawah panah);
+        // label tetap dibacakan pembaca layar lewat Semantics.
+        leading: Semantics(
+          label: MaterialLocalizations.of(context).backButtonTooltip,
+          child: IconButton(
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back_rounded),
+          ),
+        ),
         title: Text(
           l10n.translate('searchResultsTitle'),
           style: const TextStyle(
             color: AppColors.textPrimary,
-            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
           ),
         ),
         iconTheme: const IconThemeData(color: AppColors.textPrimary),
@@ -2612,33 +2668,67 @@ class _SearchResultCard extends StatelessWidget {
 
   const _SearchResultCard({required this.jenis, required this.item});
 
+  static final _sudut = BorderRadius.circular(14);
+
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => jenis.buka(context, item),
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Icon(jenis.ikon, color: jenis.warna),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                jenis.nama(context, item),
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+    // Kartu putih tanpa garis tepi, bayangan tipis di atas kanvas hangat.
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: _sudut,
+        boxShadow: const [
+          BoxShadow(color: AppColors.shadowSoft, blurRadius: 8),
+        ],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => jenis.buka(context, item),
+          borderRadius: _sudut,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                _AvatarKatalog(jenis: jenis, item: item, ukuran: 48),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        jenis.nama(context, item),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        jenis.subjudul(context, item),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppColors.textTertiary,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

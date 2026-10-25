@@ -29,6 +29,9 @@ class AppColors {
   static const textPrimary = Color(0xFF1F2937);
   static const textSecondary = Color(0xFF6B7280);
 
+  /// Ikon penunjuk ringan (chevron, ikon sekunder).
+  static const textTertiary = Color(0xFF9CA3AF);
+
   // ── Aksen ───────────────────────────────────────────────────
   static const orange = primary;
   static const orangeDeep = Color(0xFFB94B0A);
