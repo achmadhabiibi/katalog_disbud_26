@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../auth/auth_guard.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/harga.dart';
-import '../widgets/pemilik_controller.dart';
 import '../widgets/daftar_fasilitas.dart';
 import '../widgets/harga_teks.dart';
 
@@ -13,7 +12,7 @@ import 'booking_pemusik_screen.dart';
 import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
-import '../widgets/pratinjau_gambar.dart';
+import '../widgets/galeri_layar_penuh.dart';
 import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
 import '../admin/admin_upload_gambar_pemusik_screen.dart';
@@ -646,115 +645,49 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     return collections;
   }
 
-  void _showFullGallery(List<String> urls, String title, int initialIndex) {
-    final validUrls = urls
-        .map((url) => url.trim())
-        .where((url) => url.isNotEmpty)
-        .toList();
-
-    if (validUrls.isEmpty) return;
-
-    final safeInitialIndex = initialIndex < 0
-        ? 0
-        : (initialIndex >= validUrls.length
-              ? validUrls.length - 1
-              : initialIndex);
-
-    // Dibuat di luar builder (tidak dibuat ulang bila dialog dibangun
-    // ulang) dan dibuang PemilikController saat dialog ditutup.
-    final controller = PageController(initialPage: safeInitialIndex);
-    var currentIndex = safeInitialIndex;
-
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (dialogContext) {
-        return PemilikController(
-          controllers: [controller],
-          child: StatefulBuilder(
-            builder: (context, setDialogState) {
-              return Material(
-                color: Colors.black,
-                child: SafeArea(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      PageView.builder(
-                        controller: controller,
-                        itemCount: validUrls.length,
-                        onPageChanged: (index) {
-                          setDialogState(() => currentIndex = index);
-                        },
-                        itemBuilder: (context, index) {
-                          return InteractiveViewer(
-                            minScale: 1,
-                            maxScale: 4,
-                            child: Center(
-                              // Decode 2x lebar layar: tetap tajam saat
-                              // dicubit-perbesar, tanpa resolusi asli.
-                              child: GambarJaringan(
-                                validUrls[index],
-                                fit: BoxFit.contain,
-                                latar: Colors.black,
-                                skalaDecode: 2,
-                                saatGagal: const Icon(
-                                  Icons.broken_image_outlined,
-                                  color: Colors.white54,
-                                  size: 55,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      Positioned(
-                        top: 10,
-                        left: 14,
-                        right: 14,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '${currentIndex + 1}/${validUrls.length}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              tooltip: tr('Tutup', 'Close'),
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(),
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+  /// Galeri layar penuh (widgets/galeri_layar_penuh.dart). Tanpa [info]:
+  /// nama pemusik, rentang harga produk, dan tombol Pesan Pemusik.
+  void _showFullGallery(
+    List<String> urls,
+    String title,
+    int initialIndex, {
+    InfoGaleri? info,
+  }) {
+    final produk = _produkUtama;
+    bukaGaleriLayarPenuh(
+      context,
+      foto: urls,
+      indeksAwal: initialIndex,
+      judul: title,
+      fotoUlasan: fotoDariUlasan(_ulasan.ulasan),
+      info:
+          info ??
+          InfoGaleri(
+            judul: localizedDataValue(
+              context,
+              item,
+              idKeys: const ['nama_musisi', 'nama_panggung'],
+              enKeys: const [
+                'nama_musisi_en',
+                'nama_panggung_en',
+                'english_name',
+              ],
+              fallback: tr('Pemusik', 'Musician'),
+            ),
+            harga: _teksHargaPemusik(),
+            labelAksi: tr('Pesan Pemusik', 'Order Musician'),
+            onAksi: () => _bukaBookingProduk(produk),
           ),
-        );
-      },
     );
+  }
+
+  /// Produk tombol pesan utama: produk berharga pertama, lalu produk
+  /// pertama (null bila belum ada produk).
+  Map<String, dynamic>? get _produkUtama {
+    for (final p in produkList) {
+      if (_toDouble(p['harga']) > 0) return p;
+    }
+    return produkList.isEmpty ? null : produkList.first;
   }
 
   // ============================================================
@@ -1513,7 +1446,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               children: [
                 GestureDetector(
                   onTap: foto.isNotEmpty
-                      ? () => showImagePreview(context, foto, title: nama)
+                      ? () => _showFullGallery([foto], nama, 0)
                       : null,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
@@ -2683,7 +2616,21 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                           borderRadius: BorderRadius.circular(12),
                           child: GestureDetector(
                             onTap: foto.isNotEmpty
-                                ? () => _showFullGallery([foto], judul, 0)
+                                ? () => _showFullGallery(
+                                    [foto],
+                                    judul,
+                                    0,
+                                    info: InfoGaleri(
+                                      judul: judul,
+                                      harga: _teksHargaProduk(harga),
+                                      labelAksi: tr('Pesan', 'Order'),
+                                      // Tutup juga lembar detail produk.
+                                      onAksi: () {
+                                        Navigator.pop(context);
+                                        _bukaBookingProduk(produk);
+                                      },
+                                    ),
+                                  )
                                 : null,
                             child: SizedBox(
                               width: double.infinity,
@@ -3011,17 +2958,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Widget _buildStickyBottomBar(String nama, String kontak) {
-    Map<String, dynamic>? firstBookable;
-    for (final p in produkList) {
-      final harga = _toDouble(p['harga']);
-      if (harga > 0) {
-        firstBookable = p;
-        break;
-      }
-    }
-    if (firstBookable == null && produkList.isNotEmpty) {
-      firstBookable = produkList.first;
-    }
+    final firstBookable = _produkUtama;
 
     return Container(
       decoration: BoxDecoration(

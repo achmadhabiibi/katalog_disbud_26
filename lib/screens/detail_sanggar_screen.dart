@@ -15,7 +15,7 @@ import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
 import '../widgets/in_app_youtube_player.dart';
-import '../widgets/pratinjau_gambar.dart';
+import '../widgets/galeri_layar_penuh.dart';
 import '../widgets/tombol_gradien.dart';
 import '../widgets/ulasan_publik_section.dart';
 import '../widgets/terjual_teks.dart';
@@ -724,114 +724,38 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     }
   }
 
-  void _showFullGallery(List<String> urls, String title, int initialIndex) {
-    final validUrls = urls
-        .map((url) => url.trim())
-        .where((url) => url.isNotEmpty)
-        .toList();
-
-    if (validUrls.isEmpty) return;
-
-    final safeInitialIndex = initialIndex < 0
-        ? 0
-        : (initialIndex >= validUrls.length
-              ? validUrls.length - 1
-              : initialIndex);
-
-    // Dibuat di luar builder (tidak dibuat ulang bila dialog dibangun
-    // ulang) dan dibuang PemilikController saat dialog ditutup.
-    final controller = PageController(initialPage: safeInitialIndex);
-    var currentIndex = safeInitialIndex;
-
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.black,
-      builder: (dialogContext) {
-        return PemilikController(
-          controllers: [controller],
-          child: StatefulBuilder(
-            builder: (context, setDialogState) {
-              return Material(
-                color: Colors.black,
-                child: SafeArea(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      PageView.builder(
-                        controller: controller,
-                        itemCount: validUrls.length,
-                        onPageChanged: (index) {
-                          setDialogState(() => currentIndex = index);
-                        },
-                        itemBuilder: (context, index) {
-                          return InteractiveViewer(
-                            minScale: 1,
-                            maxScale: 4,
-                            child: Center(
-                              // Decode 2x lebar layar: tetap tajam saat
-                              // dicubit-perbesar, tanpa resolusi asli.
-                              child: GambarJaringan(
-                                validUrls[index],
-                                fit: BoxFit.contain,
-                                latar: Colors.black,
-                                skalaDecode: 2,
-                                saatGagal: const Icon(
-                                  Icons.broken_image_outlined,
-                                  color: Colors.white54,
-                                  size: 55,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      Positioned(
-                        top: 10,
-                        left: 14,
-                        right: 14,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '${currentIndex + 1}/${validUrls.length}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton(
-                              tooltip: tr('Tutup', 'Close'),
-                              onPressed: () =>
-                                  Navigator.of(dialogContext).pop(),
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+  /// Galeri layar penuh (widgets/galeri_layar_penuh.dart). Tanpa [info]:
+  /// nama sanggar, rentang harga paket, dan tombol Pesan Tarian.
+  void _showFullGallery(
+    List<String> urls,
+    String title,
+    int initialIndex, {
+    InfoGaleri? info,
+  }) {
+    bukaGaleriLayarPenuh(
+      context,
+      foto: urls,
+      indeksAwal: initialIndex,
+      judul: title,
+      fotoUlasan: fotoDariUlasan(ulasan.ulasan),
+      info:
+          info ??
+          InfoGaleri(
+            judul: localizedDataValue(
+              context,
+              sanggar!,
+              idKeys: const ['nama_sanggar'],
+              enKeys: const [
+                'nama_sanggar_en',
+                'nama_sanggar_english',
+                'english_name',
+              ],
+              fallback: tr('Sanggar', 'Studio'),
+            ),
+            harga: _teksHargaSanggar(),
+            labelAksi: tr('Pesan Tarian', 'Order Dance'),
+            onAksi: () => _bukaPaketTari(null, langsungPesan: true),
           ),
-        );
-      },
     );
   }
 
@@ -1509,7 +1433,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
               children: [
                 GestureDetector(
                   onTap: logoUrl.isNotEmpty
-                      ? () => showImagePreview(context, logoUrl, title: nama)
+                      ? () => _showFullGallery([logoUrl], nama, 0)
                       : null,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
@@ -3019,6 +2943,29 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                                                           tarianPhotos,
                                                           nama,
                                                           idx,
+                                                          info: InfoGaleri(
+                                                            judul: nama,
+                                                            harga:
+                                                                _teksHargaTarian(
+                                                                  item,
+                                                                ),
+                                                            labelAksi: tr(
+                                                              'Beli Langsung',
+                                                              'Buy Now',
+                                                            ),
+                                                            // Tutup juga lembar
+                                                            // detail tarian.
+                                                            onAksi: () {
+                                                              Navigator.pop(
+                                                                context,
+                                                              );
+                                                              _bukaPaketTari(
+                                                                item,
+                                                                langsungPesan:
+                                                                    true,
+                                                              );
+                                                            },
+                                                          ),
                                                         ),
                                                   child: Stack(
                                                     fit: StackFit.expand,
