@@ -2754,6 +2754,7 @@ class PenampilBuktiTransfer extends StatelessWidget {
             fit: BoxFit.contain,
             latar: Colors.black,
             skalaDecode: 2,
+            kilau: false,
             saatGagal: Text(
               tr(
                 'Bukti transfer tidak dapat ditampilkan',

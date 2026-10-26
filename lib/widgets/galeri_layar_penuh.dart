@@ -531,6 +531,7 @@ class _FotoZoomState extends State<_FotoZoom>
             fit: BoxFit.contain,
             latar: Colors.black,
             skalaDecode: 2,
+            kilau: false,
             saatGagal: const Icon(
               Icons.broken_image_outlined,
               color: Colors.white54,

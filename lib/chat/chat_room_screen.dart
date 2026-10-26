@@ -14,6 +14,7 @@ import '../screens/detail_sanggar_screen.dart';
 import '../services/chat_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/kilau_memuat.dart';
 import '../widgets/rute_ringan.dart';
 import 'chat_ui.dart';
 import '../l10n/localized_text.dart';
@@ -1585,11 +1586,12 @@ class _GambarPesanState extends State<_GambarPesan> {
     }
     if (_url == null) return latar;
 
+    const memuat = KilauMemuat(warna: AppColors.creamDeep);
     return FutureBuilder<String>(
       future: _url,
       builder: (context, snap) {
         if (snap.hasError) return _FotoGagal(onCobaLagi: _cobaLagi);
-        if (!snap.hasData) return latar;
+        if (!snap.hasData) return memuat;
         // Signed URL berganti tiap kali dibuat; cache disk memakai path
         // storage (tetap) sebagai kunci, jadi foto yang sama tidak
         // diunduh ulang saat chat dibuka lagi atau digulir kembali.
@@ -1600,7 +1602,7 @@ class _GambarPesanState extends State<_GambarPesan> {
           memCacheWidth: lebarDecode,
           fadeInDuration: const Duration(milliseconds: 250),
           fadeOutDuration: Duration.zero,
-          placeholder: (_, _) => latar,
+          placeholder: (_, _) => memuat,
           errorWidget: (_, _, error) {
             debugPrint('[Chat] Foto gagal dimuat: $error');
             return _FotoGagal(onCobaLagi: _cobaLagi);

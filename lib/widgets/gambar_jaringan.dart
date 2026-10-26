@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import 'kilau_memuat.dart';
+
 // ============================================================
 // GAMBAR JARINGAN (cache disk + decode seukuran tampilan)
 // ============================================================
@@ -18,6 +20,9 @@ import 'package:flutter/material.dart';
 // Lebar decode untuk BoxFit.cover memperhitungkan foto lanskap
 // hingga 16:9 (dibatasi tinggi kotak) supaya tetap tajam; hanya
 // lebar yang diset sehingga rasio asli foto terjaga.
+//
+// Selama dimuat tampil KilauMemuat (shimmer) berwarna [latar]; foto
+// yang sudah ada di cache memori langsung tampil tanpa kilau.
 // ============================================================
 
 class GambarJaringan extends StatelessWidget {
@@ -32,6 +37,7 @@ class GambarJaringan extends StatelessWidget {
     this.lebarTampil,
     this.tinggiTampil,
     this.rasioDecodeMaks = rasioFotoLebar,
+    this.kilau = true,
   });
 
   /// Rasio terlebar yang dijaga tetap tajam pada BoxFit.cover: foto
@@ -70,6 +76,11 @@ class GambarJaringan extends StatelessWidget {
   /// ResizeImage memaksa ukuran persis sehingga foto terdistorsi.
   final double rasioDecodeMaks;
 
+  /// Kilau (shimmer) selama foto dimuat. Matikan untuk penampil layar
+  /// penuh BoxFit.contain: kotaknya selebar layar, jauh lebih besar
+  /// dari foto yang nanti tampil.
+  final bool kilau;
+
   int? _lebarDecode(double? lebar, double? tinggi, double dpr) {
     double? logis;
     if (fit == BoxFit.cover && tinggi != null) {
@@ -98,7 +109,7 @@ class GambarJaringan extends StatelessWidget {
         memCacheWidth: lebarDecode,
         fadeInDuration: pudarMasuk,
         fadeOutDuration: Duration.zero,
-        placeholder: (_, _) => kosong,
+        placeholder: (_, _) => kilau ? KilauMemuat(warna: latar) : kosong,
         errorWidget: (_, _, _) => saatGagal ?? kosong,
       );
     }
