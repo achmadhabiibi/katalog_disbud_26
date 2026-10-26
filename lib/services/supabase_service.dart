@@ -270,6 +270,30 @@ class SupabaseService {
   // PEMUSIK - SEMUA DATA
   // ============================================================
 
+  // ------------------------------------------------------------
+  // PEMUSIK YANG TAMPIL DI KATALOG PUBLIK
+  // ------------------------------------------------------------
+  //
+  // Mendaftar sebagai pengelola pemusik (RPC daftar_pengelola_pemusik)
+  // atau pengajuan pemusik yang disetujui langsung membuat baris pemusik
+  // berisi data pendaftaran saja (nama, kontak, wilayah, genre) supaya
+  // dashboard pengelola bisa dipakai. Baris itu baru tampil ke pelanggan
+  // setelah profil publiknya diisi:
+  //
+  //   nama_musisi tidak kosong  DAN  (foto_url ATAU deskripsi terisi)
+  //
+  // NULL tidak lolos keduanya (perbandingan NULL bernilai NULL). Hanya
+  // untuk katalog, pencarian, dan saran; dashboard, admin, dan detail
+  // per-id tetap membaca tabel tanpa filter ini.
+  @visibleForTesting
+  static PostgrestFilterBuilder<T> hanyaPemusikPublik<T>(
+    PostgrestFilterBuilder<T> query,
+  ) {
+    return query
+        .not('nama_musisi', 'match', r'^\s*$')
+        .or(r'foto_url.match.\S,deskripsi.match.\S');
+  }
+
   static Future<List<Map<String, dynamic>>> getPemusik({
     String? jenis,
     String? search,
@@ -277,7 +301,7 @@ class SupabaseService {
     String? wilayah,
   }) async {
     Future<PostgrestList> jalankan(String? filterWilayah) {
-      var query = client.from('pemusik').select();
+      var query = hanyaPemusikPublik(client.from('pemusik').select());
 
       if (filterWilayah != null) query = query.or(filterWilayah);
 
@@ -509,9 +533,7 @@ class SupabaseService {
           .inFilter('grade', ['A', 'B'])
           .order('nama_sanggar', ascending: true)
           .limit(ambil),
-      client
-          .from('pemusik')
-          .select()
+      hanyaPemusikPublik(client.from('pemusik').select())
           .or('nama_musisi.ilike.$pola,nama_panggung.ilike.$pola')
           .order('nama_musisi', ascending: true)
           .limit(ambil),
