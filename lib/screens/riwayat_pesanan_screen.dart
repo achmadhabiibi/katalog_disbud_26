@@ -576,6 +576,10 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   Timer? _realtimeDebounce;
   RealtimeChannel? _realtimeChannel;
 
+  /// Sudah pernah tersambung ke realtime; status "subscribed" berikutnya
+  /// berarti tersambung ulang.
+  bool _pernahTersambung = false;
+
   @override
   void initState() {
     super.initState();
@@ -732,7 +736,14 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
           table: 'pesanan_item',
           callback: (_) => _muatNanti(),
         )
-        .subscribe();
+        .subscribe((RealtimeSubscribeStatus status, Object? error) {
+          if (error != null) debugPrint('[RiwayatPesanan] realtime: $error');
+          if (status != RealtimeSubscribeStatus.subscribed) return;
+          // Tersambung ulang: muat perubahan yang terlewat selama
+          // koneksi terputus. Langganan pertama sudah dimuat _load().
+          if (_pernahTersambung) _muatNanti();
+          _pernahTersambung = true;
+        });
   }
 
   Future<void> _cekJadwal() async {
