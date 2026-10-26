@@ -30,6 +30,7 @@ import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
 import 'pemusik_screen.dart';
 import 'profile_screen.dart' show LanguageScreen;
+import 'riwayat_pesanan_screen.dart';
 import 'sanggar_screen.dart';
 import '../l10n/localized_text.dart';
 
@@ -1686,6 +1687,159 @@ Future<T> _muatSetelahTransisi<T>(
 
 enum _TabFeed { untukAnda, sanggar, pemusik, komunitas }
 
+class JelajahiMenu extends StatelessWidget {
+  const JelajahiMenu({
+    super.key,
+    required this.onSanggar,
+    required this.onPemusik,
+    required this.onKomunitas,
+    required this.onBooking,
+  });
+
+  final VoidCallback onSanggar;
+  final VoidCallback onPemusik;
+  final VoidCallback onKomunitas;
+  final VoidCallback onBooking;
+
+  static const _kategori = [
+    (
+      labelId: 'Sanggar',
+      labelEn: 'Studios',
+      aset: 'assets/icons/icon_sanggar.png',
+      warnaLatar: Color(0xFFFFF0E3),
+    ),
+    (
+      labelId: 'Pemusik',
+      labelEn: 'Musicians',
+      aset: 'assets/icons/icon_pemusik.png',
+      warnaLatar: Color(0xFFF1ECFA),
+    ),
+    (
+      labelId: 'Komunitas',
+      labelEn: 'Community',
+      aset: 'assets/icons/icon_komunitas.png',
+      warnaLatar: Color(0xFFEAF4E8),
+    ),
+    (
+      labelId: 'Booking',
+      labelEn: 'Bookings',
+      aset: 'assets/icons/icon_booking.png',
+      warnaLatar: Color(0xFFFFF4D9),
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final bahasaInggris = Localizations.localeOf(context).languageCode == 'en';
+    final aksi = [onSanggar, onPemusik, onKomunitas, onBooking];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Jelajahi', 'Explore'),
+            style: const TextStyle(
+              fontFamily: AppFonts.judul,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              letterSpacing: -0.2,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr(
+              'Temukan berbagai seni dan budaya Jakarta',
+              'Discover the arts and culture of Jakarta',
+            ),
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              for (var i = 0; i < _kategori.length; i++)
+                Expanded(
+                  child: _TombolJelajahi(
+                    label: bahasaInggris
+                        ? _kategori[i].labelEn
+                        : _kategori[i].labelId,
+                    assetPath: _kategori[i].aset,
+                    warnaLatar: _kategori[i].warnaLatar,
+                    onTap: aksi[i],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TombolJelajahi extends StatelessWidget {
+  const _TombolJelajahi({
+    required this.label,
+    required this.assetPath,
+    required this.warnaLatar,
+    required this.onTap,
+  });
+
+  final String label;
+  final String assetPath;
+  final Color warnaLatar;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                color: warnaLatar,
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Image.asset(
+                  assetPath,
+                  width: 40,
+                  height: 40,
+                  cacheWidth: 120,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Satu query katalog beserta hasilnya; [data] null & ![gagal] = memuat.
 class _SumberFeed {
   _SumberFeed(this.jenis, this.urutan, this.muat);
@@ -1804,6 +1958,25 @@ class _BerandaFeedState extends State<_BerandaFeed>
     if (posisi.pixels > awal.offset) posisi.jumpTo(awal.offset);
   }
 
+  void _pilihKategori(_TabFeed tab) => _tab.animateTo(tab.index);
+
+  Future<void> _bukaBooking() async {
+    if (!await pastikanLogin(
+      context,
+      alasan: tr(
+        'Masuk dulu untuk melihat pesanan.',
+        'Sign in first to view your bookings.',
+      ),
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const RiwayatPesananScreen()),
+    );
+  }
+
   List<_SumberFeed> _sumberTab(_TabFeed tab) => switch (tab) {
     _TabFeed.untukAnda => _sumber.values.toList(),
     _TabFeed.sanggar => [_sumber[_JenisKatalog.sanggar]!],
@@ -1901,6 +2074,14 @@ class _BerandaFeedState extends State<_BerandaFeed>
 
     return SliverMainAxisGroup(
       slivers: [
+        SliverToBoxAdapter(
+          child: JelajahiMenu(
+            onSanggar: () => _pilihKategori(_TabFeed.sanggar),
+            onPemusik: () => _pilihKategori(_TabFeed.pemusik),
+            onKomunitas: () => _pilihKategori(_TabFeed.komunitas),
+            onBooking: _bukaBooking,
+          ),
+        ),
         SliverToBoxAdapter(child: SizedBox.shrink(key: _penanda)),
         SliverPersistentHeader(
           pinned: true,
