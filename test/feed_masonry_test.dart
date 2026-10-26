@@ -133,7 +133,7 @@ void main() {
     });
   }
 
-  testWidgets('KatalogCard menampilkan ikon favorit dan tetap bisa diketuk', (
+  testWidgets('KatalogCard menampilkan aksi jelajah dan tetap bisa diketuk', (
     tester,
   ) async {
     await _aturLayar(tester, const Size(390, 900));
@@ -151,14 +151,18 @@ void main() {
       ),
     );
 
-    final ikon = find.byType(IkonFavoritKatalog);
-    expect(ikon, findsOneWidget);
-    expect(tester.getSize(ikon), const Size(34, 34));
+    final indikator = find.byType(IndikatorJelajahKatalog);
+    expect(indikator, findsOneWidget);
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
+    expect(tester.getSize(indikator), const Size(32, 32));
     final kartuRect = tester.getRect(find.byType(KatalogCard));
-    final ikonRect = tester.getRect(ikon);
-    expect(ikonRect.top, kartuRect.top + 8);
-    expect(ikonRect.right, kartuRect.right - 8);
-    await tester.tap(ikon);
+    final indikatorRect = tester.getRect(indikator);
+    expect(indikatorRect.top, kartuRect.top + 8);
+    expect(indikatorRect.right, kartuRect.right - 8);
+    final badgeRect = tester.getRect(find.text('Grade A'));
+    expect(badgeRect.top, kartuRect.top + 11);
+    expect(badgeRect.left, kartuRect.left + 16);
+    await tester.tap(indikator);
     expect(diketuk, 1);
   });
 

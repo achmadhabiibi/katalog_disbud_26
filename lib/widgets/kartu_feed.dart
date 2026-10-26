@@ -152,11 +152,7 @@ class KartuFeed extends StatelessWidget {
           left: 8,
           child: _TagFoto(isi.labelFoto ?? labelJenis),
         ),
-        const Positioned(
-          top: 8,
-          right: 8,
-          child: IkonFavoritKatalog(),
-        ),
+        const Positioned(top: 8, right: 8, child: IndikatorJelajahKatalog()),
       ],
     );
   }
