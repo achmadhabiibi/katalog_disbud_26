@@ -21,7 +21,61 @@ import 'terjual_teks.dart';
 // grid (mainAxisExtent) atau tinggi daftar horizontal.
 // ============================================================
 
+/// Isi kartu katalog yang sudah dipetakan dari baris Supabase (nama
+/// sesuai bahasa, harga terformat, lokasi singkat). Satu sumber untuk
+/// KatalogCard (grid katalog) dan KartuFeed (Beranda); lihat
+/// SanggarCard.isi / PemusikCard.isi / KartuFeed.isiKomunitas.
+class IsiKatalog {
+  const IsiKatalog({
+    required this.fotoUrl,
+    required this.judul,
+    required this.harga,
+    this.deskripsi = '',
+    this.rating = 0,
+    this.jumlahUlasan = 0,
+    this.lokasi = '',
+    this.labelFoto,
+    this.ikonCadangan = Icons.image_outlined,
+    this.idPenyedia,
+    this.terjual,
+  });
+
+  final String fotoUrl;
+  final String judul;
+  final String harga;
+  final String deskripsi;
+  final double rating;
+  final int jumlahUlasan;
+  final String lokasi;
+  final String? labelFoto;
+  final IconData ikonCadangan;
+  final String? idPenyedia;
+  final int? terjual;
+}
+
 class KatalogCard extends StatelessWidget {
+  KatalogCard.dariIsi(
+    IsiKatalog isi, {
+    Key? key,
+    double rasioFoto = 1,
+    VoidCallback? onTap,
+  }) : this(
+         key: key,
+         fotoUrl: isi.fotoUrl,
+         judul: isi.judul,
+         harga: isi.harga,
+         deskripsi: isi.deskripsi,
+         rating: isi.rating,
+         jumlahUlasan: isi.jumlahUlasan,
+         lokasi: isi.lokasi,
+         labelFoto: isi.labelFoto,
+         rasioFoto: rasioFoto,
+         ikonCadangan: isi.ikonCadangan,
+         onTap: onTap,
+         idPenyedia: isi.idPenyedia,
+         terjual: isi.terjual,
+       );
+
   const KatalogCard({
     super.key,
     required this.fotoUrl,

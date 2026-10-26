@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:url_launcher/url_launcher.dart';
 import '../auth/auth_guard.dart';
 import '../chat/chat_inbox_screen.dart';
@@ -19,10 +20,11 @@ import '../widgets/cart_icon_button.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/kembali_ke_atas.dart';
+import '../widgets/kartu_feed.dart';
 import '../widgets/kartu_pengelolaan.dart';
-import '../widgets/katalog_card.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/sanggar_card.dart';
+import '../widgets/sliver_masonry.dart';
 
 import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
@@ -30,11 +32,6 @@ import 'pemusik_screen.dart';
 import 'profile_screen.dart' show LanguageScreen;
 import 'sanggar_screen.dart';
 import '../l10n/localized_text.dart';
-
-class _T {
-  static const cardRadius = 20.0;
-  static const chipRadius = 10.0;
-}
 
 String _localizedValue(
   BuildContext context,
@@ -86,16 +83,12 @@ class HomeScreen extends StatelessWidget {
     // Semua bagian di bawah header const: membangun ulang HomeScreen
     // (mis. ganti bahasa dari MainScreen) hanya membangun header; bagian
     // lain membaca bahasa sendiri lewat Localizations.
+    // Latar kanvas polos (terang & lapang); kartu putih ber-bayangan
+    // lembut yang memberi kedalaman.
     return KembaliKeAtas(
       child: SafeArea(
-        child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.canvas, AppColors.orangeTint],
-            ),
-          ),
+        child: ColoredBox(
+          color: AppColors.canvas,
           child: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
@@ -103,96 +96,29 @@ class HomeScreen extends StatelessWidget {
                 child: _HomeHeader(onLanguageChanged: onLanguageChanged),
               ),
 
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              const SliverToBoxAdapter(child: SizedBox(height: 14)),
 
               const SliverToBoxAdapter(child: _SearchBox()),
 
-              const SliverToBoxAdapter(child: SizedBox(height: 18)),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
               // Panduan pengelola (Sanggar Tari / Pemusik) untuk akun yang
               // belum punya peran; kosong untuk tamu & pengelola.
               const SliverToBoxAdapter(child: KartuPilihPengelolaan()),
 
-              // Banner bergeser antarhalaman: layer sendiri.
+              // Banner bergeser antarhalaman: layer sendiri. Di atas tab
+              // (bukan di dalam tab Untuk Anda) supaya berganti tab tidak
+              // membuang & memuat ulang banner.
               const SliverToBoxAdapter(
                 child: RepaintBoundary(child: _PromoBanner()),
               ),
 
-              const SliverToBoxAdapter(child: SizedBox(height: 22)),
+              const SliverToBoxAdapter(child: SizedBox(height: 10)),
 
-              // =====================================================
-              // KATEGORI
-              // =====================================================
-              const SliverToBoxAdapter(
-                child: _SectionTitle(
-                  titleKey: 'homeExploreTitle',
-                  subtitleKey: 'homeExploreSubtitle',
-                ),
-              ),
+              // Tab kategori tersemat + grid masonry.
+              const _BerandaFeed(),
 
-              const SliverToBoxAdapter(child: SizedBox(height: 14)),
-
-              const SliverToBoxAdapter(child: _CategoryList()),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 30)),
-
-              // =====================================================
-              // SANGGAR
-              // =====================================================
-              const SliverToBoxAdapter(
-                child: _SectionTitle(
-                  titleKey: 'featuredStudiosTitle',
-                  subtitleKey: 'featuredStudiosSubtitle',
-                  tujuan: SanggarScreen(),
-                ),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 14)),
-
-              // Spinner / gulir horizontal tidak melukis ulang Beranda.
-              const SliverToBoxAdapter(
-                child: RepaintBoundary(child: _SanggarHorizontal()),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
-
-              // =====================================================
-              // PEMUSIK
-              // =====================================================
-              const SliverToBoxAdapter(
-                child: _SectionTitle(
-                  titleKey: 'selectedMusicians',
-                  subtitleKey: 'selectedMusiciansSubtitle',
-                  tujuan: PemusikScreen(),
-                ),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 14)),
-
-              const SliverToBoxAdapter(
-                child: RepaintBoundary(child: _PemusikHorizontal()),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 32)),
-
-              // =====================================================
-              // KOMUNITAS
-              // =====================================================
-              const SliverToBoxAdapter(
-                child: _SectionTitle(
-                  titleKey: 'communityTitle',
-                  subtitleKey: 'communitySubtitle',
-                  tujuan: PemusikScreen(initialJenis: 'komunitas'),
-                ),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 14)),
-
-              const SliverToBoxAdapter(
-                child: RepaintBoundary(child: _KomunitasHorizontal()),
-              ),
-
-              const SliverToBoxAdapter(child: SizedBox(height: 36)),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
         ),
@@ -450,6 +376,12 @@ class _LanguageButton extends StatelessWidget {
 // SEARCH
 // ============================================================================
 
+const double _tinggiKotakCari = 50;
+
+/// Abu hangat lembut di atas kanvas (#FBF9F5): kotak cari terlihat jelas
+/// tanpa garis tepi atau bayangan.
+const Color _latarKotakCari = Color(0xFFF0EDE8);
+
 class _SearchBox extends StatefulWidget {
   const _SearchBox();
 
@@ -629,35 +561,26 @@ class _SearchBoxState extends State<_SearchBox> {
     );
   }
 
+  /// Kotak cari minimalis: pil berlatar abu hangat lembut tanpa bayangan;
+  /// tombol "Cari" tetap ada untuk pengguna yang tidak menekan Enter.
   Widget _kotakCari(AppLocalizations l10n) {
+    const sudut = BorderRadius.all(Radius.circular(_tinggiKotakCari / 2));
     return InkWell(
       key: _kotakKey,
       onTap: () => _focusNode.requestFocus(),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: sudut,
       child: Container(
-        height: 58,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [AppColors.surface, AppColors.orangeTint],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.border, width: 1),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadow,
-              blurRadius: 8,
-              offset: Offset(0, 3),
-            ),
-          ],
+        height: _tinggiKotakCari,
+        decoration: const BoxDecoration(
+          color: _latarKotakCari,
+          borderRadius: sudut,
         ),
         child: Row(
           children: [
-            const SizedBox(width: 12),
+            const SizedBox(width: 16),
             const Icon(
               Icons.search_rounded,
-              color: AppColors.primary,
+              color: AppColors.textMuted,
               size: 21,
             ),
             const SizedBox(width: 10),
@@ -677,32 +600,31 @@ class _SearchBoxState extends State<_SearchBox> {
                 decoration: InputDecoration(
                   hintText: l10n.translate('homeSearchPlaceholder'),
                   hintStyle: const TextStyle(
-                    color: AppColors.textSecondary,
+                    color: AppColors.textMuted,
                     fontSize: 13.5,
                   ),
+                  // Tanpa isian tema (fillColor): latar dari kotak pil.
+                  filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
               ),
             ),
-            // Tombol "Cari" ala Tokopedia: radius dalam = radius kotak
-            // (22) dikurangi jarak tepinya (8).
+            // Tombol "Cari": pil di dalam pil (jarak tepi 5).
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 5),
               child: FilledButton(
                 onPressed: search,
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: AppColors.ink,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  minimumSize: const Size(0, 40),
+                  minimumSize: const Size(0, _tinggiKotakCari - 10),
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                  shape: const StadiumBorder(),
                   textStyle: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -1729,245 +1651,22 @@ class _BannerCard extends StatelessWidget {
 }
 
 // ============================================================================
-// CATEGORY
+// FEED BERANDA (tab kategori tersemat + grid masonry)
 // ============================================================================
-
-class _CategoryItem {
-  final String title;
-  final Widget customIcon;
-  final Color backgroundColor;
-  final VoidCallback onTap;
-
-  const _CategoryItem({
-    required this.title,
-    required this.customIcon,
-    required this.backgroundColor,
-    required this.onTap,
-  });
-}
-
-class _CategoryList extends StatelessWidget {
-  const _CategoryList();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    final categories = <_CategoryItem>[
-      _CategoryItem(
-        title: l10n.translate('categoryStudio'),
-        customIcon: Image.asset(
-          'assets/icons/icon_sanggar.png',
-          width: _ukuranIkonKategori,
-          height: _ukuranIkonKategori,
-          cacheWidth: 120,
-          fit: BoxFit.contain,
-          errorBuilder: (_, error, _) {
-            debugPrint('[HomeScreen Category Icon Error] Sanggar: $error');
-            return const Icon(
-              Icons.theater_comedy_rounded,
-              size: 26,
-              color: AppColors.orangeDeep,
-            );
-          },
-        ),
-        backgroundColor: AppColors.orangeSoft,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SanggarScreen()),
-          );
-        },
-      ),
-      _CategoryItem(
-        title: l10n.translate('categoryMusician'),
-        customIcon: Image.asset(
-          'assets/icons/icon_pemusik.png',
-          width: _ukuranIkonKategori,
-          height: _ukuranIkonKategori,
-          cacheWidth: 120,
-          fit: BoxFit.contain,
-          errorBuilder: (_, error, _) {
-            debugPrint('[HomeScreen Category Icon Error] Pemusik: $error');
-            return const Icon(
-              Icons.music_note_rounded,
-              size: 26,
-              color: AppColors.violet,
-            );
-          },
-        ),
-        backgroundColor: AppColors.violetTint,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const PemusikScreen()),
-          );
-        },
-      ),
-      _CategoryItem(
-        title: l10n.translate('categoryCommunity'),
-        customIcon: Image.asset(
-          'assets/icons/icon_komunitas.png',
-          width: _ukuranIkonKategori,
-          height: _ukuranIkonKategori,
-          cacheWidth: 120,
-          fit: BoxFit.contain,
-          errorBuilder: (_, error, _) {
-            debugPrint('[HomeScreen Category Icon Error] Komunitas: $error');
-            return const Icon(
-              Icons.groups_rounded,
-              size: 26,
-              color: AppColors.success,
-            );
-          },
-        ),
-        backgroundColor: AppColors.successTint,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const PemusikScreen(initialJenis: 'komunitas'),
-            ),
-          );
-        },
-      ),
-      _CategoryItem(
-        title: l10n.translate('categoryBooking'),
-        customIcon: Image.asset(
-          'assets/icons/icon_booking.png',
-          width: _ukuranIkonKategori,
-          height: _ukuranIkonKategori,
-          cacheWidth: 120,
-          fit: BoxFit.contain,
-          errorBuilder: (_, error, _) {
-            debugPrint('[HomeScreen Category Icon Error] Booking: $error');
-            return const Icon(
-              Icons.confirmation_number_rounded,
-              size: 26,
-              color: AppColors.orangeDeep,
-            );
-          },
-        ),
-        backgroundColor: AppColors.orangeSoft,
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SanggarScreen()),
-          );
-        },
-      ),
-    ];
-
-    // Empat menu dibagi rata selebar layar (tanpa gulir horizontal).
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final item in categories)
-            Expanded(
-              child: InkWell(
-                onTap: item.onTap,
-                borderRadius: BorderRadius.circular(16),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 2,
-                    vertical: 4,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: _ukuranIkonKategori,
-                        height: _ukuranIkonKategori,
-                        decoration: BoxDecoration(
-                          color: item.backgroundColor,
-                          shape: BoxShape.circle,
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        alignment: Alignment.center,
-                        child: item.customIcon,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        item.title,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.2,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Diameter lingkaran ikon menu Jelajahi (gambar ikon mengisi penuh,
-/// BoxFit.contain agar tidak terpotong).
-const double _ukuranIkonKategori = 58;
-
-// ============================================================================
-// SANGGAR
-// ============================================================================
-
-// Kartu sanggar & pemusik di Beranda = kartu katalog yang sama
-// (KatalogCard), selebar [_lebarKartuBeranda] dalam baris horizontal.
-const double _lebarKartuBeranda = 180;
-const double _rasioFotoBeranda = 1.25;
-
-/// Tinggi baris kartu horizontal, termasuk ruang bayangan kartu.
-double _tinggiBarisKartu(BuildContext context) =>
-    KatalogCard.tinggi(context, _lebarKartuBeranda, rasio: _rasioFotoBeranda) +
-    14;
-
-Widget _barisKartu(
-  BuildContext context, {
-  required int itemCount,
-  required IndexedWidgetBuilder itemBuilder,
-}) {
-  // itemExtent tetap (kartu + jarak 12): posisi tiap kartu dihitung
-  // langsung tanpa mengukur kartu, jadi daftar panjang tetap ringan.
-  // Jarak ada di kanan tiap kartu; padding kanan dikurangi 12 supaya
-  // tepi akhir tetap 20.
-  return SizedBox(
-    height: _tinggiBarisKartu(context),
-    child: ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 0, 8, 14),
-      scrollDirection: Axis.horizontal,
-      // Sama dengan grid Sanggar: kartu tanpa state, satu
-      // RepaintBoundary per kartu.
-      addAutomaticKeepAlives: false,
-      addRepaintBoundaries: true,
-      itemCount: itemCount,
-      itemExtent: _lebarKartuBeranda + 12,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(right: 12),
-        child: itemBuilder(context, index),
-      ),
-    ),
-  );
-}
-
-// Bagian horizontal di bawah menyimpan Future-nya di State: query
-// berjalan sekali saat bagian dibuat, bukan di setiap build (ganti
-// bahasa / rebuild induk tidak memicu query & spinner ulang).
 //
-// Query katalog berjalan SESUDAH banner (data ringan, dimuat di
-// initState-nya): menunggu transisi masuk Beranda (mis. dari Login)
-// tuntas dan satu frame tergambar, lalu bergiliran per [_jedaBagian].
-// Tiga respons + decode foto kartu tidak lagi menumpuk di tengah
-// animasi atau jatuh di frame yang sama.
+// Di bawah banner: tab Untuk Anda / Sanggar / Pemusik / Komunitas yang
+// tersemat saat digulir, lalu grid masonry 2 kolom (3-4 di layar lebar,
+// lihat SliverMasonry). Untuk Anda = ketiga jenis berselang-seling.
+//
+// Query sama seperti bagian horizontal sebelumnya -- getSanggar (diurutkan
+// urutkanSanggarUnggulan), getPemusik, getKomunitas -- masing-masing sekali
+// per Beranda: berganti tab hanya menyaring data yang sudah ada.
+// ============================================================================
+
+// Query berjalan SESUDAH banner (data ringan, dimuat di initState-nya):
+// menunggu transisi masuk Beranda (mis. dari Login) tuntas dan satu frame
+// tergambar, lalu bergiliran per [_jedaBagian]. Tiga respons + decode foto
+// kartu tidak menumpuk di tengah animasi atau jatuh di frame yang sama.
 const _jedaBagian = Duration(milliseconds: 150);
 
 Future<T> _muatSetelahTransisi<T>(
@@ -1985,409 +1684,363 @@ Future<T> _muatSetelahTransisi<T>(
   return muat();
 }
 
-class _SanggarHorizontal extends StatefulWidget {
-  const _SanggarHorizontal();
+enum _TabFeed { untukAnda, sanggar, pemusik, komunitas }
 
-  @override
-  State<_SanggarHorizontal> createState() => _SanggarHorizontalState();
+/// Satu query katalog beserta hasilnya; [data] null & ![gagal] = memuat.
+class _SumberFeed {
+  _SumberFeed(this.jenis, this.urutan, this.muat);
+
+  final _JenisKatalog jenis;
+
+  /// Giliran muat setelah transisi (lihat [_muatSetelahTransisi]).
+  final int urutan;
+  final Future<List<Map<String, dynamic>>> Function() muat;
+
+  List<Map<String, dynamic>>? data;
+  bool gagal = false;
+
+  bool get memuat => data == null && !gagal;
 }
 
-class _SanggarHorizontalState extends State<_SanggarHorizontal> {
-  // Sanggar berfoto didahulukan (lihat urutkanSanggarUnggulan); getSanggar
-  // sendiri tetap urut nama karena dipakai juga oleh katalog & pencarian.
-  late Future<List<Map<String, dynamic>>> _data = _muatSetelahTransisi(
-    context,
-    0,
-    _muat,
-  );
+class _ItemFeed {
+  const _ItemFeed(this.jenis, this.data);
 
-  Future<List<Map<String, dynamic>>> _muat() =>
-      SupabaseService.getSanggar().then(urutkanSanggarUnggulan);
+  final _JenisKatalog jenis;
+  final Map<String, dynamic> data;
+}
+
+class _BerandaFeed extends StatefulWidget {
+  const _BerandaFeed();
+
+  @override
+  State<_BerandaFeed> createState() => _BerandaFeedState();
+}
+
+class _BerandaFeedState extends State<_BerandaFeed>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tab = TabController(
+    length: _TabFeed.values.length,
+    vsync: this,
+  )..addListener(_saatGantiTab);
+
+  late final _TabFeed _awal = _TabFeed.values[_tab.index];
+  late _TabFeed _aktif = _awal;
+
+  final _sumber = {
+    // Sanggar berfoto didahulukan (lihat urutkanSanggarUnggulan); getSanggar
+    // sendiri tetap urut nama karena dipakai juga oleh katalog & pencarian.
+    _JenisKatalog.sanggar: _SumberFeed(
+      _JenisKatalog.sanggar,
+      0,
+      () => SupabaseService.getSanggar().then(urutkanSanggarUnggulan),
+    ),
+    // Semua pemusik & komunitas (unggulan didahulukan oleh query-nya),
+    // supaya yang baru ditambahkan langsung tampil.
+    _JenisKatalog.pemusik: _SumberFeed(
+      _JenisKatalog.pemusik,
+      1,
+      SupabaseService.getPemusik,
+    ),
+    _JenisKatalog.komunitas: _SumberFeed(
+      _JenisKatalog.komunitas,
+      2,
+      SupabaseService.getKomunitas,
+    ),
+  };
+
+  /// Penanda awal feed: berganti tab setelah menggulir jauh kembali ke
+  /// awal daftar (tab tetap tersemat di atas).
+  final _penanda = GlobalKey();
+  bool _sudahMulai = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sudahMulai) return;
+    _sudahMulai = true;
+    for (final s in _sumber.values) {
+      _jalankan(s, _muatSetelahTransisi(context, s.urutan, s.muat));
+    }
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  void _jalankan(_SumberFeed s, Future<List<Map<String, dynamic>>> muat) {
+    muat.then(
+      (data) {
+        if (mounted) setState(() => s.data = data);
+      },
+      onError: (Object e) {
+        debugPrint('HOME ${s.jenis.name.toUpperCase()} ERROR: $e');
+        if (mounted) setState(() => s.gagal = true);
+      },
+    );
+  }
+
+  void _cobaLagi(List<_SumberFeed> gagal) {
+    setState(() {
+      for (final s in gagal) {
+        s.gagal = false;
+      }
+    });
+    for (final s in gagal) {
+      _jalankan(s, s.muat());
+    }
+  }
+
+  void _saatGantiTab() {
+    final tab = _TabFeed.values[_tab.index];
+    if (tab == _aktif) return;
+    setState(() => _aktif = tab);
+
+    final kotak = _penanda.currentContext?.findRenderObject();
+    if (kotak == null) return;
+    final posisi = Scrollable.of(context).position;
+    final awal = RenderAbstractViewport.of(kotak).getOffsetToReveal(kotak, 0);
+    if (posisi.pixels > awal.offset) posisi.jumpTo(awal.offset);
+  }
+
+  List<_SumberFeed> _sumberTab(_TabFeed tab) => switch (tab) {
+    _TabFeed.untukAnda => _sumber.values.toList(),
+    _TabFeed.sanggar => [_sumber[_JenisKatalog.sanggar]!],
+    _TabFeed.pemusik => [_sumber[_JenisKatalog.pemusik]!],
+    _TabFeed.komunitas => [_sumber[_JenisKatalog.komunitas]!],
+  };
+
+  /// Untuk Anda: bergantian sanggar, pemusik, komunitas (urutan unggulan
+  /// tiap jenis tetap), supaya feed beragam sejak kartu pertama.
+  static List<T> _selangSeling<T>(List<List<T>> daftar) {
+    final hasil = <T>[];
+    for (var i = 0; ; i++) {
+      var ada = false;
+      for (final d in daftar) {
+        if (i < d.length) {
+          hasil.add(d[i]);
+          ada = true;
+        }
+      }
+      if (!ada) return hasil;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final sumber = _sumberTab(_aktif);
+    final gagal = [
+      for (final s in sumber)
+        if (s.gagal) s,
+    ];
+    final items = _selangSeling([
+      for (final s in sumber)
+        [
+          for (final d in s.data ?? const <Map<String, dynamic>>[])
+            _ItemFeed(s.jenis, d),
+        ],
+    ]);
 
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _data,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return SizedBox(
-            height: _tinggiBarisKartu(context),
-            child: const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+    final (judul, subjudul, tujuan) = switch (_aktif) {
+      _TabFeed.untukAnda => (
+        tr('Rekomendasi untuk Anda', 'Recommended for you'),
+        tr(
+          'Sanggar, pemusik, dan komunitas pilihan',
+          'Handpicked studios, musicians & communities',
+        ),
+        null,
+      ),
+      _TabFeed.sanggar => (
+        l10n.translate('featuredStudiosTitle'),
+        l10n.translate('featuredStudiosSubtitle'),
+        const SanggarScreen(),
+      ),
+      _TabFeed.pemusik => (
+        l10n.translate('selectedMusicians'),
+        l10n.translate('selectedMusiciansSubtitle'),
+        const PemusikScreen(),
+      ),
+      _TabFeed.komunitas => (
+        l10n.translate('communityTitle'),
+        l10n.translate('communitySubtitle'),
+        const PemusikScreen(initialJenis: 'komunitas'),
+      ),
+    };
+
+    final Widget isi;
+    if (sumber.any((s) => s.memuat)) {
+      // Untuk Anda menunggu ketiga query supaya kartu tidak berpindah
+      // kolom saat jenis berikutnya tiba.
+      isi = _gridKerangka(context);
+    } else if (items.isEmpty) {
+      isi = SliverToBoxAdapter(
+        child: gagal.isNotEmpty
+            ? _errorBox(_teksGagal(l10n), onRetry: () => _cobaLagi(gagal))
+            : _emptyBox(_teksKosong(l10n)),
+      );
+    } else {
+      isi = SliverMainAxisGroup(
+        slivers: [
+          // Sebagian gagal (Untuk Anda): kartu yang ada tetap tampil.
+          if (gagal.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _errorBox(
+                tr(
+                  'Sebagian katalog gagal dimuat.',
+                  'Some listings failed to load.',
+                ),
+                onRetry: () => _cobaLagi(gagal),
+              ),
             ),
-          );
-        }
-
-        if (snapshot.hasError) {
-          debugPrint('HOME SANGGAR ERROR: ${snapshot.error}');
-
-          return _errorBox(
-            l10n.translate('failedLoadStudio'),
-            onRetry: () => setState(() => _data = _muat()),
-          );
-        }
-
-        final data = snapshot.data ?? [];
-
-        if (data.isEmpty) {
-          return _emptyBox(l10n.translate('emptyStudio'));
-        }
-
-        return _barisKartu(
-          context,
-          itemCount: data.length,
-          itemBuilder: (context, index) => SanggarCard(
-            sanggar: data[index],
-            rasioFoto: _rasioFotoBeranda,
-            onTap: () => _JenisKatalog.sanggar.buka(context, data[index]),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ============================================================================
-// PEMUSIK
-// ============================================================================
-
-class _PemusikHorizontal extends StatefulWidget {
-  const _PemusikHorizontal();
-
-  @override
-  State<_PemusikHorizontal> createState() => _PemusikHorizontalState();
-}
-
-class _PemusikHorizontalState extends State<_PemusikHorizontal> {
-  // Semua pemusik, bukan hanya is_unggulan = true: pemusik baru (default
-  // bukan unggulan) langsung tampil. getPemusik sudah mendahulukan unggulan.
-  late final Future<List<Map<String, dynamic>>> _data = _muatSetelahTransisi(
-    context,
-    1,
-    SupabaseService.getPemusik,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _data,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return SizedBox(
-            height: _tinggiBarisKartu(context),
-            child: const Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            ),
-          );
-        }
-
-        if (snapshot.hasError) {
-          debugPrint('HOME PEMUSIK ERROR: ${snapshot.error}');
-
-          return _errorBox(l10n.translate('failedLoadMusician'));
-        }
-
-        final data = snapshot.data ?? [];
-
-        if (data.isEmpty) {
-          return _emptyBox(l10n.translate('emptyMusician'));
-        }
-
-        return _barisKartu(
-          context,
-          itemCount: data.length,
-          itemBuilder: (context, index) => PemusikCard(
-            pemusik: data[index],
-            rasioFoto: _rasioFotoBeranda,
-            onTap: () => _JenisKatalog.pemusik.buka(context, data[index]),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ============================================================================
-// KOMUNITAS
-// ============================================================================
-
-class _KomunitasHorizontal extends StatefulWidget {
-  const _KomunitasHorizontal();
-
-  @override
-  State<_KomunitasHorizontal> createState() => _KomunitasHorizontalState();
-}
-
-class _KomunitasHorizontalState extends State<_KomunitasHorizontal> {
-  // Semua komunitas (unggulan didahulukan oleh getKomunitas), supaya
-  // komunitas yang baru ditambahkan ikut tampil.
-  late final Future<List<Map<String, dynamic>>> _data = _muatSetelahTransisi(
-    context,
-    2,
-    SupabaseService.getKomunitas,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _data,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const SizedBox(
-            height: 240,
-            child: Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            ),
-          );
-        }
-
-        if (snapshot.hasError) {
-          debugPrint('HOME KOMUNITAS ERROR: ${snapshot.error}');
-
-          return _errorBox(l10n.translate('failedLoadCommunity'));
-        }
-
-        final data = snapshot.data ?? [];
-
-        if (data.isEmpty) {
-          return _emptyBox(l10n.translate('emptyCommunity'));
-        }
-
-        return SizedBox(
-          height: 256,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            scrollDirection: Axis.horizontal,
-            itemCount: data.length,
-            // = lebar _KomunitasHomeCard (termasuk jarak kanannya).
-            itemExtent: _KomunitasHomeCard.lebar,
-            itemBuilder: (_, index) {
-              return _KomunitasHomeCard(komunitas: data[index]);
-            },
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _KomunitasHomeCard extends StatelessWidget {
-  final Map<String, dynamic> komunitas;
-
-  const _KomunitasHomeCard({required this.komunitas});
-
-  static const double lebar = 270;
-
-  String _listValue(String key) {
-    final value = komunitas[key];
-
-    if (value is List) {
-      return value.map((e) => e.toString()).join(', ');
+          _grid(context, items),
+        ],
+      );
     }
 
-    if (value == null) {
-      return '';
-    }
-
-    return value.toString();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
-    final nama = _localizedValue(
-      context,
-      komunitas,
-      idKeys: const ['nama_komunitas', 'nama_community'],
-      enKeys: const ['nama_komunitas_en', 'nama_community_en', 'english_name'],
-      fallback: l10n.translate('defaultCommunityName'),
-    );
-
-    final ketua = komunitas['ketua_komunitas']?.toString() ?? '';
-
-    final anggota = komunitas['jumlah_anggota']?.toString() ?? '';
-
-    final tahun = komunitas['tahun_berdiri']?.toString() ?? '';
-
-    final jenisMusik = _listValue('jenis_musik');
-
-    return SizedBox(
-      width: lebar,
-      child: Padding(
-        padding: const EdgeInsets.only(right: 13),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(_T.cardRadius),
-          onTap: () {
-            Navigator.push(
-              context,
-              ruteRingan((_) => DetailPemusikScreen(data: komunitas)),
-            );
-          },
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(_T.cardRadius),
-              border: Border.all(color: AppColors.border),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowSoft,
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 104,
-                  width: double.infinity,
-                  color: AppColors.infoTint,
-                  child: const Center(
-                    child: Icon(
-                      Icons.groups_rounded,
-                      size: 46,
-                      color: AppColors.info,
-                    ),
-                  ),
-                ),
-
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          nama,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-
-                        const SizedBox(height: 6),
-
-                        if (ketua.isNotEmpty)
-                          Text(
-                            l10n.translate(
-                              'communityLeader',
-                              args: {'name': ketua},
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-
-                        if (tahun.isNotEmpty || anggota.isNotEmpty)
-                          const SizedBox(height: 5),
-
-                        if (tahun.isNotEmpty || anggota.isNotEmpty)
-                          Text(
-                            [
-                              if (tahun.isNotEmpty)
-                                l10n.translate(
-                                  'communityFoundedYear',
-                                  args: {'year': tahun},
-                                ),
-                              if (anggota.isNotEmpty)
-                                l10n.translate(
-                                  'communityMembersCount',
-                                  args: {'count': anggota},
-                                ),
-                            ].join(' • '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-
-                        const Spacer(),
-
-                        if (jenisMusik.isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(
-                                0xFF2E6FE0,
-                              ).withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(
-                                _T.chipRadius,
-                              ),
-                            ),
-                            child: Text(
-                              jenisMusik,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.info,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: SizedBox.shrink(key: _penanda)),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _HeaderTab(
+            TabBar(
+              controller: _tab,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+              tabs: [
+                Tab(text: tr('Untuk Anda', 'For You')),
+                Tab(text: l10n.translate('sanggarLabel')),
+                Tab(text: l10n.translate('pemusikLabel')),
+                Tab(text: l10n.translate('categoryCommunity')),
               ],
             ),
           ),
         ),
-      ),
+        const SliverToBoxAdapter(child: SizedBox(height: 18)),
+        SliverToBoxAdapter(
+          child: _SectionTitle(
+            judul: judul,
+            subjudul: subjudul,
+            tujuan: tujuan,
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 14)),
+        isi,
+      ],
     );
   }
+
+  String _teksKosong(AppLocalizations l10n) => switch (_aktif) {
+    _TabFeed.untukAnda => tr('Belum ada katalog', 'No listings yet'),
+    _TabFeed.sanggar => l10n.translate('emptyStudio'),
+    _TabFeed.pemusik => l10n.translate('emptyMusician'),
+    _TabFeed.komunitas => l10n.translate('emptyCommunity'),
+  };
+
+  String _teksGagal(AppLocalizations l10n) => switch (_aktif) {
+    _TabFeed.untukAnda => tr(
+      'Katalog gagal dimuat.',
+      'Failed to load listings.',
+    ),
+    _TabFeed.sanggar => l10n.translate('failedLoadStudio'),
+    _TabFeed.pemusik => l10n.translate('failedLoadMusician'),
+    _TabFeed.komunitas => l10n.translate('failedLoadCommunity'),
+  };
+
+  Widget _grid(BuildContext context, List<_ItemFeed> items) {
+    final tinggiInfo = KartuFeed.perkiraanTinggiInfo(context);
+    return SliverMasonry(
+      itemCount: items.length,
+      perkiraanTinggi: (i, lebar) => lebar / _rasioFoto(items[i]) + tinggiInfo,
+      itemBuilder: (context, i) {
+        final item = items[i];
+        final isi = switch (item.jenis) {
+          _JenisKatalog.sanggar => SanggarCard.isi(context, item.data),
+          _JenisKatalog.pemusik => PemusikCard.isi(context, item.data),
+          _JenisKatalog.komunitas => KartuFeed.isiKomunitas(context, item.data),
+        };
+        return KartuFeed(
+          isi: isi,
+          labelJenis: AppLocalizations.of(
+            context,
+          ).translate(item.jenis.labelKey),
+          rasioFoto: _rasioFoto(item),
+          onTap: () => item.jenis.buka(context, item.data),
+        );
+      },
+    );
+  }
+
+  Widget _gridKerangka(BuildContext context) {
+    const rasio = [4 / 5, 1.0, 1.0, 3 / 4, 3 / 4, 4 / 5];
+    final tinggiInfo = KartuFeed.perkiraanTinggiInfo(context);
+    return SliverMasonry(
+      itemCount: rasio.length,
+      perkiraanTinggi: (i, lebar) => lebar / rasio[i] + tinggiInfo,
+      itemBuilder: (_, i) => KartuFeedKerangka(rasioFoto: rasio[i]),
+    );
+  }
+
+  /// Rasio foto per kartu (tinggi masonry bervariasi), tetap untuk item
+  /// yang sama: diturunkan dari jenis + id, bukan dari urutan.
+  static const _pilihanRasio = [4 / 5, 1.0, 3 / 4];
+
+  static double _rasioFoto(_ItemFeed item) {
+    final kunci = '${item.jenis.name}:${item.data['id']}';
+    var h = 0;
+    for (final c in kunci.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return _pilihanRasio[h % _pilihanRasio.length];
+  }
+}
+
+/// Bilah tab tersemat: latar kanvas supaya kartu yang digulir lewat di
+/// bawahnya tidak tembus; garis bawah dari TabBarTheme.dividerColor.
+class _HeaderTab extends SliverPersistentHeaderDelegate {
+  const _HeaderTab(this.tabBar);
+
+  final TabBar tabBar;
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    return ColoredBox(color: AppColors.canvas, child: tabBar);
+  }
+
+  @override
+  bool shouldRebuild(_HeaderTab lama) => lama.tabBar != tabBar;
 }
 
 // ============================================================================
 // SECTION TITLE
 // ============================================================================
-//
-// Tambahan aksen bar kecil di depan judul -- ciri khas visual
-// yang bikin section terasa "diberi tanda", bukan cuma teks
-// bold biasa seperti template pada umumnya.
-// ============================================================================
 
-/// Judul bagian Beranda. Menerima kunci terjemahan (bukan teks) dan
-/// halaman tujuan "Lihat Semua" sebagai widget const, sehingga judul
-/// bisa dibuat const dan tidak ikut dibangun ulang bersama induknya.
+/// Judul bagian feed + tautan "Lihat Semua" ke katalog lengkap (dengan
+/// filter); [tujuan] null = tanpa tautan.
 class _SectionTitle extends StatelessWidget {
-  final String titleKey;
-  final String subtitleKey;
-
-  /// Halaman "Lihat Semua"; null = tanpa tautan.
+  final String judul;
+  final String subjudul;
   final Widget? tujuan;
 
   const _SectionTitle({
-    required this.titleKey,
-    required this.subtitleKey,
+    required this.judul,
+    required this.subjudul,
     this.tujuan,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final title = l10n.translate(titleKey);
-    final subtitle = l10n.translate(subtitleKey);
     final tujuan = this.tujuan;
 
     return Padding(
@@ -2400,22 +2053,24 @@ class _SectionTitle extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  judul,
                   style: const TextStyle(
+                    fontFamily: AppFonts.judul,
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                     letterSpacing: -0.2,
+                    height: 1.25,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  subtitle,
+                  subjudul,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 11,
+                    fontSize: 12,
                   ),
                 ),
               ],
@@ -2434,8 +2089,8 @@ class _SectionTitle extends StatelessWidget {
                   l10n.translate('seeAll'),
                   style: const TextStyle(
                     color: AppColors.orangeDeep,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),

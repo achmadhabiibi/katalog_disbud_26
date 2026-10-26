@@ -41,22 +41,8 @@ class SanggarCard extends StatelessWidget {
     double rasioFoto = 1,
   }) => KatalogCard.tinggi(context, lebar, rasio: rasioFoto);
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final nama = localizedDataValue(
-      context,
-      sanggar,
-      idKeys: const ['nama_sanggar'],
-      enKeys: const [
-        'nama_sanggar_en',
-        'nama_sanggar_english',
-        'nama_sanggar_inggris',
-        'english_name',
-      ],
-      fallback: l10n.translate('defaultStudioName'),
-    );
-    final tagline = localizedDataValue(
+  static String _tagline(BuildContext context, Map<String, dynamic> sanggar) {
+    return localizedDataValue(
       context,
       sanggar,
       idKeys: const ['tagline'],
@@ -64,49 +50,65 @@ class SanggarCard extends StatelessWidget {
       fallback: '',
       terjemahkanBawaan: true,
     );
-    final grade = sanggar['grade']?.toString() ?? '';
-    final harga = teksHarga(
-      min: hargaValid(sanggar['harga_min']),
-      max: hargaValid(sanggar['harga_max']),
-      label: [sanggar['harga_label']],
-    );
-    final lokasi = lokasiSingkat(
-      sanggar['alamat_sanggar'] ?? sanggar['alamat'],
-    );
-    final id = sanggar['id']?.toString();
-    final terjual = (sanggar['jumlah_terjual'] as num?)?.toInt();
+  }
 
-    final kartu = KatalogCard(
+  /// Isi kartu dari satu baris sanggar (dipakai juga KartuFeed Beranda).
+  static IsiKatalog isi(BuildContext context, Map<String, dynamic> sanggar) {
+    final l10n = AppLocalizations.of(context);
+    final tagline = _tagline(context, sanggar);
+    final grade = sanggar['grade']?.toString() ?? '';
+    return IsiKatalog(
       fotoUrl: fotoSanggar(sanggar),
-      judul: nama,
+      judul: localizedDataValue(
+        context,
+        sanggar,
+        idKeys: const ['nama_sanggar'],
+        enKeys: const [
+          'nama_sanggar_en',
+          'nama_sanggar_english',
+          'nama_sanggar_inggris',
+          'english_name',
+        ],
+        fallback: l10n.translate('defaultStudioName'),
+      ),
       deskripsi: tagline.isNotEmpty
           ? tagline
           : tr('Sanggar seni budaya', 'Arts & culture studio'),
-      harga: harga,
+      harga: teksHarga(
+        min: hargaValid(sanggar['harga_min']),
+        max: hargaValid(sanggar['harga_max']),
+        label: [sanggar['harga_label']],
+      ),
       rating: (sanggar['rating_average'] as num?)?.toDouble() ?? 0,
       jumlahUlasan: (sanggar['rating_count'] as num?)?.toInt() ?? 0,
-      lokasi: lokasi,
+      lokasi: lokasiSingkat(sanggar['alamat_sanggar'] ?? sanggar['alamat']),
       labelFoto: grade.isEmpty
           ? null
           : '${l10n.translate('gradeLabel')} $grade',
-      rasioFoto: rasioFoto,
       ikonCadangan: Icons.theater_comedy_rounded,
-      onTap: onTap,
-      idPenyedia: id,
-      terjual: terjual,
+      idPenyedia: sanggar['id']?.toString(),
+      terjual: (sanggar['jumlah_terjual'] as num?)?.toInt(),
     );
-    if (isGrid) return kartu;
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    final isi = SanggarCard.isi(context, sanggar);
+    if (isGrid) {
+      return KatalogCard.dariIsi(isi, rasioFoto: rasioFoto, onTap: onTap);
+    }
+
+    final tagline = _tagline(context, sanggar);
     return _SanggarListTile(
-      fotoUrl: fotoSanggar(sanggar),
-      nama: nama,
-      tagline: [tagline, lokasi].where((e) => e.isNotEmpty).join(' · '),
-      harga: harga,
+      fotoUrl: isi.fotoUrl,
+      nama: isi.judul,
+      tagline: [tagline, isi.lokasi].where((e) => e.isNotEmpty).join(' · '),
+      harga: isi.harga,
       ulasan: BarisUlasanKatalog(
-        rating: kartu.rating,
-        jumlahUlasan: kartu.jumlahUlasan,
-        idPenyedia: id,
-        terjual: terjual,
+        rating: isi.rating,
+        jumlahUlasan: isi.jumlahUlasan,
+        idPenyedia: isi.idPenyedia,
+        terjual: isi.terjual,
       ),
       onTap: onTap,
     );

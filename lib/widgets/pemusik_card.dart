@@ -37,6 +37,15 @@ class PemusikCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return KatalogCard.dariIsi(
+      isi(context, pemusik),
+      rasioFoto: rasioFoto,
+      onTap: onTap,
+    );
+  }
+
+  /// Isi kartu dari satu baris pemusik (dipakai juga KartuFeed Beranda).
+  static IsiKatalog isi(BuildContext context, Map<String, dynamic> pemusik) {
     // Kolom asli di Supabase adalah nama_musisi, bukan nama_pemusik.
     final l10n = AppLocalizations.of(context);
     final nama = localizedDataValue(
@@ -70,7 +79,7 @@ class PemusikCard extends StatelessWidget {
               ? genre.join(', ')
               : tr('Pemusik $jenis', '$jenis Musician'));
 
-    return KatalogCard(
+    return IsiKatalog(
       fotoUrl: urlFotoValid(pemusik['foto_url']),
       judul: nama,
       deskripsi: deskripsi,
@@ -83,9 +92,7 @@ class PemusikCard extends StatelessWidget {
       jumlahUlasan: (pemusik['rating_count'] as num?)?.toInt() ?? 0,
       lokasi: lokasiSingkat(pemusik['alamat_lengkap']),
       labelFoto: jenis,
-      rasioFoto: rasioFoto,
       ikonCadangan: Icons.music_note_rounded,
-      onTap: onTap,
       idPenyedia: pemusik['id']?.toString(),
       terjual: (pemusik['jumlah_terjual'] as num?)?.toInt(),
     );

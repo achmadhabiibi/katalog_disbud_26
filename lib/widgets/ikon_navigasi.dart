@@ -6,11 +6,15 @@ import '../theme/app_theme.dart';
 // IKON NAVIGASI
 // ============================================================
 //
-// Ikon navigasi bawah dari gambar garis di assets/icons/ (hitam di
-// latar transparan), diwarnai ulang mengikuti tema:
+// Ikon garis navigasi bawah dari assets/icons/ (hitam di latar
+// transparan), diwarnai polos mengikuti tema:
 //
-//   tidak aktif  abu-abu redup
-//   aktif        gradasi emas-jingga + pendar lembut, sedikit membesar
+//   tidak aktif  abu redup (AppColors.textMuted)
+//   aktif        jingga tua (AppColors.orangeDeep), di atas pil
+//                indikator NavigationBar (orangeTint, dari tema)
+//
+// Warna polos lewat Image.color (tanpa ShaderMask / pendar): satu
+// lukisan gambar per ikon, transisi warna singkat.
 //
 // Isi tiap gambar memenuhi kotaknya dengan proporsi berbeda (profil
 // berupa lingkaran penuh, beranda melebar), jadi tiap ikon punya
@@ -44,68 +48,31 @@ class IkonNavigasi extends StatelessWidget {
   final bool aktif;
   final double ukuran;
 
-  static const _emas = [
-    AppColors.yellow,
-    AppColors.orange,
-    AppColors.orangeDeep,
-  ];
-
   @override
   Widget build(BuildContext context) {
     final sisi = ukuran * jenis.skala;
     // Gambar di-decode seukuran tampilan (bukan 512 px penuh).
     final piksel = (sisi * MediaQuery.devicePixelRatioOf(context)).ceil();
 
-    final gambar = Image.asset(
-      jenis.aset,
-      width: sisi,
-      height: sisi,
-      cacheWidth: piksel,
-      filterQuality: FilterQuality.medium,
-      // Warna diganti ShaderMask; bentuk dari kanal alfa gambar.
-      color: Colors.white,
-    );
-
     return SizedBox.square(
       dimension: ukuran * 1.2,
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: aktif ? 1 : 0),
-        duration: const Duration(milliseconds: 360),
-        curve: Curves.easeOutCubic,
-        child: gambar,
-        builder: (context, t, gambar) => Stack(
-          alignment: Alignment.center,
-          children: [
-            // Pendar lembut di belakang ikon aktif.
-            if (t > 0)
-              Container(
-                width: ukuran * 1.2,
-                height: ukuran * 1.2,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      AppColors.orange.withValues(alpha: 0.16 * t),
-                      AppColors.orange.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            Transform.scale(
-              scale: 1 + 0.06 * t,
-              child: ShaderMask(
-                blendMode: BlendMode.srcIn,
-                shaderCallback: (kotak) => LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    for (final c in _emas) Color.lerp(AppColors.muted, c, t)!,
-                  ],
-                ).createShader(kotak),
-                child: gambar,
-              ),
-            ),
-          ],
+      child: Center(
+        child: TweenAnimationBuilder<Color?>(
+          tween: ColorTween(
+            end: aktif ? AppColors.orangeDeep : AppColors.textMuted,
+          ),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          builder: (context, warna, _) => Image.asset(
+            jenis.aset,
+            width: sisi,
+            height: sisi,
+            cacheWidth: piksel,
+            filterQuality: FilterQuality.medium,
+            // Bentuk dari kanal alfa gambar, warna dari tema.
+            color: warna,
+            colorBlendMode: BlendMode.srcIn,
+          ),
         ),
       ),
     );

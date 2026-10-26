@@ -435,11 +435,11 @@ class _MainScreenState extends State<MainScreen> {
 
         child: SafeArea(
           top: false,
-          // Ikon gambar assets/icons/ (widgets/ikon_navigasi.dart); tanda
-          // aktifnya pendar emas pada ikon, jadi indikator pil dimatikan.
+          // Ikon garis assets/icons/ (widgets/ikon_navigasi.dart); tab
+          // aktif = ikon jingga tua di atas pil lembut (indicatorColor
+          // orangeTint dari tema).
           child: NavigationBar(
             selectedIndex: currentIndex,
-            indicatorColor: Colors.transparent,
             overlayColor: const WidgetStatePropertyAll(Colors.transparent),
 
             onDestinationSelected: _pilihTab,
