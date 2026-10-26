@@ -55,6 +55,8 @@ Future<void> main() async {
     ..maximumSizeBytes = 64 << 20
     ..maximumSize = 200;
 
+  AppFonts.daftarkanLisensi();
+
   // Berjalan paralel selama layar peluncuran native (krem, sama dengan
   // SplashPage) masih tampil. Keduanya lokal: sesi dibaca dari penyimpanan
   // perangkat, tanpa menunggu jaringan; pengecekan peran akun dilakukan

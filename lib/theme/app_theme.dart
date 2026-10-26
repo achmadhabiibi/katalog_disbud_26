@@ -1,5 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 // ============================================================
 // DESIGN SYSTEM
@@ -32,12 +35,22 @@ class AppColors {
   /// Ikon penunjuk ringan (chevron, ikon sekunder).
   static const textTertiary = Color(0xFF9CA3AF);
 
+  /// Teks redup (hint, label tab/navigasi tidak aktif, keterangan kecil):
+  /// abu hangat senada [muted], tapi kontras >= 4.5:1 (WCAG AA) di semua
+  /// permukaan terang, termasuk [orangeTint]. [muted] sendiri hanya
+  /// ~2.7:1, jadi khusus ikon/garis, bukan teks.
+  static const textMuted = Color(0xFF766C64);
+
   // ── Aksen ───────────────────────────────────────────────────
   static const orange = primary;
   static const orangeDeep = Color(0xFFB94B0A);
   static const rust = Color(0xFF8F3F07);
   static const orangeSoft = Color(0xFFFFE5C7);
   static const orangeTint = Color(0xFFFFF3E8);
+
+  /// Jingga untuk teks di atas permukaan gelap ([ink]): 6.3:1, sedangkan
+  /// [orange] di atas [ink] hanya 3.8:1.
+  static const orangeOnDark = Color(0xFFFF8A50);
   static const yellow = Color(0xFFF2B84B);
   static const magenta = Color(0xFFB84D43);
   static const blue = Color(0xFF527A78);
@@ -97,52 +110,123 @@ class AppShadow {
   ];
 }
 
-class AppTheme {
-  static const _fontFamily = 'sans-serif';
+// ============================================================
+// HURUF
+// ============================================================
+//
+// Dibundel di assets/fonts (subset Latin dari Google Fonts, statis per
+// ketebalan; lihat pubspec), bukan diunduh saat berjalan: tampil benar
+// sejak frame pertama dan saat offline, tanpa teks "melompat" ketika
+// huruf selesai diunduh. Ketebalan 800/900 ikut dibundel karena dipakai
+// gaya teks di layar-layar.
+//
+//   judul  Plus Jakarta Sans  display, headline, titleLarge, AppBar, dialog
+//   isi    Inter              body, label, tombol, input, dan semua
+//                             TextStyle di layar (lewat DefaultTextStyle)
+// ============================================================
 
+class AppFonts {
+  static const judul = 'PlusJakartaSans';
+  static const isi = 'Inter';
+
+  /// Lisensi OFL kedua huruf, tampil di halaman lisensi (showLicensePage).
+  static void daftarkanLisensi() {
+    LicenseRegistry.addLicense(() async* {
+      for (final (nama, berkas) in const [
+        ('Inter', 'assets/fonts/OFL-Inter.txt'),
+        ('Plus Jakarta Sans', 'assets/fonts/OFL-PlusJakartaSans.txt'),
+      ]) {
+        yield LicenseEntryWithLineBreaks([
+          nama,
+        ], await rootBundle.loadString(berkas));
+      }
+    });
+  }
+}
+
+class AppTheme {
+  // Skala teks. Ketebalan 400 / 500 / 600 / 700. Tinggi baris dibuat
+  // eksplisit: nilai title* & label* sama dengan bawaan Material 3 yang
+  // selama ini berlaku, jadi tinggi teks tidak berubah. Gaya tanpa
+  // fontFamily memakai Inter (ThemeData.fontFamily).
   static const _textTheme = TextTheme(
+    displayLarge: TextStyle(
+      fontFamily: AppFonts.judul,
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    ),
+    displayMedium: TextStyle(
+      fontFamily: AppFonts.judul,
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    ),
     displaySmall: TextStyle(
+      fontFamily: AppFonts.judul,
       fontSize: 32,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.8,
       height: 1.15,
       color: AppColors.ink,
     ),
+    headlineLarge: TextStyle(
+      fontFamily: AppFonts.judul,
+      fontWeight: FontWeight.w700,
+      color: AppColors.ink,
+    ),
     headlineMedium: TextStyle(
+      fontFamily: AppFonts.judul,
       fontSize: 26,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.6,
       height: 1.2,
       color: AppColors.ink,
     ),
     headlineSmall: TextStyle(
+      fontFamily: AppFonts.judul,
       fontSize: 22,
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w700,
       letterSpacing: -0.4,
       height: 1.25,
       color: AppColors.ink,
     ),
     titleLarge: TextStyle(
+      fontFamily: AppFonts.judul,
       fontSize: 18,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.2,
+      height: 1.27,
       color: AppColors.ink,
     ),
+    // titleMedium/Small tetap Inter: dipakai komponen mirip input
+    // (DropdownButton) dan judul kecil di daftar.
     titleMedium: TextStyle(
       fontSize: 15,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.1,
+      height: 1.5,
       color: AppColors.ink,
     ),
     titleSmall: TextStyle(
       fontSize: 13.5,
       fontWeight: FontWeight.w600,
+      height: 1.43,
       color: AppColors.ink,
     ),
-    bodyLarge: TextStyle(fontSize: 15, height: 1.55, color: AppColors.ink),
-    bodyMedium: TextStyle(fontSize: 14, height: 1.5, color: AppColors.ink),
+    bodyLarge: TextStyle(
+      fontSize: 15,
+      fontWeight: FontWeight.w400,
+      height: 1.55,
+      color: AppColors.ink,
+    ),
+    bodyMedium: TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
+      height: 1.5,
+      color: AppColors.ink,
+    ),
     bodySmall: TextStyle(
       fontSize: 12.5,
+      fontWeight: FontWeight.w400,
       height: 1.45,
       color: AppColors.inkSoft,
     ),
@@ -150,13 +234,19 @@ class AppTheme {
       fontSize: 14.5,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.1,
+      height: 1.43,
     ),
-    labelMedium: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+    labelMedium: TextStyle(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+      height: 1.33,
+    ),
     labelSmall: TextStyle(
       fontSize: 11,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.8,
-      color: AppColors.muted,
+      height: 1.45,
+      color: AppColors.textMuted,
     ),
   );
 
@@ -174,7 +264,7 @@ class AppTheme {
   static ThemeData theme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    fontFamily: _fontFamily,
+    fontFamily: AppFonts.isi,
     textTheme: _textTheme,
     scaffoldBackgroundColor: AppColors.canvas,
     splashFactory: InkRipple.splashFactory,
@@ -213,12 +303,15 @@ class AppTheme {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      // height 1.2 = tinggi baris alami huruf sistem (Roboto) sebelumnya;
+      // tinggi alami Plus Jakarta Sans ~6% lebih besar.
       titleTextStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.judul,
         color: AppColors.ink,
         fontSize: 18,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
+        height: 1.2,
       ),
     ),
 
@@ -236,17 +329,17 @@ class AppTheme {
         return IconThemeData(
           color: states.contains(WidgetState.selected)
               ? AppColors.orangeDeep
-              : AppColors.muted,
+              : AppColors.textMuted,
           size: 23,
         );
       }),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         final selected = states.contains(WidgetState.selected);
         return TextStyle(
-          fontFamily: _fontFamily,
+          fontFamily: AppFonts.isi,
           fontSize: 11.5,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? AppColors.ink : AppColors.muted,
+          color: selected ? AppColors.ink : AppColors.textMuted,
         );
       }),
     ),
@@ -275,7 +368,7 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 22),
         shape: _buttonShape,
         textStyle: const TextStyle(
-          fontFamily: _fontFamily,
+          fontFamily: AppFonts.isi,
           fontSize: 15,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,
@@ -289,7 +382,7 @@ class AppTheme {
         minimumSize: const Size(64, 52),
         shape: _buttonShape,
         textStyle: const TextStyle(
-          fontFamily: _fontFamily,
+          fontFamily: AppFonts.isi,
           fontSize: 15,
           fontWeight: FontWeight.w700,
         ),
@@ -303,7 +396,7 @@ class AppTheme {
         side: const BorderSide(color: AppColors.greyLight, width: 1.2),
         shape: _buttonShape,
         textStyle: const TextStyle(
-          fontFamily: _fontFamily,
+          fontFamily: AppFonts.isi,
           fontSize: 15,
           fontWeight: FontWeight.w600,
         ),
@@ -314,7 +407,7 @@ class AppTheme {
         foregroundColor: AppColors.orangeDeep,
         shape: _buttonShape,
         textStyle: const TextStyle(
-          fontFamily: _fontFamily,
+          fontFamily: AppFonts.isi,
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
@@ -337,7 +430,7 @@ class AppTheme {
       filled: true,
       fillColor: AppColors.field,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      hintStyle: const TextStyle(color: AppColors.muted, fontSize: 14),
+      hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
       labelStyle: const TextStyle(color: AppColors.inkSoft, fontSize: 14),
       floatingLabelStyle: const TextStyle(
         color: AppColors.orangeDeep,
@@ -389,13 +482,13 @@ class AppTheme {
       shape: StadiumBorder(),
       showCheckmark: false,
       labelStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 13,
         fontWeight: FontWeight.w600,
         color: AppColors.ink,
       ),
       secondaryLabelStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 13,
         fontWeight: FontWeight.w700,
         color: AppColors.orangeDeep,
@@ -419,7 +512,7 @@ class AppTheme {
         ),
         textStyle: WidgetStateProperty.all(
           const TextStyle(
-            fontFamily: _fontFamily,
+            fontFamily: AppFonts.isi,
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
@@ -428,17 +521,17 @@ class AppTheme {
     ),
     tabBarTheme: const TabBarThemeData(
       labelColor: AppColors.ink,
-      unselectedLabelColor: AppColors.muted,
+      unselectedLabelColor: AppColors.textMuted,
       indicatorColor: AppColors.orange,
       indicatorSize: TabBarIndicatorSize.label,
       dividerColor: AppColors.line,
       labelStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 14,
         fontWeight: FontWeight.w700,
       ),
       unselectedLabelStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 14,
         fontWeight: FontWeight.w500,
       ),
@@ -463,13 +556,14 @@ class AppTheme {
         borderRadius: BorderRadius.circular(AppRadius.lg + 2),
       ),
       titleTextStyle: const TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.judul,
         fontSize: 18,
         fontWeight: FontWeight.w700,
+        height: 1.2,
         color: AppColors.ink,
       ),
       contentTextStyle: const TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 14,
         height: 1.5,
         color: AppColors.inkSoft,
@@ -487,14 +581,14 @@ class AppTheme {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.ink,
-      actionTextColor: AppColors.orange,
+      actionTextColor: AppColors.orangeOnDark,
       elevation: 0,
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       contentTextStyle: const TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 13.5,
         height: 1.4,
         color: Colors.white,
@@ -506,7 +600,7 @@ class AppTheme {
         borderRadius: BorderRadius.circular(8),
       ),
       textStyle: const TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 12,
         color: Colors.white,
       ),
@@ -579,13 +673,13 @@ class AppTheme {
       contentPadding: EdgeInsets.symmetric(horizontal: 18, vertical: 4),
       iconColor: AppColors.inkSoft,
       titleTextStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 15,
         fontWeight: FontWeight.w600,
         color: AppColors.ink,
       ),
       subtitleTextStyle: TextStyle(
-        fontFamily: _fontFamily,
+        fontFamily: AppFonts.isi,
         fontSize: 12.5,
         color: AppColors.inkSoft,
       ),
