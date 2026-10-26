@@ -21,10 +21,7 @@ const _isiPanjang = IsiKatalog(
 
 Widget _aplikasi(Size layar, Widget sliver, {double skalaTeks = 1}) {
   return MediaQuery(
-    data: MediaQueryData(
-      size: layar,
-      textScaler: TextScaler.linear(skalaTeks),
-    ),
+    data: MediaQueryData(size: layar, textScaler: TextScaler.linear(skalaTeks)),
     child: MaterialApp(
       home: Scaffold(body: CustomScrollView(slivers: [sliver])),
     ),
@@ -85,9 +82,7 @@ void main() {
     });
   }
 
-  testWidgets('dibangun malas: 100 item, hanya yang terlihat', (
-    tester,
-  ) async {
+  testWidgets('dibangun malas: 100 item, hanya yang terlihat', (tester) async {
     await _aturLayar(tester, const Size(390, 800));
     var dibangun = 0;
     await tester.pumpWidget(
@@ -133,38 +128,33 @@ void main() {
     });
   }
 
-  testWidgets('KatalogCard menampilkan aksi jelajah dan tetap bisa diketuk', (
-    tester,
-  ) async {
-    await _aturLayar(tester, const Size(390, 900));
-    var diketuk = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 180,
-              child: KatalogCard.dariIsi(_isiPanjang, onTap: () => diketuk++),
+  testWidgets(
+    'KatalogCard tanpa overlay tetap menampilkan badge dan bisa diketuk',
+    (tester) async {
+      await _aturLayar(tester, const Size(390, 900));
+      var diketuk = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 180,
+                child: KatalogCard.dariIsi(_isiPanjang, onTap: () => diketuk++),
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
 
-    final indikator = find.byType(IndikatorJelajahKatalog);
-    expect(indikator, findsOneWidget);
-    expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
-    expect(tester.getSize(indikator), const Size(32, 32));
-    final kartuRect = tester.getRect(find.byType(KatalogCard));
-    final indikatorRect = tester.getRect(indikator);
-    expect(indikatorRect.top, kartuRect.top + 8);
-    expect(indikatorRect.right, kartuRect.right - 8);
-    final badgeRect = tester.getRect(find.text('Grade A'));
-    expect(badgeRect.top, kartuRect.top + 11);
-    expect(badgeRect.left, kartuRect.left + 16);
-    await tester.tap(indikator);
-    expect(diketuk, 1);
-  });
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+      final kartuRect = tester.getRect(find.byType(KatalogCard));
+      final badgeRect = tester.getRect(find.text('Grade A'));
+      expect(badgeRect.top, kartuRect.top + 11);
+      expect(badgeRect.left, kartuRect.left + 16);
+      await tester.tap(find.byType(KatalogCard));
+      expect(diketuk, 1);
+    },
+  );
 
   testWidgets('kerangka memuat beranimasi lalu bersih', (tester) async {
     await _aturLayar(tester, const Size(390, 900));

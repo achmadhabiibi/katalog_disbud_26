@@ -53,34 +53,6 @@ class IsiKatalog {
   final int? terjual;
 }
 
-class IndikatorJelajahKatalog extends StatelessWidget {
-  const IndikatorJelajahKatalog({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.85),
-        shape: BoxShape.circle,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 5,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: const Icon(
-        Icons.arrow_forward_rounded,
-        size: 18,
-        color: AppColors.ink,
-      ),
-    );
-  }
-}
-
 class KatalogCard extends StatelessWidget {
   KatalogCard.dariIsi(
     IsiKatalog isi, {
@@ -322,11 +294,6 @@ class KatalogCard extends StatelessWidget {
               ),
             ),
           ),
-        const Positioned(
-          top: 8,
-          right: 8,
-          child: IndikatorJelajahKatalog(),
-        ),
       ],
     );
   }
