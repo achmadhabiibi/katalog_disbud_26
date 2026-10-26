@@ -133,6 +133,35 @@ void main() {
     });
   }
 
+  testWidgets('KatalogCard menampilkan ikon favorit dan tetap bisa diketuk', (
+    tester,
+  ) async {
+    await _aturLayar(tester, const Size(390, 900));
+    var diketuk = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 180,
+              child: KatalogCard.dariIsi(_isiPanjang, onTap: () => diketuk++),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final ikon = find.byType(IkonFavoritKatalog);
+    expect(ikon, findsOneWidget);
+    expect(tester.getSize(ikon), const Size(34, 34));
+    final kartuRect = tester.getRect(find.byType(KatalogCard));
+    final ikonRect = tester.getRect(ikon);
+    expect(ikonRect.top, kartuRect.top + 8);
+    expect(ikonRect.right, kartuRect.right - 8);
+    await tester.tap(ikon);
+    expect(diketuk, 1);
+  });
+
   testWidgets('kerangka memuat beranimasi lalu bersih', (tester) async {
     await _aturLayar(tester, const Size(390, 900));
     await tester.pumpWidget(
