@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:url_launcher/url_launcher.dart';
 import '../auth/auth_guard.dart';
 import '../chat/chat_inbox_screen.dart';
@@ -21,10 +20,10 @@ import '../widgets/language_flag.dart';
 import '../widgets/rute_ringan.dart';
 import '../widgets/kembali_ke_atas.dart';
 import '../widgets/kartu_feed.dart';
+import '../widgets/katalog_card.dart';
 import '../widgets/kartu_pengelolaan.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/sanggar_card.dart';
-import '../widgets/sliver_masonry.dart';
 
 import 'detail_sanggar_screen.dart';
 import 'detail_pemusik_screen.dart';
@@ -1652,16 +1651,12 @@ class _BannerCard extends StatelessWidget {
 }
 
 // ============================================================================
-// FEED BERANDA (tab kategori tersemat + grid masonry)
+// FEED BERANDA (bagian katalog horizontal)
 // ============================================================================
 //
-// Di bawah banner: tab Untuk Anda / Sanggar / Pemusik / Komunitas yang
-// tersemat saat digulir, lalu grid masonry 2 kolom (3-4 di layar lebar,
-// lihat SliverMasonry). Untuk Anda = ketiga jenis berselang-seling.
-//
-// Query sama seperti bagian horizontal sebelumnya -- getSanggar (diurutkan
-// urutkanSanggarUnggulan), getPemusik, getKomunitas -- masing-masing sekali
-// per Beranda: berganti tab hanya menyaring data yang sudah ada.
+// Di bawah banner: menu Jelajahi, lalu bagian horizontal Sanggar Unggulan,
+// Pemusik Pilihan, dan Komunitas Musik. Tiap sumber dimuat satu kali; kartu
+// tetap membuka halaman detail masing-masing.
 // ============================================================================
 
 // Query berjalan SESUDAH banner (data ringan, dimuat di initState-nya):
@@ -1684,8 +1679,6 @@ Future<T> _muatSetelahTransisi<T>(
   if (urutan > 0) await Future<void>.delayed(_jedaBagian * urutan);
   return muat();
 }
-
-enum _TabFeed { untukAnda, sanggar, pemusik, komunitas }
 
 class JelajahiMenu extends StatelessWidget {
   const JelajahiMenu({
@@ -1856,13 +1849,6 @@ class _SumberFeed {
   bool get memuat => data == null && !gagal;
 }
 
-class _ItemFeed {
-  const _ItemFeed(this.jenis, this.data);
-
-  final _JenisKatalog jenis;
-  final Map<String, dynamic> data;
-}
-
 class _BerandaFeed extends StatefulWidget {
   const _BerandaFeed();
 
@@ -1870,16 +1856,7 @@ class _BerandaFeed extends StatefulWidget {
   State<_BerandaFeed> createState() => _BerandaFeedState();
 }
 
-class _BerandaFeedState extends State<_BerandaFeed>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tab = TabController(
-    length: _TabFeed.values.length,
-    vsync: this,
-  )..addListener(_saatGantiTab);
-
-  late final _TabFeed _awal = _TabFeed.values[_tab.index];
-  late _TabFeed _aktif = _awal;
-
+class _BerandaFeedState extends State<_BerandaFeed> {
   final _sumber = {
     // Sanggar berfoto didahulukan (lihat urutkanSanggarUnggulan); getSanggar
     // sendiri tetap urut nama karena dipakai juga oleh katalog & pencarian.
@@ -1902,9 +1879,9 @@ class _BerandaFeedState extends State<_BerandaFeed>
     ),
   };
 
-  /// Penanda awal feed: berganti tab setelah menggulir jauh kembali ke
-  /// awal daftar (tab tetap tersemat di atas).
-  final _penanda = GlobalKey();
+  final _kunciSanggar = GlobalKey();
+  final _kunciPemusik = GlobalKey();
+  final _kunciKomunitas = GlobalKey();
   bool _sudahMulai = false;
 
   @override
@@ -1915,12 +1892,6 @@ class _BerandaFeedState extends State<_BerandaFeed>
     for (final s in _sumber.values) {
       _jalankan(s, _muatSetelahTransisi(context, s.urutan, s.muat));
     }
-  }
-
-  @override
-  void dispose() {
-    _tab.dispose();
-    super.dispose();
   }
 
   void _jalankan(_SumberFeed s, Future<List<Map<String, dynamic>>> muat) {
@@ -1935,30 +1906,16 @@ class _BerandaFeedState extends State<_BerandaFeed>
     );
   }
 
-  void _cobaLagi(List<_SumberFeed> gagal) {
-    setState(() {
-      for (final s in gagal) {
-        s.gagal = false;
-      }
-    });
-    for (final s in gagal) {
-      _jalankan(s, s.muat());
-    }
+  Future<void> _gulirKe(GlobalKey key) async {
+    final target = key.currentContext;
+    if (target == null) return;
+    await Scrollable.ensureVisible(
+      target,
+      alignment: 0.04,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOut,
+    );
   }
-
-  void _saatGantiTab() {
-    final tab = _TabFeed.values[_tab.index];
-    if (tab == _aktif) return;
-    setState(() => _aktif = tab);
-
-    final kotak = _penanda.currentContext?.findRenderObject();
-    if (kotak == null) return;
-    final posisi = Scrollable.of(context).position;
-    final awal = RenderAbstractViewport.of(kotak).getOffsetToReveal(kotak, 0);
-    if (posisi.pixels > awal.offset) posisi.jumpTo(awal.offset);
-  }
-
-  void _pilihKategori(_TabFeed tab) => _tab.animateTo(tab.index);
 
   Future<void> _bukaBooking() async {
     if (!await pastikanLogin(
@@ -1977,246 +1934,343 @@ class _BerandaFeedState extends State<_BerandaFeed>
     );
   }
 
-  List<_SumberFeed> _sumberTab(_TabFeed tab) => switch (tab) {
-    _TabFeed.untukAnda => _sumber.values.toList(),
-    _TabFeed.sanggar => [_sumber[_JenisKatalog.sanggar]!],
-    _TabFeed.pemusik => [_sumber[_JenisKatalog.pemusik]!],
-    _TabFeed.komunitas => [_sumber[_JenisKatalog.komunitas]!],
-  };
-
-  /// Untuk Anda: bergantian sanggar, pemusik, komunitas (urutan unggulan
-  /// tiap jenis tetap), supaya feed beragam sejak kartu pertama.
-  static List<T> _selangSeling<T>(List<List<T>> daftar) {
-    final hasil = <T>[];
-    for (var i = 0; ; i++) {
-      var ada = false;
-      for (final d in daftar) {
-        if (i < d.length) {
-          hasil.add(d[i]);
-          ada = true;
-        }
-      }
-      if (!ada) return hasil;
-    }
+  void _cobaLagi(_SumberFeed sumber) {
+    setState(() => sumber.gagal = false);
+    _jalankan(sumber, sumber.muat());
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final sumber = _sumberTab(_aktif);
-    final gagal = [
-      for (final s in sumber)
-        if (s.gagal) s,
-    ];
-    final items = _selangSeling([
-      for (final s in sumber)
-        [
-          for (final d in s.data ?? const <Map<String, dynamic>>[])
-            _ItemFeed(s.jenis, d),
-        ],
-    ]);
-
-    final (judul, subjudul, tujuan) = switch (_aktif) {
-      _TabFeed.untukAnda => (
-        tr('Rekomendasi untuk Anda', 'Recommended for you'),
-        tr(
-          'Sanggar, pemusik, dan komunitas pilihan',
-          'Handpicked studios, musicians & communities',
-        ),
-        null,
-      ),
-      _TabFeed.sanggar => (
-        l10n.translate('featuredStudiosTitle'),
-        l10n.translate('featuredStudiosSubtitle'),
-        const SanggarScreen(),
-      ),
-      _TabFeed.pemusik => (
-        l10n.translate('selectedMusicians'),
-        l10n.translate('selectedMusiciansSubtitle'),
-        const PemusikScreen(),
-      ),
-      _TabFeed.komunitas => (
-        l10n.translate('communityTitle'),
-        l10n.translate('communitySubtitle'),
-        const PemusikScreen(initialJenis: 'komunitas'),
-      ),
-    };
-
-    final Widget isi;
-    if (sumber.any((s) => s.memuat)) {
-      // Untuk Anda menunggu ketiga query supaya kartu tidak berpindah
-      // kolom saat jenis berikutnya tiba.
-      isi = _gridKerangka(context);
-    } else if (items.isEmpty) {
-      isi = SliverToBoxAdapter(
-        child: gagal.isNotEmpty
-            ? _errorBox(_teksGagal(l10n), onRetry: () => _cobaLagi(gagal))
-            : _emptyBox(_teksKosong(l10n)),
-      );
-    } else {
-      isi = SliverMainAxisGroup(
-        slivers: [
-          // Sebagian gagal (Untuk Anda): kartu yang ada tetap tampil.
-          if (gagal.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _errorBox(
-                tr(
-                  'Sebagian katalog gagal dimuat.',
-                  'Some listings failed to load.',
-                ),
-                onRetry: () => _cobaLagi(gagal),
-              ),
-            ),
-          _grid(context, items),
-        ],
-      );
-    }
-
     return SliverMainAxisGroup(
       slivers: [
         SliverToBoxAdapter(
           child: JelajahiMenu(
-            onSanggar: () => _pilihKategori(_TabFeed.sanggar),
-            onPemusik: () => _pilihKategori(_TabFeed.pemusik),
-            onKomunitas: () => _pilihKategori(_TabFeed.komunitas),
+            onSanggar: () => _gulirKe(_kunciSanggar),
+            onPemusik: () => _gulirKe(_kunciPemusik),
+            onKomunitas: () => _gulirKe(_kunciKomunitas),
             onBooking: _bukaBooking,
           ),
         ),
-        SliverToBoxAdapter(child: SizedBox.shrink(key: _penanda)),
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _HeaderTab(
-            TabBar(
-              controller: _tab,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-              tabs: [
-                Tab(text: tr('Untuk Anda', 'For You')),
-                Tab(text: l10n.translate('sanggarLabel')),
-                Tab(text: l10n.translate('pemusikLabel')),
-                Tab(text: l10n.translate('categoryCommunity')),
-              ],
-            ),
+        _bagianKatalog(
+          context,
+          key: _kunciSanggar,
+          sumber: _sumber[_JenisKatalog.sanggar]!,
+          judul: l10n.translate('featuredStudiosTitle'),
+          subjudul: l10n.translate('featuredStudiosSubtitle'),
+          tujuan: const SanggarScreen(),
+          pesanKosong: l10n.translate('emptyStudio'),
+          pesanGagal: l10n.translate('failedLoadStudio'),
+          kartu: (context, item) => KatalogCard.dariIsi(
+            SanggarCard.isi(context, item),
+            rasioFoto: 1.25,
+            onTap: () => _JenisKatalog.sanggar.buka(context, item),
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 18)),
-        SliverToBoxAdapter(
-          child: _SectionTitle(
-            judul: judul,
-            subjudul: subjudul,
-            tujuan: tujuan,
+        _bagianKatalog(
+          context,
+          key: _kunciPemusik,
+          sumber: _sumber[_JenisKatalog.pemusik]!,
+          judul: l10n.translate('selectedMusicians'),
+          subjudul: l10n.translate('selectedMusiciansSubtitle'),
+          tujuan: const PemusikScreen(),
+          pesanKosong: l10n.translate('emptyMusician'),
+          pesanGagal: l10n.translate('failedLoadMusician'),
+          kartu: (context, item) => KatalogCard.dariIsi(
+            PemusikCard.isi(context, item),
+            rasioFoto: 1.25,
+            onTap: () => _JenisKatalog.pemusik.buka(context, item),
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: 14)),
-        isi,
+        _bagianKatalog(
+          context,
+          key: _kunciKomunitas,
+          sumber: _sumber[_JenisKatalog.komunitas]!,
+          judul: l10n.translate('communityTitle'),
+          subjudul: l10n.translate('communitySubtitle'),
+          tujuan: const PemusikScreen(initialJenis: 'komunitas'),
+          pesanKosong: l10n.translate('emptyCommunity'),
+          pesanGagal: l10n.translate('failedLoadCommunity'),
+          kartu: (context, item) => _KartuKomunitasBeranda(
+            komunitas: item,
+            onTap: () => _JenisKatalog.komunitas.buka(context, item),
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
   }
 
-  String _teksKosong(AppLocalizations l10n) => switch (_aktif) {
-    _TabFeed.untukAnda => tr('Belum ada katalog', 'No listings yet'),
-    _TabFeed.sanggar => l10n.translate('emptyStudio'),
-    _TabFeed.pemusik => l10n.translate('emptyMusician'),
-    _TabFeed.komunitas => l10n.translate('emptyCommunity'),
-  };
-
-  String _teksGagal(AppLocalizations l10n) => switch (_aktif) {
-    _TabFeed.untukAnda => tr(
-      'Katalog gagal dimuat.',
-      'Failed to load listings.',
-    ),
-    _TabFeed.sanggar => l10n.translate('failedLoadStudio'),
-    _TabFeed.pemusik => l10n.translate('failedLoadMusician'),
-    _TabFeed.komunitas => l10n.translate('failedLoadCommunity'),
-  };
-
-  Widget _grid(BuildContext context, List<_ItemFeed> items) {
-    final tinggiInfo = KartuFeed.perkiraanTinggiInfo(context);
-    return SliverMasonry(
-      itemCount: items.length,
-      perkiraanTinggi: (i, lebar) => lebar / _rasioFoto(items[i]) + tinggiInfo,
-      itemBuilder: (context, i) {
-        final item = items[i];
-        final isi = switch (item.jenis) {
-          _JenisKatalog.sanggar => SanggarCard.isi(context, item.data),
-          _JenisKatalog.pemusik => PemusikCard.isi(context, item.data),
-          _JenisKatalog.komunitas => KartuFeed.isiKomunitas(context, item.data),
-        };
-        return KartuFeed(
-          isi: isi,
-          labelJenis: AppLocalizations.of(
-            context,
-          ).translate(item.jenis.labelKey),
-          rasioFoto: _rasioFoto(item),
-          onTap: () => item.jenis.buka(context, item.data),
-        );
-      },
-    );
-  }
-
-  Widget _gridKerangka(BuildContext context) {
-    const rasio = [4 / 5, 1.0, 1.0, 3 / 4, 3 / 4, 4 / 5];
-    final tinggiInfo = KartuFeed.perkiraanTinggiInfo(context);
-    return SliverMasonry(
-      itemCount: rasio.length,
-      perkiraanTinggi: (i, lebar) => lebar / rasio[i] + tinggiInfo,
-      itemBuilder: (_, i) => KartuFeedKerangka(rasioFoto: rasio[i]),
-    );
-  }
-
-  /// Rasio foto per kartu (tinggi masonry bervariasi), tetap untuk item
-  /// yang sama: diturunkan dari jenis + id, bukan dari urutan.
-  static const _pilihanRasio = [4 / 5, 1.0, 3 / 4];
-
-  static double _rasioFoto(_ItemFeed item) {
-    final kunci = '${item.jenis.name}:${item.data['id']}';
-    var h = 0;
-    for (final c in kunci.codeUnits) {
-      h = (h * 31 + c) & 0x7fffffff;
+  Widget _bagianKatalog(
+    BuildContext context, {
+    required Key key,
+    required _SumberFeed sumber,
+    required String judul,
+    required String subjudul,
+    required Widget tujuan,
+    required String pesanKosong,
+    required String pesanGagal,
+    required Widget Function(BuildContext, Map<String, dynamic>) kartu,
+  }) {
+    const lebarKartu = 220.0;
+    final tinggiKartu = lebarKartu / 1.25 + KatalogCard.tinggiInfo(context) + 8;
+    final Widget konten;
+    if (sumber.memuat) {
+      konten = SizedBox(
+        height: tinggiKartu,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          primary: false,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: 3,
+          itemBuilder: (_, _) => Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: SizedBox(
+              width: lebarKartu,
+              height: tinggiKartu,
+              child: const KartuFeedKerangka(rasioFoto: 1.25),
+            ),
+          ),
+        ),
+      );
+    } else if (sumber.gagal) {
+      konten = _errorBox(pesanGagal, onRetry: () => _cobaLagi(sumber));
+    } else if (sumber.data!.isEmpty) {
+      konten = _emptyBox(pesanKosong);
+    } else {
+      konten = SizedBox(
+        height: tinggiKartu,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          primary: false,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: sumber.data!.length,
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Container(
+              width: lebarKartu,
+              height: tinggiKartu,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: AppShadow.card,
+              ),
+              child: kartu(context, sumber.data![index]),
+            ),
+          ),
+        ),
+      );
     }
-    return _pilihanRasio[h % _pilihanRasio.length];
+
+    return SliverToBoxAdapter(
+      child: KeyedSubtree(
+        key: key,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 26),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _SectionTitle(judul: judul, subjudul: subjudul, tujuan: tujuan),
+              const SizedBox(height: 14),
+              konten,
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
-/// Bilah tab tersemat: latar kanvas supaya kartu yang digulir lewat di
-/// bawahnya tidak tembus; garis bawah dari TabBarTheme.dividerColor.
-class _HeaderTab extends SliverPersistentHeaderDelegate {
-  const _HeaderTab(this.tabBar);
+class _KartuKomunitasBeranda extends StatelessWidget {
+  const _KartuKomunitasBeranda({required this.komunitas, required this.onTap});
 
-  final TabBar tabBar;
-
-  @override
-  double get minExtent => tabBar.preferredSize.height;
+  final Map<String, dynamic> komunitas;
+  final VoidCallback onTap;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final nama = _localizedValue(
+      context,
+      komunitas,
+      idKeys: const ['nama_komunitas', 'nama_community'],
+      enKeys: const ['nama_komunitas_en', 'nama_community_en', 'english_name'],
+      fallback: l10n.translate('defaultCommunityName'),
+    );
+    final ketua = _localizedValue(
+      context,
+      komunitas,
+      idKeys: const ['ketua_komunitas'],
+      enKeys: const ['ketua_komunitas_en'],
+      fallback: '',
+    );
+    final tahun = komunitas['tahun_berdiri']?.toString().trim() ?? '';
+    final anggota = komunitas['jumlah_anggota']?.toString().trim() ?? '';
+    final genre = localizedDataList(
+      context,
+      komunitas,
+      idKeys: const ['jenis_musik'],
+      enKeys: const ['jenis_musik_en'],
+    );
+    const sudut = BorderRadius.all(Radius.circular(16));
 
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    return ColoredBox(color: AppColors.canvas, child: tabBar);
+    return ClipRRect(
+      borderRadius: sudut,
+      child: Material(
+        color: AppColors.surface,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 116,
+                width: double.infinity,
+                child: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFE7F3FF), Color(0xFFD5E9FA)],
+                    ),
+                  ),
+                  child: Center(
+                    child: Container(
+                      width: 70,
+                      height: 70,
+                      decoration: const BoxDecoration(
+                        color: Color(0xBFFFFFFF),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.groups_rounded,
+                        size: 38,
+                        color: Color(0xFF4A78A8),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        nama,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          height: 1.25,
+                        ),
+                      ),
+                      if (ketua.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          l10n.translate(
+                            'communityLeader',
+                            args: {'name': ketua},
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                      if (tahun.isNotEmpty || anggota.isNotEmpty) ...[
+                        const SizedBox(height: 7),
+                        Text(
+                          [
+                            if (tahun.isNotEmpty)
+                              l10n.translate(
+                                'communityFoundedYear',
+                                args: {'year': tahun},
+                              ),
+                            if (anggota.isNotEmpty)
+                              l10n.translate(
+                                'communityMembersCount',
+                                args: {'count': anggota},
+                              ),
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                      if (genre.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          children: [
+                            for (final tag in genre.take(2))
+                              _TagGenreBeranda(tag: tag),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
+}
+
+class _TagGenreBeranda extends StatelessWidget {
+  const _TagGenreBeranda({required this.tag});
+
+  final String tag;
 
   @override
-  bool shouldRebuild(_HeaderTab lama) => lama.tabBar != tabBar;
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 92),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF3FC),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        tag,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: Color(0xFF416B95),
+          fontSize: 9.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
 }
 
 // ============================================================================
 // SECTION TITLE
 // ============================================================================
 
-/// Judul bagian feed + tautan "Lihat Semua" ke katalog lengkap (dengan
-/// filter); [tujuan] null = tanpa tautan.
+/// Judul bagian katalog dengan tautan "Lihat semua" ke katalog lengkap.
 class _SectionTitle extends StatelessWidget {
   final String judul;
   final String subjudul;
-  final Widget? tujuan;
+  final Widget tujuan;
 
   const _SectionTitle({
     required this.judul,
     required this.subjudul,
-    this.tujuan,
+    required this.tujuan,
   });
 
   @override
@@ -2257,25 +2311,24 @@ class _SectionTitle extends StatelessWidget {
               ],
             ),
           ),
-          if (tujuan != null)
-            InkWell(
-              borderRadius: BorderRadius.circular(8),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => tujuan),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Text(
-                  l10n.translate('seeAll'),
-                  style: const TextStyle(
-                    color: AppColors.orangeDeep,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => tujuan),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Text(
+                l10n.translate('seeAll'),
+                style: const TextStyle(
+                  color: AppColors.orangeDeep,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
