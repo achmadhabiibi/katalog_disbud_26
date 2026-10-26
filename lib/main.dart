@@ -21,6 +21,7 @@ import 'services/layanan_notifikasi.dart';
 import 'services/navigasi_tab.dart';
 import 'services/pemantau_status_pesanan.dart';
 import 'services/sesi_aman.dart';
+import 'widgets/batas_lebar_aplikasi.dart';
 import 'widgets/ikon_navigasi.dart';
 import 'widgets/rute_ringan.dart';
 import 'auth/penjaga_admin.dart';
@@ -234,6 +235,11 @@ class EtalaseAppState extends State<EtalaseApp> {
       ],
 
       supportedLocales: const [Locale('id'), Locale('en')],
+
+      // Web desktop: semua halaman dipusatkan dalam kolom maks. 1200 dp;
+      // di HP/tablet tidak berubah (widgets/batas_lebar_aplikasi.dart).
+      builder: (context, child) =>
+          BatasLebarAplikasi(child: child ?? const SizedBox.shrink()),
 
       home: const SplashScreen(),
 
