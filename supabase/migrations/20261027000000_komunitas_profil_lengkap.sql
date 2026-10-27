@@ -12,7 +12,8 @@ alter table public.komunitas_pemusik
 alter table public.pemusik_foto
   alter column pemusik_id drop not null,
   add column if not exists komunitas_id uuid
-    references public.komunitas_pemusik (id) on delete cascade;
+    references public.komunitas_pemusik (id) on delete cascade,
+  add column if not exists kategori text;
 
 alter table public.pemusik_karya
   alter column pemusik_id drop not null,
@@ -39,5 +40,11 @@ drop policy if exists "Publik membaca karya komunitas pemusik" on public.pemusik
 create policy "Publik membaca karya komunitas pemusik"
 on public.pemusik_karya for select to anon, authenticated
 using (komunitas_id is not null);
+
+drop policy if exists "Admin mengelola karya komunitas pemusik" on public.pemusik_karya;
+create policy "Admin mengelola karya komunitas pemusik"
+on public.pemusik_karya for all to authenticated
+using (komunitas_id is not null and public.adalah_admin())
+with check (komunitas_id is not null and public.adalah_admin());
 
 notify pgrst, 'reload schema';

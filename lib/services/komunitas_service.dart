@@ -44,11 +44,45 @@ class KomunitasService {
     ];
   }
 
-  Future<void> uploadCommunityPhotos(
+  Future<List<Map<String, dynamic>>> fetchCommunityPhotos(
+    String communityId,
+  ) async {
+    final rows = await _db
+        .from('pemusik_foto')
+        .select()
+        .eq('komunitas_id', communityId)
+        .order('urutan', ascending: true);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> deleteCommunityPhoto(String photoId, String photoUrl) async {
+    await _db.from('pemusik_foto').delete().eq('id', photoId);
+    await _hapusFotoDiam(photoUrl);
+  }
+
+  Future<List<Map<String, dynamic>>> uploadCommunityPhotos(
     String communityId,
     List<({Uint8List bytes, String kategori})> photos,
   ) async {
-    if (photos.isEmpty) return;
+    if (photos.isEmpty) return const [];
+
+    var session = _db.auth.currentSession;
+    if (session == null || session.isExpired) {
+      try {
+        final refreshRes = await _db.auth.refreshSession();
+        session = refreshRes.session ?? _db.auth.currentSession;
+      } catch (_) {
+        // Biarkan pengecekan berikutnya melempar StateError bila tetap null
+      }
+      if (session == null) {
+        throw StateError(
+          tr(
+            'Sesi login telah berakhir. Silakan masuk kembali.',
+            'Login session expired. Please sign in again.',
+          ),
+        );
+      }
+    }
 
     final uploadedUrls = <String>[];
     try {
@@ -80,11 +114,33 @@ class KomunitasService {
           'foto_url': url,
           'jenis_foto': photo.kategori == 'Instrumen' ? 'alat_musik' : 'penampilan',
           'keterangan': photo.kategori,
+          'kategori': photo.kategori,
           'urutan': urutan++,
         });
       }
 
-      await _db.from('pemusik_foto').insert(rows);
+      List<Map<String, dynamic>> insertedRows;
+      try {
+        final res = await _db.from('pemusik_foto').insert(rows).select();
+        insertedRows = List<Map<String, dynamic>>.from(res);
+      } on PostgrestException catch (e) {
+        // Kolom 'kategori' mungkin belum dimigrasi di server Supabase
+        if ((e.code == 'PGRST204' || e.code == '42703') &&
+            e.message.contains('kategori')) {
+          final cadangan = rows
+              .map((r) => Map<String, dynamic>.from(r)..remove('kategori'))
+              .toList();
+          final res = await _db.from('pemusik_foto').insert(cadangan).select();
+          insertedRows = List<Map<String, dynamic>>.from(res);
+        } else {
+          rethrow;
+        }
+      }
+
+      if (insertedRows.isEmpty) {
+        throw StateError(_pesanTanpaIzin);
+      }
+      return insertedRows;
     } catch (_) {
       for (final url in uploadedUrls) {
         await _hapusFotoDiam(url);

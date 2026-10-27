@@ -20,6 +20,24 @@ import '../widgets/wilayah_filter.dart';
 // (String) bila tersimpan, supaya daftar memuat ulang & menampilkannya.
 // ============================================================
 
+class FotoGaleriKomunitas {
+  const FotoGaleriKomunitas({
+    this.id,
+    this.fotoUrl,
+    this.bytes,
+    required this.kategori,
+    this.urutan = 0,
+  });
+
+  final String? id;
+  final String? fotoUrl;
+  final Uint8List? bytes;
+  final String kategori;
+  final int urutan;
+
+  bool get isPersisted => id != null && fotoUrl != null;
+}
+
 class FormKomunitasScreen extends StatefulWidget {
   const FormKomunitasScreen({super.key, this.komunitas});
 
@@ -67,7 +85,6 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
   bool _verified = false;
   final List<String> _genreTags = [];
   final List<String> _instrumentTags = [];
-  final Map<String, List<Uint8List>> _fotoTambahan = {};
   static const List<String> _kategoriFoto = [
     'Foto Grup',
     'Penampilan',
@@ -76,6 +93,11 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
     'Ketua',
     'Logo',
   ];
+  final Map<String, List<FotoGaleriKomunitas>> _fotoGaleri = {
+    for (final k in _kategoriFoto) k: [],
+  };
+  String? _mengunggahKategori;
+  bool _memuatGaleri = false;
 
   Uint8List? _fotoBaru;
   bool _hapusFoto = false;
@@ -123,6 +145,57 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
     _longitude = k?.longitude;
     _unggulan = k?.isUnggulan ?? false;
     _verified = k?.isVerified ?? false;
+
+    if (_modeUbah) {
+      _muatFotoGaleri();
+    }
+  }
+
+  Future<void> _muatFotoGaleri() async {
+    final id = widget.komunitas?.id;
+    if (id == null) return;
+    setState(() => _memuatGaleri = true);
+    try {
+      final rows = await _service.fetchCommunityPhotos(id);
+      if (!mounted) return;
+      setState(() {
+        for (final k in _kategoriFoto) {
+          _fotoGaleri[k] = [];
+        }
+        for (final row in rows) {
+          final kat = _tentukanKategoriFoto(row);
+          _fotoGaleri.putIfAbsent(kat, () => []).add(
+            FotoGaleriKomunitas(
+              id: row['id']?.toString(),
+              fotoUrl: row['foto_url']?.toString(),
+              kategori: kat,
+              urutan: (row['urutan'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        }
+      });
+    } catch (e) {
+      debugPrint('[FormKomunitas] Gagal memuat foto galeri: $e');
+    } finally {
+      if (mounted) setState(() => _memuatGaleri = false);
+    }
+  }
+
+  static String _tentukanKategoriFoto(Map<String, dynamic> row) {
+    final kat = (row['kategori'] ?? row['keterangan'])?.toString().trim() ?? '';
+    for (final k in _kategoriFoto) {
+      if (k.toLowerCase() == kat.toLowerCase()) return k;
+    }
+    for (final k in _kategoriFoto) {
+      if (kat.toLowerCase().contains(k.toLowerCase())) return k;
+    }
+    final jenis = row['jenis_foto']?.toString().toLowerCase() ?? '';
+    if (jenis == 'alat_musik' ||
+        jenis.contains('alat') ||
+        jenis.contains('instrumen')) {
+      return 'Instrumen';
+    }
+    return 'Foto Grup';
   }
 
   @override
@@ -192,16 +265,115 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
         maxHeight: 1600,
       );
       if (files.isEmpty) return;
-      final bytes = await Future.wait(files.map((file) => file.readAsBytes()));
-      if (!mounted) return;
-      setState(() {
-        _fotoTambahan
-            .putIfAbsent(kategori, () => [])
-            .addAll(bytes.where((value) => value.isNotEmpty));
-      });
+      final bytesList = await Future.wait(files.map((file) => file.readAsBytes()));
+      final validBytes = bytesList.where((value) => value.isNotEmpty).toList();
+      if (validBytes.isEmpty || !mounted) return;
+
+      if (_modeUbah && widget.komunitas?.id != null) {
+        setState(() => _mengunggahKategori = kategori);
+        try {
+          final communityId = widget.komunitas!.id!;
+          final photosToUpload = [
+            for (final bytes in validBytes) (bytes: bytes, kategori: kategori),
+          ];
+          final insertedRows = await _service.uploadCommunityPhotos(
+            communityId,
+            photosToUpload,
+          );
+          if (!mounted) return;
+          setState(() {
+            for (final row in insertedRows) {
+              final kat = _tentukanKategoriFoto(row);
+              _fotoGaleri.putIfAbsent(kat, () => []).add(
+                FotoGaleriKomunitas(
+                  id: row['id']?.toString(),
+                  fotoUrl: row['foto_url']?.toString(),
+                  kategori: kat,
+                  urutan: (row['urutan'] as num?)?.toInt() ?? 0,
+                ),
+              );
+            }
+          });
+          _pesan(
+            tr(
+              '${insertedRows.length} foto berhasil diunggah.',
+              '${insertedRows.length} photos uploaded successfully.',
+            ),
+          );
+        } catch (e) {
+          if (!mounted) return;
+          _pesan(
+            '${tr('Gagal mengunggah foto', 'Failed to upload photo')}: '
+            '${pesanGalatUmum(e)}',
+            galat: true,
+          );
+        } finally {
+          if (mounted) setState(() => _mengunggahKategori = null);
+        }
+      } else {
+        setState(() {
+          for (final bytes in validBytes) {
+            _fotoGaleri.putIfAbsent(kategori, () => []).add(
+              FotoGaleriKomunitas(bytes: bytes, kategori: kategori),
+            );
+          }
+        });
+      }
     } catch (e) {
       _pesan(
         '${tr('Foto tidak dapat dibuka', 'Photo could not be opened')}: '
+        '${pesanGalatUmum(e)}',
+        galat: true,
+      );
+    }
+  }
+
+  Future<void> _hapusFotoGaleriItem(FotoGaleriKomunitas item) async {
+    final photoId = item.id;
+    final photoUrl = item.fotoUrl;
+    if (photoId == null || photoUrl == null) {
+      setState(() {
+        _fotoGaleri[item.kategori]?.remove(item);
+      });
+      return;
+    }
+
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Hapus Foto?', 'Delete Photo?')),
+        content: Text(
+          tr(
+            'Foto galeri ini akan dihapus secara permanen.',
+            'This gallery photo will be permanently deleted.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('Batal', 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+            child: Text(tr('Hapus', 'Delete')),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true || !mounted) return;
+
+    try {
+      await _service.deleteCommunityPhoto(photoId, photoUrl);
+      if (!mounted) return;
+      setState(() {
+        _fotoGaleri[item.kategori]?.remove(item);
+      });
+      _pesan(tr('Foto berhasil dihapus.', 'Photo deleted successfully.'));
+    } catch (e) {
+      if (!mounted) return;
+      _pesan(
+        '${tr('Gagal menghapus foto', 'Failed to delete photo')}: '
         '${pesanGalatUmum(e)}',
         galat: true,
       );
@@ -337,11 +509,13 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
       if (!mounted) return;
 
       String? gagalFoto;
-      final foto = [
-        for (final entry in _fotoTambahan.entries)
-          for (final bytes in entry.value) (bytes: bytes, kategori: entry.key),
+      final fotoBelumTersimpan = [
+        for (final entry in _fotoGaleri.entries)
+          for (final item in entry.value)
+            if (!item.isPersisted && item.bytes != null)
+              (bytes: item.bytes!, kategori: item.kategori),
       ];
-      if (foto.isNotEmpty) {
+      if (fotoBelumTersimpan.isNotEmpty) {
         try {
           final communityId = hasil.komunitas.id;
           if (communityId == null) {
@@ -352,7 +526,7 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
               ),
             );
           }
-          await _service.uploadCommunityPhotos(communityId, foto);
+          await _service.uploadCommunityPhotos(communityId, fotoBelumTersimpan);
         } catch (e) {
           gagalFoto = pesanGalatUmum(e);
         }
@@ -789,13 +963,28 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              tr('Karya & Foto Komunitas', 'Community Photos & Portfolio'),
-              style: const TextStyle(
-                color: textDark,
-                fontWeight: FontWeight.w800,
-                fontSize: 14,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('Karya & Foto Komunitas', 'Community Photos & Portfolio'),
+                    style: const TextStyle(
+                      color: textDark,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                if (_memuatGaleri)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: orange,
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -812,25 +1001,34 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
               children: [
                 for (final kategori in _kategoriFoto)
                   OutlinedButton.icon(
-                    onPressed: _menyimpan
+                    onPressed: _menyimpan || _mengunggahKategori != null
                         ? null
                         : () => _pilihFotoGaleri(kategori),
-                    icon: const Icon(
-                      Icons.add_photo_alternate_outlined,
-                      size: 17,
-                    ),
+                    icon: _mengunggahKategori == kategori
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: orange,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.add_photo_alternate_outlined,
+                            size: 17,
+                          ),
                     label: Text(
-                      '$kategori (${_fotoTambahan[kategori]?.length ?? 0})',
+                      '$kategori (${_fotoGaleri[kategori]?.length ?? 0})',
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
               ],
             ),
-            for (final entry in _fotoTambahan.entries)
+            for (final entry in _fotoGaleri.entries)
               if (entry.value.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
-                  entry.key,
+                  '${entry.key} (${entry.value.length})',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -842,7 +1040,7 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (var index = 0; index < entry.value.length; index++)
+                    for (final item in entry.value)
                       SizedBox(
                         width: 76,
                         height: 76,
@@ -851,20 +1049,33 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                           children: [
                             ClipRRect(
                               borderRadius: BorderRadius.circular(10),
-                              child: Image.memory(
-                                entry.value[index],
-                                fit: BoxFit.cover,
-                              ),
+                              child: item.isPersisted && item.fotoUrl != null
+                                  ? GambarJaringan(
+                                      item.fotoUrl!,
+                                      saatGagal: Container(
+                                        color: orange.withValues(alpha: 0.1),
+                                        alignment: Alignment.center,
+                                        child: const Icon(
+                                          Icons.broken_image_outlined,
+                                          color: textGrey,
+                                          size: 20,
+                                        ),
+                                      ),
+                                    )
+                                  : item.bytes != null
+                                  ? Image.memory(
+                                      item.bytes!,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Container(color: Colors.grey.shade200),
                             ),
                             Positioned(
                               top: 2,
                               right: 2,
                               child: InkWell(
-                                onTap: _menyimpan
+                                onTap: _menyimpan || _mengunggahKategori != null
                                     ? null
-                                    : () => setState(
-                                        () => entry.value.removeAt(index),
-                                      ),
+                                    : () => _hapusFotoGaleriItem(item),
                                 child: const CircleAvatar(
                                   radius: 11,
                                   backgroundColor: Colors.black54,
