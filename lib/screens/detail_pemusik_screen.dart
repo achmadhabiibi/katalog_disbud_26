@@ -12,7 +12,6 @@ import 'booking_pemusik_screen.dart';
 import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
-import '../widgets/kilau_memuat.dart';
 import '../widgets/galeri_layar_penuh.dart';
 import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
@@ -68,9 +67,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   bool deleting = false;
   bool _pengalamanTerbuka = false;
   bool loadingProduk = true;
-  bool _loadingFotoPemusik = true;
   bool isAdmin = false;
-  String? _fotoGalat;
 
   List<Map<String, dynamic>> produkList = [];
   List<Map<String, dynamic>> fotoAlatMusikList = [];
@@ -215,7 +212,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Future<void> _loadFotoPemusik() async {
-    await _terapkan(() => _loadingFotoPemusik = true);
     try {
       final ownerColumn = _isKomunitas ? 'komunitas_id' : 'pemusik_id';
       List<dynamic> rows;
@@ -244,16 +240,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             if (r['jenis_foto'] != 'alat_musik')
               Map<String, dynamic>.from(r as Map),
         ];
-        _loadingFotoPemusik = false;
-        _fotoGalat = null;
       });
     } catch (e) {
       debugPrint('LOAD FOTO PEMUSIK ERROR: $e');
       await _terapkan(() {
         fotoAlatMusikList = [];
         fotoPenampilanList = [];
-        _loadingFotoPemusik = false;
-        _fotoGalat = pesanGalatUmum(e);
       });
     }
   }
