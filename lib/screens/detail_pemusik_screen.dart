@@ -12,6 +12,7 @@ import 'booking_pemusik_screen.dart';
 import '../widgets/bagian_lazy.dart';
 import '../widgets/expandable_read_more_text.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../widgets/kilau_memuat.dart';
 import '../widgets/galeri_layar_penuh.dart';
 import '../widgets/rute_ringan.dart';
 import '../admin/kelola_produk_pemusik_screen.dart';
@@ -31,6 +32,8 @@ import '../services/ulasan_publik_service.dart';
 import '../services/pemusik_service.dart';
 import '../services/auth_service.dart';
 import '../services/take_down_service.dart';
+import '../models/komunitas.dart';
+import '../admin/form_komunitas_screen.dart';
 import '../widgets/take_down.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
@@ -65,7 +68,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   bool deleting = false;
   bool _pengalamanTerbuka = false;
   bool loadingProduk = true;
+  bool _loadingFotoPemusik = true;
   bool isAdmin = false;
+  String? _fotoGalat;
 
   List<Map<String, dynamic>> produkList = [];
   List<Map<String, dynamic>> fotoAlatMusikList = [];
@@ -187,7 +192,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       final data = await supabase
           .from('pemusik_karya')
           .select()
-          .eq('pemusik_id', item['id'])
+          .eq(_isKomunitas ? 'komunitas_id' : 'pemusik_id', item['id'])
           .order('urutan', ascending: true);
 
       final list = List<Map<String, dynamic>>.from(data);
@@ -210,18 +215,20 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Future<void> _loadFotoPemusik() async {
+    await _terapkan(() => _loadingFotoPemusik = true);
     try {
+      final ownerColumn = _isKomunitas ? 'komunitas_id' : 'pemusik_id';
       final results = await Future.wait([
         supabase
             .from('pemusik_foto')
             .select('id, foto_url, keterangan, urutan')
-            .eq('pemusik_id', item['id'])
+            .eq(ownerColumn, item['id'])
             .eq('jenis_foto', 'alat_musik')
             .order('urutan', ascending: true),
         supabase
             .from('pemusik_foto')
             .select('id, foto_url, keterangan, urutan')
-            .eq('pemusik_id', item['id'])
+            .eq(ownerColumn, item['id'])
             .eq('jenis_foto', 'penampilan')
             .order('urutan', ascending: true),
       ]);
@@ -231,12 +238,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         fotoPenampilanList = List<Map<String, dynamic>>.from(
           results[1] as List,
         );
+        _loadingFotoPemusik = false;
+        _fotoGalat = null;
       });
     } catch (e) {
       debugPrint('LOAD FOTO PEMUSIK ERROR: $e');
       await _terapkan(() {
         fotoAlatMusikList = [];
         fotoPenampilanList = [];
+        _loadingFotoPemusik = false;
+        _fotoGalat = pesanGalatUmum(e);
       });
     }
   }
@@ -351,6 +362,36 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Future<void> _bukaEdit() async {
+    if (_isKomunitas) {
+      await Navigator.push<String>(
+        context,
+        ruteRingan(
+          (_) => FormKomunitasScreen(komunitas: Komunitas.fromMap(item)),
+        ),
+      );
+      if (!mounted) return;
+      try {
+        final updated = await supabase
+            .from('komunitas_pemusik')
+            .select()
+            .eq('id', item['id'])
+            .single();
+        if (mounted) setState(() => item = Map<String, dynamic>.from(updated));
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '${tr('Gagal memuat perubahan komunitas', 'Failed to reload community')}: '
+                '${pesanGalatUmum(e)}',
+              ),
+            ),
+          );
+        }
+      }
+      await Future.wait([_loadProduk(), _loadFotoPemusik()]);
+      return;
+    }
     final updated = await Navigator.push<Map<String, dynamic>>(
       context,
       MaterialPageRoute(builder: (_) => EditPemusikScreen(pemusik: item)),
@@ -364,14 +405,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   Future<void> _hapus() async {
-    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
-        ? item['nama_musisi'].toString()
-        : tr('pemusik ini', 'this musician');
+    final nama = _namaPenyedia;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Hapus pemusik?', 'Delete musician?')),
+        title: Text(
+          _isKomunitas
+              ? tr('Hapus komunitas?', 'Delete community?')
+              : tr('Hapus pemusik?', 'Delete musician?'),
+        ),
         content: Text(
           tr(
             'Data "$nama" akan dihapus permanen, termasuk semua produk '
@@ -399,12 +442,15 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     setState(() => deleting = true);
 
     try {
-      await supabase
-          .from('pemusik_karya')
-          .delete()
-          .eq('pemusik_id', item['id']);
-
-      await supabase.from('pemusik').delete().eq('id', item['id']);
+      if (_isKomunitas) {
+        await supabase.from('komunitas_pemusik').delete().eq('id', item['id']);
+      } else {
+        await supabase
+            .from('pemusik_karya')
+            .delete()
+            .eq('pemusik_id', item['id']);
+        await supabase.from('pemusik').delete().eq('id', item['id']);
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -439,9 +485,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Future<void> _bukaKelolaProduk() async {
-    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
-        ? item['nama_musisi'].toString()
-        : tr('Pemusik', 'Musician');
+    final nama = _namaPenyedia;
 
     await Navigator.push(
       context,
@@ -449,6 +493,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         builder: (_) => KelolaProdukPemusikScreen(
           pemusikId: item['id'].toString(),
           namaPemusik: nama,
+          komunitas: _isKomunitas,
         ),
       ),
     );
@@ -458,6 +503,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   }
 
   Future<void> _bukaKelolaFoto() async {
+    if (_isKomunitas) {
+      await _bukaEdit();
+      return;
+    }
     final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
         ? item['nama_musisi'].toString()
         : tr('Pemusik', 'Musician');
@@ -610,6 +659,28 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     // 1. Foto Profil Utama
     addCollection(tr('Utama', 'Main'), [item['foto_url']]);
 
+    if (_isKomunitas) {
+      final fotoPerKategori = <String, List<String>>{};
+      for (final foto in [...fotoAlatMusikList, ...fotoPenampilanList]) {
+        final url = foto['foto_url']?.toString().trim() ?? '';
+        if (url.isEmpty) continue;
+        final kategori = foto['keterangan']?.toString().trim();
+        final title = kategori == null || kategori.isEmpty
+            ? tr('Foto Komunitas', 'Community Photos')
+            : kategori;
+        fotoPerKategori.putIfAbsent(title, () => []).add(url);
+      }
+      for (final entry in fotoPerKategori.entries) {
+        addCollection(entry.key, entry.value);
+      }
+      final karyaUrls = [
+        for (final karya in produkList)
+          if (karya['foto_url'] != null) karya['foto_url'],
+      ];
+      addCollection(tr('Karya Musik', 'Music Works'), karyaUrls);
+      return collections;
+    }
+
     // 2. Foto Alat Musik (dikelompokkan per instrumen)
     final Map<String, List<String>> alatMap = {};
     for (final f in fotoAlatMusikList) {
@@ -666,13 +737,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             judul: localizedDataValue(
               context,
               item,
-              idKeys: const ['nama_musisi', 'nama_panggung'],
+              idKeys: const ['nama_komunitas', 'nama_musisi', 'nama_panggung'],
               enKeys: const [
                 'nama_musisi_en',
                 'nama_panggung_en',
                 'english_name',
               ],
-              fallback: tr('Pemusik', 'Musician'),
+              fallback: _namaPenyedia,
             ),
             harga: _teksHargaPemusik(),
             labelAksi: tr('Pesan Pemusik', 'Order Musician'),
@@ -748,42 +819,57 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final nama = localizedDataValue(
       context,
       item,
-      idKeys: const ['nama_musisi', 'nama_panggung'],
-      enKeys: const ['nama_musisi_en', 'nama_panggung_en', 'english_name'],
-      fallback: tr('Pemusik', 'Musician'),
+      idKeys: const ['nama_komunitas', 'nama_musisi', 'nama_panggung'],
+      enKeys: const [
+        'nama_komunitas_en',
+        'nama_musisi_en',
+        'nama_panggung_en',
+        'english_name',
+      ],
+      fallback: _isKomunitas
+          ? tr('Komunitas Pemusik', 'Musician Community')
+          : tr('Pemusik', 'Musician'),
     );
     final panggung = localizedDataValue(
       context,
       item,
-      idKeys: const ['nama_panggung'],
+      idKeys: _isKomunitas
+          ? const ['ketua_komunitas']
+          : const ['nama_panggung'],
       enKeys: const ['nama_panggung_en'],
       fallback: '',
     ).trim();
-    final jenis = item['jenis_pemusik']?.toString().trim() ?? '';
+    final jenis = _isKomunitas
+        ? _arrayToString(item['jenis_musik'])
+        : item['jenis_pemusik']?.toString().trim() ?? '';
     final alamat = localizedDataValue(
       context,
       item,
-      idKeys: const ['alamat_lengkap'],
+      idKeys: _isKomunitas
+          ? const ['alamat', 'wilayah']
+          : const ['alamat_lengkap'],
       enKeys: const ['alamat_lengkap_en', 'address_en'],
       fallback: '',
     ).trim();
     final bio = localizedDataValue(
       context,
       item,
-      idKeys: const ['deskripsi_biografi'],
+      idKeys: _isKomunitas ? const ['deskripsi'] : const ['deskripsi_biografi'],
       enKeys: const [
+        'deskripsi_en',
         'deskripsi_biografi_en',
         'deskripsi_biografi_english',
         'description_en',
       ],
       fallback: '',
     ).trim();
-    final email = item['email']?.toString().trim() ?? '';
     final genre = localizedDataList(
       context,
       item,
-      idKeys: const ['genre_musik'],
-      enKeys: const ['genre_musik_en', 'genre_en'],
+      idKeys: _isKomunitas ? const ['jenis_musik'] : const ['genre_musik'],
+      enKeys: _isKomunitas
+          ? const ['jenis_musik_en']
+          : const ['genre_musik_en', 'genre_en'],
     );
     final alat = localizedDataList(
       context,
@@ -800,7 +886,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final prestasi = localizedDataValue(
       context,
       item,
-      idKeys: const ['prestasi_penghargaan'],
+      idKeys: const ['prestasi_penghargaan', 'prestasi'],
       enKeys: const [
         'prestasi_penghargaan_en',
         'prestasi_penghargaan_english',
@@ -817,11 +903,27 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final dokumentasi = TautanSosial.website(
       item['link_dokumentasi']?.toString(),
     );
-    final instagram = item['link_instagram']?.toString().trim() ?? '';
-    final facebook = item['link_facebook']?.toString().trim() ?? '';
-    final youtube = item['link_youtube']?.toString().trim() ?? '';
-    final tiktok = item['link_tiktok']?.toString().trim() ?? '';
-    final kontak = item['kontak_wa']?.toString().trim() ?? '';
+    final mediaSosial = item['media_sosial'] is Map
+        ? Map<String, dynamic>.from(item['media_sosial'] as Map)
+        : const <String, dynamic>{};
+    final instagram =
+        (mediaSosial['instagram'] ?? item['link_instagram'])
+            ?.toString()
+            .trim() ??
+        '';
+    final facebook =
+        (mediaSosial['facebook'] ?? item['link_facebook'])?.toString().trim() ??
+        '';
+    final youtube =
+        (mediaSosial['youtube'] ?? item['link_youtube'])?.toString().trim() ??
+        '';
+    final tiktok =
+        (mediaSosial['tiktok'] ?? item['link_tiktok'])?.toString().trim() ?? '';
+    final kontak =
+        (item['nomor_kontak_pic'] ?? item['kontak_wa'])?.toString().trim() ??
+        '';
+    final email = item['email']?.toString().trim() ?? '';
+    final contactPerson = item['nama_kontak_pic']?.toString().trim() ?? '';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -905,6 +1007,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 // ── 5. Katalog Karya & Layanan Musik (Tokopedia 2-Column Grid) ──
                 (_) => _dividerSpacer(),
                 (_) => _buildKatalogMusik(nama),
+                if (_isKomunitas &&
+                    produkList.any(
+                      (karya) => karya['is_unggulan'] == true,
+                    )) ...[
+                  (_) => _dividerSpacer(),
+                  (_) => _buildFeaturedTracks(),
+                ],
 
                 // ── Ulasan Pembeli (semua pembeli, sama untuk setiap akun) ──
                 (_) => _dividerSpacer(),
@@ -932,6 +1041,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 if (bio.isNotEmpty) ...[
                   (_) => _dividerSpacer(),
                   (_) => _buildTentangPemusik(bio),
+                ],
+
+                if (_isKomunitas &&
+                    (_loadingFotoPemusik ||
+                        _fotoGalat != null ||
+                        _allFlattenedPhotos.isNotEmpty)) ...[
+                  (_) => _dividerSpacer(),
+                  (_) => _buildCommunityPhotoGrid(),
                 ],
 
                 // ── Pengalaman Berkesenian ──
@@ -980,6 +1097,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   nama: nama,
                   alamat: alamat,
                   kontak: kontak,
+                  contactPerson: contactPerson,
                   email: email,
                   instagram: instagram,
                   facebook: facebook,
@@ -1003,6 +1121,101 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
   // 1. HERO CAROUSEL (Tokopedia Style with Swipe & 1/N Counter)
   // ============================================================
+
+  Widget _buildCommunityPhotoGrid() {
+    if (_fotoGalat != null && !_loadingFotoPemusik) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('Karya & Foto Sanggar/Komunitas', 'Community Photos & Works'),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: textDark,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${tr('Foto gagal dimuat', 'Photos could not be loaded')}: $_fotoGalat',
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
+            TextButton.icon(
+              onPressed: _loadFotoPemusik,
+              icon: const Icon(Icons.refresh),
+              label: Text(tr('Coba lagi', 'Retry')),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final photos = _allFlattenedPhotos;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Karya & Foto Sanggar/Komunitas', 'Community Photos & Works'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (_loadingFotoPemusik && photos.isEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var index = 0; index < 4; index++)
+                  SizedBox(
+                    width: (MediaQuery.sizeOf(context).width - 48) / 2,
+                    height: 140,
+                    child: const KilauMemuat(warna: Color(0xFFF3F4F6)),
+                  ),
+              ],
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 600 ? 3 : 2;
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: photos.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columns,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    childAspectRatio: 1.15,
+                  ),
+                  itemBuilder: (context, index) => GestureDetector(
+                    onTap: () => _showFullGallery(
+                      photos,
+                      tr('Karya & Foto Komunitas', 'Community Photos & Works'),
+                      index,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: GambarJaringan(
+                        photos[index],
+                        latar: const Color(0xFFF3F4F6),
+                        rasioDecodeMaks: GambarJaringan.rasioFotoKamera,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildTokopediaHeroCarousel() {
     final photos = _allFlattenedPhotos;
@@ -1195,15 +1408,19 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     String alamat,
   ) {
     final organisasi = item['organisasi']?.toString().trim() ?? '';
+    final established = item['tahun_berdiri']?.toString().trim() ?? '';
+    final members = item['jumlah_anggota']?.toString().trim() ?? '';
+    final wilayah = item['wilayah']?.toString().trim() ?? '';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Price Highlight (Tokopedia Style Bold Pricing)
-          HargaTeks(_teksHargaPemusik(), ukuran: 20),
-          const SizedBox(height: 8),
+          if (!_isKomunitas) ...[
+            HargaTeks(_teksHargaPemusik(), ukuran: 20),
+            const SizedBox(height: 8),
+          ],
 
           // Musician Name
           Text(
@@ -1220,7 +1437,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           if (panggung.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              panggung,
+              _isKomunitas
+                  ? '${tr('Ketua', 'Leader')}: $panggung'
+                  : panggung,
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -1229,7 +1448,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
           ],
 
-          // Organisasi / sanggar tempat bernaung
           if (organisasi.isNotEmpty) ...[
             const SizedBox(height: 6),
             Row(
@@ -1255,6 +1473,30 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                     ),
                   ),
                 ),
+              ],
+            ),
+          ],
+          if (_isKomunitas &&
+              (established.isNotEmpty ||
+                  members.isNotEmpty ||
+                  wilayah.isNotEmpty)) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                if (wilayah.isNotEmpty)
+                  _communityDetail(Icons.location_on_outlined, wilayah),
+                if (established.isNotEmpty)
+                  _communityDetail(
+                    Icons.event_outlined,
+                    '${tr('Berdiri', 'Established')} $established',
+                  ),
+                if (members.isNotEmpty)
+                  _communityDetail(
+                    Icons.people_outline,
+                    '$members ${tr('anggota', 'members')}',
+                  ),
               ],
             ),
           ],
@@ -1306,34 +1548,34 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 TerjualTeks(jumlah),
               ],
 
-              const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
-
-              // Tokopedia Official Partner Badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 2.5,
-                ),
-                decoration: BoxDecoration(
-                  color: orange.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.verified, size: 13, color: orange),
-                    const SizedBox(width: 3),
-                    Text(
-                      tr('Mitra Resmi DisBud', 'Official DisBud Partner'),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: orange,
+              if (!_isKomunitas || item['is_verified'] == true) ...[
+                const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: orange.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.verified, size: 13, color: orange),
+                      const SizedBox(width: 3),
+                      Text(
+                        tr('Mitra Resmi DisBud', 'Official DisBud Partner'),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: orange,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
 
               if (jenis.isNotEmpty) ...[
                 const Text('•', style: TextStyle(color: Color(0xFFD1D5DB))),
@@ -1417,6 +1659,17 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     );
   }
 
+  Widget _communityDetail(IconData icon, String text) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: _textMuted),
+        const SizedBox(width: 4),
+        Text(text, style: const TextStyle(fontSize: 12, color: _textMuted)),
+      ],
+    );
+  }
+
   // ============================================================
   // 3. OFFICIAL MERCHANT CARD (Tokopedia Store Badge)
   // ============================================================
@@ -1428,6 +1681,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     String kontak,
   ) {
     final foto = item['foto_url']?.toString().trim() ?? '';
+    final verified = !_isKomunitas || item['is_verified'] == true;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1465,11 +1719,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                     ),
                   ),
                 ),
-                const Positioned(
-                  bottom: -2,
-                  right: -2,
-                  child: Icon(Icons.check_circle, size: 16, color: orange),
-                ),
+                if (verified)
+                  const Positioned(
+                    bottom: -2,
+                    right: -2,
+                    child: Icon(Icons.check_circle, size: 16, color: orange),
+                  ),
               ],
             ),
             const SizedBox(width: 12),
@@ -1492,37 +1747,48 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   const SizedBox(height: 2),
                   Text(
                     panggung.isNotEmpty
-                        ? tr('Panggung: $panggung', 'Stage name: $panggung')
+                        ? _isKomunitas
+                              ? tr('Ketua: $panggung', 'Leader: $panggung')
+                              : tr(
+                                  'Panggung: $panggung',
+                                  'Stage name: $panggung',
+                                )
                         : (jenis.isNotEmpty
                               ? jenis
-                              : tr('Kota Depok', 'Depok City')),
+                              : item['wilayah']?.toString() ??
+                                    tr(
+                                      'Lokasi belum diisi',
+                                      'Location not set',
+                                    )),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12, color: _textMuted),
                   ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.shield_outlined,
-                        size: 12,
-                        color: orange,
-                      ),
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          tr('Terverifikasi & Aktif', 'Verified & Active'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: orange,
+                  if (verified) ...[
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.shield_outlined,
+                          size: 12,
+                          color: orange,
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            tr('Terverifikasi & Aktif', 'Verified & Active'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: orange,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1659,7 +1925,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     // Jasa otomatis dari alat musik bila belum ada karya (sama dengan
     // daftar di Dashboard Pemusik).
     final contoh = produkList.isEmpty;
-    final daftar = etalasePemusik(produkList, item);
+    final layananKomunitas = _arrayToList(item['layanan']);
+    final daftar = _isKomunitas && layananKomunitas.isNotEmpty && contoh
+        ? [
+            for (final layanan in layananKomunitas)
+              {'_contoh': true, 'jenis_karya': 'jasa', 'judul_karya': layanan},
+          ]
+        : etalasePemusik(produkList, item);
     final tampil = showAllKarya ? daftar : daftar.take(4).toList();
 
     return Padding(
@@ -1963,6 +2235,74 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     );
   }
 
+  Widget _buildFeaturedTracks() {
+    final featured = produkList
+        .where((karya) => karya['is_unggulan'] == true)
+        .toList();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Karya Musik Unggulan', 'Featured Music Works'),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 174,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: featured.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final karya = featured[index];
+                final fotoUrl = karya['foto_url']?.toString().trim() ?? '';
+                final title = karya['judul_karya']?.toString().trim() ?? '';
+                return SizedBox(
+                  width: 150,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 150,
+                          height: 112,
+                          child: fotoUrl.isEmpty
+                              ? const ColoredBox(
+                                  color: Color(0xFFF3F4F6),
+                                  child: Icon(Icons.music_note_rounded),
+                                )
+                              : GambarJaringan(fotoUrl),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Jasa tanpa foto: ikon alat musik + nama alatnya sebagai label.
   Widget _karyaPlaceholder([String alat = '']) {
     return Center(
@@ -2006,7 +2346,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('Tentang Pemusik', 'About the Musician'),
+            _isKomunitas
+                ? tr('Tentang Komunitas', 'About the Community')
+                : tr('Tentang Pemusik', 'About the Musician'),
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -2035,7 +2377,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            tr('Genre Musik', 'Music Genres'),
+            _isKomunitas
+                ? tr('Kategori / Genre Musik', 'Music Category / Genres')
+                : tr('Genre Musik', 'Music Genres'),
             style: const TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
@@ -2450,6 +2794,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     required String nama,
     required String alamat,
     required String kontak,
+    required String contactPerson,
     required String email,
     required String instagram,
     required String facebook,
@@ -2467,8 +2812,12 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           judul: 'WhatsApp',
           subjudul: t(
             context,
-            'Chat langsung dengan pemusik',
-            'Chat directly with the musician',
+            _isKomunitas
+                ? 'Chat langsung dengan komunitas'
+                : 'Chat langsung dengan pemusik',
+            _isKomunitas
+                ? 'Chat directly with the community'
+                : 'Chat directly with the musician',
           ),
           sorot: true,
           onTap: () => _hubungiWhatsApp(kontak),
@@ -2504,7 +2853,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       ]),
     ];
 
-    if (items.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty && contactPerson.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -2519,6 +2870,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               color: textDark,
             ),
           ),
+          if (contactPerson.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${tr('Kontak person', 'Contact person')}: $contactPerson',
+              style: const TextStyle(fontSize: 12, color: _textMuted),
+            ),
+          ],
           const SizedBox(height: 10),
           KartuKontak(
             items: items,
@@ -2576,8 +2934,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final tahun = produk['tahun_karya']?.toString() ?? '';
     final foto = produk['foto_url']?.toString().trim() ?? '';
     final harga = _toDouble(produk['harga']);
-    final namaMusisi =
-        item['nama_musisi']?.toString() ?? tr('Pemusik', 'Musician');
+    final namaMusisi = _namaPenyedia;
 
     showModalBottomSheet<void>(
       context: context,
@@ -2915,7 +3272,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       return;
     }
     if (!mounted) return;
-    final nama = item['nama_musisi']?.toString() ?? 'Pemusik';
+    final nama = _namaPenyedia;
 
     if (kontak.isEmpty) {
       if (!mounted) return;

@@ -44,6 +44,55 @@ class KomunitasService {
     ];
   }
 
+  Future<void> uploadCommunityPhotos(
+    String communityId,
+    List<({Uint8List bytes, String kategori})> photos,
+  ) async {
+    if (photos.isEmpty) return;
+
+    final uploadedUrls = <String>[];
+    try {
+      final existing = await _db
+          .from('pemusik_foto')
+          .select('urutan')
+          .eq('komunitas_id', communityId)
+          .order('urutan', ascending: false)
+          .limit(1);
+      var urutan = existing.isEmpty
+          ? 0
+          : ((existing.first['urutan'] as num?)?.toInt() ?? -1) + 1;
+      final rows = <Map<String, dynamic>>[];
+
+      for (final photo in photos) {
+        final jpeg = await ImageCompressHelper.compressImage(photo.bytes);
+        final path =
+            '$_folder/$communityId/gallery/'
+            '${DateTime.now().microsecondsSinceEpoch}_$urutan.jpg';
+        await _db.storage.from(_bucket).uploadBinary(
+          path,
+          jpeg,
+          fileOptions: const FileOptions(contentType: 'image/jpeg'),
+        );
+        final url = _db.storage.from(_bucket).getPublicUrl(path);
+        uploadedUrls.add(url);
+        rows.add({
+          'komunitas_id': communityId,
+          'foto_url': url,
+          'jenis_foto': photo.kategori == 'Instrumen' ? 'alat_musik' : 'penampilan',
+          'keterangan': photo.kategori,
+          'urutan': urutan++,
+        });
+      }
+
+      await _db.from('pemusik_foto').insert(rows);
+    } catch (_) {
+      for (final url in uploadedUrls) {
+        await _hapusFotoDiam(url);
+      }
+      rethrow;
+    }
+  }
+
   // ------------------------------------------------------------
   // CREATE / UPDATE
   // ------------------------------------------------------------
@@ -114,10 +163,27 @@ class KomunitasService {
   Future<void> deleteKomunitas(Komunitas komunitas) async {
     final id = komunitas.id;
     if (id == null) return;
+    final media = await Future.wait([
+      _db
+          .from('pemusik_foto')
+          .select('foto_url')
+          .eq('komunitas_id', id),
+      _db
+          .from('pemusik_karya')
+          .select('foto_url')
+          .eq('komunitas_id', id),
+    ]);
     final rows = await _db.from(_tabel).delete().eq('id', id).select('id');
     if (rows.isEmpty) throw StateError(_pesanTanpaIzin);
-    final foto = komunitas.fotoUrl;
-    if (foto != null) await _hapusFotoDiam(foto);
+    final fotoUrls = <String>{
+      if (komunitas.fotoUrl != null) komunitas.fotoUrl!,
+      for (final sumber in media)
+        for (final foto in sumber)
+          if (foto['foto_url'] != null) foto['foto_url'].toString(),
+    };
+    for (final url in fotoUrls) {
+      await _hapusFotoDiam(url);
+    }
   }
 
   // ------------------------------------------------------------

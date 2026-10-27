@@ -26,11 +26,13 @@ import '../utils/pesan_galat.dart';
 class KelolaProdukPemusikScreen extends StatelessWidget {
   final String pemusikId;
   final String namaPemusik;
+  final bool komunitas;
 
   const KelolaProdukPemusikScreen({
     super.key,
     required this.pemusikId,
     required this.namaPemusik,
+    this.komunitas = false,
   });
 
   static const background = Color(0xFFFFFAF4);
@@ -47,7 +49,11 @@ class KelolaProdukPemusikScreen extends StatelessWidget {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: KaryaPemusikPanel(pemusikId: pemusikId, namaPemusik: namaPemusik),
+      body: KaryaPemusikPanel(
+        pemusikId: pemusikId,
+        namaPemusik: namaPemusik,
+        komunitas: komunitas,
+      ),
     );
   }
 }
@@ -58,10 +64,12 @@ class KaryaPemusikPanel extends StatefulWidget {
     required this.pemusikId,
     required this.namaPemusik,
     this.tertanam = false,
+    this.komunitas = false,
   });
 
   final String pemusikId;
   final String namaPemusik;
+  final bool komunitas;
 
   /// true: bagian dari layar lain yang sudah bisa digulir (tanpa
   /// ListView / RefreshIndicator sendiri).
@@ -104,10 +112,13 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
         supabase
             .from('pemusik_karya')
             .select()
-            .eq('pemusik_id', widget.pemusikId)
+            .eq(
+              widget.komunitas ? 'komunitas_id' : 'pemusik_id',
+              widget.pemusikId,
+            )
             .order('urutan', ascending: true),
         supabase
-            .from('pemusik')
+            .from(widget.komunitas ? 'komunitas_pemusik' : 'pemusik')
             .select('alat_musik')
             .eq('id', widget.pemusikId)
             .maybeSingle(),
@@ -194,6 +205,7 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
     final jenisLama = existing?['jenis_karya']?.toString().trim() ?? '';
     String selectedKategori = jenisLama.isEmpty ? 'jasa' : jenisLama;
     final pilihanKategori = _unique([..._kategori.keys, selectedKategori]);
+    var isFeatured = existing?['is_unggulan'] == true;
 
     final result = await showDialog<bool>(
       context: context,
@@ -242,6 +254,17 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
                             setDialogState(() => selectedKategori = value);
                           }
                         },
+                      ),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: isFeatured,
+                        activeColor: orange,
+                        title: Text(
+                          tr('Karya musik unggulan', 'Featured music work'),
+                        ),
+                        onChanged: (value) => setDialogState(
+                          () => isFeatured = value ?? false,
+                        ),
                       ),
                       if (pilihanAlat.isNotEmpty) ...[
                         const SizedBox(height: 12),
@@ -467,6 +490,7 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
       deskripsiEn: descriptionEn.text.trim(),
       fotoUrl: hapusFoto ? '' : photo.text.trim(),
       fotoBaru: fotoBaru,
+      isFeatured: isFeatured,
     );
   }
 
@@ -504,6 +528,7 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
     required List<String> instrumenEn,
     required String deskripsiEn,
     required String fotoUrl,
+    required bool isFeatured,
     Uint8List? fotoBaru,
   }) async {
     setState(() => saving = true);
@@ -511,7 +536,10 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
       if (fotoBaru != null) fotoUrl = await _unggahFoto(fotoBaru);
 
       final payload = <String, dynamic>{
-        'pemusik_id': widget.pemusikId,
+        if (widget.komunitas)
+          'komunitas_id': widget.pemusikId
+        else
+          'pemusik_id': widget.pemusikId,
         'judul_karya': nama,
         'judul_karya_en': judulEn,
         'jenis_karya': kategori,
@@ -525,13 +553,13 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
         'deskripsi_en': deskripsiEn,
         'harga': harga,
         'foto_url': fotoUrl.isNotEmpty ? fotoUrl : null,
+        'is_unggulan': isFeatured,
       };
 
       // Baris tersimpan (beserta foto barunya) langsung masuk ke daftar,
       // tanpa memuat ulang seluruh etalase.
       final Map<String, dynamic> row;
       if (existing == null) {
-        payload['is_unggulan'] = false;
         payload['urutan'] = _nextUrutan();
         row = await supabase
             .from('pemusik_karya')
@@ -601,11 +629,13 @@ class _KaryaPemusikPanelState extends State<KaryaPemusikPanel> {
   /// (migrasi 20261016000000). Path unik per unggahan, jadi upsert tidak
   /// diperlukan.
   Future<String> _unggahFoto(Uint8List bytes) async {
-    const bucket = 'pemusik-media';
+    final bucket = widget.komunitas ? 'galeri_sanggar' : 'pemusik-media';
     final terkompres = await ImageCompressHelper.compressImage(bytes);
-    final path =
-        '${widget.pemusikId}/karya/'
-        '${DateTime.now().microsecondsSinceEpoch}.jpg';
+    final path = widget.komunitas
+        ? 'komunitas/${widget.pemusikId}/karya/'
+              '${DateTime.now().microsecondsSinceEpoch}.jpg'
+        : '${widget.pemusikId}/karya/'
+              '${DateTime.now().microsecondsSinceEpoch}.jpg';
     await supabase.storage
         .from(bucket)
         .uploadBinary(

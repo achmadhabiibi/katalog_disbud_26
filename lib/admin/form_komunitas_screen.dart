@@ -48,14 +48,34 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
   late final TextEditingController _whatsapp;
   late final TextEditingController _email;
   late final TextEditingController _instagram;
+  late final TextEditingController _facebook;
+  late final TextEditingController _tiktok;
+  late final TextEditingController _youtube;
+  late final TextEditingController _contactPerson;
+  late final TextEditingController _alatMusik;
   late final TextEditingController _alamat;
   late final TextEditingController _deskripsi;
   late final TextEditingController _deskripsiEn;
+  late final TextEditingController _layanan;
+  late final TextEditingController _pengalaman;
+  late final TextEditingController _prestasi;
 
   String? _wilayah;
   double? _latitude;
   double? _longitude;
   bool _unggulan = false;
+  bool _verified = false;
+  final List<String> _genreTags = [];
+  final List<String> _instrumentTags = [];
+  final Map<String, List<Uint8List>> _fotoTambahan = {};
+  static const List<String> _kategoriFoto = [
+    'Foto Grup',
+    'Penampilan',
+    'Instrumen',
+    'Latihan',
+    'Ketua',
+    'Logo',
+  ];
 
   Uint8List? _fotoBaru;
   bool _hapusFoto = false;
@@ -69,21 +89,40 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
     final k = widget.komunitas;
     _nama = TextEditingController(text: k?.namaKomunitas ?? '');
     _namaEn = TextEditingController(text: k?.namaKomunitasEn ?? '');
-    _kategori = TextEditingController(text: k?.kategori.join(', ') ?? '');
+    _kategori = TextEditingController();
     _kategoriEn = TextEditingController(text: k?.kategoriEn.join(', ') ?? '');
+    _genreTags.addAll(k?.kategori ?? const []);
+    _alatMusik = TextEditingController();
+    _instrumentTags.addAll(k?.alatMusik ?? const []);
     _ketua = TextEditingController(text: k?.ketuaKomunitas ?? '');
     _tahun = TextEditingController(text: k?.tahunBerdiri?.toString() ?? '');
     _anggota = TextEditingController(text: k?.jumlahAnggota?.toString() ?? '');
     _whatsapp = TextEditingController(text: k?.nomorWhatsapp ?? '');
     _email = TextEditingController(text: k?.email ?? '');
     _instagram = TextEditingController(text: k?.instagram ?? '');
+    _facebook = TextEditingController(
+      text: k?.mediaSosial['facebook']?.toString() ?? '',
+    );
+    _tiktok = TextEditingController(
+      text: k?.mediaSosial['tiktok']?.toString() ?? '',
+    );
+    _youtube = TextEditingController(
+      text: k?.mediaSosial['youtube']?.toString() ?? '',
+    );
+    _contactPerson = TextEditingController(text: k?.namaKontakPic ?? '');
     _alamat = TextEditingController(text: k?.alamat ?? '');
     _deskripsi = TextEditingController(text: k?.deskripsi ?? '');
     _deskripsiEn = TextEditingController(text: k?.deskripsiEn ?? '');
+    _layanan = TextEditingController(text: k?.layanan.join('\n') ?? '');
+    _pengalaman = TextEditingController(
+      text: k?.pengalamanBerkesenian.join('\n') ?? '',
+    );
+    _prestasi = TextEditingController(text: k?.prestasiPenghargaan ?? '');
     _wilayah = wilayahAwal(k?.wilayah, k?.alamat);
     _latitude = k?.latitude;
     _longitude = k?.longitude;
     _unggulan = k?.isUnggulan ?? false;
+    _verified = k?.isVerified ?? false;
   }
 
   @override
@@ -99,9 +138,17 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
       _whatsapp,
       _email,
       _instagram,
+      _facebook,
+      _tiktok,
+      _youtube,
+      _contactPerson,
+      _alatMusik,
       _alamat,
       _deskripsi,
       _deskripsiEn,
+      _layanan,
+      _pengalaman,
+      _prestasi,
     ]) {
       c.dispose();
     }
@@ -127,6 +174,30 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
       setState(() {
         _fotoBaru = bytes;
         _hapusFoto = false;
+      });
+    } catch (e) {
+      _pesan(
+        '${tr('Foto tidak dapat dibuka', 'Photo could not be opened')}: '
+        '${pesanGalatUmum(e)}',
+        galat: true,
+      );
+    }
+  }
+
+  Future<void> _pilihFotoGaleri(String kategori) async {
+    try {
+      final files = await ImagePicker().pickMultiImage(
+        imageQuality: 85,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (files.isEmpty) return;
+      final bytes = await Future.wait(files.map((file) => file.readAsBytes()));
+      if (!mounted) return;
+      setState(() {
+        _fotoTambahan
+            .putIfAbsent(kategori, () => [])
+            .addAll(bytes.where((value) => value.isNotEmpty));
       });
     } catch (e) {
       _pesan(
@@ -176,6 +247,25 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
   static List<String> _pisahKoma(String teks) =>
       teks.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
 
+  static List<String> _pisahDaftar(String teks) => teks
+      .split(RegExp(r'[,;\n]'))
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+
+  void _agregarTag(TextEditingController controller, List<String> tags) {
+    final nuevos = _pisahKoma(controller.text);
+    if (nuevos.isEmpty) return;
+    setState(() {
+      for (final tag in nuevos) {
+        if (!tags.any((e) => e.toLowerCase() == tag.toLowerCase())) {
+          tags.add(tag);
+        }
+      }
+      controller.clear();
+    });
+  }
+
   /// "@akun", "instagram.com/akun/", "https://www.instagram.com/akun?x" -> "akun".
   static String _akunInstagram(String teks) {
     var t = teks.trim();
@@ -203,7 +293,7 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
       id: lama?.id,
       namaKomunitas: _nama.text.trim(),
       namaKomunitasEn: _namaEn.text,
-      kategori: _pisahKoma(_kategori.text),
+      kategori: List.of(_genreTags),
       kategoriEn: _pisahKoma(_kategoriEn.text),
       deskripsi: _deskripsi.text,
       deskripsiEn: _deskripsiEn.text,
@@ -211,15 +301,27 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
       tahunBerdiri: int.tryParse(_tahun.text.trim()),
       jumlahAnggota: int.tryParse(_anggota.text.trim()),
       nomorWhatsapp: _whatsapp.text,
+      namaKontakPic: _contactPerson.text,
       email: _email.text,
       instagram: _akunInstagram(_instagram.text),
-      mediaSosial: lama?.mediaSosial ?? const {},
+      mediaSosial: {
+        ...?lama?.mediaSosial,
+        'facebook': _facebook.text.trim(),
+        'tiktok': _tiktok.text.trim(),
+        'youtube': _youtube.text.trim(),
+      }..removeWhere((_, value) => value.toString().trim().isEmpty),
       alamat: _alamat.text,
       wilayah: _wilayah ?? wilayahAwal(null, _alamat.text),
       latitude: _latitude,
       longitude: _longitude,
       fotoUrl: lama?.fotoUrl,
+      alatMusik: List.of(_instrumentTags),
+      layanan: _pisahDaftar(_layanan.text),
+      pengalamanBerkesenian: _pisahDaftar(_pengalaman.text),
+      prestasiPenghargaan: _prestasi.text,
       isUnggulan: _unggulan,
+      isVerified: _verified,
+      isPublished: true,
       createdAt: lama?.createdAt,
     );
 
@@ -234,6 +336,27 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
           : await _service.createKomunitas(data, foto: _fotoBaru);
       if (!mounted) return;
 
+      String? gagalFoto;
+      final foto = [
+        for (final entry in _fotoTambahan.entries)
+          for (final bytes in entry.value) (bytes: bytes, kategori: entry.key),
+      ];
+      if (foto.isNotEmpty) {
+        try {
+          final communityId = hasil.komunitas.id;
+          if (communityId == null) {
+            throw StateError(
+              tr(
+                'ID komunitas tidak dikembalikan setelah disimpan.',
+                'The saved community did not return an ID.',
+              ),
+            );
+          }
+          await _service.uploadCommunityPhotos(communityId, foto);
+        } catch (e) {
+          gagalFoto = pesanGalatUmum(e);
+        }
+      }
       final nama = hasil.komunitas.namaKomunitas;
       var pesan = _modeUbah
           ? tr(
@@ -248,6 +371,11 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
         pesan +=
             ' ${tr('Titik peta belum tersimpan: jalankan migrasi 20261015000000_komunitas_admin.sql.', 'Map point not saved: run the 20261015000000_komunitas_admin.sql migration.')}';
       }
+      if (gagalFoto != null) {
+        pesan +=
+            ' ${tr('Profil tersimpan dan sudah dipublikasikan, tetapi foto tambahan gagal diunggah:', 'Profile saved and published, but additional photos failed to upload:')} $gagalFoto';
+      }
+      if (!mounted) return;
       Navigator.pop(context, pesan);
     } catch (e) {
       if (!mounted) return;
@@ -357,6 +485,8 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
                 _buildFoto(),
+                const SizedBox(height: 8),
+                _buildCommunityGallery(),
                 const SizedBox(height: 18),
                 _judul(tr('Informasi Utama', 'Main Information')),
                 _field(
@@ -373,14 +503,11 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                   ),
                   Icons.translate,
                 ),
-                _field(
+                _buildTagSelector(
                   _kategori,
-                  tr('Kategori / Jenis Musik', 'Category / Music Genre'),
+                  _genreTags,
+                  tr('Genre / Kategori Musik', 'Music Genres / Category'),
                   Icons.category_outlined,
-                  hint: tr(
-                    'Pisahkan dengan koma, mis. Tanjidor, Gambang Kromong',
-                    'Separate with commas, e.g. Tanjidor, Gambang Kromong',
-                  ),
                 ),
                 _field(
                   _kategoriEn,
@@ -393,29 +520,40 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                   tr('Ketua Komunitas', 'Community Leader'),
                   Icons.person_outline,
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _field(
-                        _tahun,
-                        tr('Tahun Berdiri', 'Year Founded'),
-                        Icons.event_outlined,
-                        angka: true,
-                        validator: _cekTahun,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _field(
-                        _anggota,
-                        tr('Jumlah Anggota', 'Members'),
-                        Icons.people_outline,
-                        angka: true,
-                        validator: _cekAnggota,
-                      ),
-                    ),
-                  ],
+                _buildTagSelector(
+                  _alatMusik,
+                  _instrumentTags,
+                  tr('Instrumen yang Dikuasai', 'Instruments'),
+                  Icons.music_note_outlined,
+                ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final tahun = _field(
+                      _tahun,
+                      tr('Tahun Berdiri', 'Year Founded'),
+                      Icons.event_outlined,
+                      angka: true,
+                      validator: _cekTahun,
+                    );
+                    final anggota = _field(
+                      _anggota,
+                      tr('Jumlah Anggota', 'Members'),
+                      Icons.people_outline,
+                      angka: true,
+                      validator: _cekAnggota,
+                    );
+                    if (constraints.maxWidth < 440) {
+                      return Column(children: [tahun, anggota]);
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: tahun),
+                        const SizedBox(width: 12),
+                        Expanded(child: anggota),
+                      ],
+                    );
+                  },
                 ),
                 _kartu(
                   child: SwitchListTile(
@@ -438,8 +576,27 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                     ),
                   ),
                 ),
+                _kartu(
+                  child: SwitchListTile(
+                    value: _verified,
+                    onChanged: (v) => setState(() => _verified = v),
+                    activeThumbColor: orange,
+                    title: Text(
+                      tr('Terverifikasi', 'Verified'),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: textDark,
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 18),
                 _judul(tr('Kontak', 'Contact')),
+                _field(
+                  _contactPerson,
+                  tr('Nama PIC / Kontak Person', 'Contact Person'),
+                  Icons.person_pin_outlined,
+                ),
                 _field(
                   _whatsapp,
                   tr('Nomor WhatsApp', 'WhatsApp Number'),
@@ -463,6 +620,24 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                     'Nama akun atau tautan profil',
                     'Username or profile link',
                   ),
+                ),
+                _field(
+                  _tiktok,
+                  tr('TikTok', 'TikTok'),
+                  Icons.video_library_outlined,
+                  keyboardType: TextInputType.url,
+                ),
+                _field(
+                  _facebook,
+                  tr('Facebook', 'Facebook'),
+                  Icons.public,
+                  keyboardType: TextInputType.url,
+                ),
+                _field(
+                  _youtube,
+                  tr('YouTube', 'YouTube'),
+                  Icons.smart_display_outlined,
+                  keyboardType: TextInputType.url,
                 ),
                 const SizedBox(height: 18),
                 _judul(tr('Lokasi', 'Location')),
@@ -496,6 +671,29 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
                   tr('Deskripsi (Bahasa Inggris)', 'Description (English)'),
                   Icons.translate,
                   maxLines: 6,
+                ),
+                _field(
+                  _layanan,
+                  tr('Karya & Layanan Musik', 'Music Works & Services'),
+                  Icons.library_music_outlined,
+                  maxLines: 4,
+                  hint: tr(
+                    'Satu layanan per baris, mis. Pertunjukan, Workshop',
+                    'One service per line, e.g. Performances, Workshops',
+                  ),
+                ),
+                _field(
+                  _pengalaman,
+                  tr('Pengalaman Berkesenian', 'Artistic Experience'),
+                  Icons.history_edu_outlined,
+                  maxLines: 4,
+                  hint: tr('Satu pengalaman per baris', 'One item per line'),
+                ),
+                _field(
+                  _prestasi,
+                  tr('Prestasi / Penghargaan', 'Achievements / Awards'),
+                  Icons.emoji_events_outlined,
+                  maxLines: 4,
                 ),
                 const SizedBox(height: 10),
                 TombolGradien(
@@ -581,6 +779,169 @@ class _FormKomunitasScreenState extends State<FormKomunitasScreen> {
             ],
           ),
       ],
+    );
+  }
+
+  Widget _buildCommunityGallery() {
+    return _kartu(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr('Karya & Foto Komunitas', 'Community Photos & Portfolio'),
+              style: const TextStyle(
+                color: textDark,
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr(
+                'Pilih satu kategori untuk mengunggah beberapa foto sekaligus.',
+                'Choose a category to upload multiple photos at once.',
+              ),
+              style: const TextStyle(color: textGrey, fontSize: 12),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final kategori in _kategoriFoto)
+                  OutlinedButton.icon(
+                    onPressed: _menyimpan
+                        ? null
+                        : () => _pilihFotoGaleri(kategori),
+                    icon: const Icon(
+                      Icons.add_photo_alternate_outlined,
+                      size: 17,
+                    ),
+                    label: Text(
+                      '$kategori (${_fotoTambahan[kategori]?.length ?? 0})',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            ),
+            for (final entry in _fotoTambahan.entries)
+              if (entry.value.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  entry.key,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: textDark,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var index = 0; index < entry.value.length; index++)
+                      SizedBox(
+                        width: 76,
+                        height: 76,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.memory(
+                                entry.value[index],
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            Positioned(
+                              top: 2,
+                              right: 2,
+                              child: InkWell(
+                                onTap: _menyimpan
+                                    ? null
+                                    : () => setState(
+                                        () => entry.value.removeAt(index),
+                                      ),
+                                child: const CircleAvatar(
+                                  radius: 11,
+                                  backgroundColor: Colors.black54,
+                                  child: Icon(
+                                    Icons.close,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTagSelector(
+    TextEditingController controller,
+    List<String> tags,
+    String label,
+    IconData icon,
+  ) {
+    return _kartu(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (tags.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 0,
+                  children: [
+                    for (final tag in tags)
+                      InputChip(
+                        label: Text(tag, overflow: TextOverflow.ellipsis),
+                        onDeleted: _menyimpan
+                            ? null
+                            : () => setState(() => tags.remove(tag)),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                  ],
+                ),
+              ),
+            TextField(
+              controller: controller,
+              enabled: !_menyimpan,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _agregarTag(controller, tags),
+              decoration: InputDecoration(
+                labelText: label,
+                prefixIcon: Icon(icon),
+                hintText: tr(
+                  'Ketik lalu tekan Enter untuk menambahkan',
+                  'Type and press Enter to add',
+                ),
+                suffixIcon: IconButton(
+                  tooltip: tr('Tambah', 'Add'),
+                  onPressed: _menyimpan
+                      ? null
+                      : () => _agregarTag(controller, tags),
+                  icon: const Icon(Icons.add_circle_outline),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

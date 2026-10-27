@@ -24,6 +24,7 @@ class Komunitas {
     this.tahunBerdiri,
     this.jumlahAnggota,
     this.nomorWhatsapp,
+    this.namaKontakPic,
     this.email,
     this.instagram,
     this.mediaSosial = const {},
@@ -32,7 +33,13 @@ class Komunitas {
     this.latitude,
     this.longitude,
     this.fotoUrl,
+    this.alatMusik = const [],
+    this.layanan = const [],
+    this.pengalamanBerkesenian = const [],
+    this.prestasiPenghargaan,
     this.isUnggulan = false,
+    this.isVerified = false,
+    this.isPublished = true,
     this.createdAt,
   });
 
@@ -52,6 +59,7 @@ class Komunitas {
 
   /// Kolom nomor_kontak_pic.
   final String? nomorWhatsapp;
+  final String? namaKontakPic;
   final String? email;
 
   /// media_sosial->instagram, tanpa "@".
@@ -65,7 +73,13 @@ class Komunitas {
   final double? latitude;
   final double? longitude;
   final String? fotoUrl;
+  final List<String> alatMusik;
+  final List<String> layanan;
+  final List<String> pengalamanBerkesenian;
+  final String? prestasiPenghargaan;
   final bool isUnggulan;
+  final bool isVerified;
+  final bool isPublished;
   final DateTime? createdAt;
 
   bool get adaKoordinat => latitude != null && longitude != null;
@@ -86,6 +100,7 @@ class Komunitas {
       tahunBerdiri: _bulat(map['tahun_berdiri']),
       jumlahAnggota: _bulat(map['jumlah_anggota']),
       nomorWhatsapp: _teks(map['nomor_kontak_pic']),
+      namaKontakPic: _teks(map['nama_kontak_pic']),
       email: _teks(map['email']),
       instagram: _teks(media['instagram']),
       mediaSosial: media,
@@ -94,13 +109,19 @@ class Komunitas {
       latitude: _desimal(map['latitude']),
       longitude: _desimal(map['longitude']),
       fotoUrl: _teks(map['foto_url']),
+      alatMusik: _daftar(map['alat_musik']),
+      layanan: _daftar(map['layanan']),
+      pengalamanBerkesenian: _daftar(map['pengalaman_berkesenian']),
+      prestasiPenghargaan: _teks(map['prestasi_penghargaan']),
       isUnggulan: map['is_unggulan'] == true,
+      isVerified: map['is_verified'] == true,
+      isPublished: map['is_published'] != false,
       createdAt: DateTime.tryParse(map['created_at']?.toString() ?? ''),
     );
   }
 
-  /// Baris untuk insert/update. Kolom yang tidak dikelola form (layanan,
-  /// instrumen, prestasi, ...) tidak disertakan, jadi tidak tertimpa.
+  /// Complete row data for create/update, including profile and publication
+  /// fields managed by the community form.
   Map<String, dynamic> toMap() {
     final media = Map<String, dynamic>.from(mediaSosial);
     final ig = instagram?.trim() ?? '';
@@ -120,12 +141,19 @@ class Komunitas {
       'tahun_berdiri': tahunBerdiri,
       'jumlah_anggota': jumlahAnggota,
       'nomor_kontak_pic': _kosongJadiNull(nomorWhatsapp),
+      'nama_kontak_pic': _kosongJadiNull(namaKontakPic),
       'email': _kosongJadiNull(email),
       'media_sosial': media,
       'alamat': _kosongJadiNull(alamat),
       'wilayah': wilayah,
       'foto_url': _kosongJadiNull(fotoUrl),
+      'alat_musik': alatMusik,
+      'layanan': layanan,
+      'pengalaman_berkesenian': pengalamanBerkesenian,
+      'prestasi_penghargaan': _kosongJadiNull(prestasiPenghargaan),
       'is_unggulan': isUnggulan,
+      'is_verified': isVerified,
+      'is_published': isPublished,
       // Selalu dikirim (null = titik peta dihapus); bila kolomnya belum
       // ada di server, KomunitasService menyimpan ulang tanpa keduanya.
       'latitude': adaKoordinat ? latitude : null,
@@ -146,6 +174,7 @@ class Komunitas {
       tahunBerdiri: tahunBerdiri,
       jumlahAnggota: jumlahAnggota,
       nomorWhatsapp: nomorWhatsapp,
+      namaKontakPic: namaKontakPic,
       email: email,
       instagram: instagram,
       mediaSosial: mediaSosial,
@@ -154,7 +183,13 @@ class Komunitas {
       latitude: latitude,
       longitude: longitude,
       fotoUrl: hapusFoto ? null : (fotoUrl ?? this.fotoUrl),
+      alatMusik: alatMusik,
+      layanan: layanan,
+      pengalamanBerkesenian: pengalamanBerkesenian,
+      prestasiPenghargaan: prestasiPenghargaan,
       isUnggulan: isUnggulan,
+      isVerified: isVerified,
+      isPublished: isPublished,
       createdAt: createdAt,
     );
   }

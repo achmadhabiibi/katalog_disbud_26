@@ -413,7 +413,10 @@ class SupabaseService {
     String? wilayah,
   }) async {
     Future<PostgrestList> jalankan(String? filterWilayah) {
-      var query = client.from('komunitas_pemusik').select();
+      var query = client
+          .from('komunitas_pemusik')
+          .select()
+          .eq('is_published', true);
 
       if (filterWilayah != null) query = query.or(filterWilayah);
 
