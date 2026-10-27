@@ -711,34 +711,49 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   /// nama sanggar, rentang harga paket, dan tombol Pesan Tarian.
   void _showFullGallery(
     List<String> urls,
-    String title,
     int initialIndex, {
+    String? title,
     InfoGaleri? info,
+    Map<String, String>? kategoriPerFoto,
   }) {
+    final s = sanggar;
+    final galeri = _galeri;
+    final mapKategori = Map<String, String>.from(kategoriPerFoto ?? const {});
+    if (mapKategori.isEmpty) {
+      for (final col in galeri.koleksi) {
+        for (final u in col.urls) {
+          mapKategori.putIfAbsent(u, () => col.judul);
+        }
+      }
+    }
+
     bukaGaleriLayarPenuh(
       context,
       foto: urls,
       indeksAwal: initialIndex,
       judul: title,
+      kategoriPerFoto: mapKategori,
       fotoUlasan: fotoDariUlasan(ulasan.ulasan),
       info:
           info ??
-          InfoGaleri(
-            judul: localizedDataValue(
-              context,
-              sanggar!,
-              idKeys: const ['nama_sanggar'],
-              enKeys: const [
-                'nama_sanggar_en',
-                'nama_sanggar_english',
-                'english_name',
-              ],
-              fallback: tr('Sanggar', 'Studio'),
-            ),
-            harga: _teksHargaSanggar(),
-            labelAksi: tr('Pesan Tarian', 'Order Dance'),
-            onAksi: () => _bukaPaketTari(null, langsungPesan: true),
-          ),
+          (s != null
+              ? InfoGaleri(
+                  judul: localizedDataValue(
+                    context,
+                    s,
+                    idKeys: const ['nama_sanggar'],
+                    enKeys: const [
+                      'nama_sanggar_en',
+                      'nama_sanggar_english',
+                      'english_name',
+                    ],
+                    fallback: tr('Sanggar', 'Studio'),
+                  ),
+                  harga: _teksHargaSanggar(),
+                  labelAksi: tr('Pesan Tarian', 'Order Dance'),
+                  onAksi: () => _bukaPaketTari(null, langsungPesan: true),
+                )
+              : null),
     );
   }
 
@@ -795,8 +810,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
       hargaTerjamin: hargaSatuTarian != null,
       onTapFoto: (sheetContext, idx) => _showFullGallery(
         tarianPhotos,
-        nama,
         idx,
+        title: nama,
         info: InfoGaleri(
           judul: nama,
           harga: _teksHargaTarian(item),
@@ -951,7 +966,6 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     isAdmin: _isAdmin,
                     onBukaGaleri: (foto, indeks) => _showFullGallery(
                       foto,
-                      tr('Galeri Sanggar', 'Studio Gallery'),
                       indeks,
                     ),
                     onTakeDownFoto: _takeDownFoto,
@@ -983,7 +997,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                     logoUrl: logoUrl,
                     namaPic: _namaPicSanggar(),
                     onBukaLogo: () =>
-                        _showFullGallery([logoUrl], namaSanggar, 0),
+                        _showFullGallery([logoUrl], 0, title: namaSanggar),
                     onChat: _bukaChat,
                   );
                 },

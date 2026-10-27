@@ -218,26 +218,32 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     await _terapkan(() => _loadingFotoPemusik = true);
     try {
       final ownerColumn = _isKomunitas ? 'komunitas_id' : 'pemusik_id';
-      final results = await Future.wait([
-        supabase
+      List<dynamic> rows;
+      try {
+        rows = await supabase
             .from('pemusik_foto')
-            .select('id, foto_url, keterangan, urutan')
+            .select('id, foto_url, keterangan, urutan, jenis_foto, kategori')
             .eq(ownerColumn, item['id'])
-            .eq('jenis_foto', 'alat_musik')
-            .order('urutan', ascending: true),
-        supabase
+            .order('urutan', ascending: true);
+      } catch (_) {
+        rows = await supabase
             .from('pemusik_foto')
-            .select('id, foto_url, keterangan, urutan')
+            .select('id, foto_url, keterangan, urutan, jenis_foto')
             .eq(ownerColumn, item['id'])
-            .eq('jenis_foto', 'penampilan')
-            .order('urutan', ascending: true),
-      ]);
+            .order('urutan', ascending: true);
+      }
 
       await _terapkan(() {
-        fotoAlatMusikList = List<Map<String, dynamic>>.from(results[0] as List);
-        fotoPenampilanList = List<Map<String, dynamic>>.from(
-          results[1] as List,
-        );
+        fotoAlatMusikList = [
+          for (final r in rows)
+            if (r['jenis_foto'] == 'alat_musik')
+              Map<String, dynamic>.from(r as Map),
+        ];
+        fotoPenampilanList = [
+          for (final r in rows)
+            if (r['jenis_foto'] != 'alat_musik')
+              Map<String, dynamic>.from(r as Map),
+        ];
         _loadingFotoPemusik = false;
         _fotoGalat = null;
       });
@@ -664,7 +670,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       for (final foto in [...fotoAlatMusikList, ...fotoPenampilanList]) {
         final url = foto['foto_url']?.toString().trim() ?? '';
         if (url.isEmpty) continue;
-        final kategori = foto['keterangan']?.toString().trim();
+        final kategori =
+            (foto['kategori'] ?? foto['keterangan'])?.toString().trim();
         final title = kategori == null || kategori.isEmpty
             ? tr('Foto Komunitas', 'Community Photos')
             : kategori;
@@ -720,16 +727,28 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   /// nama pemusik, rentang harga produk, dan tombol Pesan Pemusik.
   void _showFullGallery(
     List<String> urls,
-    String title,
     int initialIndex, {
+    String? title,
     InfoGaleri? info,
+    Map<String, String>? kategoriPerFoto,
   }) {
     final produk = _produkUtama;
+    final galeri = _galeri;
+    final mapKategori = Map<String, String>.from(kategoriPerFoto ?? const {});
+    if (mapKategori.isEmpty) {
+      for (final col in galeri.koleksi) {
+        final t = col['title']?.toString() ?? '';
+        for (final u in col['urls'] as List<String>) {
+          mapKategori.putIfAbsent(u, () => t);
+        }
+      }
+    }
     bukaGaleriLayarPenuh(
       context,
       foto: urls,
       indeksAwal: initialIndex,
       judul: title,
+      kategoriPerFoto: mapKategori,
       fotoUlasan: fotoDariUlasan(_ulasan.ulasan),
       info:
           info ??
@@ -1043,14 +1062,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                   (_) => _buildTentangPemusik(bio),
                 ],
 
-                if (_isKomunitas &&
-                    (_loadingFotoPemusik ||
-                        _fotoGalat != null ||
-                        _allFlattenedPhotos.isNotEmpty)) ...[
-                  (_) => _dividerSpacer(),
-                  (_) => _buildCommunityPhotoGrid(),
-                ],
-
                 // ── Pengalaman Berkesenian ──
                 if (pengalaman.isNotEmpty) ...[
                   (_) => _dividerSpacer(),
@@ -1122,101 +1133,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // 1. HERO CAROUSEL (Tokopedia Style with Swipe & 1/N Counter)
   // ============================================================
 
-  Widget _buildCommunityPhotoGrid() {
-    if (_fotoGalat != null && !_loadingFotoPemusik) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              tr('Karya & Foto Sanggar/Komunitas', 'Community Photos & Works'),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: textDark,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${tr('Foto gagal dimuat', 'Photos could not be loaded')}: $_fotoGalat',
-              style: const TextStyle(color: Colors.red, fontSize: 12),
-            ),
-            TextButton.icon(
-              onPressed: _loadFotoPemusik,
-              icon: const Icon(Icons.refresh),
-              label: Text(tr('Coba lagi', 'Retry')),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final photos = _allFlattenedPhotos;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('Karya & Foto Sanggar/Komunitas', 'Community Photos & Works'),
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: textDark,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (_loadingFotoPemusik && photos.isEmpty)
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var index = 0; index < 4; index++)
-                  SizedBox(
-                    width: (MediaQuery.sizeOf(context).width - 48) / 2,
-                    height: 140,
-                    child: const KilauMemuat(warna: Color(0xFFF3F4F6)),
-                  ),
-              ],
-            )
-          else
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 600 ? 3 : 2;
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: photos.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: 1.15,
-                  ),
-                  itemBuilder: (context, index) => GestureDetector(
-                    onTap: () => _showFullGallery(
-                      photos,
-                      tr('Karya & Foto Komunitas', 'Community Photos & Works'),
-                      index,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: GambarJaringan(
-                        photos[index],
-                        latar: const Color(0xFFF3F4F6),
-                        rasioDecodeMaks: GambarJaringan.rasioFotoKamera,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTokopediaHeroCarousel() {
     final photos = _allFlattenedPhotos;
     final collections = _fotoCollections;
@@ -1251,11 +1167,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                 itemBuilder: (context, index) {
                   final url = photos[index];
                   return GestureDetector(
-                    onTap: () => _showFullGallery(
-                      photos,
-                      tr('Portofolio Pemusik', 'Musician Portfolio'),
-                      index,
-                    ),
+                    onTap: () => _showFullGallery(photos, index),
                     child: GambarJaringan(
                       url,
                       saatGagal: const LogoCadangan(skala: 0.45, opasitas: 0.6),
@@ -1298,11 +1210,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               top: 12,
               right: 14,
               child: InkWell(
-                onTap: () => _showFullGallery(
-                  photos,
-                  tr('Portofolio Pemusik', 'Musician Portfolio'),
-                  indeksTampil(),
-                ),
+                onTap: () => _showFullGallery(photos, indeksTampil()),
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
@@ -1700,7 +1608,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
               children: [
                 GestureDetector(
                   onTap: foto.isNotEmpty
-                      ? () => _showFullGallery([foto], nama, 0)
+                      ? () => _showFullGallery([foto], 0, title: nama)
                       : null,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
@@ -2975,8 +2883,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
                             onTap: foto.isNotEmpty
                                 ? () => _showFullGallery(
                                     [foto],
-                                    judul,
                                     0,
+                                    title: judul,
                                     info: InfoGaleri(
                                       judul: judul,
                                       harga: _teksHargaProduk(harga),

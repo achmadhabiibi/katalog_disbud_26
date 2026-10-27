@@ -58,12 +58,14 @@ List<String> _rapikan(Iterable<String> urls) =>
     urls.map((u) => u.trim()).where((u) => u.isNotEmpty).toSet().toList();
 
 /// Buka galeri layar penuh di [foto] ke-[indeksAwal]. Tab Ulasan
-/// muncul bila [fotoUlasan] tidak kosong.
+/// muncul bila [fotoUlasan] tidak kosong. [kategoriPerFoto] memetakan
+/// URL foto ke judul kategori dinamis (mis. "Foto Grup", "Penampilan").
 Future<void> bukaGaleriLayarPenuh(
   BuildContext context, {
   required List<String> foto,
   int indeksAwal = 0,
   String? judul,
+  Map<String, String>? kategoriPerFoto,
   List<String> fotoUlasan = const [],
   InfoGaleri? info,
 }) {
@@ -82,6 +84,7 @@ Future<void> bukaGaleriLayarPenuh(
         foto: produk,
         indeksAwal: awal < 0 ? 0 : awal,
         judul: judul,
+        kategoriPerFoto: kategoriPerFoto,
         fotoUlasan: _rapikan(fotoUlasan),
         info: info,
       ),
@@ -96,6 +99,7 @@ class GaleriLayarPenuh extends StatefulWidget {
     required this.foto,
     this.indeksAwal = 0,
     this.judul,
+    this.kategoriPerFoto,
     this.fotoUlasan = const [],
     this.info,
   });
@@ -103,6 +107,7 @@ class GaleriLayarPenuh extends StatefulWidget {
   final List<String> foto;
   final int indeksAwal;
   final String? judul;
+  final Map<String, String>? kategoriPerFoto;
   final List<String> fotoUlasan;
   final InfoGaleri? info;
 
@@ -232,8 +237,23 @@ class _GaleriLayarPenuhState extends State<GaleriLayarPenuh> {
     );
   }
 
+  String _judulAktif() {
+    if (_tab == 1) {
+      return tr('Foto Ulasan', 'Review Photos');
+    }
+    final foto = _foto;
+    if (_indeks >= 0 && _indeks < foto.length) {
+      final url = foto[_indeks];
+      final kat = widget.kategoriPerFoto?[url]?.trim();
+      if (kat != null && kat.isNotEmpty) {
+        return kat;
+      }
+    }
+    return widget.judul ?? '';
+  }
+
   Widget _bilahAtas() {
-    final judul = widget.judul ?? '';
+    final judul = _judulAktif();
 
     return SizedBox(
       height: 52,
@@ -260,7 +280,10 @@ class _GaleriLayarPenuhState extends State<GaleriLayarPenuh> {
                 : Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _tabJudul(tr('Produk', 'Product'), 0),
+                      _tabJudul(
+                        judul.isNotEmpty ? judul : tr('Produk', 'Product'),
+                        0,
+                      ),
                       const SizedBox(width: 20),
                       _tabJudul(
                         tr(
