@@ -412,30 +412,39 @@ class SupabaseService {
     bool? unggulan,
     String? wilayah,
   }) async {
-    Future<PostgrestList> jalankan(String? filterWilayah) {
-      var query = client
-          .from('komunitas_pemusik')
-          .select()
-          .eq('is_published', true);
+    Future<PostgrestList> jalankan(String? filterWilayah) async {
+      Future<PostgrestList> queryDengan(bool sertakanFoto) {
+        var query = client
+            .from('komunitas_pemusik')
+            .select(sertakanFoto ? '*, pemusik_foto(foto_url, urutan)' : '*')
+            .eq('is_published', true);
 
-      if (filterWilayah != null) query = query.or(filterWilayah);
+        if (filterWilayah != null) query = query.or(filterWilayah);
 
-      if (unggulan != null) {
-        query = query.eq('is_unggulan', unggulan);
+        if (unggulan != null) {
+          query = query.eq('is_unggulan', unggulan);
+        }
+
+        final keyword = _kataKunciAman(search);
+        if (keyword.isNotEmpty) {
+          query = query.or(
+            'nama_komunitas.ilike.%$keyword%,'
+            'deskripsi.ilike.%$keyword%,'
+            'ketua_komunitas.ilike.%$keyword%',
+          );
+        }
+
+        return query
+            .order('is_unggulan', ascending: false)
+            .order('nama_komunitas', ascending: true);
       }
 
-      final keyword = _kataKunciAman(search);
-      if (keyword.isNotEmpty) {
-        query = query.or(
-          'nama_komunitas.ilike.%$keyword%,'
-          'deskripsi.ilike.%$keyword%,'
-          'ketua_komunitas.ilike.%$keyword%',
-        );
+      try {
+        return await queryDengan(true);
+      } catch (e) {
+        debugPrint('[Komunitas] Fallback select tanpa relasi pemusik_foto: $e');
+        return await queryDengan(false);
       }
-
-      return query
-          .order('is_unggulan', ascending: false)
-          .order('nama_komunitas', ascending: true);
     }
 
     try {

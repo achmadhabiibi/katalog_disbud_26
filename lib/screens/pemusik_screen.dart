@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/gambar_jaringan.dart';
+import '../utils/foto_sanggar.dart';
 import '../utils/harga.dart';
 import '../widgets/harga_teks.dart';
 import '../widgets/kembali_ke_atas.dart';
@@ -671,6 +672,8 @@ class _KomunitasCard extends StatelessWidget {
 
     final jenis = _arrayValue('jenis_musik');
 
+    final coverUrl = fotoKomunitas(komunitas);
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -683,17 +686,23 @@ class _KomunitasCard extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 1.05,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Container(
-                    color: const Color(0xFFE8F0FF),
-                    child: const Center(
-                      child: Icon(Icons.groups, size: 50, color: Colors.blue),
+              child: coverUrl.isNotEmpty
+                  ? GambarJaringan(
+                      coverUrl,
+                      fit: BoxFit.cover,
+                      saatGagal: Container(
+                        color: const Color(0xFFE8F0FF),
+                        child: const Center(
+                          child: Icon(Icons.groups, size: 50, color: Colors.blue),
+                        ),
+                      ),
+                    )
+                  : Container(
+                      color: const Color(0xFFE8F0FF),
+                      child: const Center(
+                        child: Icon(Icons.groups, size: 50, color: Colors.blue),
+                      ),
                     ),
-                  ),
-                ],
-              ),
             ),
 
             Padding(

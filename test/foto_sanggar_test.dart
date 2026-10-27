@@ -64,4 +64,47 @@ void main() {
       expect(_nama(hasil), ['Hanya Logo', 'Tanpa Foto']);
     });
   });
+
+  group('fotoKomunitas', () {
+    test('prioritaskan foto_url utama komunitas', () {
+      final k = {
+        'nama_komunitas': 'Komunitas Betawi',
+        'foto_url': 'https://example.com/cover.jpg',
+        'logo_url': 'https://example.com/logo.png',
+        'pemusik_foto': [
+          {'foto_url': 'https://example.com/gallery1.jpg', 'urutan': 0},
+        ],
+      };
+      expect(fotoKomunitas(k), 'https://example.com/cover.jpg');
+    });
+
+    test('fallback ke logo_url bila foto_url kosong', () {
+      final k = {
+        'nama_komunitas': 'Komunitas Betawi',
+        'foto_url': '',
+        'logo_url': 'https://example.com/logo.png',
+      };
+      expect(fotoKomunitas(k), 'https://example.com/logo.png');
+    });
+
+    test('fallback ke foto pertama dari relasi pemusik_foto terurut', () {
+      final k = {
+        'nama_komunitas': 'Komunitas Betawi',
+        'pemusik_foto': [
+          {'foto_url': 'https://example.com/gallery2.jpg', 'urutan': 2},
+          {'foto_url': 'https://example.com/gallery1.jpg', 'urutan': 0},
+        ],
+      };
+      expect(fotoKomunitas(k), 'https://example.com/gallery1.jpg');
+    });
+
+    test('kembalikan string kosong bila tidak ada foto valid', () {
+      final k = {
+        'nama_komunitas': 'Komunitas Betawi',
+        'foto_url': 'invalid-path/image.jpg',
+        'media_sosial': {},
+      };
+      expect(fotoKomunitas(k), '');
+    });
+  });
 }

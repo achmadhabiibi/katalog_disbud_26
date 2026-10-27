@@ -22,6 +22,7 @@ import '../widgets/kembali_ke_atas.dart';
 import '../widgets/kartu_feed.dart';
 import '../widgets/katalog_card.dart';
 import '../widgets/kartu_pengelolaan.dart';
+import '../widgets/kilau_memuat.dart';
 import '../widgets/pemusik_card.dart';
 import '../widgets/sanggar_card.dart';
 
@@ -2121,7 +2122,36 @@ class _KartuKomunitasBeranda extends StatelessWidget {
       idKeys: const ['jenis_musik'],
       enKeys: const ['jenis_musik_en'],
     );
+    final coverUrl = fotoKomunitas(komunitas);
     const sudut = BorderRadius.all(Radius.circular(16));
+
+    Widget buildPlaceholder() {
+      return const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFE7F3FF), Color(0xFFD5E9FA)],
+          ),
+        ),
+        child: Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Color(0xBFFFFFFF),
+              shape: BoxShape.circle,
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Icon(
+                Icons.groups_rounded,
+                size: 38,
+                color: Color(0xFF4A78A8),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return ClipRRect(
       borderRadius: sudut,
@@ -2135,30 +2165,19 @@ class _KartuKomunitasBeranda extends StatelessWidget {
               SizedBox(
                 height: 116,
                 width: double.infinity,
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFE7F3FF), Color(0xFFD5E9FA)],
-                    ),
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: 70,
-                      height: 70,
-                      decoration: const BoxDecoration(
-                        color: Color(0xBFFFFFFF),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.groups_rounded,
-                        size: 38,
-                        color: Color(0xFF4A78A8),
-                      ),
-                    ),
-                  ),
-                ),
+                child: coverUrl.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: coverUrl,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: 116,
+                        fadeInDuration: const Duration(milliseconds: 250),
+                        placeholder: (_, _) => const KilauMemuat(
+                          warna: Color(0xFFE7F3FF),
+                        ),
+                        errorWidget: (_, _, _) => buildPlaceholder(),
+                      )
+                    : buildPlaceholder(),
               ),
               Expanded(
                 child: Padding(

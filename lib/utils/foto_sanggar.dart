@@ -32,6 +32,68 @@ String fotoSanggar(Map<String, dynamic> sanggar) {
   return '';
 }
 
+/// Foto cover valid untuk kartu komunitas musik. Memeriksa kolom foto_url,
+/// logo_url, variasi nama kolom cover, logo pada media_sosial, serta foto
+/// pertama dari relasi pemusik_foto / komunitas_foto. String kosong bila
+/// belum ada foto.
+String fotoKomunitas(Map<String, dynamic> k) {
+  for (final key in const [
+    'foto_url',
+    'logo_url',
+    'image_url',
+    'cover_url',
+    'foto_grup_url',
+    'foto_ketua_url',
+    'photo_url',
+    'foto',
+    'photo',
+  ]) {
+    final url = urlFotoValid(k[key]);
+    if (url.isNotEmpty) return url;
+  }
+
+  if (k['media_sosial'] is Map) {
+    final ms = k['media_sosial'] as Map;
+    for (final key in const ['logo_url', 'foto_url', 'image_url']) {
+      final url = urlFotoValid(ms[key]);
+      if (url.isNotEmpty) return url;
+    }
+  }
+
+  for (final listKey in const [
+    'pemusik_foto',
+    'komunitas_foto',
+    'fotos',
+    'photos',
+  ]) {
+    final list = k[listKey];
+    if (list is List && list.isNotEmpty) {
+      final sortedList = List.from(list);
+      sortedList.sort((a, b) {
+        if (a is Map && b is Map) {
+          final ua = (a['urutan'] as num?)?.toInt() ?? 999;
+          final ub = (b['urutan'] as num?)?.toInt() ?? 999;
+          return ua.compareTo(ub);
+        }
+        return 0;
+      });
+      for (final item in sortedList) {
+        if (item is Map) {
+          final url = urlFotoValid(
+            item['foto_url'] ?? item['url'] ?? item['image_url'],
+          );
+          if (url.isNotEmpty) return url;
+        } else if (item is String) {
+          final url = urlFotoValid(item);
+          if (url.isNotEmpty) return url;
+        }
+      }
+    }
+  }
+
+  return '';
+}
+
 /// Daftar Sanggar Unggulan: yang punya foto lebih dulu, lalu grade A
 /// sebelum B; sanggar tanpa foto mengisi sisa tempat di belakang bila
 /// yang berfoto kurang dari [batas]. Urutan asal (nama) dipertahankan

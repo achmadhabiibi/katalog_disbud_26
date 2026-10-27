@@ -66,7 +66,7 @@ class KartuFeed extends StatelessWidget {
       enKeys: const ['jenis_musik_en'],
     );
     return IsiKatalog(
-      fotoUrl: urlFotoValid(komunitas['foto_url']),
+      fotoUrl: fotoKomunitas(komunitas),
       judul: localizedDataValue(
         context,
         komunitas,
