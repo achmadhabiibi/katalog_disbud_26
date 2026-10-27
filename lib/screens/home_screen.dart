@@ -1754,20 +1754,26 @@ class JelajahiMenu extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              for (var i = 0; i < _kategori.length; i++)
-                Expanded(
-                  child: _TombolJelajahi(
-                    label: bahasaInggris
-                        ? _kategori[i].labelEn
-                        : _kategori[i].labelId,
-                    assetPath: _kategori[i].aset,
-                    warnaLatar: _kategori[i].warnaLatar,
-                    onTap: aksi[i],
-                  ),
-                ),
-            ],
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (var i = 0; i < _kategori.length; i++)
+                    Expanded(
+                      child: _TombolJelajahi(
+                        label: bahasaInggris
+                            ? _kategori[i].labelEn
+                            : _kategori[i].labelId,
+                        assetPath: _kategori[i].aset,
+                        warnaLatar: _kategori[i].warnaLatar,
+                        onTap: aksi[i],
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
@@ -1806,12 +1812,14 @@ class _TombolJelajahi extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Center(
-                child: Image.asset(
-                  assetPath,
-                  width: 40,
-                  height: 40,
-                  cacheWidth: 120,
-                  fit: BoxFit.contain,
+                child: ClipOval(
+                  child: Image.asset(
+                    assetPath,
+                    width: 40,
+                    height: 40,
+                    cacheWidth: 120,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             ),
@@ -1820,6 +1828,7 @@ class _TombolJelajahi extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 11.5,
