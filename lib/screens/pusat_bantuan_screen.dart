@@ -531,7 +531,7 @@ class _Faq extends StatelessWidget {
   }
 }
 
-/// Isi FAQ Grade: kartu Grade A dan Grade B, lalu tips filter grade.
+/// Isi FAQ Grade: kebijakan kurasi Disbud DKI, kartu Grade A dan B, lalu tips filter.
 class _IsiGrade extends StatelessWidget {
   const _IsiGrade();
 
@@ -540,34 +540,38 @@ class _IsiGrade extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Text(
+          tr(
+            'Hasil Kurasi Sanggar Seni Tari Tahap I berdasarkan Grade A dan '
+                'Grade B digunakan dalam kegiatan atau event yang didukung oleh '
+                'Dinas Kebudayaan Provinsi DKI Jakarta dengan ketentuan:',
+            'Dance Studio Curation Phase I results based on Grade A and '
+                'Grade B are used in activities or events supported by the '
+                'Jakarta Provincial Culture Office under the following terms:',
+          ),
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.55,
+            color: Color(0xFF374151),
+          ),
+        ),
+        const SizedBox(height: 12),
         _KartuGrade(
           grade: 'A',
-          judul: tr('Panggung besar', 'Big stage'),
           isi: tr(
-            'Pengalaman tampil di event skala besar & internasional. Pilihan '
-                'tepat untuk acara besar yang butuh performa spektakuler dan '
-                'personel lengkap.',
-            'Experienced at large-scale & international events. The right '
-                'pick for big occasions that need a spectacular performance '
-                'and a full crew.',
+            'Mendukung kegiatan atau event tingkat Provinsi atau Nasional.',
+            'Supports activities or events at the Provincial or National level.',
           ),
-          warna: AppColors.orangeDeep,
-          latar: AppColors.orangeTint,
         ),
         const SizedBox(height: 10),
         _KartuGrade(
           grade: 'B',
-          judul: tr('Hangat & fleksibel', 'Warm & flexible'),
           isi: tr(
-            'Sangat cocok untuk acara syukuran, pernikahan, atau gathering '
-                'dengan konsep hangat dan bajet fleksibel. Kualitas tetap '
-                'terkurasi resmi.',
-            'Perfect for thanksgiving gatherings, weddings or get-togethers '
-                'with a warm concept and a flexible budget. Quality is still '
-                'officially curated.',
+            'Mendukung kegiatan atau event tingkat Provinsi, Kota '
+                'Administrasi, Kabupaten, atau Kecamatan.',
+            'Supports activities or events at the Provincial, Administrative '
+                'City, Regency, or District level.',
           ),
-          warna: AppColors.blue,
-          latar: const Color(0xFFEAF1F0),
         ),
         const SizedBox(height: 12),
         Text(
@@ -591,69 +595,59 @@ class _IsiGrade extends StatelessWidget {
 class _KartuGrade extends StatelessWidget {
   const _KartuGrade({
     required this.grade,
-    required this.judul,
     required this.isi,
-    required this.warna,
-    required this.latar,
   });
 
   final String grade;
-  final String judul;
   final String isi;
-  final Color warna;
-  final Color latar;
 
   @override
   Widget build(BuildContext context) {
+    final isGradeA = grade == 'A';
+
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: latar,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: warna,
-              borderRadius: BorderRadius.circular(10),
+              color: isGradeA
+                  ? const Color(0xFFF3F4F6)
+                  : const Color(0xFFF9FAFB),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: isGradeA
+                    ? const Color(0xFFD1D5DB)
+                    : const Color(0xFFE5E7EB),
+              ),
             ),
             child: Text(
-              grade,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
+              'Grade $grade',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: isGradeA
+                    ? const Color(0xFF1F2937)
+                    : const Color(0xFF374151),
+                letterSpacing: 0.2,
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Grade $grade · $judul',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: warna,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isi,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.5,
-                    color: AppColors.ink,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 8),
+          Text(
+            isi,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: Color(0xFF1F2937),
+              fontWeight: FontWeight.w500,
             ),
           ),
         ],
