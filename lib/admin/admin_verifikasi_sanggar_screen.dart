@@ -327,45 +327,56 @@ class _AdminVerifikasiSanggarScreenState
             ? const Center(
                 child: CircularProgressIndicator(color: AppColors.orange),
               )
-            : ListView(
+            : _galat != null
+            ? ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                children: [_Kosong(_galat!)],
+              )
+            : _daftar.isEmpty
+            ? ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
                 children: [
-                  if (_galat != null)
-                    _Kosong(_galat!)
-                  else if (_daftar.isEmpty)
-                    _Kosong(switch (_status) {
-                      StatusPengajuan.pending when _pemusik => tr(
-                        'Tidak ada pendaftaran akun pemusik yang menunggu verifikasi.',
-                        'No musician account registrations awaiting verification.',
-                      ),
-                      StatusPengajuan.pending => tr(
-                        'Tidak ada pendaftaran akun sanggar yang menunggu verifikasi.',
-                        'No studio account registrations awaiting verification.',
-                      ),
-                      StatusPengajuan.approved => tr(
-                        'Belum ada pengajuan yang disetujui.',
-                        'No approved requests yet.',
-                      ),
-                      StatusPengajuan.rejected => tr(
-                        'Belum ada pengajuan yang ditolak.',
-                        'No rejected requests yet.',
-                      ),
-                    })
-                  else
-                    for (final p in _daftar) ...[
-                      _KartuPengajuan(
-                        pengajuan: p,
-                        pemusik: _pemusik,
-                        pemohon: _pemohon(p),
-                        sibuk: _sibuk.contains(_id(p)),
-                        onDokumen: () => _bukaDokumen(p),
-                        onSetujui: () => _setujui(p),
-                        onTolak: () => _tolak(p),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
+                  _Kosong(switch (_status) {
+                    StatusPengajuan.pending when _pemusik => tr(
+                      'Tidak ada pendaftaran akun pemusik yang menunggu verifikasi.',
+                      'No musician account registrations awaiting verification.',
+                    ),
+                    StatusPengajuan.pending => tr(
+                      'Tidak ada pendaftaran akun sanggar yang menunggu verifikasi.',
+                      'No studio account registrations awaiting verification.',
+                    ),
+                    StatusPengajuan.approved => tr(
+                      'Belum ada pengajuan yang disetujui.',
+                      'No approved requests yet.',
+                    ),
+                    StatusPengajuan.rejected => tr(
+                      'Belum ada pengajuan yang ditolak.',
+                      'No rejected requests yet.',
+                    ),
+                  }),
                 ],
+              )
+            : ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+                itemCount: _daftar.length,
+                itemBuilder: (context, index) {
+                  final p = _daftar[index];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _KartuPengajuan(
+                      pengajuan: p,
+                      pemusik: _pemusik,
+                      pemohon: _pemohon(p),
+                      sibuk: _sibuk.contains(_id(p)),
+                      onDokumen: () => _bukaDokumen(p),
+                      onSetujui: () => _setujui(p),
+                      onTolak: () => _tolak(p),
+                    ),
+                  );
+                },
               ),
       ),
     );

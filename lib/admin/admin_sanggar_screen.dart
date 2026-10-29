@@ -1,7 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../widgets/gambar_jaringan.dart';
 import 'tambah_sanggar_screen.dart';
 import 'edit_sanggar_screen.dart';
 import 'kelola_prestasi_screen.dart';
@@ -24,7 +24,6 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
   static const amber = Color(0xFFB45309);
   static const slate = Color(0xFF1E293B);
   static const slateMuted = Color(0xFF64748B);
-  static const cardBackground = Color(0xFFFAFAFA);
   static const hairline = Color(0xFFE7E5E4);
 
   final supabase = Supabase.instance.client;
@@ -371,181 +370,18 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
                             itemBuilder: (context, index) {
                               final item = filtered[index];
 
-                              return _buildSanggarItem(item);
+                              return _SanggarItem(
+                                item: item,
+                                menu: _buildMenu(item),
+                                onOpenFoto: () => _openFoto(item),
+                                onOpenKarya: () => _openKarya(item),
+                              );
                             },
                           ),
                   ),
                 ),
               ],
             ),
-    );
-  }
-
-  Widget _buildSanggarItem(Map<String, dynamic> item) {
-    final grup = item['foto_grup_url']?.toString() ?? '';
-
-    final fallback = item['foto_url']?.toString() ?? '';
-
-    final foto = grup.trim().isNotEmpty ? grup : fallback;
-
-    final alamat = item['alamat_sanggar']?.toString().trim() ?? '';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBackground,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: hairline),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
-
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-
-              children: [
-                _buildThumbnail(foto),
-
-                const SizedBox(width: 14),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    children: [
-                      Text(
-                        item['nama_sanggar']?.toString() ?? '-',
-
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-
-                        style: const TextStyle(
-                          color: slate,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
-                          letterSpacing: -0.1,
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      _buildGradeBadge(item['grade']),
-
-                      if (alamat.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-
-                        Text(
-                          alamat,
-
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-
-                          style: const TextStyle(
-                            color: slateMuted,
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                _buildMenu(item),
-              ],
-            ),
-          ),
-
-          const Divider(height: 1, thickness: 1, color: hairline),
-
-          Padding(
-            padding: const EdgeInsets.all(12),
-
-            child: Row(
-              children: [
-                Expanded(
-                  child: _CardActionButton(
-                    icon: Icons.photo_library_outlined,
-                    label: tr('Foto Sanggar', 'Studio Photos'),
-                    onTap: () => _openFoto(item),
-                  ),
-                ),
-
-                const SizedBox(width: 10),
-
-                Expanded(
-                  child: _CardActionButton(
-                    icon: Icons.palette_outlined,
-                    label: tr('Karya / Tarian', 'Works / Dances'),
-                    onTap: () => _openKarya(item),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildThumbnail(String foto) {
-    const placeholder = Center(
-      child: Icon(Icons.image_outlined, size: 22, color: Color(0xFFB0B7C3)),
-    );
-
-    return Container(
-      width: 64,
-      height: 64,
-      clipBehavior: Clip.antiAlias,
-
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F1EF),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: hairline),
-      ),
-
-      child: foto.trim().isNotEmpty
-          ? GambarJaringan(
-              foto,
-              latar: const Color(0xFFF1F1EF),
-              saatGagal: placeholder,
-            )
-          : placeholder,
-    );
-  }
-
-  Widget _buildGradeBadge(dynamic grade) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-
-      decoration: BoxDecoration(
-        color: amber.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: amber.withValues(alpha: 0.25)),
-      ),
-
-      child: Text(
-        'Grade ${grade ?? '-'}',
-
-        style: const TextStyle(
-          color: amber,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
-        ),
-      ),
     );
   }
 
@@ -665,6 +501,173 @@ class _AdminSanggarScreenState extends State<AdminSanggarScreen> {
               color: color,
               fontSize: 14,
               fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SanggarItem extends StatelessWidget {
+  const _SanggarItem({
+    required this.item,
+    required this.menu,
+    required this.onOpenFoto,
+    required this.onOpenKarya,
+  });
+
+  final Map<String, dynamic> item;
+  final Widget menu;
+  final VoidCallback onOpenFoto;
+  final VoidCallback onOpenKarya;
+
+  static const amber = Color(0xFFB45309);
+  static const slate = Color(0xFF1E293B);
+  static const slateMuted = Color(0xFF64748B);
+  static const cardBackground = Color(0xFFFAFAFA);
+  static const hairline = Color(0xFFE7E5E4);
+
+  static const _bayangan = [
+    BoxShadow(
+      color: Color(0x08000000),
+      blurRadius: 10,
+      offset: Offset(0, 2),
+    ),
+  ];
+
+  static Widget _buildThumbnail(String foto) {
+    const placeholder = Center(
+      child: Icon(Icons.image_outlined, size: 22, color: Color(0xFFB0B7C3)),
+    );
+
+    return Container(
+      width: 64,
+      height: 64,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F1EF),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: hairline),
+      ),
+      child: foto.trim().isNotEmpty
+          ? CachedNetworkImage(
+              imageUrl: foto,
+              fit: BoxFit.cover,
+              width: 64,
+              height: 64,
+              memCacheWidth: 300,
+              memCacheHeight: 300,
+              placeholder: (_, _) => const ColoredBox(color: Color(0xFFF1F1EF)),
+              errorWidget: (_, _, _) => placeholder,
+            )
+          : placeholder,
+    );
+  }
+
+  static Widget _buildGradeBadge(dynamic grade) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: amber.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: amber.withValues(alpha: 0.25)),
+      ),
+      child: Text(
+        'Grade ${grade ?? '-'}',
+        style: const TextStyle(
+          color: amber,
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.3,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final grup = item['foto_grup_url']?.toString() ?? '';
+    final fallback = item['foto_url']?.toString() ?? '';
+    final foto = grup.trim().isNotEmpty ? grup : fallback;
+    final alamat = item['alamat_sanggar']?.toString().trim() ?? '';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: cardBackground,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: hairline),
+        boxShadow: _bayangan,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildThumbnail(foto),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item['nama_sanggar']?.toString() ?? '-',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: slate,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _buildGradeBadge(item['grade']),
+                      if (alamat.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          alamat,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: slateMuted,
+                            fontSize: 12,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                menu,
+              ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: hairline),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _CardActionButton(
+                    icon: Icons.photo_library_outlined,
+                    label: tr('Foto Sanggar', 'Studio Photos'),
+                    onTap: onOpenFoto,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _CardActionButton(
+                    icon: Icons.palette_outlined,
+                    label: tr('Karya / Tarian', 'Works / Dances'),
+                    onTap: onOpenKarya,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/detail_pemusik_screen.dart';
-import '../widgets/gambar_jaringan.dart';
 import '../screens/edit_pemusik_screen.dart';
 import 'admin_upload_gambar_pemusik_screen.dart';
 import 'kelola_produk_pemusik_screen.dart';
@@ -95,7 +95,7 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
 
       final panggung = item['nama_panggung']?.toString().toLowerCase() ?? '';
 
-      final genre = _arrayToString(item['genre_musik']).toLowerCase();
+      final genre = _PemusikCard._arrayToString(item['genre_musik']).toLowerCase();
 
       return nama.contains(query) ||
           panggung.contains(query) ||
@@ -323,7 +323,13 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 90),
                       itemCount: data.length,
                       itemBuilder: (context, index) {
-                        return _pemusikCard(data[index]);
+                        return _PemusikCard(
+                          item: data[index],
+                          onDetail: () => _bukaDetail(data[index]),
+                          onEdit: () => _bukaEdit(data[index]),
+                          onFoto: () => _openFoto(data[index]),
+                          onKarya: () => _openKarya(data[index]),
+                        );
                       },
                     ),
                   ),
@@ -331,276 +337,6 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
         ],
       ),
     );
-  }
-
-  // ============================================================
-  // CARD
-  // ============================================================
-
-  Widget _pemusikCard(Map<String, dynamic> item) {
-    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
-        ? item['nama_musisi'].toString()
-        : tr('Pemusik', 'Musician');
-
-    final panggung = item['nama_panggung']?.toString().trim() ?? '';
-
-    final jenis = item['jenis_pemusik']?.toString().trim() ?? '';
-
-    final genre = _arrayToString(item['genre_musik']);
-
-    final alat = _arrayToString(item['alat_musik']);
-
-    final foto = item['foto_url']?.toString().trim() ?? '';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFECE4DC)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-
-      child: Column(
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
-              ),
-              onTap: () => _bukaDetail(item),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _fotoWidget(foto),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            nama,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: textDark,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (panggung.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              '“$panggung”',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 12,
-                                fontStyle: FontStyle.italic,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 9),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              if (jenis.isNotEmpty)
-                                _tag(jenis.toUpperCase(), orange),
-                              if (genre.isNotEmpty) _tag(genre, Colors.blue),
-                            ],
-                          ),
-                          if (alat.isNotEmpty) ...[
-                            const SizedBox(height: 9),
-                            Text(
-                              alat,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 11,
-                                height: 1.4,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 10),
-                          Text(
-                            tr(
-                              'Ketuk untuk melihat detail',
-                              'Tap to see details',
-                            ),
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.grey),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const Divider(height: 1, color: Color(0xFFECE4DC)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _tombolAksi(
-                    tr('Edit Profil', 'Edit Profile'),
-                    Icons.edit_outlined,
-                    () => _bukaEdit(item),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _tombolAksi(
-                    tr('Kelola Foto', 'Manage Photos'),
-                    Icons.photo_library_outlined,
-                    () => _openFoto(item),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _tombolAksi(
-                    tr('Karya & Jasa', 'Works & Services'),
-                    Icons.library_music_outlined,
-                    () => _openKarya(item),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tombolAksi(String label, IconData icon, VoidCallback onPressed) {
-    return SizedBox(
-      height: 40,
-      child: OutlinedButton.icon(
-        onPressed: onPressed,
-        icon: Icon(icon, size: 18),
-        label: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: orange,
-          side: const BorderSide(color: orange),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // FOTO
-  // ============================================================
-
-  Widget _fotoWidget(String url) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-
-      child: Container(
-        width: 82,
-        height: 82,
-
-        color: orange.withValues(alpha: 0.08),
-
-        child: url.isNotEmpty
-            ? GambarJaringan(
-                url,
-                latar: orange.withValues(alpha: 0.08),
-                saatGagal: _photoPlaceholder(),
-              )
-            : _photoPlaceholder(),
-      ),
-    );
-  }
-
-  Widget _photoPlaceholder() {
-    return const Center(
-      child: Icon(Icons.music_note_rounded, color: orange, size: 28),
-    );
-  }
-
-  // ============================================================
-  // TAG
-  // ============================================================
-
-  Widget _tag(String text, Color color) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 180),
-
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(8),
-      ),
-
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-
-        style: TextStyle(
-          color: color,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // ARRAY HELPER
-  // ============================================================
-
-  List<String> _arrayToList(dynamic value) {
-    if (value == null) {
-      return [];
-    }
-
-    if (value is List) {
-      return value
-          .map((item) => item.toString().trim())
-          .where((item) => item.isNotEmpty)
-          .toList();
-    }
-
-    final text = value.toString().trim();
-
-    if (text.isEmpty) {
-      return [];
-    }
-
-    return [text];
-  }
-
-  String _arrayToString(dynamic value) {
-    return _arrayToList(value).join(', ');
   }
 
   // ============================================================
@@ -699,5 +435,273 @@ class _AdminPemusikScreenState extends State<AdminPemusikScreen> {
           margin: const EdgeInsets.all(16),
         ),
       );
+  }
+}
+
+class _PemusikCard extends StatelessWidget {
+  const _PemusikCard({
+    required this.item,
+    required this.onDetail,
+    required this.onEdit,
+    required this.onFoto,
+    required this.onKarya,
+  });
+
+  final Map<String, dynamic> item;
+  final VoidCallback onDetail;
+  final VoidCallback onEdit;
+  final VoidCallback onFoto;
+  final VoidCallback onKarya;
+
+  static const Color orange = Color(0xFFFF7A00);
+  static const Color textDark = Color(0xFF2D2925);
+
+  static const _bayangan = [
+    BoxShadow(
+      color: Color(0x06000000),
+      blurRadius: 10,
+      offset: Offset(0, 4),
+    ),
+  ];
+
+  static List<String> _arrayToList(dynamic value) {
+    if (value == null) {
+      return [];
+    }
+
+    if (value is List) {
+      return value
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+    }
+
+    final text = value.toString().trim();
+
+    if (text.isEmpty) {
+      return [];
+    }
+
+    return [text];
+  }
+
+  static String _arrayToString(dynamic value) {
+    return _arrayToList(value).join(', ');
+  }
+
+  static Widget _fotoWidget(String url) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        width: 82,
+        height: 82,
+        color: orange.withValues(alpha: 0.08),
+        child: url.isNotEmpty
+            ? CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                width: 82,
+                height: 82,
+                memCacheWidth: 300,
+                memCacheHeight: 300,
+                placeholder: (_, _) => Container(color: orange.withValues(alpha: 0.08)),
+                errorWidget: (_, _, _) => _photoPlaceholder(),
+              )
+            : _photoPlaceholder(),
+      ),
+    );
+  }
+
+  static Widget _photoPlaceholder() {
+    return const Center(
+      child: Icon(Icons.music_note_rounded, color: orange, size: 28),
+    );
+  }
+
+  static Widget _tag(String text, Color color) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: color,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  static Widget _tombolAksi(String label, IconData icon, VoidCallback onPressed) {
+    return SizedBox(
+      height: 40,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 18),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: orange,
+          side: const BorderSide(color: orange),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nama = item['nama_musisi']?.toString().trim().isNotEmpty == true
+        ? item['nama_musisi'].toString()
+        : tr('Pemusik', 'Musician');
+
+    final panggung = item['nama_panggung']?.toString().trim() ?? '';
+    final jenis = item['jenis_pemusik']?.toString().trim() ?? '';
+    final genre = _arrayToString(item['genre_musik']);
+    final alat = _arrayToString(item['alat_musik']);
+    final foto = item['foto_url']?.toString().trim() ?? '';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFECE4DC)),
+        boxShadow: _bayangan,
+      ),
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              onTap: onDetail,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _fotoWidget(foto),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nama,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: textDark,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          if (panggung.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              '“$panggung”',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 9),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (jenis.isNotEmpty)
+                                _tag(jenis.toUpperCase(), orange),
+                              if (genre.isNotEmpty) _tag(genre, Colors.blue),
+                            ],
+                          ),
+                          if (alat.isNotEmpty) ...[
+                            const SizedBox(height: 9),
+                            Text(
+                              alat,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontSize: 11,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Text(
+                            tr(
+                              'Ketuk untuk melihat detail',
+                              'Tap to see details',
+                            ),
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFECE4DC)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _tombolAksi(
+                    tr('Edit Profil', 'Edit Profile'),
+                    Icons.edit_outlined,
+                    onEdit,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _tombolAksi(
+                    tr('Kelola Foto', 'Manage Photos'),
+                    Icons.photo_library_outlined,
+                    onFoto,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _tombolAksi(
+                    tr('Karya & Jasa', 'Works & Services'),
+                    Icons.library_music_outlined,
+                    onKarya,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

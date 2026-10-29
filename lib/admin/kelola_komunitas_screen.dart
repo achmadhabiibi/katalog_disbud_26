@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,7 +6,6 @@ import '../l10n/localized_text.dart';
 import '../models/komunitas.dart';
 import '../services/komunitas_service.dart';
 import '../utils/pesan_galat.dart';
-import '../widgets/gambar_jaringan.dart';
 import 'form_komunitas_screen.dart';
 
 // ============================================================
@@ -29,7 +29,6 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
   static const Color background = Color(0xFFFFFAF4);
   static const Color textDark = Color(0xFF2D2925);
   static const Color textGrey = Color(0xFF7C746D);
-  static const Color garis = Color(0xFFECE4DC);
 
   final _service = KomunitasService();
   final _cariController = TextEditingController();
@@ -420,13 +419,162 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         itemCount: data.length,
-        itemBuilder: (context, i) => _kartu(data[i]),
+        itemBuilder: (context, i) {
+          final k = data[i];
+          return _KartuKomunitas(
+            komunitas: k,
+            menghapus: _menghapus.contains(k.id),
+            onEdit: () => _bukaForm(k),
+            onHapus: () => _hapus(k),
+          );
+        },
       ),
     );
   }
 
-  Widget _kartu(Komunitas k) {
-    final menghapus = _menghapus.contains(k.id);
+  Widget _keadaan({
+    required IconData ikon,
+    required String judul,
+    required String keterangan,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(30),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: orange.withValues(alpha: 0.09),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(ikon, size: 38, color: orange),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              judul,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: textDark,
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              keterangan,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: _muat,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(tr('Muat ulang', 'Reload')),
+              style: OutlinedButton.styleFrom(foregroundColor: orange),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KartuKomunitas extends StatelessWidget {
+  const _KartuKomunitas({
+    required this.komunitas,
+    required this.menghapus,
+    required this.onEdit,
+    required this.onHapus,
+  });
+
+  final Komunitas komunitas;
+  final bool menghapus;
+  final VoidCallback onEdit;
+  final VoidCallback onHapus;
+
+  static const Color orange = Color(0xFFFF7A00);
+  static const Color textDark = Color(0xFF2D2925);
+  static const Color garis = Color(0xFFECE4DC);
+
+  static const _bayangan = [
+    BoxShadow(
+      color: Color(0x06000000),
+      blurRadius: 10,
+      offset: Offset(0, 4),
+    ),
+  ];
+
+  static String _nama(Komunitas k) {
+    final en = k.namaKomunitasEn ?? '';
+    return kodeBahasaAktif == 'en' && en.isNotEmpty ? en : k.namaKomunitas;
+  }
+
+  static ButtonStyle _gayaTombol(Color warna) => OutlinedButton.styleFrom(
+    foregroundColor: warna,
+    side: BorderSide(color: warna.withValues(alpha: 0.6)),
+    minimumSize: const Size.fromHeight(40),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+  );
+
+  static Widget _foto(String? url) {
+    const placeholder = Center(
+      child: Icon(Icons.groups_2_rounded, color: orange, size: 30),
+    );
+    final cleanUrl = url?.trim() ?? '';
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(15),
+      child: Container(
+        width: 82,
+        height: 82,
+        color: orange.withValues(alpha: 0.08),
+        child: cleanUrl.isEmpty
+            ? placeholder
+            : CachedNetworkImage(
+                imageUrl: cleanUrl,
+                fit: BoxFit.cover,
+                width: 82,
+                height: 82,
+                memCacheWidth: 300,
+                memCacheHeight: 300,
+                placeholder: (_, _) => Container(color: orange.withValues(alpha: 0.08)),
+                errorWidget: (_, _, _) => placeholder,
+              ),
+      ),
+    );
+  }
+
+  static Widget _tag(String teks, Color warna) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 180),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: warna.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        teks,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: warna,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = komunitas;
     final rincian = [
       if (k.ketuaKomunitas != null)
         tr('Ketua: ${k.ketuaKomunitas}', 'Leader: ${k.ketuaKomunitas}'),
@@ -436,17 +584,11 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: garis),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.all(Radius.circular(20)),
+        border: Border.fromBorderSide(BorderSide(color: garis)),
+        boxShadow: _bayangan,
       ),
       child: Column(
         children: [
@@ -456,7 +598,7 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(20),
               ),
-              onTap: menghapus ? null : () => _bukaForm(k),
+              onTap: menghapus ? null : onEdit,
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -537,7 +679,7 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: menghapus ? null : () => _bukaForm(k),
+                    onPressed: menghapus ? null : onEdit,
                     icon: const Icon(Icons.edit_outlined, size: 18),
                     label: Text(tr('Ubah', 'Edit')),
                     style: _gayaTombol(orange),
@@ -546,7 +688,7 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: menghapus ? null : () => _hapus(k),
+                    onPressed: menghapus ? null : onHapus,
                     icon: menghapus
                         ? SizedBox(
                             width: 16,
@@ -565,109 +707,6 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  ButtonStyle _gayaTombol(Color warna) => OutlinedButton.styleFrom(
-    foregroundColor: warna,
-    side: BorderSide(color: warna.withValues(alpha: 0.6)),
-    minimumSize: const Size.fromHeight(40),
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-    textStyle: const TextStyle(fontWeight: FontWeight.w700),
-  );
-
-  Widget _foto(String? url) {
-    const placeholder = Center(
-      child: Icon(Icons.groups_2_rounded, color: orange, size: 30),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        width: 82,
-        height: 82,
-        color: orange.withValues(alpha: 0.08),
-        child: url == null
-            ? placeholder
-            : GambarJaringan(
-                url,
-                latar: orange.withValues(alpha: 0.08),
-                saatGagal: placeholder,
-              ),
-      ),
-    );
-  }
-
-  Widget _tag(String teks, Color warna) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: warna.withValues(alpha: 0.09),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        teks,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: warna,
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  Widget _keadaan({
-    required IconData ikon,
-    required String judul,
-    required String keterangan,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: orange.withValues(alpha: 0.09),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(ikon, size: 38, color: orange),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              judul,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: textDark,
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              keterangan,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 18),
-            OutlinedButton.icon(
-              onPressed: _muat,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(tr('Muat ulang', 'Reload')),
-              style: OutlinedButton.styleFrom(foregroundColor: orange),
-            ),
-          ],
-        ),
       ),
     );
   }

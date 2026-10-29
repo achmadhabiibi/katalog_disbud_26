@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../services/supabase_service.dart';
 import '../l10n/app_localizations.dart';
-import '../widgets/gambar_jaringan.dart';
 import '../utils/foto_sanggar.dart';
 import '../utils/harga.dart';
 import '../widgets/harga_teks.dart';
@@ -615,15 +615,15 @@ class _PemusikListCard extends StatelessWidget {
       return _placeholder();
     }
 
-    // Foto di dalam IntrinsicHeight: ukuran tampil diberikan langsung
-    // (lebar 125, tinggi kartu ±180) karena LayoutBuilder tidak
-    // mendukung pengukuran intrinsik.
-    return GambarJaringan(
-      url,
-      latar: const Color(0xFFF2E8DA),
-      saatGagal: _placeholder(),
-      lebarTampil: 125,
-      tinggiTampil: 180,
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      width: 125,
+      height: 180,
+      memCacheWidth: 300,
+      memCacheHeight: 300,
+      placeholder: (_, _) => _placeholder(),
+      errorWidget: (_, _, _) => _placeholder(),
     );
   }
 
@@ -687,19 +687,27 @@ class _KomunitasCard extends StatelessWidget {
             AspectRatio(
               aspectRatio: 1.05,
               child: coverUrl.isNotEmpty
-                  ? GambarJaringan(
-                      coverUrl,
+                  ? CachedNetworkImage(
+                      imageUrl: coverUrl,
                       fit: BoxFit.cover,
-                      saatGagal: Container(
-                        color: const Color(0xFFE8F0FF),
-                        child: const Center(
+                      memCacheWidth: 300,
+                      memCacheHeight: 300,
+                      placeholder: (_, _) => const ColoredBox(
+                        color: Color(0xFFE8F0FF),
+                        child: Center(
+                          child: Icon(Icons.groups, size: 50, color: Colors.blue),
+                        ),
+                      ),
+                      errorWidget: (_, _, _) => const ColoredBox(
+                        color: Color(0xFFE8F0FF),
+                        child: Center(
                           child: Icon(Icons.groups, size: 50, color: Colors.blue),
                         ),
                       ),
                     )
-                  : Container(
-                      color: const Color(0xFFE8F0FF),
-                      child: const Center(
+                  : const ColoredBox(
+                      color: Color(0xFFE8F0FF),
+                      child: Center(
                         child: Icon(Icons.groups, size: 50, color: Colors.blue),
                       ),
                     ),
