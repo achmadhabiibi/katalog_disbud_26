@@ -634,7 +634,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     }
   }
 
-  void _hubungiWhatsApp({String? topik}) async {
+  void _hubungiWhatsApp({String? topik, String? targetNomor}) async {
     if (!await pastikanLogin(
       context,
       alasan: tr(
@@ -655,13 +655,19 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
 
     final namaPic = _namaPicSanggar();
 
-    final nomor = WhatsAppHelper.firstAvailable([
-      sanggar!['nomor_pic'],
-      sanggar!['whatsapp_url'],
-      sanggar!['whatsapp'],
-      sanggar!['no_telepon'],
-      sanggar!['telepon'],
-    ]);
+    String? nomor = targetNomor;
+    if (nomor == null || nomor.isEmpty) {
+      final parsed = WhatsAppHelper.parseNumbers(
+        sanggar!['no_wa'] ??
+            sanggar!['nomor_pic'] ??
+            sanggar!['whatsapp_url'] ??
+            sanggar!['whatsapp'] ??
+            sanggar!['no_telepon'] ??
+            sanggar!['telepon'],
+        sanggar!['no_wa_2'],
+      );
+      nomor = parsed.primary;
+    }
 
     if (nomor == null || nomor.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -679,9 +685,9 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     }
 
     final greeting = namaPic.isNotEmpty ? 'Halo $namaPic' : 'Halo Admin';
-    final success = await WhatsAppHelper.open(
-      nomor: nomor,
-      pesan:
+    final success = await WhatsAppHelper.launchWhatsApp(
+      nomor,
+      message:
           '$greeting, saya melihat sanggar $namaSanggar di Katalog Kebudayaan DisBud. ${topik ?? 'Saya tertarik untuk berkonsultasi mengenai pertunjukan tari & layanan sanggar.'}',
     );
 
@@ -1096,7 +1102,8 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   sanggar: sanggar!,
                   namaSanggar: namaSanggar,
                   alamatSanggar: alamatSanggar,
-                  onWhatsApp: _hubungiWhatsApp,
+                  onWhatsApp: ([targetNomor]) =>
+                      _hubungiWhatsApp(targetNomor: targetNomor),
                 ),
 
                 // Bottom padding so content is not obscured by sticky bottom bar

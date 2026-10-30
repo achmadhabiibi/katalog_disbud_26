@@ -11,6 +11,7 @@ import '../widgets/tombol_gradien.dart';
 import '../widgets/wilayah_filter.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
+import '../services/whatsapp_helper.dart';
 import 'isian_sosial_sanggar.dart';
 
 class EditSanggarScreen extends StatefulWidget {
@@ -42,6 +43,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
   late final TextEditingController _alamatLatihanController;
   late final TextEditingController _namaPicController;
   late final TextEditingController _nomorPicController;
+  late final TextEditingController _noWa2Controller;
   late final TextEditingController _deskripsiController;
   late final TextEditingController _layananController;
   late final TextEditingController _hargaLabelController;
@@ -90,12 +92,15 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     _namaPicController = TextEditingController(
       text: data['nama_pic']?.toString() ?? '',
     );
-    _nomorPicController = TextEditingController(
-      text:
-          (data['nomor_pic'] ?? data['whatsapp'] ?? data['no_telepon'])
-              ?.toString() ??
-          '',
+    final rawNumbers = WhatsAppHelper.parseRawNumbers(
+      data['no_wa'] ??
+          data['nomor_pic'] ??
+          data['whatsapp'] ??
+          data['no_telepon'],
+      data['no_wa_2'],
     );
+    _nomorPicController = TextEditingController(text: rawNumbers.primary);
+    _noWa2Controller = TextEditingController(text: rawNumbers.secondary);
     _deskripsiController = TextEditingController(
       text: data['deskripsi']?.toString() ?? '',
     );
@@ -148,6 +153,7 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
     _alamatLatihanController.dispose();
     _namaPicController.dispose();
     _nomorPicController.dispose();
+    _noWa2Controller.dispose();
     _deskripsiController.dispose();
     _layananController.dispose();
     for (final c in _sosial.values) {
@@ -276,6 +282,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
           .where((e) => e.isNotEmpty)
           .toList();
 
+      final primaryWa = _nomorPicController.text.trim();
+      final secondaryWa = _noWa2Controller.text.trim();
+
       final payload = <String, dynamic>{
         'nama_sanggar': _namaController.text.trim(),
         'tagline': _taglineController.text.trim(),
@@ -287,7 +296,9 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         'wilayah': _wilayah,
         'alamat_latihan': _alamatLatihanController.text.trim(),
         'nama_pic': _namaPicController.text.trim(),
-        'nomor_pic': _nomorPicController.text.trim(),
+        'no_wa': primaryWa,
+        'no_wa_2': secondaryWa.isEmpty ? null : secondaryWa,
+        'nomor_pic': primaryWa,
         'deskripsi': _deskripsiController.text.trim(),
         'layanan': layananList,
         for (final MapEntry(:key, :value) in _sosial.entries)
@@ -420,10 +431,32 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
                 _buildTextField(
                   controller: _nomorPicController,
                   label: tr(
-                    'Nomor WhatsApp / Kontak',
-                    'WhatsApp / Contact Number',
+                    'Primary WhatsApp Number (PIC) *',
+                    'Primary WhatsApp Number (PIC) *',
                   ),
                   hintText: tr('Contoh: 081234567890', 'Example: 081234567890'),
+                  keyboardType: TextInputType.phone,
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) {
+                      return tr(
+                        'Nomor WhatsApp PIC wajib diisi',
+                        'Primary WhatsApp number is required',
+                      );
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                _buildTextField(
+                  controller: _noWa2Controller,
+                  label: tr(
+                    'Secondary WhatsApp Number',
+                    'Secondary WhatsApp Number',
+                  ),
+                  hintText: tr(
+                    'Contoh: 088905918253 (opsional)',
+                    'Example: 088905918253 (optional)',
+                  ),
                   keyboardType: TextInputType.phone,
                 ),
               ],

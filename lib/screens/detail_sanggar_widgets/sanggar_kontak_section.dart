@@ -26,38 +26,34 @@ class SanggarKontakSection extends StatelessWidget {
   final String alamatSanggar;
 
   /// Hubungi pengurus lewat WhatsApp (login diperlukan).
-  final VoidCallback onWhatsApp;
+  /// Menerima nomor telepon tujuan spesifik (primer atau sekunder).
+  final void Function([String? targetNomor]) onWhatsApp;
 
   @override
   Widget build(BuildContext context) {
     String? isian(List<String> kolom) =>
         WhatsAppHelper.firstAvailable([for (final k in kolom) sanggar[k]]);
 
-    final nomorWa = isian([
+    final rawCombined = isian([
+      'no_wa',
       'nomor_pic',
       'whatsapp_url',
       'whatsapp',
       'no_telepon',
       'telepon',
     ]);
+    final rawSecondary = sanggar['no_wa_2'];
+
+    final parsedWa = WhatsAppHelper.parseNumbers(rawCombined, rawSecondary);
+    final primaryWa = parsedWa.primary;
+    final secondaryWa = parsedWa.secondary;
+
     final alamat = alamatSanggar.trim();
     final lintang = (sanggar['latitude'] as num?)?.toDouble();
     final bujur = (sanggar['longitude'] as num?)?.toDouble();
     final adaLokasi = alamat.isNotEmpty || (lintang != null && bujur != null);
 
     final items = <ItemKontak>[
-      if (nomorWa != null)
-        ItemKontak(
-          ikon: Icons.chat_bubble_outline_rounded,
-          judul: 'WhatsApp',
-          subjudul: t(
-            context,
-            'Chat langsung dengan pengurus sanggar',
-            'Chat directly with the studio management',
-          ),
-          sorot: true,
-          onTap: onWhatsApp,
-        ),
       if (adaLokasi)
         ItemKontak(
           ikon: Icons.location_on_outlined,
@@ -117,7 +113,10 @@ class SanggarKontakSection extends StatelessWidget {
           ),
     ];
 
-    if (items.isEmpty) return const SizedBox.shrink();
+    final adaWa = primaryWa != null;
+    final adaKontakLain = items.isNotEmpty;
+
+    if (!adaWa && !adaKontakLain) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -128,14 +127,107 @@ class SanggarKontakSection extends StatelessWidget {
             t(context, 'Kontak & Media Sosial', 'Contact & Social Media'),
             style: gayaJudulBagian,
           ),
-          const SizedBox(height: 10),
-          KartuKontak(
-            items: items,
-            warnaUtama: PaletSanggar.primary,
-            warnaTeks: PaletSanggar.textDark,
-            warnaMuted: PaletSanggar.textMuted,
-            warnaGaris: PaletSanggar.border,
-          ),
+          const SizedBox(height: 12),
+          if (adaWa) ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth > 500;
+                final primaryBtn = ElevatedButton.icon(
+                  key: const ValueKey('btn_primary_wa'),
+                  onPressed: () => onWhatsApp(primaryWa),
+                  icon: const Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 19,
+                    color: Colors.white,
+                  ),
+                  label: Text(
+                    t(context, 'Contact Primary WA', 'Contact Primary WA'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13.5,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF25D366),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                );
+
+                final secondaryBtn = secondaryWa != null
+                    ? OutlinedButton.icon(
+                        key: const ValueKey('btn_secondary_wa'),
+                        onPressed: () => onWhatsApp(secondaryWa),
+                        icon: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 19,
+                          color: Color(0xFF128C7E),
+                        ),
+                        label: Text(
+                          t(
+                            context,
+                            'Contact Secondary WA',
+                            'Contact Secondary WA',
+                          ),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13.5,
+                            color: Color(0xFF128C7E),
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(
+                            color: Color(0xFF25D366),
+                            width: 1.5,
+                          ),
+                          foregroundColor: const Color(0xFF128C7E),
+                          minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      )
+                    : null;
+
+                if (secondaryBtn == null) {
+                  return primaryBtn;
+                }
+
+                if (isWide) {
+                  return Row(
+                    children: [
+                      Expanded(child: primaryBtn),
+                      const SizedBox(width: 10),
+                      Expanded(child: secondaryBtn),
+                    ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    primaryBtn,
+                    const SizedBox(height: 8),
+                    secondaryBtn,
+                  ],
+                );
+              },
+            ),
+            if (adaKontakLain) const SizedBox(height: 12),
+          ],
+          if (adaKontakLain)
+            KartuKontak(
+              items: items,
+              warnaUtama: PaletSanggar.primary,
+              warnaTeks: PaletSanggar.textDark,
+              warnaMuted: PaletSanggar.textMuted,
+              warnaGaris: PaletSanggar.border,
+            ),
         ],
       ),
     );
