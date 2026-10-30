@@ -71,8 +71,8 @@ void main() {
       expect(primaryFinder, findsOneWidget);
       expect(secondaryFinder, findsOneWidget);
 
-      expect(find.text('Contact Primary WA'), findsOneWidget);
-      expect(find.text('Contact Secondary WA'), findsOneWidget);
+      expect(find.text('Kontak WhatsApp 1'), findsOneWidget);
+      expect(find.text('Kontak WhatsApp 2'), findsOneWidget);
 
       // Tap Primary WA
       await tester.tap(primaryFinder);
@@ -102,8 +102,8 @@ void main() {
 
       expect(find.byKey(const ValueKey('btn_primary_wa')), findsOneWidget);
       expect(find.byKey(const ValueKey('btn_secondary_wa')), findsNothing);
-      expect(find.text('Contact Primary WA'), findsOneWidget);
-      expect(find.text('Contact Secondary WA'), findsNothing);
+      expect(find.text('Kontak WhatsApp 1'), findsOneWidget);
+      expect(find.text('Kontak WhatsApp 2'), findsNothing);
     });
 
     testWidgets('renders both buttons when nomor_pic and nomor_pic_2 provided',
@@ -126,8 +126,8 @@ void main() {
 
       expect(find.byKey(const ValueKey('btn_primary_wa')), findsOneWidget);
       expect(find.byKey(const ValueKey('btn_secondary_wa')), findsOneWidget);
-      expect(find.text('Contact Primary WA'), findsOneWidget);
-      expect(find.text('Contact Secondary WA'), findsOneWidget);
+      expect(find.text('Kontak WhatsApp 1'), findsOneWidget);
+      expect(find.text('Kontak WhatsApp 2'), findsOneWidget);
     });
   });
 }

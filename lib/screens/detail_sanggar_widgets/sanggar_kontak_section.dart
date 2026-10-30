@@ -141,7 +141,7 @@ class SanggarKontakSection extends StatelessWidget {
                     color: Colors.white,
                   ),
                   label: Text(
-                    t(context, 'Contact Primary WA', 'Contact Primary WA'),
+                    t(context, 'Kontak WhatsApp 1', 'Kontak WhatsApp 1'),
                     style: const TextStyle(
                       fontWeight: FontWeight.w600,
                       fontSize: 13.5,
@@ -171,8 +171,8 @@ class SanggarKontakSection extends StatelessWidget {
                         label: Text(
                           t(
                             context,
-                            'Contact Secondary WA',
-                            'Contact Secondary WA',
+                            'Kontak WhatsApp 2',
+                            'Kontak WhatsApp 2',
                           ),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
