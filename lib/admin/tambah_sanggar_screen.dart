@@ -207,9 +207,8 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
         'wilayah': _wilayah ?? wilayahAwal(null, _alamatSanggarController.text),
         'alamat_latihan': _alamatLatihanController.text.trim(),
         'nama_pic': _namaPicController.text.trim(),
-        'no_wa': primaryWa,
-        'no_wa_2': secondaryWa.isEmpty ? null : secondaryWa,
         'nomor_pic': primaryWa,
+        'nomor_pic_2': secondaryWa.isEmpty ? null : secondaryWa,
         'deskripsi': _deskripsiController.text.trim(),
         'layanan': layananList,
         for (final MapEntry(:key, :value) in _sosial.entries)
@@ -236,13 +235,14 @@ class _TambahSanggarScreenState extends State<TambahSanggarScreen> {
       );
       Navigator.pop(context, true);
     } catch (e) {
+      debugPrint('Error inserting sanggar: ${e.toString()}');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             tr(
-              'Gagal menambahkan sanggar: ${pesanGalatUmum(e)}',
-              'Failed to add studio: ${pesanGalatUmum(e)}',
+              'Gagal menambahkan sanggar: ${e.toString()}',
+              'Failed to add studio: ${e.toString()}',
             ),
           ),
           backgroundColor: Colors.red,

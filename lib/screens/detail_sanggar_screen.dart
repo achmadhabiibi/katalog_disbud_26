@@ -658,13 +658,13 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
     String? nomor = targetNomor;
     if (nomor == null || nomor.isEmpty) {
       final parsed = WhatsAppHelper.parseNumbers(
-        sanggar!['no_wa'] ??
-            sanggar!['nomor_pic'] ??
+        sanggar!['nomor_pic'] ??
+            sanggar!['no_wa'] ??
             sanggar!['whatsapp_url'] ??
             sanggar!['whatsapp'] ??
             sanggar!['no_telepon'] ??
             sanggar!['telepon'],
-        sanggar!['no_wa_2'],
+        sanggar!['nomor_pic_2'] ?? sanggar!['no_wa_2'],
       );
       nomor = parsed.primary;
     }

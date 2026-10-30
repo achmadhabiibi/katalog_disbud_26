@@ -93,11 +93,11 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       text: data['nama_pic']?.toString() ?? '',
     );
     final rawNumbers = WhatsAppHelper.parseRawNumbers(
-      data['no_wa'] ??
-          data['nomor_pic'] ??
+      data['nomor_pic'] ??
+          data['no_wa'] ??
           data['whatsapp'] ??
           data['no_telepon'],
-      data['no_wa_2'],
+      data['nomor_pic_2'] ?? data['no_wa_2'],
     );
     _nomorPicController = TextEditingController(text: rawNumbers.primary);
     _noWa2Controller = TextEditingController(text: rawNumbers.secondary);
@@ -296,9 +296,8 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
         'wilayah': _wilayah,
         'alamat_latihan': _alamatLatihanController.text.trim(),
         'nama_pic': _namaPicController.text.trim(),
-        'no_wa': primaryWa,
-        'no_wa_2': secondaryWa.isEmpty ? null : secondaryWa,
         'nomor_pic': primaryWa,
+        'nomor_pic_2': secondaryWa.isEmpty ? null : secondaryWa,
         'deskripsi': _deskripsiController.text.trim(),
         'layanan': layananList,
         for (final MapEntry(:key, :value) in _sosial.entries)
@@ -332,13 +331,14 @@ class _EditSanggarScreenState extends State<EditSanggarScreen> {
       );
       Navigator.pop(context, true);
     } catch (e) {
+      debugPrint('Error updating sanggar: ${e.toString()}');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             tr(
-              'Gagal menyimpan perubahan: ${pesanGalatUmum(e)}',
-              'Failed to save changes: ${pesanGalatUmum(e)}',
+              'Gagal menyimpan perubahan: ${e.toString()}',
+              'Failed to save changes: ${e.toString()}',
             ),
           ),
           backgroundColor: Colors.red,

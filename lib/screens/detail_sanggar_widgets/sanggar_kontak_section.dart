@@ -35,14 +35,14 @@ class SanggarKontakSection extends StatelessWidget {
         WhatsAppHelper.firstAvailable([for (final k in kolom) sanggar[k]]);
 
     final rawCombined = isian([
-      'no_wa',
       'nomor_pic',
+      'no_wa',
       'whatsapp_url',
       'whatsapp',
       'no_telepon',
       'telepon',
     ]);
-    final rawSecondary = sanggar['no_wa_2'];
+    final rawSecondary = sanggar['nomor_pic_2'] ?? sanggar['no_wa_2'];
 
     final parsedWa = WhatsAppHelper.parseNumbers(rawCombined, rawSecondary);
     final primaryWa = parsedWa.primary;
