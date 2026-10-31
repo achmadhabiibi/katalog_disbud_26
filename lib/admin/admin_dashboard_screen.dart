@@ -1354,11 +1354,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       (
         Icons.assignment_outlined,
-        tr('Kelola Pesanan Tarian & Kursus',
-            'Manage Dance Orders & Courses'),
+        tr('Kelola Pesanan Tarian',
+            'Manage Dance Orders'),
         tr(
-          'Permintaan sewa penari & jasa seni',
-          'Dance service & performer rental requests',
+          'Daftar pemesanan jasa sewa penari dan pertunjukan tarian',
+          'Dance performer rental and performance bookings',
         ),
         const AdminBookingScreen(),
       ),
