@@ -911,10 +911,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ),
     (_) => _buildPendingActionList(),
     (_) => JudulBagianDashboard(
-      tr('Booking Terbaru', 'Latest Bookings'),
+      tr('Pesanan Tarian Terbaru', 'Latest Dance Orders'),
       keterangan: tr(
-        'Permintaan sewa jadwal sanggar terbaru',
-        'The latest studio schedule requests',
+        'Permintaan sewa penari & jadwal sanggar terbaru',
+        'The latest performer rental & studio schedule requests',
       ),
       aksi: tr('Lihat semua', 'See all'),
       onAksi: () => _buka(const AdminBookingScreen()),
@@ -1354,10 +1354,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       (
         Icons.assignment_outlined,
-        tr('Booking Sanggar', 'Studio Bookings'),
+        tr('Kelola Pesanan Tarian & Kursus',
+            'Manage Dance Orders & Courses'),
         tr(
-          'Kelola permintaan booking dan konfirmasi pelanggan',
-          'Manage booking requests and customer confirmations',
+          'Permintaan sewa penari & jasa seni',
+          'Dance service & performer rental requests',
         ),
         const AdminBookingScreen(),
       ),
@@ -1426,7 +1427,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                tr('Belum ada booking', 'No bookings yet'),
+                tr('Belum ada pesanan tarian', 'No dance orders yet'),
                 style: const TextStyle(
                   color: textDark,
                   fontSize: 14,
@@ -1436,8 +1437,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 4),
               Text(
                 tr(
-                  'Data booking pelanggan akan tampil di sini.',
-                  'Customer booking data will appear here.',
+                  'Data pesanan tarian & jasa seni akan tampil di sini.',
+                  'Customer dance order data will appear here.',
                 ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: textGrey, fontSize: 12.5),

@@ -535,7 +535,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                tr('Detail Booking', 'Booking Details'),
+                                tr('Detail Pesanan Tarian', 'Dance Order Details'),
                                 style: const TextStyle(
                                   fontSize: 20,
                                   fontWeight: FontWeight.w800,
@@ -623,7 +623,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                         const SizedBox(height: 14),
 
                         _detailSection(
-                          tr('Jadwal Booking', 'Booking Schedule'),
+                          tr('Jadwal Layanan / Tarian', 'Service / Dance Schedule'),
                           [
                             _detailRow(
                               Icons.calendar_today_outlined,
@@ -653,7 +653,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                             ),
                             _detailRow(
                               Icons.place_outlined,
-                              tr('Tempat Booking', 'Booking Venue'),
+                              tr('Lokasi Penampilan / Acara', 'Performance Venue'),
                               booking['tempat_booking']?.toString() ??
                                   sanggar['nama_sanggar']?.toString() ??
                                   '-',
@@ -816,11 +816,17 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              tr('Booking Sanggar', 'Studio Bookings'),
+              tr(
+                'Kelola Pesanan Tarian & Kursus',
+                'Manage Dance Orders & Courses',
+              ),
               style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
             ),
             Text(
-              tr('Kelola permintaan pemesanan', 'Manage booking requests'),
+              tr(
+                'Permintaan sewa penari & jasa seni',
+                'Dance service & performer rental requests',
+              ),
               style: const TextStyle(fontSize: 11, color: Colors.black54),
             ),
           ],
@@ -1043,10 +1049,30 @@ class _AdminBookingScreenState extends State<AdminBookingScreen> {
                         const SizedBox(height: 4),
                         Text(
                           jadwal['nama_paket']?.toString() ??
-                              tr('Pemesanan Sanggar', 'Studio Booking'),
+                              tr('Sewa Penari / Jasa Seni',
+                                  'Dance Service / Performer Rental'),
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: orange.withValues(alpha: 0.10),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            tr('Sewa Penari', 'Performer Rental'),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: orange,
+                            ),
                           ),
                         ),
                       ],
