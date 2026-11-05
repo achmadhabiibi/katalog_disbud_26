@@ -26,7 +26,11 @@ class KeranjangService {
       return null;
     }
 
-    return text;
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(text);
+
+    return isUuid ? text : null;
   }
 
   // ============================================================

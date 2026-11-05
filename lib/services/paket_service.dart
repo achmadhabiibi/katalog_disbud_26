@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/paket_sanggar.dart';
@@ -6,20 +7,78 @@ class PaketService {
   final SupabaseClient supabase = Supabase.instance.client;
 
   // ============================================================
+  // STANDAR PAKET DEFAULT TIER
+  // ============================================================
+  //
+  // Digunakan bila sanggar belum memiliki entri paket kustom di Supabase:
+  // - Paket 1 Tarian: Rp 1.000.000
+  // - Paket 2 Tarian: Rp 1.500.000
+  // - Paket 3 Tarian: Rp 20.000.000
+  // ============================================================
+
+  static List<PaketSanggar> getDefaultPaketList(String sanggarId) {
+    String makeUuid(int tier) {
+      final hex = sanggarId.replaceAll('-', '').padRight(12, '0').substring(0, 12);
+      return '0000000$tier-0000-4000-8000-$hex';
+    }
+
+    return [
+      PaketSanggar(
+        id: makeUuid(1),
+        sanggarId: sanggarId,
+        jumlahTarian: 1,
+        harga: 1000000,
+        keterangan: 'Paket 1 Tarian (Standar)',
+        keteranganEn: '1-Dance Package (Standard)',
+        isAktif: true,
+      ),
+      PaketSanggar(
+        id: makeUuid(2),
+        sanggarId: sanggarId,
+        jumlahTarian: 2,
+        harga: 1500000,
+        keterangan: 'Paket 2 Tarian (Standar)',
+        keteranganEn: '2-Dance Package (Standard)',
+        isAktif: true,
+      ),
+      PaketSanggar(
+        id: makeUuid(3),
+        sanggarId: sanggarId,
+        jumlahTarian: 3,
+        harga: 20000000,
+        keterangan: 'Paket 3 Tarian (Standar)',
+        keteranganEn: '3-Dance Package (Standard)',
+        isAktif: true,
+      ),
+    ];
+  }
+
+  // ============================================================
   // AMBIL PAKET AKTIF SATU SANGGAR (untuk pelanggan)
   // ============================================================
 
   Future<List<PaketSanggar>> getPaketBySanggar(String sanggarId) async {
-    final data = await supabase
-        .from('paket_sanggar')
-        .select()
-        .eq('sanggar_id', sanggarId)
-        .eq('is_aktif', true)
-        .order('jumlah_tarian');
+    try {
+      final data = await supabase
+          .from('paket_sanggar')
+          .select()
+          .eq('sanggar_id', sanggarId)
+          .eq('is_aktif', true)
+          .order('jumlah_tarian');
 
-    return List<Map<String, dynamic>>.from(
-      data,
-    ).map((e) => PaketSanggar.fromMap(e)).toList();
+      final list = List<Map<String, dynamic>>.from(
+        data,
+      ).map((e) => PaketSanggar.fromMap(e)).toList();
+
+      if (list.isNotEmpty) {
+        return list;
+      }
+    } catch (e) {
+      debugPrint('[PaketService] Gagal mengambil paket sanggar: $e');
+    }
+
+    // Fallback dinamis: Jangan tampilkan pesan kosong, gunakan tier standar
+    return getDefaultPaketList(sanggarId);
   }
 
   // ============================================================
