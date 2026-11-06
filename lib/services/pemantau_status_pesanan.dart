@@ -86,9 +86,54 @@ class PemantauStatusPesanan {
             ),
             callback: (payload) => _periksa(payload.newRecord),
           )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'bookings',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user_id',
+              value: uid,
+            ),
+            callback: (payload) => _periksaBooking(payload.newRecord),
+          )
           .subscribe();
     } catch (e) {
       debugPrint('[StatusPesanan] Gagal berlangganan realtime: $e');
+    }
+  }
+
+  static Future<void> _periksaBooking(Map<String, dynamic> baru) async {
+    final id = baru['id']?.toString();
+    final uid = _pemakai;
+    if (id == null || uid == null) return;
+
+    final lama = _statusTerakhir['booking_$id'];
+    final statusBaru = baru['status']?.toString().toLowerCase().trim() ?? '';
+    _statusTerakhir['booking_$id'] = statusBaru;
+    if (lama == null || lama == statusBaru) return;
+
+    final target = baru['package_name']?.toString().trim() ??
+        baru['customer_name']?.toString().trim() ??
+        '';
+    final namaLabel = target.isNotEmpty ? ' untuk $target' : '';
+
+    if (statusBaru == 'approved' || statusBaru == 'disetujui') {
+      unawaited(
+        LayananNotifikasi.tampilkanKustom(
+          judul: 'Pesanan Disetujui! 🎉',
+          isi: 'Pesanan Anda$namaLabel telah disetujui!',
+          payload: 'pesanan:$id',
+        ),
+      );
+    } else if (statusBaru == 'completed' || statusBaru == 'selesai') {
+      unawaited(
+        LayananNotifikasi.tampilkanKustom(
+          judul: 'Pesanan Selesai',
+          isi: 'Pesanan Anda$namaLabel telah selesai!',
+          payload: 'pesanan:$id',
+        ),
+      );
     }
   }
 

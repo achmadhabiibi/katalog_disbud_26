@@ -265,6 +265,20 @@ class LayananNotifikasi {
     return jenis.length == 1 ? jenis.first : null;
   }
 
+  /// Notifikasi kustom untuk pembaruan status booking / pesanan langsung.
+  static Future<void> tampilkanKustom({
+    required String judul,
+    required String isi,
+    String? payload,
+  }) =>
+      _tampilkan(
+        id: DateTime.now().millisecondsSinceEpoch.remainder(0x7FFFFFFF),
+        judul: judul,
+        isi: isi,
+        payload: payload,
+        mintaIzin: false,
+      );
+
   static Future<void> _tampilkanStatus({
     required String jenis,
     required String pesananGroupId,

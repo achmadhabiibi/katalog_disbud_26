@@ -13,6 +13,7 @@ import '../services/auth_service.dart' show AuthService, perubahanAkun;
 import '../services/booking_events.dart';
 import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
+import '../services/layanan_notifikasi.dart';
 import '../services/pesanan_dilihat.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
@@ -72,7 +73,13 @@ class _RingkasanTransaksi {
   /// Bayar"; yang ditolak sanggar atau dibatalkan tidak dihitung.
   /// [groups] urut terbaru dulu, jadi pesanan aktif pertama yang ditemui
   /// adalah yang terbaru.
-  factory _RingkasanTransaksi.dari(List<Map<String, dynamic>> groups) {
+  factory _RingkasanTransaksi.dari(
+    List<Map<String, dynamic>> groups, {
+    int bookingBelumBayar = 0,
+    int bookingMenunggu = 0,
+    int bookingDisetujui = 0,
+    int bookingSelesai = 0,
+  }) {
     final total = {for (final t in TahapTransaksi.values) t: 0};
     Map<String, dynamic>? terbaru;
     for (final group in groups) {
@@ -82,11 +89,11 @@ class _RingkasanTransaksi {
       if (tahap != TahapTransaksi.selesai) terbaru ??= group;
     }
     return _RingkasanTransaksi(
-      belumBayar: total[TahapTransaksi.belumBayar]!,
-      menunggu: total[TahapTransaksi.menunggu]!,
-      disetujui: total[TahapTransaksi.disetujui]!,
+      belumBayar: total[TahapTransaksi.belumBayar]! + bookingBelumBayar,
+      menunggu: total[TahapTransaksi.menunggu]! + bookingMenunggu,
+      disetujui: total[TahapTransaksi.disetujui]! + bookingDisetujui,
       // Pesanan selesai menumpuk terus: hanya yang baru selesai.
-      selesai: PesananDilihat.hitung(groups)[TahapTransaksi.selesai]!,
+      selesai: PesananDilihat.hitung(groups)[TahapTransaksi.selesai]! + bookingSelesai,
       terbaru: terbaru,
     );
   }
@@ -127,8 +134,20 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// pesanan yang ditandai dilihat (di sini atau di Riwayat Pesanan).
   List<Map<String, dynamic>> _groupsTerakhir = const [];
 
-  void _hitungUlangBadge() =>
-      _kirimJumlah(_RingkasanTransaksi.dari(_groupsTerakhir));
+  int _bookingBelumBayar = 0;
+  int _bookingMenunggu = 0;
+  int _bookingDisetujui = 0;
+  int _bookingSelesai = 0;
+
+  void _hitungUlangBadge() => _kirimJumlah(
+        _RingkasanTransaksi.dari(
+          _groupsTerakhir,
+          bookingBelumBayar: _bookingBelumBayar,
+          bookingMenunggu: _bookingMenunggu,
+          bookingDisetujui: _bookingDisetujui,
+          bookingSelesai: _bookingSelesai,
+        ),
+      );
 
   /// "Mungkin kamu suka ini" (tamu & akun login); dimuat sekali saat
   /// pertama ditampilkan.
@@ -270,6 +289,21 @@ class _ProfileScreenState extends State<ProfileScreen>
               table: 'pesanan_item',
               callback: (_) => _jadwalkanMuatTransaksi(),
             )
+            // Mendengarkan perubahan pada tabel bookings (Supabase Realtime)
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: 'bookings',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'user_id',
+                value: uid,
+              ),
+              callback: (payload) {
+                _tanganiPerubahanBooking(payload);
+                _jadwalkanMuatTransaksi();
+              },
+            )
             .subscribe();
       } catch (e) {
         debugPrint('[Profil] Gagal berlangganan transaksi: $e');
@@ -277,6 +311,86 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
 
     _muatTransaksi();
+  }
+
+  void _tanganiPerubahanBooking(PostgresChangePayload payload) {
+    try {
+      final newRec = payload.newRecord;
+      if (newRec.isEmpty) return;
+
+      final oldStatus =
+          payload.oldRecord['status']?.toString().toLowerCase().trim();
+      final newStatus =
+          newRec['status']?.toString().toLowerCase().trim() ?? '';
+      if (oldStatus != null && oldStatus == newStatus) return;
+
+      final target = newRec['package_name']?.toString().trim() ??
+          newRec['customer_name']?.toString().trim() ??
+          '';
+      final namaLabel = target.isNotEmpty ? ' untuk $target' : '';
+
+      String? pesan;
+      if (newStatus == 'approved' || newStatus == 'disetujui') {
+        pesan = tr(
+          'Pesanan Anda$namaLabel telah disetujui!',
+          'Your order$namaLabel has been approved!',
+        );
+      } else if (newStatus == 'completed' || newStatus == 'selesai') {
+        pesan = tr(
+          'Pesanan Anda$namaLabel telah selesai!',
+          'Your order$namaLabel has been completed!',
+        );
+      } else if (newStatus == 'waiting_confirmation' ||
+          newStatus == 'menunggu_konfirmasi') {
+        pesan = tr(
+          'Bukti transfer$namaLabel sedang menunggu konfirmasi.',
+          'Payment proof$namaLabel is waiting for confirmation.',
+        );
+      } else if (newStatus == 'rejected' || newStatus == 'ditolak') {
+        pesan = tr(
+          'Pesanan Anda$namaLabel telah ditolak.',
+          'Your order$namaLabel was rejected.',
+        );
+      }
+
+      if (pesan != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Row(
+                children: [
+                  const Icon(
+                    Icons.notifications_active,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      pesan,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: AppColors.primary,
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+
+        unawaited(
+          LayananNotifikasi.tampilkanKustom(
+            judul: tr('Status Pesanan Diperbarui', 'Order Status Updated'),
+            isi: pesan,
+            payload: 'pesanan:${newRec['id']}',
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[Profil] Gagal menangani perubahan booking: $e');
+    }
   }
 
   /// Beberapa perubahan beruntun (group + item) cukup dimuat sekali.
@@ -295,9 +409,49 @@ class _ProfileScreenState extends State<ProfileScreen>
     final uid = sudahLogin ? client.auth.currentUser?.id : null;
     if (uid == null) {
       _groupsTerakhir = const [];
+      _bookingBelumBayar = 0;
+      _bookingMenunggu = 0;
+      _bookingDisetujui = 0;
+      _bookingSelesai = 0;
       _kirimJumlah(_RingkasanTransaksi.kosong);
       return;
     }
+
+    // 1. Ambil hitungan status dari tabel bookings
+    int bBelumBayar = 0;
+    int bMenunggu = 0;
+    int bDisetujui = 0;
+    int bSelesai = 0;
+    try {
+      final bRows = await client
+          .from('bookings')
+          .select('id, status')
+          .eq('user_id', uid);
+
+      for (final row in bRows) {
+        final st = row['status']?.toString().toLowerCase().trim() ?? '';
+        if (st == 'pending_payment' ||
+            st == 'pending' ||
+            st == 'menunggu_pembayaran') {
+          bBelumBayar++;
+        } else if (st == 'waiting_confirmation' ||
+            st == 'menunggu_konfirmasi') {
+          bMenunggu++;
+        } else if (st == 'approved' ||
+            st == 'disetujui' ||
+            st == 'dibayar') {
+          bDisetujui++;
+        } else if (st == 'completed' || st == 'selesai') {
+          bSelesai++;
+        }
+      }
+    } catch (e) {
+      debugPrint('[Profil] Gagal memuat status bookings: $e');
+    }
+    _bookingBelumBayar = bBelumBayar;
+    _bookingMenunggu = bMenunggu;
+    _bookingDisetujui = bDisetujui;
+    _bookingSelesai = bSelesai;
 
     Future<List<Map<String, dynamic>>> muat(String kolom) async {
       final rows = await client
@@ -1165,9 +1319,17 @@ class _ProfileScreenState extends State<ProfileScreen>
             children: [
               Badge(
                 isLabelVisible: jumlah > 0,
-                label: Text(jumlah > 99 ? '99+' : '$jumlah'),
+                label: Text(
+                  jumlah > 99 ? '99+' : '$jumlah',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
                 backgroundColor: AppColors.danger,
                 textColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 offset: const Offset(8, -6),
                 child: Icon(icon, color: AppColors.primary, size: 27),
               ),
