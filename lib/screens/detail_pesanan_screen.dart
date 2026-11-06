@@ -397,6 +397,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
+      debugPrint('[DetailPesanan] Bukti dipilih: ${bytes.length} bytes');
       if (!mounted || bytes.isEmpty) return;
       setState(() => buktiBytes = bytes);
     } catch (e) {
@@ -434,25 +435,78 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     setState(() => isUploading = true);
 
     try {
-      debugPrint('[DetailPesanan] Memulai upload bukti transfer untuk group ID: ${group!['id']}');
-      await _service.uploadBuktiTransfer(
-        pesananGroupId: group!['id'].toString(),
-        fileBytes: buktiBytes!,
-      );
+      final bookingId = group!['id'].toString();
+      debugPrint('[DetailPesanan] Memulai upload bukti transfer untuk bookingId: $bookingId');
+
+      final supabase = Supabase.instance.client;
+      final user = supabase.auth.currentUser;
+      final uid = user?.id ?? 'guest';
+      final fileName = 'proof_${bookingId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final filePath = '$uid/$fileName';
+
+      // 1. Storage Upload: Unggah binary ke bucket 'payment-proofs' (dengan fallback 'bukti_transfer')
+      String publicUrl;
+      try {
+        debugPrint('[DetailPesanan] Mengunggah ke bucket "payment-proofs" di path: $filePath');
+        await supabase.storage.from('payment-proofs').uploadBinary(
+          filePath,
+          buktiBytes!,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+        publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(filePath);
+        debugPrint('[DetailPesanan] Berhasil upload ke payment-proofs. URL: $publicUrl');
+      } catch (storageErr) {
+        debugPrint('[DetailPesanan] payment-proofs upload gagal ($storageErr), mencoba fallback ke bukti_transfer...');
+        await supabase.storage.from('bukti_transfer').uploadBinary(
+          filePath,
+          buktiBytes!,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+        );
+        publicUrl = supabase.storage.from('bukti_transfer').getPublicUrl(filePath);
+        debugPrint('[DetailPesanan] Berhasil upload ke bukti_transfer. URL: $publicUrl');
+      }
+
+      // 2. Update tabel bookings (Supabase)
+      try {
+        debugPrint('[DetailPesanan] Mengupdate tabel bookings ID: $bookingId');
+        await supabase.from('bookings').update({
+          'payment_proof_url': publicUrl,
+          'status': 'waiting_confirmation',
+        }).eq('id', bookingId);
+        debugPrint('[DetailPesanan] Berhasil update tabel bookings');
+      } catch (bookingErr) {
+        debugPrint('[DetailPesanan] Catatan update bookings: $bookingErr');
+      }
+
+      // Sinkronisasi tabel pesanan_group (skema transaksi katalog_disbud)
+      try {
+        await supabase.from('pesanan_group').update({
+          'bukti_transfer_url': publicUrl.isNotEmpty ? publicUrl : filePath,
+          'status': 'menunggu_konfirmasi',
+        }).eq('id', bookingId);
+        BookingEvents.notifyStatusPesanan(bookingId, 'menunggu_konfirmasi');
+      } catch (pesananErr) {
+        debugPrint('[DetailPesanan] Catatan update pesanan_group: $pesananErr');
+      }
+
       buktiBytes = null;
-      await _load();
       if (!mounted) return;
+
+      // 3. Tampilkan SnackBar & Arahkan kembali ke Order History / Home
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Bukti transfer terkirim. Menunggu konfirmasi.',
-              'Transfer receipt sent. Awaiting confirmation.',
-            ),
-          ),
+        const SnackBar(
+          content: Text('Bukti transfer berhasil dikirim!'),
           behavior: SnackBarBehavior.floating,
         ),
       );
+
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop(true);
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const RiwayatPesananScreen()),
+        );
+      }
     } catch (e, st) {
       debugPrint('[DetailPesanan] ERROR _uploadBukti: ${e.toString()}');
       debugPrint('[DetailPesanan] StackTrace: $st');
