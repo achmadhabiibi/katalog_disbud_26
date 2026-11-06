@@ -28,6 +28,11 @@
 ALTER TABLE public.bookings
   ADD COLUMN IF NOT EXISTS payment_proof_url text;
 
+-- Tambah kolom pada pesanan_group untuk sinkronisasi bukti transfer & booking
+ALTER TABLE public.pesanan_group
+  ADD COLUMN IF NOT EXISTS payment_proof_url text,
+  ADD COLUMN IF NOT EXISTS booking_id text;
+
 -- ------------------------------------------------------------
 -- 2. RLS: izinkan UPDATE oleh pemilik pesanan
 -- ------------------------------------------------------------
@@ -35,6 +40,14 @@ ALTER TABLE public.bookings
 DROP POLICY IF EXISTS "Pelanggan mengupdate booking sendiri" ON public.bookings;
 CREATE POLICY "Pelanggan mengupdate booking sendiri"
   ON public.bookings
+  FOR UPDATE
+  TO authenticated
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Pelanggan update pesanan_group sendiri" ON public.pesanan_group;
+CREATE POLICY "Pelanggan update pesanan_group sendiri"
+  ON public.pesanan_group
   FOR UPDATE
   TO authenticated
   USING (auth.uid() = user_id)

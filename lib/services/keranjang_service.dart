@@ -624,8 +624,9 @@ class KeranjangService {
     // tersinkron (update best-effort gagal), data di-merge di sini.
     try {
       final ids = hasil
-          .map((g) => g['id']?.toString())
+          .expand((g) => [g['id']?.toString(), g['booking_id']?.toString()])
           .whereType<String>()
+          .toSet()
           .toList();
       if (ids.isNotEmpty) {
         final bookingsData = await supabase
@@ -637,7 +638,8 @@ class KeranjangService {
             if (b['id'] != null) b['id'].toString(): b,
         };
         for (final g in hasil) {
-          final b = bookingsMap[g['id']?.toString()];
+          final b = bookingsMap[g['id']?.toString()] ??
+              bookingsMap[g['booking_id']?.toString()];
           if (b == null) continue;
           final pUrl = b['payment_proof_url']?.toString().trim() ?? '';
           final gUrl = g['bukti_transfer_url']?.toString().trim() ?? '';
@@ -716,8 +718,9 @@ class KeranjangService {
     // tersinkron (update best-effort gagal), data di-merge di sini.
     try {
       final ids = hasil
-          .map((g) => g['id']?.toString())
+          .expand((g) => [g['id']?.toString(), g['booking_id']?.toString()])
           .whereType<String>()
+          .toSet()
           .toList();
       if (ids.isNotEmpty) {
         final bookingsData = await supabase
@@ -729,7 +732,8 @@ class KeranjangService {
             if (b['id'] != null) b['id'].toString(): b,
         };
         for (final g in hasil) {
-          final b = bookingsMap[g['id']?.toString()];
+          final b = bookingsMap[g['id']?.toString()] ??
+              bookingsMap[g['booking_id']?.toString()];
           if (b == null) continue;
           final pUrl = b['payment_proof_url']?.toString().trim() ?? '';
           final gUrl = g['bukti_transfer_url']?.toString().trim() ?? '';

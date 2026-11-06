@@ -61,7 +61,10 @@ class BookingEvents {
     if (perubahan == null) return false;
     var berubah = false;
     for (final g in groups) {
-      if (g['id']?.toString() != perubahan.id) continue;
+      if (g['id']?.toString() != perubahan.id &&
+          g['booking_id']?.toString() != perubahan.id) {
+        continue;
+      }
       g['status'] = perubahan.status;
       // Bukti transfer baru diunggah: terapkan URL supaya kartu
       // langsung menampilkan "Menunggu Konfirmasi" tanpa menunggu

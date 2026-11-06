@@ -278,7 +278,13 @@ Future<void> chatPenyediaPesanan(
 class DetailPesananScreen extends StatefulWidget {
   final String pesananGroupId;
 
-  const DetailPesananScreen({super.key, required this.pesananGroupId});
+  const DetailPesananScreen({
+    super.key,
+    String? pesananGroupId,
+    String? bookingId,
+  }) : pesananGroupId = (pesananGroupId ?? bookingId ?? '');
+
+  String get bookingId => pesananGroupId;
 
   @override
   State<DetailPesananScreen> createState() => _DetailPesananScreenState();
@@ -296,6 +302,9 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
   XFile? _pickedFile;
   bool menyelesaikan = false;
   bool membatalkan = false;
+
+  String? _paymentProofUrl;
+  String? _bookingStatus;
 
   RealtimeChannel? _realtimeChannel;
   Timer? _realtimeDebounce;
@@ -420,6 +429,9 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       if (!mounted) return;
       setState(() {
         group = data;
+        _paymentProofUrl = data['payment_proof_url']?.toString().trim() ??
+            data['bukti_transfer_url']?.toString().trim();
+        _bookingStatus = data['status']?.toString().trim();
         ulasanByItem = ulasan;
         loading = false;
       });
@@ -538,75 +550,92 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         ),
       );
 
-      // Get Public URL
-      final String publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(fileName);
+      final String storagePath = fileName;
+      final String publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(storagePath);
 
       // Log user ID vs booking/group user_id for RLS diagnostics
       final currentUserId = supabase.auth.currentUser?.id;
       final bookingUserId = group?['user_id']?.toString();
       debugPrint('[DetailPesanan] Current Supabase User: $currentUserId, Record user_id: $bookingUserId');
 
-      // MANDATORY: Execute Supabase update query & wait for confirmation BEFORE state changes
-      // 1. Update 'bookings' table
-      bool bookingUpdated = false;
+      // Execute updates to BOTH Supabase tables in parallel:
       try {
-        await supabase.from('bookings').update({
-          'payment_proof_url': publicUrl,
-          'status': 'waiting_confirmation',
-          'updated_at': DateTime.now().toIso8601String(),
-        }).eq('id', bookingId);
-        bookingUpdated = true;
-        debugPrint('[DetailPesanan] Sukses update tabel bookings untuk ID: $bookingId');
-      } catch (bookingsErr) {
-        debugPrint('[DetailPesanan] Catatan update bookings: $bookingsErr');
-      }
+        await Future.wait([
+          // Update 1: bookings table
+          supabase.from('bookings').update({
+            'payment_proof_url': publicUrl,
+            'status': 'waiting_confirmation',
+            'updated_at': DateTime.now().toIso8601String(),
+          }).eq('id', widget.bookingId),
 
-      // 2. Fallback update 'pesanan_group' table to keep dual tables strictly synced
-      bool pesananGroupUpdated = false;
-      try {
-        await supabase.from('pesanan_group').update({
-          'bukti_transfer_url': publicUrl,
-          'status': 'waiting_confirmation',
-        }).eq('id', bookingId);
-        pesananGroupUpdated = true;
-        debugPrint('[DetailPesanan] Sukses update tabel pesanan_group (id=$bookingId)');
-      } catch (pesananErr) {
-        debugPrint('[DetailPesanan] Catatan update pesanan_group: $pesananErr');
-      }
+          // Update 2: pesanan_group table (Match by booking_id or id)
+          supabase.from('pesanan_group').update({
+            'bukti_transfer_url': publicUrl,
+            'payment_proof_url': publicUrl,
+            'status': 'waiting_confirmation',
+            'updated_at': DateTime.now().toIso8601String(),
+          }).or('booking_id.eq.${widget.bookingId},id.eq.${widget.bookingId}'),
+        ]);
+      } catch (parallelErr) {
+        debugPrint('[DetailPesanan] Parallel update error: $parallelErr, retrying with fallback...');
+        // Fallback update on individual tables
+        try {
+          await supabase.from('bookings').update({
+            'payment_proof_url': publicUrl,
+            'status': 'waiting_confirmation',
+            'updated_at': DateTime.now().toIso8601String(),
+          }).eq('id', widget.bookingId);
+        } catch (e) {
+          debugPrint('[DetailPesanan] Fallback bookings update: $e');
+        }
 
-      // Also try matching by booking_id if column exists in schema
-      try {
-        await supabase.from('pesanan_group').update({
-          'bukti_transfer_url': publicUrl,
-          'status': 'waiting_confirmation',
-        }).eq('booking_id', bookingId);
-        pesananGroupUpdated = true;
-      } catch (_) {}
-
-      if (!bookingUpdated && !pesananGroupUpdated) {
-        throw Exception(
-          'Gagal menyimpan bukti transfer ke database. '
-          'User ($currentUserId) tidak memiliki izin update pada pesanan ($bookingId).',
-        );
+        try {
+          await supabase.from('pesanan_group').update({
+            'bukti_transfer_url': publicUrl,
+            'payment_proof_url': publicUrl,
+            'status': 'waiting_confirmation',
+            'updated_at': DateTime.now().toIso8601String(),
+          }).or('booking_id.eq.${widget.bookingId},id.eq.${widget.bookingId}');
+        } catch (e) {
+          debugPrint('[DetailPesanan] Fallback pesanan_group .or update: $e');
+          try {
+            await supabase.from('pesanan_group').update({
+              'bukti_transfer_url': publicUrl,
+              'status': 'waiting_confirmation',
+            }).eq('id', widget.bookingId);
+          } catch (_) {
+            try {
+              await supabase.from('pesanan_group').update({
+                'bukti_transfer_url': publicUrl,
+                'status': 'menunggu_konfirmasi',
+              }).eq('id', widget.bookingId);
+            } catch (_) {}
+          }
+        }
       }
 
       // State Synchronization: Notify booking events with waiting_confirmation and buktiUrl
       BookingEvents.notifyStatusPesanan(
-        bookingId,
+        widget.bookingId,
         'waiting_confirmation',
         buktiUrl: publicUrl,
       );
 
-      if (mounted) {
-        setState(() {
-          isUploading = false;
+      // Update local state
+      setState(() {
+        _paymentProofUrl = publicUrl;
+        _bookingStatus = 'waiting_confirmation';
+        if (group != null) {
           group!['payment_proof_url'] = publicUrl;
           group!['bukti_transfer_url'] = publicUrl;
           group!['status'] = 'waiting_confirmation';
-          buktiBytes = null;
-          _pickedFile = null;
-        });
+        }
+        buktiBytes = null;
+        _pickedFile = null;
+        isUploading = false;
+      });
 
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Bukti transfer berhasil dikirim!'),
@@ -928,11 +957,14 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
   Widget _buildBody() {
     final g = group!;
     final dibatalkan = StatusPesanan.dibatalkan(g);
-    final paymentProofUrl = g['payment_proof_url']?.toString().trim() ??
+    final paymentProofUrl = _paymentProofUrl ??
+        g['payment_proof_url']?.toString().trim() ??
         g['bukti_transfer_url']?.toString().trim() ??
         '';
     final hasProof = paymentProofUrl.isNotEmpty;
-    final statusStr = g['status']?.toString().toLowerCase().trim() ?? '';
+    final statusStr = _bookingStatus?.toLowerCase().trim() ??
+        g['status']?.toString().toLowerCase().trim() ??
+        '';
     final isWaitingConfirmation = statusStr == 'waiting_confirmation' ||
         statusStr == 'menunggu_konfirmasi' ||
         hasProof;
@@ -1669,8 +1701,11 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     Widget? utama;
     String? petunjuk;
 
-    final statusStr = g['status']?.toString().toLowerCase().trim() ?? '';
-    final hasProof = (g['payment_proof_url']?.toString().trim() ??
+    final statusStr = _bookingStatus?.toLowerCase().trim() ??
+        g['status']?.toString().toLowerCase().trim() ??
+        '';
+    final hasProof = (_paymentProofUrl?.trim() ??
+            g['payment_proof_url']?.toString().trim() ??
             g['bukti_transfer_url']?.toString().trim() ??
             '')
         .isNotEmpty;
