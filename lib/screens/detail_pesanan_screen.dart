@@ -535,30 +535,30 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         debugPrint('[DetailPesanan] Berhasil upload ke bukti_transfer. URL: $publicUrl');
       }
 
-      // 2. Update tabel bookings (Supabase)
-      try {
-        debugPrint('[DetailPesanan] Mengupdate tabel bookings ID: $bookingId');
-        await supabase.from('bookings').update({
-          'payment_proof_url': publicUrl,
-          'status': 'waiting_confirmation',
-        }).eq('id', bookingId);
-        debugPrint('[DetailPesanan] Berhasil update tabel bookings');
-      } catch (bookingErr) {
-        debugPrint('[DetailPesanan] Catatan update bookings: $bookingErr');
-      }
+      // 2. Update tabel bookings (Supabase) — WAJIB berhasil
+      debugPrint('[DetailPesanan] Mengupdate tabel bookings ID: $bookingId');
+      await supabase.from('bookings').update({
+        'payment_proof_url': publicUrl,
+        'status': 'waiting_confirmation',
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', bookingId);
+      debugPrint('[DetailPesanan] Berhasil update tabel bookings');
 
       // Sinkronisasi tabel pesanan_group (skema transaksi katalog_disbud)
+      // — best-effort: jangan gagalkan seluruh flow jika tabel ini tidak ada
       try {
         await supabase.from('pesanan_group').update({
           'bukti_transfer_url': publicUrl.isNotEmpty ? publicUrl : filePath,
           'status': 'menunggu_konfirmasi',
         }).eq('id', bookingId);
-        BookingEvents.notifyStatusPesanan(bookingId, 'menunggu_konfirmasi');
       } catch (pesananErr) {
         debugPrint('[DetailPesanan] Catatan update pesanan_group: $pesananErr');
       }
+      BookingEvents.notifyStatusPesanan(bookingId, 'menunggu_konfirmasi');
 
-      // Perbarui state lokal seketika agar gambar langsung persist
+      if (!mounted) return;
+
+      // 3. Perbarui state lokal SETELAH DB berhasil, lalu tampilkan SnackBar
       setState(() {
         group!['payment_proof_url'] = publicUrl;
         group!['bukti_transfer_url'] = publicUrl;
@@ -566,9 +566,6 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         buktiBytes = null;
       });
 
-      if (!mounted) return;
-
-      // 3. Tampilkan SnackBar & Arahkan kembali ke Order History / Home
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Bukti transfer berhasil dikirim!'),
