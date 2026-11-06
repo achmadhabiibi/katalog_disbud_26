@@ -508,47 +508,29 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       debugPrint('[DetailPesanan] Memulai upload bukti transfer untuk bookingId: $bookingId');
 
       final supabase = Supabase.instance.client;
-      final user = supabase.auth.currentUser;
-      final uid = user?.id ?? 'guest';
+      final bytes = buktiBytes!;
       final fileName = 'proof_${bookingId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final filePath = '$uid/$fileName';
+      final storagePath = fileName; // Upload direct to bucket root
 
-      // 1. Storage Upload: Unggah binary ke bucket 'payment-proofs' (dengan fallback 'bukti_transfer')
-      String publicUrl;
-      try {
-        debugPrint('[DetailPesanan] Mengunggah ke bucket "payment-proofs" di path: $filePath');
-        await supabase.storage.from('payment-proofs').uploadBinary(
-          filePath,
-          buktiBytes!,
-          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
-        );
-        publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(filePath);
-        debugPrint('[DetailPesanan] Berhasil upload ke payment-proofs. URL: $publicUrl');
-      } catch (storageErr) {
-        debugPrint('[DetailPesanan] payment-proofs upload gagal ($storageErr), mencoba fallback ke bukti_transfer...');
-        await supabase.storage.from('bukti_transfer').uploadBinary(
-          filePath,
-          buktiBytes!,
-          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
-        );
-        publicUrl = supabase.storage.from('bukti_transfer').getPublicUrl(filePath);
-        debugPrint('[DetailPesanan] Berhasil upload ke bukti_transfer. URL: $publicUrl');
-      }
+      await supabase.storage.from('payment-proofs').uploadBinary(
+        storagePath,
+        bytes,
+        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+      );
 
-      // 2. Update tabel bookings (Supabase) — WAJIB berhasil
-      debugPrint('[DetailPesanan] Mengupdate tabel bookings ID: $bookingId');
-      await supabase.from('bookings').update({
+      final publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(storagePath);
+
+      // MANDATORY: Update database row and await result
+      final response = await supabase.from('bookings').update({
         'payment_proof_url': publicUrl,
         'status': 'waiting_confirmation',
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', bookingId);
-      debugPrint('[DetailPesanan] Berhasil update tabel bookings');
+      }).eq('id', bookingId).select();
 
       // Sinkronisasi tabel pesanan_group (skema transaksi katalog_disbud)
       // — best-effort: jangan gagalkan seluruh flow jika tabel ini tidak ada
       try {
         await supabase.from('pesanan_group').update({
-          'bukti_transfer_url': publicUrl.isNotEmpty ? publicUrl : filePath,
+          'bukti_transfer_url': publicUrl,
           'status': 'menunggu_konfirmasi',
         }).eq('id', bookingId);
       } catch (pesananErr) {
@@ -558,26 +540,16 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
 
       if (!mounted) return;
 
-      // 3. Perbarui state lokal SETELAH DB berhasil, lalu tampilkan SnackBar
-      setState(() {
-        group!['payment_proof_url'] = publicUrl;
-        group!['bukti_transfer_url'] = publicUrl;
-        group!['status'] = 'waiting_confirmation';
-        buktiBytes = null;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bukti transfer berhasil dikirim!'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop(true);
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const RiwayatPesananScreen()),
+      if (response.isNotEmpty) {
+        final booking = group!;
+        setState(() {
+          booking['payment_proof_url'] = publicUrl;
+          booking['bukti_transfer_url'] = publicUrl;
+          booking['status'] = 'waiting_confirmation';
+          buktiBytes = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Bukti transfer berhasil dikirim!')),
         );
       }
     } catch (e, st) {
@@ -835,6 +807,46 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
               ),
               style: const TextStyle(
                 fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: _Ui.orangeDeep,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _badgeMenungguKonfirmasiBar() {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _Ui.orange.withValues(alpha: 0.3)),
+      ),
+      alignment: Alignment.center,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.access_time_rounded,
+            color: _Ui.orangeDeep,
+            size: 18,
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              tr(
+                'Menunggu Konfirmasi Sanggar',
+                'Waiting for Studio Confirmation',
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: _Ui.orangeDeep,
               ),
@@ -1600,10 +1612,10 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
 
     if (StatusPesanan.dibatalkan(g) || StatusPesanan.ditolakSanggar(g)) {
       sekunder = tanya;
-    } else if (isWaitingConfirmation) {
-      // Sembunyikan/nonaktifkan tombol kirim bukti saat menunggu konfirmasi
+    } else if (hasProof || isWaitingConfirmation) {
+      // Gantikan tombol aksi dengan static badge Menunggu Konfirmasi Sanggar
       sekunder = tanya;
-      utama = null;
+      utama = _badgeMenungguKonfirmasiBar();
     } else if (StatusPesanan.perluBuktiTransfer(g)) {
       sekunder = StatusPesanan.bisaDibatalkan(g)
           ? _OutlineButton(

@@ -16,6 +16,7 @@
 --   1. ALTER TABLE ... ADD COLUMN IF NOT EXISTS payment_proof_url text.
 --   2. Tambahkan RLS policy UPDATE untuk authenticated user
 --      (hanya bisa mengubah pesanan milik sendiri).
+
 --   3. Buat bucket `payment-proofs` (publik agar getPublicUrl berfungsi).
 --
 -- Aman dijalankan berulang (idempotent).
@@ -53,7 +54,7 @@ VALUES (
 )
 ON CONFLICT (id) DO NOTHING;
 
--- Kebijakan storage: user login boleh upload ke folder akunnya sendiri
+-- Kebijakan storage: user login boleh upload bukti pembayaran ke root maupun folder
 DROP POLICY IF EXISTS "User upload bukti pembayaran" ON storage.objects;
 CREATE POLICY "User upload bukti pembayaran"
   ON storage.objects
@@ -61,7 +62,6 @@ CREATE POLICY "User upload bukti pembayaran"
   TO authenticated
   WITH CHECK (
     bucket_id = 'payment-proofs'
-    AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
 -- Kebijakan storage: siapa saja boleh baca (bucket publik)
@@ -72,7 +72,7 @@ CREATE POLICY "Publik baca bukti pembayaran"
   TO public
   USING (bucket_id = 'payment-proofs');
 
--- Kebijakan storage: pemilik boleh update/upsert filenya sendiri
+-- Kebijakan storage: user login boleh update/upsert filenya
 DROP POLICY IF EXISTS "User update bukti pembayaran" ON storage.objects;
 CREATE POLICY "User update bukti pembayaran"
   ON storage.objects
@@ -80,6 +80,5 @@ CREATE POLICY "User update bukti pembayaran"
   TO authenticated
   USING (
     bucket_id = 'payment-proofs'
-    AND (storage.foldername(name))[1] = auth.uid()::text
   );
 
