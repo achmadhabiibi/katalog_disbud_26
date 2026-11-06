@@ -434,6 +434,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     setState(() => isUploading = true);
 
     try {
+      debugPrint('[DetailPesanan] Memulai upload bukti transfer untuk group ID: ${group!['id']}');
       await _service.uploadBuktiTransfer(
         pesananGroupId: group!['id'].toString(),
         fileBytes: buktiBytes!,
@@ -452,7 +453,9 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
           behavior: SnackBarBehavior.floating,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[DetailPesanan] ERROR _uploadBukti: ${e.toString()}');
+      debugPrint('[DetailPesanan] StackTrace: $st');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

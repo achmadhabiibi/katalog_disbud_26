@@ -44,12 +44,20 @@ class BuktiTransfer {
   /// Unggah [bytes] (JPEG) ke [path] lalu kembalikan path-nya untuk
   /// disimpan di database.
   static Future<String> unggah(String path, Uint8List bytes) async {
-    await _berkas.uploadBinary(
-      path,
-      bytes,
-      fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
-    );
-    return path;
+    try {
+      debugPrint('[BuktiTransfer] Mengunggah binary ke bucket "$bucket" di path "$path" (${bytes.length} bytes)...');
+      await _berkas.uploadBinary(
+        path,
+        bytes,
+        fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
+      );
+      debugPrint('[BuktiTransfer] Berhasil mengunggah ke "$bucket/$path"');
+      return path;
+    } catch (e, st) {
+      debugPrint('[BuktiTransfer] ERROR unggah ke bucket "$bucket" di path "$path": ${e.toString()}');
+      debugPrint('[BuktiTransfer] StackTrace: $st');
+      rethrow;
+    }
   }
 
   /// Signed URL untuk satu nilai kolom; null bila bukan berkas bukti.

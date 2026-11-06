@@ -521,28 +521,50 @@ class KeranjangService {
     required String pesananGroupId,
     required Uint8List fileBytes,
   }) async {
-    // Hanya gambar yang terbaca, dikodekan ulang jadi JPEG (EXIF/GPS
-    // ikut terbuang). Resolusi lebih longgar dari foto katalog agar teks
-    // bukti transfer tetap terbaca.
-    final bytes = await ImageCompressHelper.compressImage(
-      fileBytes,
-      maxWidth: 2048,
-      maxSizeBytes: 2 * 1024 * 1024,
-    );
+    try {
+      // Pastikan ada sesi terautentikasi (login anonim otomatis jika belum masuk)
+      var user = supabase.auth.currentUser;
+      if (user == null) {
+        try {
+          debugPrint('[KeranjangService] Sesi kosong, mencoba signInAnonymously...');
+          final authRes = await supabase.auth.signInAnonymously();
+          user = authRes.user ?? supabase.auth.currentUser;
+        } catch (authErr) {
+          debugPrint('[KeranjangService] Fallback signInAnonymously gagal / dinonaktifkan: $authErr');
+        }
+      }
+      final uid = user?.id ?? 'anon_${DateTime.now().millisecondsSinceEpoch}';
 
-    // '<user_id>/<pesanan_group_id>.jpg': folder akun sendiri (RLS
-    // bucket privat) dan nama berkas = id pesanan, agar pengelola
-    // sanggar pada pesanan ini ikut bisa melihatnya.
-    final path = await BuktiTransfer.unggah('$_uid/$pesananGroupId.jpg', bytes);
+      // Hanya gambar yang terbaca, dikodekan ulang jadi JPEG (EXIF/GPS
+      // ikut terbuang). Resolusi lebih longgar dari foto katalog agar teks
+      // bukti transfer tetap terbaca.
+      final bytes = await ImageCompressHelper.compressImage(
+        fileBytes,
+        maxWidth: 2048,
+        maxSizeBytes: 2 * 1024 * 1024,
+      );
 
-    // Path, bukan URL: signed URL dibuat saat data dimuat.
-    await supabase
-        .from('pesanan_group')
-        .update({'bukti_transfer_url': path, 'status': 'menunggu_konfirmasi'})
-        .eq('id', pesananGroupId);
-    BookingEvents.notifyStatusPesanan(pesananGroupId, 'menunggu_konfirmasi');
+      // '<user_id>/<pesanan_group_id>.jpg': folder akun sendiri (RLS
+      // bucket privat) dan nama berkas = id pesanan, agar pengelola
+      // sanggar pada pesanan ini ikut bisa melihatnya.
+      final uploadPath = '$uid/$pesananGroupId.jpg';
+      debugPrint('[KeranjangService] Mengunggah bukti transfer ke: $uploadPath');
+      final path = await BuktiTransfer.unggah(uploadPath, bytes);
 
-    await _tandaiTransferBank(pesananGroupId);
+      // Path, bukan URL: signed URL dibuat saat data dimuat.
+      debugPrint('[KeranjangService] Memperbarui pesanan_group ID: $pesananGroupId');
+      await supabase
+          .from('pesanan_group')
+          .update({'bukti_transfer_url': path, 'status': 'menunggu_konfirmasi'})
+          .eq('id', pesananGroupId);
+      BookingEvents.notifyStatusPesanan(pesananGroupId, 'menunggu_konfirmasi');
+
+      await _tandaiTransferBank(pesananGroupId);
+    } catch (e, st) {
+      debugPrint('[KeranjangService] ERROR uploadBuktiTransfer: ${e.toString()}');
+      debugPrint('[KeranjangService] StackTrace: $st');
+      rethrow;
+    }
   }
 
   /// Bukti transfer terunggah = dibayar lewat transfer: ganti baris
