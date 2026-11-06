@@ -50,7 +50,7 @@ VALUES (
   'payment-proofs',
   true,                        -- publik: getPublicUrl berfungsi
   5242880,                     -- 5 MB maks
-  array['image/jpeg', 'image/png', 'image/webp']
+  array['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
 )
 ON CONFLICT (id) DO NOTHING;
 

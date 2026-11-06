@@ -293,6 +293,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
   Map<String, dynamic>? group;
   Map<String, Map<String, dynamic>> ulasanByItem = {};
   Uint8List? buktiBytes;
+  XFile? _pickedFile;
   bool menyelesaikan = false;
   bool membatalkan = false;
 
@@ -466,9 +467,12 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       );
       if (file == null) return;
       final bytes = await file.readAsBytes();
-      debugPrint('[DetailPesanan] Bukti dipilih: ${bytes.length} bytes');
+      debugPrint('[DetailPesanan] Bukti dipilih: ${bytes.length} bytes, file: ${file.name}');
       if (!mounted || bytes.isEmpty) return;
-      setState(() => buktiBytes = bytes);
+      setState(() {
+        _pickedFile = file;
+        buktiBytes = bytes;
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -499,32 +503,50 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
   }
 
   Future<void> _uploadBukti() async {
-    if (buktiBytes == null || group == null) return;
-
-    setState(() => isUploading = true);
-
     try {
-      final bookingId = group!['id'].toString();
+      if (_pickedFile == null && buktiBytes == null) return;
+      if (group == null) return;
+
+      setState(() => isUploading = true);
+
+      final bookingId = widget.pesananGroupId;
       debugPrint('[DetailPesanan] Memulai upload bukti transfer untuk bookingId: $bookingId');
 
       final supabase = Supabase.instance.client;
-      final bytes = buktiBytes!;
-      final fileName = 'proof_${bookingId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final storagePath = fileName; // Upload direct to bucket root
 
+      // Get raw bytes for cross-platform support (Web & Mobile)
+      final Uint8List fileBytes = _pickedFile != null
+          ? await _pickedFile!.readAsBytes()
+          : buktiBytes!;
+      final String rawExt = _pickedFile != null && _pickedFile!.name.contains('.')
+          ? _pickedFile!.name.split('.').last.toLowerCase()
+          : 'jpg';
+      final String fileExt = rawExt == 'jpeg' ? 'jpg' : rawExt;
+      final String fileName = 'proof_${bookingId}_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+
+      final String contentType = (fileExt == 'png' || fileExt == 'webp')
+          ? 'image/$fileExt'
+          : 'image/jpeg';
+
+      // Upload binary bytes to Supabase Storage Bucket 'payment-proofs'
       await supabase.storage.from('payment-proofs').uploadBinary(
-        storagePath,
-        bytes,
-        fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+        fileName,
+        fileBytes,
+        fileOptions: FileOptions(
+          upsert: true,
+          contentType: contentType,
+        ),
       );
 
-      final publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(storagePath);
+      // Get Public URL
+      final String publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(fileName);
 
-      // MANDATORY: Update database row and await result
-      final response = await supabase.from('bookings').update({
+      // Update Database Record in Supabase 'bookings' table
+      await supabase.from('bookings').update({
         'payment_proof_url': publicUrl,
         'status': 'waiting_confirmation',
-      }).eq('id', bookingId).select();
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', bookingId);
 
       // Sinkronisasi tabel pesanan_group (skema transaksi katalog_disbud)
       // — best-effort: jangan gagalkan seluruh flow jika tabel ini tidak ada
@@ -538,36 +560,34 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       }
       BookingEvents.notifyStatusPesanan(bookingId, 'menunggu_konfirmasi');
 
-      if (!mounted) return;
-
-      if (response.isNotEmpty) {
-        final booking = group!;
+      if (mounted) {
         setState(() {
-          booking['payment_proof_url'] = publicUrl;
-          booking['bukti_transfer_url'] = publicUrl;
-          booking['status'] = 'waiting_confirmation';
+          isUploading = false;
+          group!['payment_proof_url'] = publicUrl;
+          group!['bukti_transfer_url'] = publicUrl;
+          group!['status'] = 'waiting_confirmation';
           buktiBytes = null;
+          _pickedFile = null;
         });
+
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bukti transfer berhasil dikirim!')),
+          const SnackBar(
+            content: Text('Bukti transfer berhasil dikirim!'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
-    } catch (e, st) {
-      debugPrint('[DetailPesanan] ERROR _uploadBukti: ${e.toString()}');
-      debugPrint('[DetailPesanan] StackTrace: $st');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Gagal mengunggah: ${pesanGalatUmum(e)}',
-              'Upload failed: ${pesanGalatUmum(e)}',
-            ),
+    } catch (e) {
+      debugPrint('UPLOAD_ERROR: $e');
+      if (mounted) {
+        setState(() => isUploading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengirim bukti: ${e.toString()}'),
+            backgroundColor: Colors.red,
           ),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => isUploading = false);
+        );
+      }
     }
   }
 
