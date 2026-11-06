@@ -509,6 +509,9 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (!await pastikanLogin(context, alasan: alasan)) return;
     if (!mounted) return;
     await Navigator.push(context, MaterialPageRoute(builder: (_) => tujuan));
+    if (mounted) {
+      _muatTransaksi();
+    }
   }
 
   Future<void> _bukaPesanan([TahapTransaksi? tab]) => _bukaDenganLogin(
@@ -1119,14 +1122,19 @@ class _ProfileScreenState extends State<ProfileScreen>
           Expanded(
             child: _KartuPesananAktif(
               group: group,
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => DetailPesananScreen(
-                    pesananGroupId: group['id'].toString(),
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DetailPesananScreen(
+                      pesananGroupId: group['id'].toString(),
+                    ),
                   ),
-                ),
-              ),
+                );
+                if (result == true && mounted) {
+                  _muatTransaksi();
+                }
+              },
             ),
           ),
           const SizedBox(width: 10),

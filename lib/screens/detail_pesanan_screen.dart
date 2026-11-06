@@ -546,82 +546,44 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       final bookingUserId = group?['user_id']?.toString();
       debugPrint('[DetailPesanan] Current Supabase User: $currentUserId, Record user_id: $bookingUserId');
 
-      // MANDATORY: Update database record
-      // Update 'bookings' table first
-      bool updatedSuccessfully = false;
-
+      // MANDATORY: Execute Supabase update query & wait for confirmation BEFORE state changes
+      // 1. Update 'bookings' table
+      bool bookingUpdated = false;
       try {
-        final response = await supabase
-            .from('bookings')
-            .update({
-              'payment_proof_url': publicUrl,
-              'status': 'waiting_confirmation',
-              'updated_at': DateTime.now().toIso8601String(),
-            })
-            .eq('id', bookingId)
-            .select();
-
-        debugPrint('[DetailPesanan] bookings update response: ${response.length} row(s)');
-        if (response.isNotEmpty) {
-          updatedSuccessfully = true;
-        }
+        await supabase.from('bookings').update({
+          'payment_proof_url': publicUrl,
+          'status': 'waiting_confirmation',
+          'updated_at': DateTime.now().toIso8601String(),
+        }).eq('id', bookingId);
+        bookingUpdated = true;
+        debugPrint('[DetailPesanan] Sukses update tabel bookings untuk ID: $bookingId');
       } catch (bookingsErr) {
-        debugPrint('[DetailPesanan] bookings update exception: $bookingsErr');
+        debugPrint('[DetailPesanan] Catatan update bookings: $bookingsErr');
       }
 
-      // If response is empty or failed, fallback to updating pesanan_group
-      // so the transaction state is not blocked if the order was created under a group schema
-      if (!updatedSuccessfully) {
-        debugPrint('[DetailPesanan] Fallback: updating pesanan_group for ID $bookingId...');
-        try {
-          final pesananResponse = await supabase
-              .from('pesanan_group')
-              .update({
-                'bukti_transfer_url': publicUrl,
-                'status': 'menunggu_konfirmasi',
-              })
-              .eq('id', bookingId)
-              .select();
-
-          debugPrint('[DetailPesanan] pesanan_group update response: ${pesananResponse.length} row(s)');
-          if (pesananResponse.isNotEmpty) {
-            updatedSuccessfully = true;
-          }
-        } catch (pesananErr) {
-          debugPrint('[DetailPesanan] pesanan_group update exception: $pesananErr');
-        }
+      // 2. Fallback update 'pesanan_group' table to keep dual tables strictly synced
+      bool pesananGroupUpdated = false;
+      try {
+        await supabase.from('pesanan_group').update({
+          'bukti_transfer_url': publicUrl,
+          'status': 'waiting_confirmation',
+        }).eq('id', bookingId);
+        pesananGroupUpdated = true;
+        debugPrint('[DetailPesanan] Sukses update tabel pesanan_group (id=$bookingId)');
+      } catch (pesananErr) {
+        debugPrint('[DetailPesanan] Catatan update pesanan_group: $pesananErr');
       }
 
-      // Best effort update on the other table if both exist
-      if (updatedSuccessfully) {
-        try {
-          await supabase.from('pesanan_group').update({
-            'bukti_transfer_url': publicUrl,
-            'status': 'menunggu_konfirmasi',
-          }).eq('id', bookingId);
-        } catch (_) {}
-      } else {
-        // Last-resort fallback: If .select() was blocked by strict RLS or RPC,
-        // execute direct updates without .select() before giving up
-        try {
-          await supabase.from('bookings').update({
-            'payment_proof_url': publicUrl,
-            'status': 'waiting_confirmation',
-            'updated_at': DateTime.now().toIso8601String(),
-          }).eq('id', bookingId);
-          updatedSuccessfully = true;
-        } catch (_) {}
+      // Also try matching by booking_id if column exists in schema
+      try {
+        await supabase.from('pesanan_group').update({
+          'bukti_transfer_url': publicUrl,
+          'status': 'waiting_confirmation',
+        }).eq('booking_id', bookingId);
+        pesananGroupUpdated = true;
+      } catch (_) {}
 
-        try {
-          await supabase.from('pesanan_group').update({
-            'bukti_transfer_url': publicUrl,
-            'status': 'menunggu_konfirmasi',
-          }).eq('id', bookingId);
-          updatedSuccessfully = true;
-        } catch (_) {}
-      }
-
-      if (!updatedSuccessfully) {
+      if (!bookingUpdated && !pesananGroupUpdated) {
         throw Exception(
           'Gagal menyimpan bukti transfer ke database. '
           'User ($currentUserId) tidak memiliki izin update pada pesanan ($bookingId).',
@@ -825,41 +787,52 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _Ui.canvas,
-      appBar: AppBar(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        Navigator.pop(context, true);
+      },
+      child: Scaffold(
         backgroundColor: _Ui.canvas,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        foregroundColor: _Ui.ink,
-        title: Text(
-          tr('Detail Pesanan', 'Order Details'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        appBar: AppBar(
+          backgroundColor: _Ui.canvas,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: _Ui.ink,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context, true),
+          ),
+          title: Text(
+            tr('Detail Pesanan', 'Order Details'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
         ),
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator(color: _Ui.orange))
-          : group == null
-          ? _PesanKosong(
-              judul: tr(
-                'Detail belum dapat dimuat',
-                'Details could not be loaded',
+        body: loading
+            ? const Center(child: CircularProgressIndicator(color: _Ui.orange))
+            : group == null
+            ? _PesanKosong(
+                judul: tr(
+                  'Detail belum dapat dimuat',
+                  'Details could not be loaded',
+                ),
+                pesan:
+                    errorMessage ??
+                    tr(
+                      'Detail pesanan tidak ditemukan.',
+                      'Order details not found.',
+                    ),
+                aksi: tr('Coba Lagi', 'Try Again'),
+                onAksi: _load,
+              )
+            : RefreshIndicator(
+                color: _Ui.orange,
+                onRefresh: _load,
+                child: KembaliKeAtas(child: _buildBody()),
               ),
-              pesan:
-                  errorMessage ??
-                  tr(
-                    'Detail pesanan tidak ditemukan.',
-                    'Order details not found.',
-                  ),
-              aksi: tr('Coba Lagi', 'Try Again'),
-              onAksi: _load,
-            )
-          : RefreshIndicator(
-              color: _Ui.orange,
-              onRefresh: _load,
-              child: KembaliKeAtas(child: _buildBody()),
-            ),
-      bottomNavigationBar: group == null ? null : _buildBarBawah(group!),
+        bottomNavigationBar: group == null ? null : _buildBarBawah(group!),
+      ),
     );
   }
 

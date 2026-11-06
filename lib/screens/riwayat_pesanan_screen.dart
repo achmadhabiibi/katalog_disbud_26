@@ -849,14 +849,14 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
   }
 
   Future<void> _bukaDetail(Map<String, dynamic> group) async {
-    await Navigator.push(
+    final result = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) =>
             DetailPesananScreen(pesananGroupId: group['id'].toString()),
       ),
     );
-    if (mounted) _load();
+    if (result == true || mounted) _load();
   }
 
   Future<void> _beriUlasan(
