@@ -1009,7 +1009,15 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     final baru =
         widget.pesananBaruId != null &&
         group['id']?.toString() == widget.pesananBaruId;
-    final perluBukti =
+    final hasProof = (group['payment_proof_url']?.toString().trim() ??
+            group['bukti_transfer_url']?.toString().trim() ??
+            '')
+        .isNotEmpty;
+    final statusStr = group['status']?.toString().toLowerCase().trim() ?? '';
+    final isWaiting = statusStr == 'waiting_confirmation' ||
+        statusStr == 'menunggu_konfirmasi' ||
+        hasProof;
+    final perluBukti = !isWaiting &&
         stage == StatusPesanan.menungguKonfirmasi &&
         StatusPesanan.perluBuktiTransfer(group);
     final itemBerkontak = items.where(_bisaDihubungi).firstOrNull;
@@ -1072,9 +1080,18 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                           : _StatusPil(
                               label: ditolak
                                   ? tr('Ditolak Sanggar', 'Rejected by Studio')
+                                  : isWaiting
+                                  ? tr(
+                                      'Menunggu Konfirmasi Sanggar',
+                                      'Waiting for Studio Confirmation',
+                                    )
                                   : stage.labelT,
-                              warna: ditolak ? _Ui.danger : stage.color,
-                              latar: ditolak ? _Ui.dangerSoft : stage.tint,
+                              warna: ditolak
+                                  ? _Ui.danger
+                                  : (isWaiting ? _Ui.orange : stage.color),
+                              latar: ditolak
+                                  ? _Ui.dangerSoft
+                                  : (isWaiting ? _Ui.orangeSoft : stage.tint),
                             ),
                     ),
                     if (baru) ...[

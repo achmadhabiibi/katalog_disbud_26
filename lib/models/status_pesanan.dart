@@ -114,7 +114,15 @@ enum StatusPesanan {
   /// bukti transfer: belum pernah upload, atau bukti ditolak admin.
   static bool perluBuktiTransfer(Map<String, dynamic> group) {
     if (ditolakSanggar(group)) return false;
-    final status = group['status']?.toString().toLowerCase() ?? '';
+    final hasProof = (group['payment_proof_url']?.toString().trim() ??
+            group['bukti_transfer_url']?.toString().trim() ??
+            '')
+        .isNotEmpty;
+    if (hasProof) return false;
+    final status = group['status']?.toString().toLowerCase().trim() ?? '';
+    if (status == 'waiting_confirmation' || status == 'menunggu_konfirmasi') {
+      return false;
+    }
     return status == 'menunggu_pembayaran' || status == 'ditolak';
   }
 

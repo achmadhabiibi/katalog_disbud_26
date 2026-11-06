@@ -46,6 +46,26 @@ part of 'riwayat_pesanan_screen.dart';
     );
   }
 
+  final statusStr = group['status']?.toString().toLowerCase().trim() ?? '';
+  final hasProof = (group['payment_proof_url']?.toString().trim() ??
+          group['bukti_transfer_url']?.toString().trim() ??
+          '')
+      .isNotEmpty;
+
+  if (statusStr == 'waiting_confirmation' ||
+      statusStr == 'menunggu_konfirmasi' ||
+      hasProof) {
+    return (
+      label: tr('Menunggu Konfirmasi Sanggar', 'Waiting for Studio Confirmation'),
+      keterangan: tr(
+        'Bukti transfer telah dikirim dan sedang menunggu konfirmasi dari pihak sanggar.',
+        'Payment proof has been sent and is awaiting confirmation from the studio.',
+      ),
+      warna: _Ui.orange,
+      latar: _Ui.orangeSoft,
+    );
+  }
+
   final stage = StatusPesanan.fromGroup(group);
   if (StatusPesanan.perluBuktiTransfer(group)) {
     return (
@@ -335,7 +355,56 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     });
 
     try {
-      final data = await _service.getPesananGroupDetail(widget.pesananGroupId);
+      final supabase = Supabase.instance.client;
+      Map<String, dynamic> data;
+
+      try {
+        data = await _service.getPesananGroupDetail(widget.pesananGroupId);
+      } catch (groupErr) {
+        debugPrint('[DetailPesanan] Ambil pesanan_group gagal ($groupErr), mencoba tabel bookings...');
+        final bRow = await supabase
+            .from('bookings')
+            .select('*, sanggar(*)')
+            .eq('id', widget.pesananGroupId)
+            .single();
+        data = Map<String, dynamic>.from(bRow);
+      }
+
+      // Cek apakah ada record dan payment_proof_url di tabel bookings
+      try {
+        final bData = await supabase
+            .from('bookings')
+            .select('payment_proof_url, status')
+            .eq('id', widget.pesananGroupId)
+            .maybeSingle();
+
+        if (bData != null) {
+          final pUrl = bData['payment_proof_url']?.toString().trim();
+          if (pUrl != null && pUrl.isNotEmpty) {
+            data['payment_proof_url'] = pUrl;
+            data['bukti_transfer_url'] = pUrl;
+          }
+          final bStatus = bData['status']?.toString().trim();
+          if (bStatus != null && bStatus.isNotEmpty) {
+            data['booking_status'] = bStatus;
+            if (bStatus == 'waiting_confirmation') {
+              data['status'] = 'waiting_confirmation';
+            }
+          }
+        }
+      } catch (bErr) {
+        debugPrint('[DetailPesanan] Cek data bookings: $bErr');
+      }
+
+      // Pastikan kedua key tersinkronisasi jika salah satu terisi
+      final pUrl = data['payment_proof_url']?.toString().trim() ?? '';
+      final bUrl = data['bukti_transfer_url']?.toString().trim() ?? '';
+      if (pUrl.isNotEmpty && bUrl.isEmpty) {
+        data['bukti_transfer_url'] = pUrl;
+      } else if (bUrl.isNotEmpty && pUrl.isEmpty) {
+        data['payment_proof_url'] = bUrl;
+      }
+
       await _selesaikanOtomatis(_service, [data], {});
       Map<String, Map<String, dynamic>> ulasan = {};
       try {
@@ -489,7 +558,14 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         debugPrint('[DetailPesanan] Catatan update pesanan_group: $pesananErr');
       }
 
-      buktiBytes = null;
+      // Perbarui state lokal seketika agar gambar langsung persist
+      setState(() {
+        group!['payment_proof_url'] = publicUrl;
+        group!['bukti_transfer_url'] = publicUrl;
+        group!['status'] = 'waiting_confirmation';
+        buktiBytes = null;
+      });
+
       if (!mounted) return;
 
       // 3. Tampilkan SnackBar & Arahkan kembali ke Order History / Home
@@ -737,11 +813,54 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         .firstOrNull;
   }
 
+  Widget _banerMenungguKonfirmasi() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _Ui.orange.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.access_time_rounded,
+            color: _Ui.orangeDeep,
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tr(
+                'Menunggu Konfirmasi Sanggar',
+                'Waiting for Studio Confirmation',
+              ),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: _Ui.orangeDeep,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBody() {
     final g = group!;
     final dibatalkan = StatusPesanan.dibatalkan(g);
-    final perluBukti = StatusPesanan.perluBuktiTransfer(g);
-    final buktiUrl = g['bukti_transfer_url']?.toString() ?? '';
+    final paymentProofUrl = g['payment_proof_url']?.toString().trim() ??
+        g['bukti_transfer_url']?.toString().trim() ??
+        '';
+    final hasProof = paymentProofUrl.isNotEmpty;
+    final statusStr = g['status']?.toString().toLowerCase().trim() ?? '';
+    final isWaitingConfirmation = statusStr == 'waiting_confirmation' ||
+        statusStr == 'menunggu_konfirmasi' ||
+        hasProof;
+    final perluBukti =
+        !hasProof && !isWaitingConfirmation && StatusPesanan.perluBuktiTransfer(g);
 
     // Item per penyedia, urutan kemunculan dipertahankan.
     final perPenyedia = <String, List<Map<String, dynamic>>>{};
@@ -754,7 +873,13 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         _buildStatus(g),
-        if (perluBukti) ...[const SizedBox(height: 12), _buktiBanner(g)],
+        if (isWaitingConfirmation && !dibatalkan) ...[
+          const SizedBox(height: 12),
+          _banerMenungguKonfirmasi(),
+        ] else if (perluBukti) ...[
+          const SizedBox(height: 12),
+          _buktiBanner(g),
+        ],
         if (StatusPesanan.ditolakSanggar(g)) ...[
           const SizedBox(height: 12),
           _banerDitolakSanggar(g),
@@ -779,7 +904,10 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         _buildPembayaran(g),
 
         // ── Bukti transfer ──
-        if (perluBukti) ...[
+        if (hasProof && !dibatalkan) ...[
+          const SizedBox(height: 14),
+          _buildBuktiTerkirim(paymentProofUrl),
+        ] else if (perluBukti) ...[
           const SizedBox(height: 14),
           _Kartu(
             key: _kunciUnggah,
@@ -791,9 +919,6 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
                 : tr('Unggah Bukti Transfer', 'Upload Transfer Receipt'),
             child: _buildUploadBukti(g),
           ),
-        ] else if (buktiUrl.isNotEmpty && !dibatalkan) ...[
-          const SizedBox(height: 14),
-          _buildBuktiTerkirim(buktiUrl),
         ],
       ],
     );
@@ -1386,33 +1511,67 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         onTap: () =>
             lihatFotoLayarPenuh(context, fotoLayarPenuh(context, buktiUrl)),
       ),
-      child: GestureDetector(
-        onTap: () =>
-            lihatFotoLayarPenuh(context, fotoLayarPenuh(context, buktiUrl)),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          // Pratinjau di-decode seukuran kotak 200 dp; layar penuh
-          // ("Perbesar") tetap memakai foto asli.
-          child: SizedBox(
-            height: 200,
-            width: double.infinity,
-            child: GambarJaringan(
-              buktiUrl,
-              latar: _Ui.canvas,
-              saatGagal: Container(
-                color: _Ui.canvas,
-                alignment: Alignment.center,
-                child: Text(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF3E0),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: _Ui.orange.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_circle_outline,
+                  size: 16,
+                  color: _Ui.orangeDeep,
+                ),
+                const SizedBox(width: 6),
+                Text(
                   tr(
-                    'Bukti transfer tidak dapat ditampilkan',
-                    'Transfer receipt cannot be displayed',
+                    'Bukti Transfer Terkirim - Menunggu Konfirmasi',
+                    'Transfer Receipt Sent - Waiting Confirmation',
                   ),
-                  style: const TextStyle(color: _Ui.muted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _Ui.orangeDeep,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onTap: () =>
+                lihatFotoLayarPenuh(context, fotoLayarPenuh(context, buktiUrl)),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                height: 220,
+                width: double.infinity,
+                child: Image.network(
+                  buktiUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => Container(
+                    color: _Ui.canvas,
+                    alignment: Alignment.center,
+                    child: Text(
+                      tr(
+                        'Bukti transfer tidak dapat ditampilkan',
+                        'Transfer receipt cannot be displayed',
+                      ),
+                      style: const TextStyle(color: _Ui.muted),
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -1433,8 +1592,21 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     Widget? utama;
     String? petunjuk;
 
+    final statusStr = g['status']?.toString().toLowerCase().trim() ?? '';
+    final hasProof = (g['payment_proof_url']?.toString().trim() ??
+            g['bukti_transfer_url']?.toString().trim() ??
+            '')
+        .isNotEmpty;
+    final isWaitingConfirmation = statusStr == 'waiting_confirmation' ||
+        statusStr == 'menunggu_konfirmasi' ||
+        hasProof;
+
     if (StatusPesanan.dibatalkan(g) || StatusPesanan.ditolakSanggar(g)) {
       sekunder = tanya;
+    } else if (isWaitingConfirmation) {
+      // Sembunyikan/nonaktifkan tombol kirim bukti saat menunggu konfirmasi
+      sekunder = tanya;
+      utama = null;
     } else if (StatusPesanan.perluBuktiTransfer(g)) {
       sekunder = StatusPesanan.bisaDibatalkan(g)
           ? _OutlineButton(
