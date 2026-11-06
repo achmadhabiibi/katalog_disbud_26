@@ -541,31 +541,56 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       // Get Public URL
       final String publicUrl = supabase.storage.from('payment-proofs').getPublicUrl(fileName);
 
-      // Update Database Record in Supabase 'bookings' table
-      await supabase.from('bookings').update({
-        'payment_proof_url': publicUrl,
-        'status': 'waiting_confirmation',
-        'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', bookingId);
+      // Update kedua tabel (bookings & pesanan_group); masing-masing
+      // best-effort karena pesanan bisa ada di salah satu saja tergantung
+      // jalur checkout yang dipakai.
+      var adaYangBerhasil = false;
 
-      // Sinkronisasi tabel pesanan_group (skema transaksi katalog_disbud)
-      // — best-effort: jangan gagalkan seluruh flow jika tabel ini tidak ada
       try {
-        await supabase.from('pesanan_group').update({
+        final bookingsResponse = await supabase.from('bookings').update({
+          'payment_proof_url': publicUrl,
+          'status': 'waiting_confirmation',
+          'updated_at': DateTime.now().toIso8601String(),
+        }).eq('id', bookingId).select();
+        if (bookingsResponse.isNotEmpty) adaYangBerhasil = true;
+        debugPrint('[DetailPesanan] bookings update: ${bookingsResponse.length} row(s)');
+      } catch (bookingsErr) {
+        debugPrint('[DetailPesanan] Catatan update bookings: $bookingsErr');
+      }
+
+      try {
+        final pesananResponse = await supabase.from('pesanan_group').update({
           'bukti_transfer_url': publicUrl,
           'status': 'menunggu_konfirmasi',
-        }).eq('id', bookingId);
+        }).eq('id', bookingId).select();
+        if (pesananResponse.isNotEmpty) adaYangBerhasil = true;
+        debugPrint('[DetailPesanan] pesanan_group update: ${pesananResponse.length} row(s)');
       } catch (pesananErr) {
         debugPrint('[DetailPesanan] Catatan update pesanan_group: $pesananErr');
       }
-      BookingEvents.notifyStatusPesanan(bookingId, 'menunggu_konfirmasi');
+
+      if (!adaYangBerhasil) {
+        throw Exception(
+          'Gagal menyimpan bukti transfer ke database. '
+          'Pastikan pesanan ini milik Anda dan RLS mengizinkan UPDATE.',
+        );
+      }
+
+      BookingEvents.notifyStatusPesanan(
+        bookingId,
+        'menunggu_konfirmasi',
+        buktiUrl: publicUrl,
+      );
 
       if (mounted) {
         setState(() {
           isUploading = false;
           group!['payment_proof_url'] = publicUrl;
           group!['bukti_transfer_url'] = publicUrl;
-          group!['status'] = 'waiting_confirmation';
+          // Gunakan status Indonesia yang dikenali StatusPesanan.fromGroup
+          // dan perluBuktiTransfer, supaya layar tidak kembali menampilkan
+          // banner 'Unggah bukti transfer' setelah reload.
+          group!['status'] = 'menunggu_konfirmasi';
           buktiBytes = null;
           _pickedFile = null;
         });

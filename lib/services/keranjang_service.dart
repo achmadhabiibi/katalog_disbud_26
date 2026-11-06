@@ -617,6 +617,49 @@ class KeranjangService {
 
     final hasil = List<Map<String, dynamic>>.from(data);
     await BuktiTransfer.tandatangani(hasil, 'bukti_transfer_url');
+
+    // Sinkronisasi bukti transfer & status dari tabel bookings.
+    // Pesanan yang dibuat lewat jalur pilih_paket_screen menyimpan
+    // payment_proof_url di tabel bookings; jika pesanan_group belum
+    // tersinkron (update best-effort gagal), data di-merge di sini.
+    try {
+      final ids = hasil
+          .map((g) => g['id']?.toString())
+          .whereType<String>()
+          .toList();
+      if (ids.isNotEmpty) {
+        final bookingsData = await supabase
+            .from('bookings')
+            .select('id, payment_proof_url, status')
+            .inFilter('id', ids);
+        final bookingsMap = <String, Map<String, dynamic>>{
+          for (final b in List<Map<String, dynamic>>.from(bookingsData))
+            if (b['id'] != null) b['id'].toString(): b,
+        };
+        for (final g in hasil) {
+          final b = bookingsMap[g['id']?.toString()];
+          if (b == null) continue;
+          final pUrl = b['payment_proof_url']?.toString().trim() ?? '';
+          final gUrl = g['bukti_transfer_url']?.toString().trim() ?? '';
+          if (pUrl.isNotEmpty && gUrl.isEmpty) {
+            g['bukti_transfer_url'] = pUrl;
+            g['payment_proof_url'] = pUrl;
+          }
+          // Status bookings lebih baru (bukti sudah dikirim) tapi
+          // pesanan_group belum ter-update.
+          final bStatus = b['status']?.toString().trim().toLowerCase() ?? '';
+          final gStatus = g['status']?.toString().trim().toLowerCase() ?? '';
+          if (bStatus == 'waiting_confirmation' &&
+              gStatus != 'menunggu_konfirmasi' &&
+              gStatus != 'waiting_confirmation') {
+            g['status'] = 'menunggu_konfirmasi';
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[Pesanan] Merge bookings data (non-blocking): $e');
+    }
+
     return hasil;
   }
 
@@ -666,6 +709,49 @@ class KeranjangService {
 
     final hasil = List<Map<String, dynamic>>.from(data);
     await BuktiTransfer.tandatangani(hasil, 'bukti_transfer_url');
+
+    // Sinkronisasi bukti transfer & status dari tabel bookings.
+    // Pesanan yang dibuat lewat jalur pilih_paket_screen menyimpan
+    // payment_proof_url di tabel bookings; jika pesanan_group belum
+    // tersinkron (update best-effort gagal), data di-merge di sini.
+    try {
+      final ids = hasil
+          .map((g) => g['id']?.toString())
+          .whereType<String>()
+          .toList();
+      if (ids.isNotEmpty) {
+        final bookingsData = await supabase
+            .from('bookings')
+            .select('id, payment_proof_url, status')
+            .inFilter('id', ids);
+        final bookingsMap = <String, Map<String, dynamic>>{
+          for (final b in List<Map<String, dynamic>>.from(bookingsData))
+            if (b['id'] != null) b['id'].toString(): b,
+        };
+        for (final g in hasil) {
+          final b = bookingsMap[g['id']?.toString()];
+          if (b == null) continue;
+          final pUrl = b['payment_proof_url']?.toString().trim() ?? '';
+          final gUrl = g['bukti_transfer_url']?.toString().trim() ?? '';
+          if (pUrl.isNotEmpty && gUrl.isEmpty) {
+            g['bukti_transfer_url'] = pUrl;
+            g['payment_proof_url'] = pUrl;
+          }
+          // Status bookings lebih baru (bukti sudah dikirim) tapi
+          // pesanan_group belum ter-update.
+          final bStatus = b['status']?.toString().trim().toLowerCase() ?? '';
+          final gStatus = g['status']?.toString().trim().toLowerCase() ?? '';
+          if (bStatus == 'waiting_confirmation' &&
+              gStatus != 'menunggu_konfirmasi' &&
+              gStatus != 'waiting_confirmation') {
+            g['status'] = 'menunggu_konfirmasi';
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[Pesanan] Merge bookings data (non-blocking): $e');
+    }
+
     return hasil;
   }
 

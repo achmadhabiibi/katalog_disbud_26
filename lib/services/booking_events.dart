@@ -40,11 +40,15 @@ class BookingEvents {
   /// langsung menerapkannya ke daftar yang sudah dimuat, jadi hitungan
   /// semua tab berubah seketika, lalu memuat ulang dari server lewat
   /// [bookingChanged].
-  static final ValueNotifier<({String id, String status})?> statusPesanan =
-      ValueNotifier(null);
+  static final ValueNotifier<({String id, String status, String? buktiUrl})?>
+      statusPesanan = ValueNotifier(null);
 
-  static void notifyStatusPesanan(String groupId, String status) {
-    statusPesanan.value = (id: groupId, status: status);
+  static void notifyStatusPesanan(
+    String groupId,
+    String status, {
+    String? buktiUrl,
+  }) {
+    statusPesanan.value = (id: groupId, status: status, buktiUrl: buktiUrl);
     bookingChanged.value++;
   }
 
@@ -52,13 +56,20 @@ class BookingEvents {
   /// dimuat); true bila ada yang berubah.
   static bool terapkan(
     List<Map<String, dynamic>> groups,
-    ({String id, String status})? perubahan,
+    ({String id, String status, String? buktiUrl})? perubahan,
   ) {
     if (perubahan == null) return false;
     var berubah = false;
     for (final g in groups) {
       if (g['id']?.toString() != perubahan.id) continue;
       g['status'] = perubahan.status;
+      // Bukti transfer baru diunggah: terapkan URL supaya kartu
+      // langsung menampilkan "Menunggu Konfirmasi" tanpa menunggu
+      // reload dari server.
+      if (perubahan.buktiUrl != null) {
+        g['bukti_transfer_url'] = perubahan.buktiUrl;
+        g['payment_proof_url'] = perubahan.buktiUrl;
+      }
       // Selesai: item yang tidak ditolak ikut selesai (sama dengan RPC
       // selesaikan_pesanan), karena tahap juga dibaca dari item.
       if (perubahan.status == 'selesai') {
