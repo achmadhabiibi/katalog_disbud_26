@@ -558,60 +558,35 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       final bookingUserId = group?['user_id']?.toString();
       debugPrint('[DetailPesanan] Current Supabase User: $currentUserId, Record user_id: $bookingUserId');
 
-      // Execute updates to BOTH Supabase tables in parallel:
-      try {
-        await Future.wait([
-          // Update 1: bookings table
-          supabase.from('bookings').update({
-            'payment_proof_url': publicUrl,
-            'status': 'waiting_confirmation',
-            'updated_at': DateTime.now().toIso8601String(),
-          }).eq('id', widget.bookingId),
+      // Update Table 1: bookings
+      await supabase.from('bookings').update({
+        'payment_proof_url': publicUrl,
+        'status': 'waiting_confirmation',
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', widget.bookingId);
 
-          // Update 2: pesanan_group table (Match by booking_id or id)
-          supabase.from('pesanan_group').update({
-            'bukti_transfer_url': publicUrl,
-            'payment_proof_url': publicUrl,
-            'status': 'waiting_confirmation',
-            'updated_at': DateTime.now().toIso8601String(),
-          }).or('booking_id.eq.${widget.bookingId},id.eq.${widget.bookingId}'),
-        ]);
-      } catch (parallelErr) {
-        debugPrint('[DetailPesanan] Parallel update error: $parallelErr, retrying with fallback...');
-        // Fallback update on individual tables
-        try {
-          await supabase.from('bookings').update({
-            'payment_proof_url': publicUrl,
-            'status': 'waiting_confirmation',
-            'updated_at': DateTime.now().toIso8601String(),
-          }).eq('id', widget.bookingId);
-        } catch (e) {
-          debugPrint('[DetailPesanan] Fallback bookings update: $e');
-        }
+      // Update Table 2: pesanan_group (Match by booking_id or id)
+      await supabase.from('pesanan_group').update({
+        'bukti_transfer_url': publicUrl,
+        'payment_proof_url': publicUrl,
+        'status': 'waiting_confirmation',
+        'updated_at': DateTime.now().toIso8601String(),
+      }).or('booking_id.eq.${widget.bookingId},id.eq.${widget.bookingId}');
 
-        try {
-          await supabase.from('pesanan_group').update({
-            'bukti_transfer_url': publicUrl,
-            'payment_proof_url': publicUrl,
-            'status': 'waiting_confirmation',
-            'updated_at': DateTime.now().toIso8601String(),
-          }).or('booking_id.eq.${widget.bookingId},id.eq.${widget.bookingId}');
-        } catch (e) {
-          debugPrint('[DetailPesanan] Fallback pesanan_group .or update: $e');
-          try {
-            await supabase.from('pesanan_group').update({
-              'bukti_transfer_url': publicUrl,
-              'status': 'waiting_confirmation',
-            }).eq('id', widget.bookingId);
-          } catch (_) {
-            try {
-              await supabase.from('pesanan_group').update({
-                'bukti_transfer_url': publicUrl,
-                'status': 'menunggu_konfirmasi',
-              }).eq('id', widget.bookingId);
-            } catch (_) {}
+      // Update local state
+      if (mounted) {
+        setState(() {
+          _paymentProofUrl = publicUrl;
+          _bookingStatus = 'waiting_confirmation';
+          if (group != null) {
+            group!['payment_proof_url'] = publicUrl;
+            group!['bukti_transfer_url'] = publicUrl;
+            group!['status'] = 'waiting_confirmation';
           }
-        }
+          buktiBytes = null;
+          _pickedFile = null;
+          isUploading = false;
+        });
       }
 
       // State Synchronization: Notify booking events with waiting_confirmation and buktiUrl
@@ -620,20 +595,6 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
         'waiting_confirmation',
         buktiUrl: publicUrl,
       );
-
-      // Update local state
-      setState(() {
-        _paymentProofUrl = publicUrl;
-        _bookingStatus = 'waiting_confirmation';
-        if (group != null) {
-          group!['payment_proof_url'] = publicUrl;
-          group!['bukti_transfer_url'] = publicUrl;
-          group!['status'] = 'waiting_confirmation';
-        }
-        buktiBytes = null;
-        _pickedFile = null;
-        isUploading = false;
-      });
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

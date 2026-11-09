@@ -53,6 +53,29 @@ CREATE POLICY "Pelanggan update pesanan_group sendiri"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+-- Perbarui constraint status pada pesanan_group agar mendukung 'waiting_confirmation'
+ALTER TABLE public.pesanan_group
+  DROP CONSTRAINT IF EXISTS pesanan_group_status_check;
+
+ALTER TABLE public.pesanan_group
+  ADD CONSTRAINT pesanan_group_status_check
+  CHECK (
+    status::text IN (
+      'menunggu_pembayaran',
+      'menunggu_konfirmasi',
+      'waiting_confirmation',
+      'pending',
+      'dibayar',
+      'ditolak',
+      'dibatalkan',
+      'selesai'
+    )
+  );
+
+-- Hapus trigger penjaga pesanan_group lama yang membatasi perubahan status/url
+DROP TRIGGER IF EXISTS jaga_pesanan_group_trigger ON public.pesanan_group;
+DROP TRIGGER IF EXISTS jaga_pesanan_group ON public.pesanan_group;
+
 -- ------------------------------------------------------------
 -- 3. Buat bucket storage `payment-proofs` (publik)
 -- ------------------------------------------------------------
