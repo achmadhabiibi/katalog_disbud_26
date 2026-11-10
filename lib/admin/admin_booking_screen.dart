@@ -233,24 +233,43 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
     final s = rawStatus?.trim().toLowerCase() ?? '';
     switch (s) {
       case 'menunggu_konfirmasi':
+      case 'waiting_confirmation':
+      case 'waiting-confirmation':
+      case 'waitingconfirmation':
       case 'menunggu_pembayaran':
+      case 'waiting_payment':
+      case 'waiting-payment':
+      case 'unpaid':
       case 'pending':
       case 'menunggu':
+      case 'waiting':
       case '':
         return 'menunggu';
       case 'dibayar':
+      case 'paid':
       case 'diterima':
       case 'disetujui':
       case 'dikonfirmasi':
       case 'confirmed':
+      case 'approved':
+      case 'accepted':
+      case 'proses':
+      case 'diproses':
+      case 'in_progress':
+      case 'in-progress':
+      case 'ongoing':
         return 'disetujui';
       case 'selesai':
       case 'completed':
+      case 'finished':
+      case 'done':
         return 'selesai';
       case 'ditolak':
       case 'rejected':
+      case 'declined':
       case 'dibatalkan':
       case 'cancelled':
+      case 'canceled':
         return 'ditolak';
       default:
         return 'menunggu';
@@ -633,12 +652,18 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
     final s = rawStatus?.trim().toLowerCase() ?? '';
     switch (s) {
       case 'menunggu_konfirmasi':
+      case 'waiting_confirmation':
+      case 'waiting-confirmation':
+      case 'waitingconfirmation':
         return (
           tr('Menunggu Konfirmasi', 'Awaiting Confirmation'),
           orange,
           const Color(0xFFFFF4E5),
         );
       case 'menunggu_pembayaran':
+      case 'waiting_payment':
+      case 'waiting-payment':
+      case 'unpaid':
         return (
           tr('Menunggu Pembayaran', 'Awaiting Payment'),
           orange,
@@ -646,6 +671,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
         );
       case 'pending':
       case 'menunggu':
+      case 'waiting':
       case '':
         return (
           tr('Menunggu', 'Pending'),
@@ -653,6 +679,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
           const Color(0xFFFFF4E5),
         );
       case 'dibayar':
+      case 'paid':
         return (
           tr('Dibayar', 'Paid'),
           greenSuccess,
@@ -662,13 +689,27 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
       case 'disetujui':
       case 'dikonfirmasi':
       case 'confirmed':
+      case 'approved':
+      case 'accepted':
         return (
           tr('Disetujui', 'Approved'),
           greenSuccess,
           const Color(0xFFE8F5EE),
         );
+      case 'proses':
+      case 'diproses':
+      case 'in_progress':
+      case 'in-progress':
+      case 'ongoing':
+        return (
+          tr('Diproses', 'In Progress'),
+          blueInfo,
+          const Color(0xFFEAF1FB),
+        );
       case 'selesai':
       case 'completed':
+      case 'finished':
+      case 'done':
         return (
           tr('Selesai', 'Completed'),
           blueInfo,
@@ -676,6 +717,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
         );
       case 'ditolak':
       case 'rejected':
+      case 'declined':
         return (
           tr('Ditolak', 'Rejected'),
           redDanger,
@@ -683,14 +725,25 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
         );
       case 'dibatalkan':
       case 'cancelled':
+      case 'canceled':
         return (
           tr('Dibatalkan', 'Cancelled'),
           textGrey,
           const Color(0xFFF3F4F6),
         );
       default:
+        // Format snake_case / kebab-case enum strings to Human-Readable Title Case
+        final formatted = s.isNotEmpty
+            ? s
+                .replaceAll('_', ' ')
+                .replaceAll('-', ' ')
+                .split(' ')
+                .where((w) => w.isNotEmpty)
+                .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+                .join(' ')
+            : '-';
         return (
-          rawStatus ?? '-',
+          formatted,
           textGrey,
           const Color(0xFFF3F4F6),
         );
@@ -710,29 +763,40 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
       appBar: AppBar(
         backgroundColor: background,
         elevation: 0,
-        titleSpacing: 20,
+        titleSpacing: Navigator.canPop(context) ? 0 : 16,
         foregroundColor: textDark,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              tr('Kelola Pesanan Tarian', 'Manage Dance Orders'),
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: textDark,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              tr(
-                'Daftar pemesanan jasa sewa penari dan pertunjukan tarian',
-                'Dance performer rental and performance bookings',
-              ),
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: textGrey,
-                fontWeight: FontWeight.normal,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    tr('Kelola Pesanan Tarian', 'Manage Dance Orders'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18.5,
+                      fontWeight: FontWeight.w800,
+                      color: textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr(
+                      'Daftar pemesanan jasa sewa penari dan pertunjukan tarian',
+                      'Dance performer rental and performance bookings',
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: textGrey,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -740,14 +804,21 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
         actions: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Center(
-              child: LencanaLive(aktif: _isRealtimeConnected),
+            child: SizedBox(
+              width: 76,
+              child: Center(
+                child: LencanaLive(aktif: _isRealtimeConnected),
+              ),
             ),
           ),
-          IconButton(
-            tooltip: tr('Muat Ulang', 'Reload'),
-            onPressed: isLoading ? null : () => loadOrders(),
-            icon: const Icon(Icons.refresh_rounded),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: IconButton(
+              tooltip: tr('Muat Ulang', 'Reload'),
+              onPressed: isLoading ? null : () => loadOrders(),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
           ),
           const SizedBox(width: 8),
         ],
@@ -759,7 +830,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
             ),
             child: TabBar(
               controller: _tabController,
-              isScrollable: false,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
               labelColor: orange,
               unselectedLabelColor: textGrey,
               indicatorColor: orange,
@@ -815,27 +887,39 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
     final count = _countForTab(key);
     return Tab(
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(label),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           if (count > 0) ...[
-            const SizedBox(width: 5),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: _tabController.index == tabKeys.indexOf(key)
-                    ? orange.withValues(alpha: 0.15)
-                    : Colors.black.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                count.toString(),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: _tabController.index == tabKeys.indexOf(key)
-                      ? orange
-                      : textGrey,
+            const SizedBox(width: 6),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: _tabController.index == tabKeys.indexOf(key)
+                        ? orange.withValues(alpha: 0.15)
+                        : Colors.black.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    count.toString(),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _tabController.index == tabKeys.indexOf(key)
+                          ? orange
+                          : textGrey,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -850,27 +934,44 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: Colors.white,
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Icon(Icons.inventory_2_outlined, size: 16, color: orange),
-          const SizedBox(width: 8),
-          Text(
-            tr(
-              'Total ${allOrders.length} Pesanan Tarian',
-              'Total ${allOrders.length} Dance Orders',
-            ),
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: textDark,
+          Expanded(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.inventory_2_outlined, size: 16, color: orange),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    tr(
+                      'Total ${allOrders.length} Pesanan Tarian',
+                      'Total ${allOrders.length} Dance Orders',
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: textDark,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-          const Spacer(),
-          Text(
-            tr(
-              '${ordersForCurrentTab.length} di tab ini',
-              '${ordersForCurrentTab.length} in this tab',
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              tr(
+                '${ordersForCurrentTab.length} di tab ini',
+                '${ordersForCurrentTab.length} in this tab',
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontSize: 12, color: textGrey),
             ),
-            style: const TextStyle(fontSize: 12, color: textGrey),
           ),
         ],
       ),
@@ -961,6 +1062,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                       Expanded(
                         child: Text(
                           orderCode,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -969,21 +1072,26 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                           ),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusBg,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          statusLabel,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: statusColor,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor,
+                            ),
                           ),
                         ),
                       ),
@@ -1046,6 +1154,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                         Expanded(
                           child: Text(
                             customerName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w700,
@@ -1076,6 +1186,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                         Expanded(
                           child: Text(
                             customerPhone,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -1249,12 +1361,16 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                       ],
                     ),
                   ),
-                  Text(
-                    _formatRupiah(totalAmount),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: orange,
+                  const SizedBox(width: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _formatRupiah(totalAmount),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: orange,
+                      ),
                     ),
                   ),
                 ],
@@ -1525,6 +1641,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                         children: [
                           Text(
                             orderCode,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -1533,6 +1651,8 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                           ),
                           Text(
                             tr('Dipesan $timestamp', 'Ordered $timestamp'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 12,
                               color: textGrey,
@@ -1541,21 +1661,26 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                         ],
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusBg,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        statusLabel,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: statusColor,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: statusBg,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          statusLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: statusColor,
+                          ),
                         ),
                       ),
                     ),
