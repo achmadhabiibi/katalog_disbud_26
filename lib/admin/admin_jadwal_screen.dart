@@ -7,7 +7,12 @@ import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
 class AdminJadwalScreen extends StatefulWidget {
-  const AdminJadwalScreen({super.key});
+  final String? initialSanggarId;
+
+  const AdminJadwalScreen({
+    super.key,
+    this.initialSanggarId,
+  });
 
   @override
   State<AdminJadwalScreen> createState() => _AdminJadwalScreenState();
@@ -27,6 +32,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   List<Map<String, dynamic>> jadwalList = [];
   List<Map<String, dynamic>> sanggarList = [];
 
+  String? selectedSanggarFilter;
   String searchQuery = '';
   String selectedStatus = 'all';
   DateTime? selectedDate;
@@ -34,6 +40,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   @override
   void initState() {
     super.initState();
+    selectedSanggarFilter = widget.initialSanggarId;
     loadAll();
   }
 
@@ -82,30 +89,19 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   }
 
   Future<void> loadJadwal() async {
-    final data = await supabase
-        .from('jadwal_sanggar')
-        .select('''
-          id,
-          sanggar_id,
-          tanggal,
-          jam_mulai,
-          jam_selesai,
-          nama_paket,
-          deskripsi,
-          harga,
-          harga_per_menit,
-          negotiable,
-          status
-        ''')
+    var query = supabase.from('jadwal_sanggar').select('*');
+
+    if (selectedSanggarFilter != null && selectedSanggarFilter!.isNotEmpty) {
+      query = query.eq('sanggar_id', selectedSanggarFilter!);
+    }
+
+    final data = await query
         .order('tanggal', ascending: true)
         .order('jam_mulai', ascending: true);
 
     final list = List<Map<String, dynamic>>.from(data);
 
-    // sanggar_id di jadwal_sanggar bertipe text (bukan uuid) sehingga tidak
-    // ada foreign key resmi ke tabel sanggar, jadi PostgREST tidak bisa
-    // meng-embed relasinya secara otomatis. Di sini kita cocokkan manual
-    // dari sanggarList yang sudah dimuat lewat loadSanggar().
+    // Cocokkan data sanggar secara manual berdasarkan sanggar_id
     for (final item in list) {
       final matchId = item['sanggar_id']?.toString();
       final match = sanggarList.firstWhere(
@@ -125,28 +121,42 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   List<Map<String, dynamic>> get filteredJadwal {
     return jadwalList.where((item) {
       final sanggar = _mapValue(item['sanggar']);
-
       final namaSanggar =
           sanggar['nama_sanggar']?.toString().toLowerCase() ?? '';
 
       final paket = item['nama_paket']?.toString().toLowerCase() ?? '';
+      final kategori = item['kategori_paket']?.toString().toLowerCase() ?? '';
+      final rawStatus = (item['status']?.toString() ?? '').toLowerCase();
 
-      final status = item['status']?.toString().toLowerCase() ?? '';
+      final isBooked = rawStatus == 'booked' || item['is_booked'] == true;
+      final isAvailable = (rawStatus == 'available' ||
+              rawStatus == 'active' ||
+              item['is_available'] == true) &&
+          !isBooked;
+      final isInactive = rawStatus == 'inactive' ||
+          rawStatus == 'unavailable' ||
+          (!isBooked && !isAvailable);
 
       final keyword = searchQuery.trim().toLowerCase();
 
-      final matchesSearch =
-          keyword.isEmpty ||
+      final matchesSearch = keyword.isEmpty ||
           namaSanggar.contains(keyword) ||
-          paket.contains(keyword);
+          paket.contains(keyword) ||
+          kategori.contains(keyword);
 
-      final matchesStatus = selectedStatus == 'all' || status == selectedStatus;
+      final matchesSanggar = selectedSanggarFilter == null ||
+          selectedSanggarFilter!.isEmpty ||
+          item['sanggar_id']?.toString() == selectedSanggarFilter.toString();
 
-      final matchesDate =
-          selectedDate == null ||
+      final matchesStatus = selectedStatus == 'all' ||
+          (selectedStatus == 'available' && isAvailable) ||
+          (selectedStatus == 'booked' && isBooked) ||
+          (selectedStatus == 'unavailable' && isInactive);
+
+      final matchesDate = selectedDate == null ||
           _sameDate(_parseDate(item['tanggal']), selectedDate!);
 
-      return matchesSearch && matchesStatus && matchesDate;
+      return matchesSearch && matchesSanggar && matchesStatus && matchesDate;
     }).toList();
   }
 
@@ -184,7 +194,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
     final isEdit = existing != null;
 
-    dynamic selectedSanggarId = existing?['sanggar_id'];
+    dynamic selectedSanggarId =
+        existing?['sanggar_id'] ?? selectedSanggarFilter;
 
     DateTime selectedTanggal =
         _parseDate(existing?['tanggal']) ?? DateTime.now();
@@ -195,10 +206,10 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
     TimeOfDay selectedJamSelesai =
         _parseTime(existing?['jam_selesai']) ??
-        const TimeOfDay(hour: 10, minute: 0);
+        const TimeOfDay(hour: 12, minute: 0);
 
     final paketController = TextEditingController(
-      text: existing?['nama_paket']?.toString() ?? 'Jadwal Sanggar',
+      text: existing?['nama_paket']?.toString() ?? '',
     );
 
     final deskripsiController = TextEditingController(
@@ -215,9 +226,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       text: _numberText(existing?['harga_per_menit']),
     );
 
-    final statusController = TextEditingController(
-      text: existing?['status']?.toString() ?? 'available',
-    );
+    String formStatus = existing?['status']?.toString() ?? 'available';
 
     try {
       final result = await showModalBottomSheet<bool>(
@@ -314,7 +323,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                             child: Text(
                               sanggarList
                                       .firstWhere(
-                                        (s) => s['id'] == selectedSanggarId,
+                                        (s) => s['id']?.toString() == selectedSanggarId?.toString(),
                                         orElse: () => <String, dynamic>{},
                                       )['nama_sanggar']
                                       ?.toString() ??
@@ -335,8 +344,13 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                         TextField(
                           controller: paketController,
                           decoration: _inputDecoration(
-                            tr('Nama paket', 'Package name'),
+                            tr('Nama / Kategori Paket', 'Package Name / Category'),
                             Icons.local_offer_outlined,
+                          ).copyWith(
+                            hintText: tr(
+                              'Contoh: Paket Siang / Paket Tarian',
+                              'e.g. Afternoon Package / Dance Package',
+                            ),
                           ),
                         ),
 
@@ -348,9 +362,15 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                           minLines: 2,
                           maxLines: 4,
                           decoration: _inputDecoration(
-                            tr('Deskripsi / keterangan', 'Description / notes'),
+                            tr('Deskripsi Penampilan', 'Performance Description'),
                             Icons.notes_outlined,
-                          ).copyWith(alignLabelWithHint: true),
+                          ).copyWith(
+                            alignLabelWithHint: true,
+                            hintText: tr(
+                              'Deskripsi penampilan tari atau catatan khusus...',
+                              'Dance performance description or special notes...',
+                            ),
+                          ),
                         ),
 
                         const SizedBox(height: 14),
@@ -416,7 +436,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                     tr('Jam mulai', 'Start time'),
                                     Icons.access_time_outlined,
                                   ),
-                                  child: Text(formatJamWib(selectedJamMulai)),
+                                  child: Text(
+                                    '${formatJamWib(selectedJamMulai)} WIB',
+                                  ),
                                 ),
                               ),
                             ),
@@ -447,7 +469,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                     tr('Jam selesai', 'End time'),
                                     Icons.access_time_filled_outlined,
                                   ),
-                                  child: Text(formatJamWib(selectedJamSelesai)),
+                                  child: Text(
+                                    '${formatJamWib(selectedJamSelesai)} WIB',
+                                  ),
                                 ),
                               ),
                             ),
@@ -464,8 +488,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                 controller: hargaController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
+                                  decimal: true,
+                                ),
                                 decoration: _inputDecoration(
                                   tr('Harga', 'Price'),
                                   Icons.payments_outlined,
@@ -480,8 +504,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                 controller: hargaPerMenitController,
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
-                                      decimal: true,
-                                    ),
+                                  decimal: true,
+                                ),
                                 decoration: _inputDecoration(
                                   tr('Harga / menit', 'Price / minute'),
                                   Icons.timer_outlined,
@@ -518,8 +542,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                             ),
                             subtitle: Text(
                               tr(
-                                'Pelanggan dapat mengajukan harga usulan.',
-                                'Customers can propose a price.',
+                                'Pelanggan dapat mengajukan penawaran harga.',
+                                'Customers can propose a price quote.',
                               ),
                               style: const TextStyle(
                                 fontSize: 11,
@@ -537,18 +561,33 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                         const SizedBox(height: 14),
 
                         // STATUS
-                        TextField(
-                          controller: statusController,
-                          decoration:
-                              _inputDecoration(
-                                tr('Status jadwal', 'Schedule status'),
-                                Icons.toggle_on_outlined,
-                              ).copyWith(
-                                helperText: tr(
-                                  'Gunakan nilai status sesuai constraint tabel jadwal.',
-                                  'Use a status value that matches the schedule table constraint.',
-                                ),
-                              ),
+                        DropdownButtonFormField<String>(
+                          initialValue: formStatus,
+                          decoration: _inputDecoration(
+                            tr('Status Slot', 'Slot Status'),
+                            Icons.toggle_on_outlined,
+                          ),
+                          items: [
+                            DropdownMenuItem(
+                              value: 'available',
+                              child: Text(tr('Tersedia', 'Available')),
+                            ),
+                            DropdownMenuItem(
+                              value: 'booked',
+                              child: Text(tr('Sudah Dipesan', 'Booked')),
+                            ),
+                            DropdownMenuItem(
+                              value: 'unavailable',
+                              child: Text(tr('Nonaktif', 'Inactive')),
+                            ),
+                          ],
+                          onChanged: (val) {
+                            if (val != null) {
+                              setModalState(() {
+                                formStatus = val;
+                              });
+                            }
+                          },
                         ),
 
                         const SizedBox(height: 22),
@@ -569,14 +608,12 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                       jamMulai: selectedJamMulai,
                                       jamSelesai: selectedJamSelesai,
                                       namaPaket: paketController.text.trim(),
-                                      deskripsi: deskripsiController.text
-                                          .trim(),
+                                      deskripsi: deskripsiController.text.trim(),
                                       negotiable: negotiable,
                                       harga: hargaController.text.trim(),
-                                      hargaPerMenit: hargaPerMenitController
-                                          .text
-                                          .trim(),
-                                      status: statusController.text.trim(),
+                                      hargaPerMenit:
+                                          hargaPerMenitController.text.trim(),
+                                      status: formStatus,
                                     );
 
                                     if (valid && context.mounted) {
@@ -605,7 +642,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
       if (result == true && mounted) {
         await loadJadwal();
-
         if (mounted) setState(() {});
       }
     } finally {
@@ -613,7 +649,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       deskripsiController.dispose();
       hargaController.dispose();
       hargaPerMenitController.dispose();
-      statusController.dispose();
     }
   }
 
@@ -704,7 +739,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                                   const Divider(height: 1),
                               itemBuilder: (context, index) {
                                 final sanggar = filtered[index];
-                                final isSelected = sanggar['id'] == currentId;
+                                final isSelected =
+                                    sanggar['id']?.toString() == currentId?.toString();
 
                                 return ListTile(
                                   title: Text(
@@ -758,13 +794,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       return false;
     }
 
-    if (namaPaket.isEmpty) {
-      _showSnackBar(
-        tr('Nama paket wajib diisi.', 'Package name is required.'),
-        error: true,
-      );
-      return false;
-    }
+    final finalPaket = namaPaket.isEmpty
+        ? tr('Paket Tarian Tradisional', 'Traditional Dance Package')
+        : namaPaket;
 
     final hargaValue = _parseNumber(harga);
 
@@ -786,7 +818,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     }
 
     final startMinutes = jamMulai.hour * 60 + jamMulai.minute;
-
     final endMinutes = jamSelesai.hour * 60 + jamSelesai.minute;
 
     if (endMinutes <= startMinutes) {
@@ -801,9 +832,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     }
 
     final tanggalString = DateFormat('yyyy-MM-dd').format(tanggal);
-
     final mulaiString = _timeString(jamMulai);
-
     final selesaiString = _timeString(jamSelesai);
 
     final hasConflict = await _hasScheduleConflict(
@@ -837,7 +866,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         'tanggal': tanggalString,
         'jam_mulai': mulaiString,
         'jam_selesai': selesaiString,
-        'nama_paket': namaPaket,
+        'nama_paket': finalPaket,
         'deskripsi': deskripsi.isEmpty ? null : deskripsi,
         'negotiable': negotiable,
         'harga': hargaValue,
@@ -864,10 +893,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
       return true;
     } on PostgrestException catch (e) {
-      debugPrint(
-        'SAVE JADWAL POSTGRES ERROR: '
-        '${e.code} - ${e.message}',
-      );
+      debugPrint('SAVE JADWAL POSTGRES ERROR: ${e.code} - ${e.message}');
 
       _showSnackBar(
         tr(
@@ -917,7 +943,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         .eq('tanggal', tanggal);
 
     final start = _minutesFromString(jamMulai);
-
     final end = _minutesFromString(jamSelesai);
 
     if (start == null || end == null) {
@@ -930,7 +955,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       }
 
       final otherStart = _minutesFromString(row['jam_mulai']?.toString());
-
       final otherEnd = _minutesFromString(row['jam_selesai']?.toString());
 
       if (otherStart == null || otherEnd == null) {
@@ -965,10 +989,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
           ),
           content: Text(
             tr(
-              'Yakin ingin menghapus '
-                  '$namaPaket? Jadwal yang masih '
-                  'direferensikan booking bisa '
-                  'ditolak oleh database.',
+              'Yakin ingin menghapus $namaPaket? Jadwal yang masih direferensikan booking bisa ditolak oleh database.',
               'Are you sure you want to delete $namaPaket? Schedules still referenced by bookings may be rejected by the database.',
             ),
           ),
@@ -1035,11 +1056,25 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   // ============================================================
 
   Future<void> _toggleStatus(Map<String, dynamic> item) async {
-    final current = item['status']?.toString() ?? 'available';
+    final current = (item['status']?.toString() ?? '').toLowerCase();
+    final isBooked = current == 'booked' || item['is_booked'] == true;
 
-    final next = current.toLowerCase() == 'available'
-        ? 'unavailable'
-        : 'available';
+    if (isBooked) {
+      _showSnackBar(
+        tr(
+          'Jadwal ini sudah dipesan dan tidak dapat dinonaktifkan.',
+          'This schedule is already booked and cannot be deactivated.',
+        ),
+        error: true,
+      );
+      return;
+    }
+
+    final isCurrentlyActive = current == 'available' ||
+        current == 'active' ||
+        item['is_available'] == true;
+
+    final next = isCurrentlyActive ? 'unavailable' : 'available';
 
     try {
       await supabase
@@ -1111,8 +1146,8 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
             ),
             Text(
               tr(
-                'Kelola tanggal, waktu, paket, dan harga',
-                'Manage dates, times, packages and prices',
+                'Kelola slot tanggal, waktu, paket tarian, dan harga',
+                'Manage dates, time slots, dance packages and prices',
               ),
               style: const TextStyle(fontSize: 11, color: textGrey),
             ),
@@ -1169,78 +1204,127 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
   }
 
   // ============================================================
-  // STATISTICS
+  // STATISTICS (RESPONSIVE FLEXIBLE WRAP)
   // ============================================================
 
   Widget _buildHeaderStats() {
     final total = jadwalList.length;
 
-    final active = jadwalList.where((e) {
-      return (e['status']?.toString().toLowerCase() ?? '') == 'available';
+    final booked = jadwalList.where((e) {
+      final s = (e['status']?.toString() ?? '').toLowerCase();
+      return s == 'booked' || e['is_booked'] == true;
     }).length;
 
-    final inactive = total - active;
+    final active = jadwalList.where((e) {
+      final s = (e['status']?.toString() ?? '').toLowerCase();
+      final isBooked = s == 'booked' || e['is_booked'] == true;
+      return (s == 'available' || s == 'active' || e['is_available'] == true) &&
+          !isBooked;
+    }).length;
+
+    final inactive = total - active - booked;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: _statCard(
-              'Total',
-              total.toString(),
-              Icons.calendar_month_rounded,
-              orange,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: _statCard(
-              tr('Aktif', 'Active'),
-              active.toString(),
-              Icons.check_circle_outline_rounded,
-              Colors.green,
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: _statCard(
-              tr('Nonaktif', 'Inactive'),
-              inactive.toString(),
-              Icons.pause_circle_outline_rounded,
-              Colors.grey,
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final count = booked > 0 ? 4 : 3;
+          const spacing = 8.0;
+          final singleRowWidth =
+              (constraints.maxWidth - (spacing * (count - 1))) / count;
+
+          final isNarrow = singleRowWidth < 78;
+          final cardWidth = isNarrow
+              ? (constraints.maxWidth - spacing) / 2
+              : singleRowWidth;
+
+          return Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: [
+              SizedBox(
+                width: cardWidth,
+                child: _statCard(
+                  tr('Total', 'Total'),
+                  total.toString(),
+                  Icons.calendar_month_rounded,
+                  orange,
+                ),
+              ),
+              SizedBox(
+                width: cardWidth,
+                child: _statCard(
+                  tr('Aktif', 'Active'),
+                  active.toString(),
+                  Icons.check_circle_outline_rounded,
+                  Colors.green,
+                ),
+              ),
+              if (booked > 0)
+                SizedBox(
+                  width: cardWidth,
+                  child: _statCard(
+                    tr('Dipesan', 'Booked'),
+                    booked.toString(),
+                    Icons.bookmark_added_rounded,
+                    const Color(0xFFD97706),
+                  ),
+                ),
+              SizedBox(
+                width: cardWidth,
+                child: _statCard(
+                  tr('Nonaktif', 'Inactive'),
+                  inactive.toString(),
+                  Icons.pause_circle_outline_rounded,
+                  Colors.grey,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _statCard(String title, String value, IconData icon, Color color) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: color, size: 19),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: color,
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
             ),
           ),
+          const SizedBox(height: 2),
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 11,
               color: Colors.grey.shade600,
               fontWeight: FontWeight.w600,
             ),
@@ -1259,6 +1343,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
       child: Column(
         children: [
+          // 1. Search Bar (Cari sanggar atau nama paket...)
           TextField(
             onChanged: (value) {
               setState(() {
@@ -1273,29 +1358,132 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
               prefixIcon: const Icon(Icons.search_rounded),
               filled: true,
               fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
                 borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+                borderSide: BorderSide(color: Colors.grey.shade200),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(15),
+                borderSide: const BorderSide(color: orange, width: 1.5),
               ),
             ),
           ),
 
           const SizedBox(height: 9),
 
+          // 2. Sanggar Filter Dropdown & Date Picker
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pickFilterDate,
-                  icon: const Icon(Icons.event_outlined, size: 18),
-                  label: Text(
-                    selectedDate == null
-                        ? tr('Semua tanggal', 'All dates')
-                        : DateFormat(
-                            'dd MMM yyyy',
-                            lokalTanggal,
-                          ).format(selectedDate!),
-                    overflow: TextOverflow.ellipsis,
+                flex: 3,
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      isExpanded: true,
+                      value: selectedSanggarFilter,
+                      hint: Row(
+                        children: [
+                          const Icon(
+                            Icons.theater_comedy_outlined,
+                            size: 18,
+                            color: orange,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              tr('Semua Sanggar', 'All Studios'),
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: textDark,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      items: [
+                        DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text(
+                            tr('Semua Sanggar', 'All Studios'),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        ...sanggarList.map((s) {
+                          return DropdownMenuItem<String?>(
+                            value: s['id']?.toString(),
+                            child: Text(
+                              s['nama_sanggar']?.toString() ?? '-',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          );
+                        }),
+                      ],
+                      onChanged: (val) {
+                        setState(() {
+                          selectedSanggarFilter = val;
+                        });
+                      },
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(width: 8),
+
+              Expanded(
+                flex: 2,
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: _pickFilterDate,
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      side: BorderSide(color: Colors.grey.shade300),
+                      backgroundColor: Colors.white,
+                    ),
+                    icon: const Icon(
+                      Icons.event_outlined,
+                      size: 16,
+                      color: orange,
+                    ),
+                    label: Text(
+                      selectedDate == null
+                          ? tr('Semua tgl', 'All dates')
+                          : DateFormat(
+                              'dd MMM yy',
+                              lokalTanggal,
+                            ).format(selectedDate!),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: textDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1308,20 +1496,22 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                       selectedDate = null;
                     });
                   },
-                  icon: const Icon(Icons.clear_rounded),
+                  icon: const Icon(Icons.clear_rounded, size: 20),
                 ),
             ],
           ),
 
           const SizedBox(height: 8),
 
+          // 3. Status Filter Chips
           SizedBox(
-            height: 42,
+            height: 40,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [
                 _statusChip('all', tr('Semua', 'All')),
-                _statusChip('available', tr('Aktif', 'Active')),
+                _statusChip('available', tr('Tersedia', 'Available')),
+                _statusChip('booked', tr('Sudah Dipesan', 'Booked')),
                 _statusChip('unavailable', tr('Nonaktif', 'Inactive')),
               ],
             ),
@@ -1363,16 +1553,21 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
   Widget _jadwalCard(Map<String, dynamic> item) {
     final sanggar = _mapValue(item['sanggar']);
-
-    final status = item['status']?.toString() ?? 'available';
-
-    final isActive = status.toLowerCase() == 'available';
+    final rawStatus = (item['status']?.toString() ?? '').toLowerCase();
+    final isBooked = rawStatus == 'booked' || item['is_booked'] == true;
+    final isActive = (rawStatus == 'available' ||
+            rawStatus == 'active' ||
+            item['is_available'] == true) &&
+        !isBooked;
 
     final tanggal = _parseDate(item['tanggal']);
-
     final jamMulai = _formatTime(item['jam_mulai']);
-
     final jamSelesai = _formatTime(item['jam_selesai']);
+
+    final namaSanggar =
+        sanggar['nama_sanggar']?.toString() ?? tr('Sanggar', 'Studio');
+    final packageCategory = _getPackageCategory(item);
+    final dynamicDesc = _getPackageDescription(item);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1380,6 +1575,13 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(15),
@@ -1397,7 +1599,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: const Icon(
-                    Icons.calendar_month_rounded,
+                    Icons.theater_comedy_rounded,
                     color: orange,
                   ),
                 ),
@@ -1408,9 +1610,9 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Sanggar Name (e.g. "Ayodhya Pala")
                       Text(
-                        sanggar['nama_sanggar']?.toString() ??
-                            tr('Sanggar', 'Studio'),
+                        namaSanggar,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -1422,24 +1624,31 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
 
                       const SizedBox(height: 4),
 
+                      // Package Category (e.g. "Paket Siang / Paket Tarian")
                       Text(
-                        item['nama_paket']?.toString() ??
-                            tr('Sewa Sanggar', 'Studio Rental'),
+                        packageCategory,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: orange.withValues(alpha: 0.95),
                         ),
                       ),
                     ],
                   ),
                 ),
 
-                _statusBadge(status),
+                const SizedBox(width: 8),
+
+                // Human-readable status badge
+                _statusBadge(item),
               ],
             ),
 
-            const SizedBox(height: 15),
+            const SizedBox(height: 14),
 
+            // Date ("20 Agustus 2026")
             _infoRow(
               Icons.calendar_today_outlined,
               tanggal == null
@@ -1447,15 +1656,50 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                   : DateFormat('dd MMMM yyyy', lokalTanggal).format(tanggal),
             ),
 
-            _infoRow(Icons.access_time_rounded, '$jamMulai - $jamSelesai'),
+            // Time Slot ("13:00 - 16:00 WIB")
+            _infoRow(
+              Icons.access_time_rounded,
+              '$jamMulai - $jamSelesai WIB',
+            ),
 
-            _infoRow(Icons.payments_outlined, formatRupiah(item['harga'])),
+            // Price ("Rp 350.000")
+            _infoRow(
+              Icons.payments_outlined,
+              formatRupiah(item['harga']),
+            ),
 
-            if (item['negotiable'] == true)
-              _infoRow(
-                Icons.handshake_outlined,
-                tr('Harga bisa dinegosiasikan', 'Price is negotiable'),
+            // Negotiation Badge ("Harga bisa dinegosiasikan")
+            if (item['negotiable'] == true) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: orange.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: orange.withValues(alpha: 0.25)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.handshake_outlined,
+                      size: 14,
+                      color: orange,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      tr('Harga bisa dinegosiasikan', 'Price is negotiable'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: orange,
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ],
 
             if (item['harga_per_menit'] != null)
               _infoRow(
@@ -1466,19 +1710,42 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                 ),
               ),
 
-            if ((item['deskripsi']?.toString().trim() ?? '').isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                item['deskripsi'].toString(),
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: textGrey,
-                  height: 1.4,
+            // Dynamic package performance description (field removed if empty/legacy)
+            if (dynamicDesc != null && dynamicDesc.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 15,
+                      color: Colors.grey.shade600,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        dynamicDesc,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade700,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             Row(
               children: [
@@ -1493,7 +1760,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                 const SizedBox(width: 8),
 
                 OutlinedButton(
-                  onPressed: () => _toggleStatus(item),
+                  onPressed: isBooked ? null : () => _toggleStatus(item),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: isActive
                         ? Colors.grey.shade800
@@ -1519,28 +1786,108 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     );
   }
 
-  Widget _statusBadge(String status) {
-    final active = status.toLowerCase() == 'available';
+  // ============================================================
+  // STATUS BADGE (HUMAN READABLE BADGES)
+  // ============================================================
 
-    final color = active ? Colors.green : Colors.grey.shade700;
+  Widget _statusBadge(Map<String, dynamic> item) {
+    final status = (item['status']?.toString() ?? '').toLowerCase();
+    final isBooked = status == 'booked' || item['is_booked'] == true;
+    final isAvailable = (status == 'active' ||
+            status == 'available' ||
+            item['is_available'] == true) &&
+        !isBooked;
 
-    final label = active ? tr('Aktif', 'Active') : status;
+    Color fg;
+    Color bg;
+    String label;
+
+    if (isBooked) {
+      // Soft orange / amber badge for already booked slots
+      fg = const Color(0xFFD97706);
+      bg = const Color(0xFFFEF3C7);
+      label = tr('Sudah Dipesan', 'Booked');
+    } else if (isAvailable) {
+      // Green badge for available / active slots
+      fg = const Color(0xFF15803D);
+      bg = const Color(0xFFDCFCE7);
+      label = tr('Tersedia', 'Available');
+    } else {
+      // Grey badge for inactive slots
+      fg = const Color(0xFF4B5563);
+      bg = const Color(0xFFF3F4F6);
+      label = tr('Nonaktif', 'Inactive');
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
+        color: bg,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: fg.withValues(alpha: 0.25)),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: color,
-          fontSize: 10,
+          color: fg,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
         ),
       ),
     );
+  }
+
+  // ============================================================
+  // DYNAMIC PACKAGE & DESCRIPTION HELPERS
+  // ============================================================
+
+  String _getPackageCategory(Map<String, dynamic> item) {
+    final rawPaket = item['nama_paket']?.toString().trim();
+    final kategori = item['kategori_paket']?.toString().trim() ??
+        item['kategori']?.toString().trim();
+
+    if (kategori != null && kategori.isNotEmpty) {
+      if (rawPaket != null &&
+          rawPaket.isNotEmpty &&
+          !rawPaket.toLowerCase().contains('sewa sanggar')) {
+        return '$kategori / $rawPaket';
+      }
+      return kategori;
+    }
+
+    if (rawPaket != null && rawPaket.isNotEmpty) {
+      if (rawPaket.toLowerCase().contains('sewa sanggar')) {
+        return tr('Paket Tarian Tradisional', 'Traditional Dance Package');
+      }
+      return rawPaket;
+    }
+
+    return tr('Paket Tarian Tradisional', 'Traditional Dance Package');
+  }
+
+  String? _getPackageDescription(Map<String, dynamic> item) {
+    final rawDesc = item['deskripsi']?.toString().trim();
+
+    // Filter out outdated legacy fallback strings like "Sewa sanggar selama 3 jam"
+    if (rawDesc != null &&
+        rawDesc.isNotEmpty &&
+        !rawDesc.toLowerCase().contains('sewa sanggar selama 3 jam') &&
+        !rawDesc.toLowerCase().contains('sewa sanggar')) {
+      return rawDesc;
+    }
+
+    // Dynamic performance description fallback based on package title
+    final namaPaket = item['nama_paket']?.toString().trim() ?? '';
+    if (namaPaket.isNotEmpty &&
+        !namaPaket.toLowerCase().contains('sewa sanggar')) {
+      return tr(
+        'Penampilan pertunjukan: $namaPaket',
+        'Performance presentation: $namaPaket',
+      );
+    }
+
+    // Otherwise remove field if empty
+    return null;
   }
 
   Widget _infoRow(IconData icon, String value) {
@@ -1676,7 +2023,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     }
 
     final text = value.toString();
-
     final parts = text.split(':');
 
     if (parts.length < 2) {
@@ -1684,7 +2030,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     }
 
     final hour = int.tryParse(parts[0]);
-
     final minute = int.tryParse(parts[1]);
 
     if (hour == null || minute == null) {
@@ -1722,7 +2067,6 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
     }
 
     final hour = int.tryParse(parts[0]);
-
     final minute = int.tryParse(parts[1]);
 
     if (hour == null || minute == null) {
