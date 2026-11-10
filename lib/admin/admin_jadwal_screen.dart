@@ -1228,12 +1228,12 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final count = booked > 0 ? 4 : 3;
+          const count = 4;
           const spacing = 8.0;
           final singleRowWidth =
               (constraints.maxWidth - (spacing * (count - 1))) / count;
 
-          final isNarrow = singleRowWidth < 78;
+          final isNarrow = singleRowWidth < 74;
           final cardWidth = isNarrow
               ? (constraints.maxWidth - spacing) / 2
               : singleRowWidth;
@@ -1260,16 +1260,15 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
                   Colors.green,
                 ),
               ),
-              if (booked > 0)
-                SizedBox(
-                  width: cardWidth,
-                  child: _statCard(
-                    tr('Dipesan', 'Booked'),
-                    booked.toString(),
-                    Icons.bookmark_added_rounded,
-                    const Color(0xFFD97706),
-                  ),
+              SizedBox(
+                width: cardWidth,
+                child: _statCard(
+                  tr('Dipesan', 'Booked'),
+                  booked.toString(),
+                  Icons.bookmark_added_rounded,
+                  const Color(0xFFD97706),
                 ),
+              ),
               SizedBox(
                 width: cardWidth,
                 child: _statCard(
@@ -2145,3 +2144,7 @@ class _AdminJadwalScreenState extends State<AdminJadwalScreen> {
       );
   }
 }
+
+/// Compatibility alias for JadwalSanggarScreen
+typedef JadwalSanggarScreen = AdminJadwalScreen;
+
