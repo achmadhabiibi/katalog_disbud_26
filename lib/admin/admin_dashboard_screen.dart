@@ -17,7 +17,6 @@ import '../widgets/rute_ringan.dart';
 import '../widgets/kartu_pesanan_hari_ini.dart';
 
 import 'admin_booking_screen.dart';
-import 'admin_jadwal_screen.dart';
 import 'admin_pemusik_screen.dart';
 import 'kelola_komunitas_screen.dart';
 import 'admin_sanggar_screen.dart';
@@ -1342,15 +1341,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           'Approve musician accounts from the Profile / Portfolio Document',
         ),
         const AdminVerifikasiSanggarScreen(jenis: JenisPengajuan.pemusik),
-      ),
-      (
-        Icons.calendar_month_outlined,
-        tr('Jadwal Sanggar', 'Studio Schedules'),
-        tr(
-          'Tambah, edit, dan atur jadwal kosong sanggar',
-          'Add, edit and manage open studio schedules',
-        ),
-        const AdminJadwalScreen(),
       ),
       (
         Icons.assignment_outlined,
