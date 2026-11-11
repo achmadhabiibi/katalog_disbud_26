@@ -229,10 +229,145 @@ enum StatusPesanan {
   static DateTime? jadwalSelesaiOtomatis(Map<String, dynamic> group) =>
       _terakhir(group, _akhirAcara);
 
+  /// Ambil tanggal acara (event_date) dari pesanan atau item-itemnya.
+  static DateTime? tanggalAcara(Map<String, dynamic> group) {
+    // 1. Cek langsung di group atau booking
+    final direct = group['event_date'] ?? group['tanggal_acara'];
+    if (direct != null) {
+      final d = DateTime.tryParse(direct.toString());
+      if (d != null) {
+        final waktuStr = (group['event_time'] ?? group['waktu_acara'])?.toString().trim();
+        if (waktuStr != null && waktuStr.isNotEmpty) {
+          final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(waktuStr);
+          if (m != null) {
+            return DateTime(d.year, d.month, d.day, int.parse(m[1]!), int.parse(m[2]!));
+          }
+        }
+        return d;
+      }
+    }
+
+    // 2. Cek dari pesanan_item
+    final items = List<dynamic>.from(group['pesanan_item'] ?? []);
+    DateTime? latest;
+    for (final item in items) {
+      if (item is Map) {
+        final itemMap = Map<String, dynamic>.from(item);
+        final raw = itemMap['tanggal_acara'] ?? itemMap['event_date'];
+        if (raw != null) {
+          final d = DateTime.tryParse(raw.toString());
+          if (d != null) {
+            final waktuStr = itemMap['waktu_acara']?.toString().trim();
+            DateTime candidate = d;
+            if (waktuStr != null && waktuStr.isNotEmpty) {
+              final m = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(waktuStr);
+              if (m != null) {
+                candidate = DateTime(d.year, d.month, d.day, int.parse(m[1]!), int.parse(m[2]!));
+              }
+            }
+            if (latest == null || candidate.isAfter(latest)) {
+              latest = candidate;
+            }
+          }
+        }
+      }
+    }
+    return latest ?? _terakhir(group, _mulaiAcara);
+  }
+
+  /// Penjaga ketat: apakah pesanan berstatus menunggu konfirmasi.
+  /// Pesanan yang menunggu konfirmasi TIDAK PERNAH boleh diselesaikan manual
+  /// atau otomatis sampai diverifikasi oleh admin/sanggar.
+  static bool isWaitingConfirmation(Map<String, dynamic> group) {
+    final status = group['status']?.toString().toLowerCase().trim() ?? '';
+    final bookingStatus = group['booking_status']?.toString().toLowerCase().trim() ?? '';
+    final hasProof = (group['payment_proof_url']?.toString().trim() ??
+            group['bukti_transfer_url']?.toString().trim() ??
+            '')
+        .isNotEmpty;
+
+    if (status == 'waiting_confirmation' ||
+        status == 'menunggu_konfirmasi' ||
+        bookingStatus == 'waiting_confirmation' ||
+        bookingStatus == 'menunggu_konfirmasi') {
+      return true;
+    }
+
+    // Jika bukti transfer ada tetapi status belum disetujui atau selesai
+    if (hasProof &&
+        status != 'dibayar' &&
+        status != 'diterima' &&
+        status != 'dikonfirmasi' &&
+        status != 'confirmed' &&
+        status != 'approved' &&
+        status != 'selesai' &&
+        status != 'completed') {
+      return true;
+    }
+
+    return false;
+  }
+
+  /// Apakah pesanan berstatus disetujui (approved / dibayar).
+  static bool isApproved(Map<String, dynamic> group) {
+    if (isWaitingConfirmation(group)) return false;
+    final status = group['status']?.toString().toLowerCase().trim() ?? '';
+    if (status == 'selesai' || status == 'completed') return false;
+    if (status == 'ditolak' || status == 'dibatalkan' || status == 'cancelled') {
+      return false;
+    }
+
+    if (status == 'approved' ||
+        status == 'dibayar' ||
+        status == 'diterima' ||
+        status == 'dikonfirmasi' ||
+        status == 'confirmed') {
+      return true;
+    }
+
+    return fromGroup(group) == StatusPesanan.disetujui;
+  }
+
+  /// Syarat menampilkan tombol "Selesaikan Pesanan":
+  /// order.status == 'approved' (Disetujui) AND event_date <= DateTime.now().
+  /// Penjaga ketat: waiting_confirmation TIDAK PERNAH bisa diselesaikan.
+  static bool bisaSelesaikanPesanan(
+    Map<String, dynamic> group, [
+    DateTime? now,
+  ]) {
+    if (isWaitingConfirmation(group)) return false;
+    if (!isApproved(group)) return false;
+
+    final eventDate = tanggalAcara(group);
+    if (eventDate == null) return false;
+
+    final current = now ?? DateTime.now();
+    return !eventDate.isAfter(current);
+  }
+
+  /// Fallback Auto-Completion (System Rule):
+  /// order.status == 'approved' AND event_date telah lewat lebih dari 3 hari (H+3).
+  static bool perluSelesaiHPlus3(
+    Map<String, dynamic> group, [
+    DateTime? now,
+  ]) {
+    if (isWaitingConfirmation(group)) return false;
+    if (!isApproved(group)) return false;
+
+    final eventDate = tanggalAcara(group);
+    if (eventDate == null) return false;
+
+    final current = now ?? DateTime.now();
+    final batasH3 = eventDate.add(const Duration(days: 3));
+    return batasH3.isBefore(current);
+  }
+
   static bool perluSelesaiOtomatis(
     Map<String, dynamic> group,
     DateTime sekarang,
   ) {
+    if (isWaitingConfirmation(group)) return false;
+    if (perluSelesaiHPlus3(group, sekarang)) return true;
     if (fromGroup(group) != StatusPesanan.disetujui) return false;
     if (!sudahLunas(group)) return false;
     final jadwal = jadwalSelesaiOtomatis(group);
@@ -246,11 +381,7 @@ enum StatusPesanan {
     Map<String, dynamic> group,
     DateTime sekarang,
   ) {
-    if (fromGroup(group) != StatusPesanan.disetujui) return false;
-    if (!sudahLunas(group)) return false;
-    final mulaiTerakhir = _terakhir(group, _mulaiAcara);
-    if (mulaiTerakhir == null) return false;
-    return !sekarang.isBefore(mulaiTerakhir);
+    return bisaSelesaikanPesanan(group, sekarang);
   }
 
   // ============================================================

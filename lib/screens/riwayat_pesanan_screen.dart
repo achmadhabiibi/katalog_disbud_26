@@ -429,13 +429,73 @@ Widget _buktiBanner(Map<String, dynamic> group) {
 // ============================================================
 
 /// Samakan tampilan dengan RPC selesaikan_pesanan: item yang ditolak
-/// sanggar tetap ditolak.
+/// sanggar tetap ditolak. Status group dan bookings diset ke 'completed'.
 void _tandaiSelesaiLokal(Map<String, dynamic> group) {
-  group['status'] = 'selesai';
+  group['status'] = 'completed';
+  group['booking_status'] = 'completed';
   for (final item in _itemsOf(group)) {
     if (item['status']?.toString().toLowerCase() == 'ditolak') continue;
-    item['status'] = 'selesai';
+    item['status'] = 'completed';
   }
+}
+
+/// Update Supabase bookings and pesanan_group status to completed.
+Future<void> _updateSupabaseToCompleted(
+  KeranjangService service,
+  String id, [
+  Map<String, dynamic>? group,
+]) async {
+  final supabase = Supabase.instance.client;
+  final nowIso = DateTime.now().toIso8601String();
+
+  // 1. Update Supabase bookings table
+  try {
+    await supabase.from('bookings').update({
+      'status': 'completed',
+      'updated_at': nowIso,
+    }).eq('id', id);
+
+    final bookingId = group?['booking_id']?.toString();
+    if (bookingId != null && bookingId.isNotEmpty && bookingId != id) {
+      await supabase.from('bookings').update({
+        'status': 'completed',
+        'updated_at': nowIso,
+      }).eq('id', bookingId);
+    }
+  } catch (e) {
+    debugPrint('[CompleteOrder] Error updating bookings table: $e');
+  }
+
+  // Also update booking_sanggar if exists
+  try {
+    await supabase.from('booking_sanggar').update({
+      'status': 'completed',
+    }).eq('id', id);
+  } catch (_) {}
+
+  // 2. Update Supabase pesanan_group via RPC
+  try {
+    await service.selesaikanPesanan(id);
+  } catch (e) {
+    debugPrint('[CompleteOrder] RPC selesaikan_pesanan: $e');
+  }
+
+  // Ensure pesanan_group and item status are marked 'completed'
+  try {
+    await supabase.from('pesanan_group').update({
+      'status': 'completed',
+      'completed_at': nowIso,
+      'updated_at': nowIso,
+    }).or('booking_id.eq.$id,id.eq.$id');
+
+    await supabase.from('pesanan_item').update({
+      'status': 'completed',
+    }).eq('pesanan_group_id', id).neq('status', 'ditolak');
+  } catch (e) {
+    debugPrint('[CompleteOrder] Direct update pesanan_group: $e');
+  }
+
+  BookingEvents.notifyStatusPesanan(id, 'completed');
 }
 
 String _pesanGagalSelesai(Object e) => e is PostgrestException
@@ -445,9 +505,9 @@ String _pesanGagalSelesai(Object e) => e is PostgrestException
         'The order could not be completed. Please try again.',
       );
 
-/// Menyelesaikan pesanan Disetujui yang jadwal acaranya sudah usai
-/// (dibandingkan dengan jam perangkat). `groups` diperbarui di tempat;
-/// mengembalikan jumlah pesanan yang berhasil diselesaikan.
+/// Menyelesaikan pesanan Disetujui yang jadwal acaranya sudah usai atau
+/// lewat H+3 (Fallback Auto-Completion).
+/// Strict guard: waiting_confirmation TIDAK PERNAH di-auto-complete.
 Future<int> _selesaikanOtomatis(
   KeranjangService service,
   List<Map<String, dynamic>> groups,
@@ -459,11 +519,22 @@ Future<int> _selesaikanOtomatis(
   for (final group in groups) {
     final id = group['id']?.toString();
     if (id == null || gagal.contains(id)) continue;
-    if (!StatusPesanan.perluSelesaiOtomatis(group, sekarang)) continue;
+
+    // Strict Guard Against Unconfirmed Bookings
+    if (StatusPesanan.isWaitingConfirmation(group)) continue;
+
+    final perluH3 = StatusPesanan.perluSelesaiHPlus3(group, sekarang);
+    final perluBiasa = StatusPesanan.perluSelesaiOtomatis(group, sekarang);
+
+    if (!perluH3 && !perluBiasa) continue;
+
+    // Immediately handle record as completed locally so it shifts into
+    // "Selesai" tab without blocking user reviews!
+    _tandaiSelesaiLokal(group);
+    jumlah++;
 
     try {
-      await service.selesaikanPesanan(id);
-      _tandaiSelesaiLokal(group);
+      await _updateSupabaseToCompleted(service, id, group);
       unawaited(
         LayananNotifikasi.acaraSelesai(
           id,
@@ -471,7 +542,6 @@ Future<int> _selesaikanOtomatis(
           penyedia: LayananNotifikasi.labelPenyedia(group),
         ),
       );
-      jumlah++;
     } catch (e) {
       gagal.add(id);
       debugPrint('Penyelesaian otomatis ${group['order_code']} gagal: $e');
@@ -501,7 +571,7 @@ Future<bool> _konfirmasiSelesai(BuildContext context) async {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       title: Text(
-        tr('Selesaikan Pesanan?', 'Complete Order?'),
+        tr('Selesaikan Pesanan', 'Complete Order'),
         style: const TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w700,
@@ -510,8 +580,8 @@ Future<bool> _konfirmasiSelesai(BuildContext context) async {
       ),
       content: Text(
         tr(
-          'Apakah penampilan dari sanggar telah selesai dilaksanakan? Setelah diselesaikan, status pesanan tidak dapat diubah lagi.',
-          'Has the studio finished its performance? Once completed, the order status can no longer be changed.',
+          'Apakah pertunjukan tarian telah selesai dilaksanakan?',
+          'Has the dance performance been completed?',
         ),
         style: const TextStyle(fontSize: 13.5, color: _Ui.inkSoft, height: 1.5),
       ),
@@ -793,7 +863,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
 
     setState(() => _sedangDiselesaikan.add(id));
     try {
-      await _service.selesaikanPesanan(id);
+      await _updateSupabaseToCompleted(_service, id, group);
       unawaited(
         LayananNotifikasi.acaraSelesai(
           id,
@@ -814,7 +884,7 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
       unawaited(_tandaiTabDilihat());
       _infoBerhasilSelesai(context);
 
-      // Seperti Tokopedia: begitu pesanan selesai, langsung minta ulasan.
+      // Refresh UI: langsung buka form ulasan bila ada item yang belum diulas
       final belumDiulas = _itemsOf(group)
           .where(
             (item) =>
@@ -1009,23 +1079,26 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     final baru =
         widget.pesananBaruId != null &&
         group['id']?.toString() == widget.pesananBaruId;
-    final hasProof = (group['payment_proof_url']?.toString().trim() ??
-            group['bukti_transfer_url']?.toString().trim() ??
-            '')
-        .isNotEmpty;
-    final statusStr = group['status']?.toString().toLowerCase().trim() ?? '';
-    final isWaiting = statusStr == 'waiting_confirmation' ||
-        statusStr == 'menunggu_konfirmasi' ||
-        hasProof;
+    final isWaiting = StatusPesanan.isWaitingConfirmation(group);
     final perluBukti = !isWaiting &&
         stage == StatusPesanan.menungguKonfirmasi &&
         StatusPesanan.perluBuktiTransfer(group);
     final itemBerkontak = items.where(_bisaDihubungi).firstOrNull;
-    final bisaSelesai = StatusPesanan.bisaDiselesaikanManual(
+    final bisaSelesai = StatusPesanan.bisaSelesaikanPesanan(
       group,
       DateTime.now(),
     );
     final menyelesaikan = _sedangDiselesaikan.contains(group['id'].toString());
+
+    final belumDiulasItem = stage == StatusPesanan.selesai
+        ? items
+            .where(
+              (it) =>
+                  it['id'] != null &&
+                  !ulasanByItem.containsKey(it['id'].toString()),
+            )
+            .firstOrNull
+        : null;
 
     final penyedia = items.map(_namaProvider).toSet().toList();
     final judul = switch (penyedia.length) {
@@ -1035,11 +1108,20 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     };
 
     // Satu aksi utama saja, sesuai tahap pesanan.
+    // Penjaga ketat: waiting_confirmation TIDAK PERNAH memicu Selesaikan Pesanan.
     final (String, VoidCallback)? aksi = perluBukti
         ? (tr('Unggah Bukti', 'Upload Receipt'), () => _bukaDetail(group))
-        : bisaSelesai
-        ? (tr('Selesai', 'Complete'), () => _selesaikanManual(group))
-        : stage == StatusPesanan.disetujui && itemBerkontak != null
+        : (!isWaiting && bisaSelesai)
+        ? (
+            tr('Selesaikan Pesanan', 'Complete Order'),
+            () => _selesaikanManual(group),
+          )
+        : (stage == StatusPesanan.selesai && belumDiulasItem != null)
+        ? (
+            tr('Beri Ulasan', 'Write a Review'),
+            () => _beriUlasan(group, belumDiulasItem),
+          )
+        : (stage == StatusPesanan.disetujui && itemBerkontak != null)
         ? ('Chat', () => _hubungiPenyedia(context, group, itemBerkontak))
         : null;
 

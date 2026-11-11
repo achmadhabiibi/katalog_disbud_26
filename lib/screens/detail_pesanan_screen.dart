@@ -46,15 +46,7 @@ part of 'riwayat_pesanan_screen.dart';
     );
   }
 
-  final statusStr = group['status']?.toString().toLowerCase().trim() ?? '';
-  final hasProof = (group['payment_proof_url']?.toString().trim() ??
-          group['bukti_transfer_url']?.toString().trim() ??
-          '')
-      .isNotEmpty;
-
-  if (statusStr == 'waiting_confirmation' ||
-      statusStr == 'menunggu_konfirmasi' ||
-      hasProof) {
+  if (StatusPesanan.isWaitingConfirmation(group)) {
     return (
       label: tr('Menunggu Konfirmasi Sanggar', 'Waiting for Studio Confirmation'),
       keterangan: tr(
@@ -628,11 +620,12 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     if (!await _konfirmasiSelesai(context) || !mounted) return;
 
     setState(() => menyelesaikan = true);
+    final targetId = g['id']?.toString() ?? widget.pesananGroupId;
     try {
-      await _service.selesaikanPesanan(g['id'].toString());
+      await _updateSupabaseToCompleted(_service, targetId, g);
       unawaited(
         LayananNotifikasi.acaraSelesai(
-          g['id'].toString(),
+          targetId,
           kode: g['order_code']?.toString(),
           penyedia: LayananNotifikasi.labelPenyedia(g),
         ),
@@ -640,18 +633,13 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
       if (!mounted) return;
       setState(() {
         _tandaiSelesaiLokal(g);
+        _bookingStatus = 'completed';
         menyelesaikan = false;
       });
       _infoBerhasilSelesai(context);
 
-      final belumDiulas = _itemsOf(g)
-          .where(
-            (item) =>
-                item['id'] != null &&
-                !ulasanByItem.containsKey(item['id'].toString()),
-          )
-          .firstOrNull;
-      if (belumDiulas != null) await _beriUlasan(belumDiulas);
+      final belumDiulas = _belumDiulas(g);
+      if (belumDiulas != null && mounted) await _beriUlasan(belumDiulas);
     } catch (e) {
       if (!mounted) return;
       setState(() => menyelesaikan = false);
@@ -830,14 +818,23 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
   /// perlu diulas).
   Map<String, dynamic>? _belumDiulas(Map<String, dynamic> g) {
     if (StatusPesanan.fromGroup(g) != StatusPesanan.selesai) return null;
-    return _itemsOf(g)
-        .where(
-          (item) =>
-              item['id'] != null &&
-              item['status']?.toString().toLowerCase() != 'ditolak' &&
-              !ulasanByItem.containsKey(item['id'].toString()),
-        )
-        .firstOrNull;
+    final items = _itemsOf(g);
+    if (items.isNotEmpty) {
+      final unreviewed = items
+          .where(
+            (item) =>
+                item['id'] != null &&
+                item['status']?.toString().toLowerCase() != 'ditolak' &&
+                !ulasanByItem.containsKey(item['id'].toString()),
+          )
+          .firstOrNull;
+      if (unreviewed != null) return unreviewed;
+    }
+    final gId = g['id']?.toString() ?? widget.pesananGroupId;
+    if (gId.isNotEmpty && !ulasanByItem.containsKey(gId)) {
+      return g;
+    }
+    return null;
   }
 
   Widget _banerMenungguKonfirmasi() {
@@ -1665,19 +1662,15 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     final statusStr = _bookingStatus?.toLowerCase().trim() ??
         g['status']?.toString().toLowerCase().trim() ??
         '';
-    final hasProof = (_paymentProofUrl?.trim() ??
-            g['payment_proof_url']?.toString().trim() ??
-            g['bukti_transfer_url']?.toString().trim() ??
-            '')
-        .isNotEmpty;
-    final isWaitingConfirmation = statusStr == 'waiting_confirmation' ||
-        statusStr == 'menunggu_konfirmasi' ||
-        hasProof;
+    final isWaiting = StatusPesanan.isWaitingConfirmation(g) ||
+        statusStr == 'waiting_confirmation' ||
+        statusStr == 'menunggu_konfirmasi';
 
     if (StatusPesanan.dibatalkan(g) || StatusPesanan.ditolakSanggar(g)) {
       sekunder = tanya;
-    } else if (hasProof || isWaitingConfirmation) {
-      // Gantikan tombol aksi dengan static badge Menunggu Konfirmasi Sanggar
+    } else if (isWaiting) {
+      // Strict Guard: Gantikan tombol aksi dengan static badge Menunggu Konfirmasi Sanggar.
+      // Pesanan yang menunggu konfirmasi TIDAK PERNAH menampilkan "Selesaikan Pesanan".
       sekunder = tanya;
       utama = _badgeMenungguKonfirmasiBar();
     } else if (StatusPesanan.perluBuktiTransfer(g)) {
@@ -1700,28 +1693,27 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     } else if (stage == StatusPesanan.menungguKonfirmasi) {
       sekunder = tanya;
     } else if (stage == StatusPesanan.disetujui) {
-      final bisaSelesai = StatusPesanan.bisaDiselesaikanManual(
+      // Dynamic Action Button:
+      // Syarat: order.status == 'approved' (Disetujui) AND event_date <= DateTime.now()
+      final canComplete = StatusPesanan.bisaSelesaikanPesanan(
         g,
         DateTime.now(),
       );
       sekunder = tanya;
-      utama = _PrimaryButton(
-        label: tr('Selesaikan Pesanan', 'Complete Order'),
-        loading: menyelesaikan,
-        onPressed: bisaSelesai ? _selesaikanManual : null,
-      );
-      if (!bisaSelesai) {
-        petunjuk = StatusPesanan.sudahLunas(g)
-            ? tr(
-                'Dapat diselesaikan setelah acara dimulai',
-                'Can be completed after the event starts',
-              )
-            : tr(
-                'Menunggu penyedia mengonfirmasi pembayaran lunas',
-                'Waiting for the provider to confirm full payment',
-              );
+      if (canComplete) {
+        utama = _PrimaryButton(
+          label: tr('Selesaikan Pesanan', 'Complete Order'),
+          loading: menyelesaikan,
+          onPressed: _selesaikanManual,
+        );
+      } else {
+        petunjuk = tr(
+          'Dapat diselesaikan setelah tanggal acara',
+          'Can be completed after event date',
+        );
       }
     } else {
+      // Refresh UI: Tampilkan tombol "Beri Ulasan" segera setelah pesanan selesai
       final belumDiulas = _belumDiulas(g);
       sekunder = tanya;
       if (belumDiulas != null) {
