@@ -839,6 +839,9 @@ class GrafikTren extends StatefulWidget {
     this.keteranganPendapatan,
     this.keteranganPesanan,
     this.polos = false,
+    this.periode,
+    this.onPeriodeChanged,
+    this.tampilkanPilihanPeriode = true,
   });
 
   /// Sejak [PeriodeTren.awalData]; yang lebih lama diabaikan.
@@ -849,12 +852,19 @@ class GrafikTren extends StatefulWidget {
   /// Tanpa garis tepi (dashboard eksekutif admin).
   final bool polos;
 
+  /// Sinkronisasi periode dengan kontrol di luar kartu (bila diisi).
+  final PeriodeTren? periode;
+  final ValueChanged<PeriodeTren>? onPeriodeChanged;
+
+  /// Tampilkan [PilihanSegmen] bawaan di pojok kanan kartu.
+  final bool tampilkanPilihanPeriode;
+
   @override
   State<GrafikTren> createState() => _GrafikTrenState();
 }
 
 class _GrafikTrenState extends State<GrafikTren> {
-  PeriodeTren _periode = PeriodeTren.bulanan;
+  late PeriodeTren _periode = widget.periode ?? PeriodeTren.bulanan;
   MetrikTren _metrik = MetrikTren.pendapatan;
   late List<TitikTren> _titik = _susun();
 
@@ -863,7 +873,12 @@ class _GrafikTrenState extends State<GrafikTren> {
   @override
   void didUpdateWidget(GrafikTren oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.transaksi, widget.transaksi)) _titik = _susun();
+    var perluSusun = !identical(oldWidget.transaksi, widget.transaksi);
+    if (widget.periode != null && widget.periode != _periode) {
+      _periode = widget.periode!;
+      perluSusun = true;
+    }
+    if (perluSusun) _titik = _susun();
   }
 
   void _pilihPeriode(PeriodeTren periode) {
@@ -872,6 +887,7 @@ class _GrafikTrenState extends State<GrafikTren> {
       _periode = periode;
       _titik = _susun();
     });
+    widget.onPeriodeChanged?.call(periode);
   }
 
   @override
@@ -915,13 +931,15 @@ class _GrafikTrenState extends State<GrafikTren> {
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              PilihanSegmen<PeriodeTren>(
-                pilihan: PeriodeTren.values,
-                terpilih: _periode,
-                label: (p) => p.label,
-                onPilih: _pilihPeriode,
-              ),
+              if (widget.tampilkanPilihanPeriode) ...[
+                const SizedBox(width: 10),
+                PilihanSegmen<PeriodeTren>(
+                  pilihan: PeriodeTren.values,
+                  terpilih: _periode,
+                  label: (p) => p.label,
+                  onPilih: _pilihPeriode,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 16),

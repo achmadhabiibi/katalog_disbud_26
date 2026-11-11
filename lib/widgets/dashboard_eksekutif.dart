@@ -37,6 +37,7 @@ class PermukaanEksekutif extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(_radius),
+        border: Border.all(color: const Color(0xFFEEEEEE), width: 1),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0D16130F),

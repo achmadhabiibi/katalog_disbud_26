@@ -119,8 +119,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   User? get currentUser => supabase.auth.currentUser;
 
   String get adminEmail {
-    return currentUser?.email ?? 'Administrator';
+    final email = currentUser?.email;
+    if (email != null && email.isNotEmpty) return email;
+    return 'magangdinaskebudayaan@gmail.com';
   }
+
+  /// Pilihan periode tren penjualan ("Mingguan" vs "Bulanan").
+  PeriodeTren _periodeTren = PeriodeTren.bulanan;
 
   // ============================================================
   // INIT
@@ -827,30 +832,37 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       surfaceTintColor: Colors.transparent,
       titleSpacing: 20,
       toolbarHeight: 64,
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+      title: Row(
         children: [
-          Text(
-            tr(
-              'Dinas Kebudayaan DKI Jakarta',
-              'DKI Jakarta Culture Office',
-            ).toUpperCase(),
-            style: const TextStyle(
-              color: AppColors.orangeDeep,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.1,
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: borderColor),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            tr('Portal Administrator', 'Administrator Portal'),
-            style: const TextStyle(
-              color: textDark,
-              fontWeight: FontWeight.w700,
-              fontSize: 19,
-              letterSpacing: -0.4,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFD9531E),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  tr('Katalog Disbud', 'Disbud Catalog'),
+                  style: const TextStyle(
+                    color: textDark,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -884,7 +896,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   List<WidgetBuilder> _bagianDashboard() => [
     (_) => const SizedBox(height: 12),
-    (_) => _buildKepala(),
+    (_) => _buildTopHeader(),
+    (_) => const SizedBox(height: 16),
+    (_) => _buildExecutiveMetricsBar(),
+    (_) => const SizedBox(height: 8),
     (_) => JudulBagianDashboard(
       tr('Ringkasan Kinerja', 'Performance Summary'),
       keterangan: tr(
@@ -892,15 +907,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         'Tap a figure to see its details',
       ),
     ),
-    (_) => _buildKpiGrid(),
-    (_) => JudulBagianDashboard(
-      tr('Tren Penjualan', 'Sales Trend'),
-      keterangan: tr(
-        'Pendapatan & pesanan dari semua sanggar dan pemusik',
-        'Revenue & orders from all studios and musicians',
-      ),
-    ),
-    (_) => _buildRevenueChart(),
+    (_) => _buildPerformanceSummaryGrid(),
+    (_) => const SizedBox(height: 14),
+    (_) => _buildSalesTrendSection(),
+    (_) => const SizedBox(height: 10),
     (_) => JudulBagianDashboard(
       tr('Perlu Diproses', 'Needs Action'),
       keterangan: tr(
@@ -955,96 +965,727 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _buka(AdminKonfirmasiPembayaranScreen(statusAwal: status));
 
   // ============================================================
-  // KEPALA
+  // 1. TOP HEADER & PROFILE BLOCK
   // ============================================================
 
-  Widget _buildKepala() {
-    final diperbarui = _diperbaruiPada;
-    final hariIni = DateFormat(
-      'EEEE, d MMM y',
-      lokalTanggal,
-    ).format(DateTime.now());
+  Widget _buildTopHeader() {
+    final sekarang = DateTime.now();
+    final tanggalTeks = DateFormat('EEEE, d MMM y', lokalTanggal).format(sekarang);
+    final tanggalKapital = tanggalTeks.isNotEmpty
+        ? '${tanggalTeks[0].toUpperCase()}${tanggalTeks.substring(1)}'
+        : tanggalTeks;
+    final liveIndicatorText =
+        '${tr('Panel Administrator', 'Administrator Panel')} · $tanggalKapital';
 
-    return KepalaEksekutif(
-      label: '${tr('Panel Administrator', 'Administrator Panel')} · $hariIni',
-      judul: tr('Ringkasan Eksekutif', 'Executive Overview'),
-      subjudul: adminEmail,
-      status: diperbarui == null
-          ? null
-          : StatusKepala(
-              teks: tr(
-                'Diperbarui ${DateFormat.Hm().format(diperbarui)}',
-                'Updated ${DateFormat.Hm().format(diperbarui)}',
+    final exportButton = Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33D9531E),
+            blurRadius: 14,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: FilledButton.icon(
+        onPressed: _isExporting ? null : _eksporLaporan,
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xFFD9531E),
+          foregroundColor: Colors.white,
+          disabledBackgroundColor:
+              const Color(0xFFD9531E).withValues(alpha: 0.6),
+          disabledForegroundColor: Colors.white,
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.1,
+          ),
+        ),
+        icon: _isExporting
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : const Icon(Icons.file_download_outlined, size: 18),
+        label: Text(
+          _isExporting
+              ? tr('Menyiapkan laporan…', 'Preparing report…')
+              : tr('Export Laporan (CSV)', 'Export Report (CSV)'),
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final isWide = box.maxWidth >= 768;
+
+        final titleAndProfileBlock = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'Dinas Kebudayaan DKI Jakarta',
+                'DKI Jakarta Culture Office',
+              ).toUpperCase(),
+              style: const TextStyle(
+                color: Color(0xFF8A9099),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.4,
               ),
             ),
-      fakta: [
-        ('$jumlahSanggar', tr('Sanggar', 'Studios')),
-        ('$jumlahPemusik', tr('Pemusik', 'Musicians')),
-        ('$jumlahKomunitas', tr('Komunitas', 'Communities')),
-        ('$jumlahBooking', tr('Booking', 'Bookings')),
-      ],
-      aksi: TombolKepala(
-        ikon: Icons.file_download_outlined,
-        label: tr('Export Laporan (CSV)', 'Export Report (CSV)'),
-        labelMemuat: tr('Menyiapkan laporan…', 'Preparing report…'),
-        memuat: _isExporting,
-        onPressed: _eksporLaporan,
+            const SizedBox(height: 4),
+            Text(
+              tr('Portal Administrator', 'Administrator Portal'),
+              style: const TextStyle(
+                color: Color(0xFF1E2022),
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.6,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Profile Row
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBF4EE),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: const Color(0xFFF1D8C9),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.admin_panel_settings_rounded,
+                        size: 20,
+                        color: Color(0xFFD9531E),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      adminEmail,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF2D3139),
+                        letterSpacing: -0.1,
+                      ),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: Colors.grey.shade200,
+                      width: 1,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x06000000),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF10B981),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x6610B981),
+                              blurRadius: 4,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        liveIndicatorText,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF4B5563),
+                          letterSpacing: 0.1,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+
+        if (isWide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: titleAndProfileBlock),
+              const SizedBox(width: 20),
+              exportButton,
+            ],
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            titleAndProfileBlock,
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: exportButton,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // ============================================================
+  // 2. EXECUTIVE METRICS PILLS (BARIS KONSOLIDASI)
+  // ============================================================
+
+  Widget _buildExecutiveMetricsBar() {
+    final items = [
+      (
+        '$jumlahSanggar',
+        tr('SANGGAR', 'STUDIOS'),
+        () => _buka(const AdminSanggarScreen()),
+      ),
+      (
+        '$jumlahPemusik',
+        tr('PEMUSIK', 'MUSICIANS'),
+        () => _buka(const AdminPemusikScreen()),
+      ),
+      (
+        '$jumlahKomunitas',
+        tr('KOMUNITAS', 'COMMUNITIES'),
+        () => _buka(const KelolaKomunitasScreen()),
+      ),
+      (
+        '$jumlahBooking',
+        tr('BOOKING', 'BOOKINGS'),
+        () => _buka(const AdminBookingScreen()),
+      ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200, width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0616130F),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Color(0x0316130F),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final isCompact = box.maxWidth < 600;
+          return IntrinsicHeight(
+            child: Row(
+              children: [
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0)
+                    VerticalDivider(
+                      width: isCompact ? 16 : 28,
+                      thickness: 1,
+                      indent: 4,
+                      endIndent: 4,
+                      color: Colors.grey.shade200,
+                    ),
+                  Expanded(
+                    child: InkWell(
+                      onTap: items[i].$3,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 2,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.center,
+                          child: isCompact
+                              ? Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      items[i].$1,
+                                      style: const TextStyle(
+                                        color: Color(0xFF1E2022),
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.4,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      items[i].$2,
+                                      style: TextStyle(
+                                        color: Colors.grey.shade500,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.8,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      items[i].$1,
+                                      style: const TextStyle(
+                                        color: Color(0xFF1E2022),
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.4,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      items[i].$2,
+                                      style: TextStyle(
+                                        color: Colors.grey.shade500,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.8,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
   // ============================================================
-  // KPI
+  // 3. PERFORMANCE SUMMARY CARDS
   // ============================================================
 
-  Widget _buildKpiGrid() {
-    return PanelMetrik(
-      metrik: [
-        SelMetrik(
-          MetrikEksekutif(
-            ikon: Icons.account_balance_wallet_outlined,
-            label: tr('Total Pendapatan', 'Total Revenue'),
-            nilai: IndonesianCurrencyFormatter.format(_totalPendapatan),
-            keterangan: tr('Pembayaran terkonfirmasi', 'Confirmed payments'),
+  Widget _buildPerformanceSummaryGrid() {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final w = box.maxWidth;
+        final int crossAxisCount = w >= 960 ? 4 : (w >= 540 ? 2 : 1);
+
+        final cards = [
+          _buildPerformanceCard(
+            icon: Icons.account_balance_wallet_outlined,
+            color: const Color(0xFFD9531E),
+            title: tr('Total Pendapatan', 'Total Revenue'),
+            metric: IndonesianCurrencyFormatter.format(_totalPendapatan),
+            subtext: tr('Pembayaran terkonfirmasi', 'Confirmed payments'),
             onTap: () => _bukaKonfirmasi('dibayar'),
           ),
-        ),
-        // Hanya sel ini yang dibangun ulang saat pesanan baru masuk.
-        ListenableBuilder(
-          listenable: _pesananHariIni,
-          builder: (context, _) => SelMetrik(
-            MetrikEksekutif(
-              ikon: Icons.receipt_long_outlined,
-              label: tr('Pesanan Masuk Hari Ini', 'Orders Received Today'),
-              nilai: _pesananHariIni.jumlah?.toString() ?? '–',
-              keterangan: tr('Semua vendor', 'All vendors'),
-              lencana: LencanaLive(aktif: _pesananHariIni.tersambung),
+          ListenableBuilder(
+            listenable: _pesananHariIni,
+            builder: (context, _) => _buildPerformanceCard(
+              icon: Icons.receipt_long_outlined,
+              color: const Color(0xFF2563EB),
+              title: tr('Pesanan Masuk', 'Orders Received'),
+              metric: _pesananHariIni.jumlah?.toString() ?? '–',
+              subtext: tr('Semua vendor', 'All vendors'),
+              badge: LencanaLive(aktif: _pesananHariIni.tersambung),
               onTap: () => _bukaKonfirmasi('menunggu_konfirmasi'),
             ),
           ),
-        ),
-        SelMetrik(
-          MetrikEksekutif(
-            ikon: Icons.theater_comedy_outlined,
-            label: tr('Pentas Selesai', 'Performances Completed'),
-            nilai: '$_pesananSelesai',
-            keterangan: tr(
+          _buildPerformanceCard(
+            icon: Icons.theater_comedy_outlined,
+            color: const Color(0xFF7C3AED),
+            title: tr('Pentas Selesai', 'Completed Shows'),
+            metric: '$_pesananSelesai',
+            subtext: tr(
               'dari $jumlahPesanan pesanan',
               'of $jumlahPesanan orders',
             ),
             onTap: () => _bukaKonfirmasi('selesai'),
           ),
-        ),
-        SelMetrik(
-          MetrikEksekutif(
-            ikon: Icons.groups_outlined,
-            label: tr('Total Pelanggan', 'Total Customers'),
-            nilai: '$_jumlahPelanggan',
-            keterangan: tr(
+          _buildPerformanceCard(
+            icon: Icons.groups_outlined,
+            color: const Color(0xFF0891B2),
+            title: tr('Total Pelanggan', 'Total Customers'),
+            metric: '$_jumlahPelanggan',
+            subtext: tr(
               '$_pelangganBaruBulanIni baru bulan ini',
               '$_pelangganBaruBulanIni new this month',
             ),
             onTap: _tampilkanRingkasanPelanggan,
+          ),
+        ];
+
+        if (crossAxisCount == 4) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(width: 14),
+                Expanded(child: cards[i]),
+              ],
+            ],
+          );
+        } else if (crossAxisCount == 2) {
+          return Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: 14),
+                  Expanded(child: cards[1]),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: 14),
+                  Expanded(child: cards[3]),
+                ],
+              ),
+            ],
+          );
+        } else {
+          return Column(
+            children: [
+              for (var i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(height: 12),
+                cards[i],
+              ],
+            ],
+          );
+        }
+      },
+    );
+  }
+
+  Widget _buildPerformanceCard({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String metric,
+    required String subtext,
+    required VoidCallback onTap,
+    Widget? badge,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200, width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x06000000),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Color(0x02000000),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(icon, size: 20, color: color),
+                    ),
+                    ?badge,
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 32,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        metric,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
+                          color: Color(0xFF1E2022),
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        subtext,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF8A9099),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 14,
+                      color: Color(0xFF9CA3AF),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // 4. SALES TREND & TOGGLE CONTROL
+  // ============================================================
+
+  Widget _buildSalesTrendSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LayoutBuilder(
+          builder: (context, box) {
+            final isNarrow = box.maxWidth < 620;
+
+            final titleBlock = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Tren Penjualan', 'Sales Trend'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: Color(0xFF1E2022),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr(
+                    'Pendapatan & pesanan dari semua sanggar dan pemusik',
+                    'Revenue & orders from all studios and musicians',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+            );
+
+            final toggleControl = Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F3F5),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.shade200, width: 1),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final p in PeriodeTren.values)
+                    Semantics(
+                      button: true,
+                      selected: _periodeTren == p,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (_periodeTren != p) {
+                            setState(() => _periodeTren = p);
+                          }
+                        },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOut,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _periodeTren == p
+                                ? Colors.white
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                            boxShadow: _periodeTren == p
+                                ? const [
+                                    BoxShadow(
+                                      color: Color(0x14000000),
+                                      blurRadius: 8,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Text(
+                            p.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: _periodeTren == p
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: _periodeTren == p
+                                  ? const Color(0xFF1E2022)
+                                  : const Color(0xFF6B7280),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+
+            if (isNarrow) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleBlock,
+                  const SizedBox(height: 12),
+                  toggleControl,
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: titleBlock),
+                const SizedBox(width: 16),
+                toggleControl,
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade200, width: 1),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x06000000),
+                blurRadius: 16,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: GrafikTren(
+            transaksi: _tren,
+            polos: true,
+            periode: _periodeTren,
+            onPeriodeChanged: (p) => setState(() => _periodeTren = p),
+            tampilkanPilihanPeriode: false,
+            keteranganPendapatan: tr(
+              'Pembayaran terkonfirmasi',
+              'Confirmed payments',
+            ),
+            keteranganPesanan: tr('Semua checkout', 'All checkouts'),
           ),
         ),
       ],
@@ -1152,22 +1793,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  // ============================================================
-  // GRAFIK TREN
-  // ============================================================
-
-  Widget _buildRevenueChart() {
-    return GrafikTren(
-      transaksi: _tren,
-      polos: true,
-      keteranganPendapatan: tr(
-        'Pembayaran terkonfirmasi',
-        'Confirmed payments',
-      ),
-      keteranganPesanan: tr('Semua checkout', 'All checkouts'),
     );
   }
 
