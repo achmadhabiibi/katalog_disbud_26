@@ -974,53 +974,39 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final tanggalKapital = tanggalTeks.isNotEmpty
         ? '${tanggalTeks[0].toUpperCase()}${tanggalTeks.substring(1)}'
         : tanggalTeks;
-    final liveIndicatorText =
-        '${tr('Panel Administrator', 'Administrator Panel')} · $tanggalKapital';
 
-    final exportButton = Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33D9531E),
-            blurRadius: 14,
-            offset: Offset(0, 5),
-          ),
-        ],
+    final exportButton = FilledButton.icon(
+      onPressed: _isExporting ? null : _eksporLaporan,
+      style: FilledButton.styleFrom(
+        backgroundColor: const Color(0xFFD9531E),
+        foregroundColor: Colors.white,
+        disabledBackgroundColor:
+            const Color(0xFFD9531E).withValues(alpha: 0.6),
+        disabledForegroundColor: Colors.white,
+        minimumSize: const Size(0, 46),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        textStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.1,
+        ),
       ),
-      child: FilledButton.icon(
-        onPressed: _isExporting ? null : _eksporLaporan,
-        style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFD9531E),
-          foregroundColor: Colors.white,
-          disabledBackgroundColor:
-              const Color(0xFFD9531E).withValues(alpha: 0.6),
-          disabledForegroundColor: Colors.white,
-          minimumSize: const Size(0, 46),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
-          ),
-        ),
-        icon: _isExporting
-            ? const SizedBox.square(
-                dimension: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : const Icon(Icons.file_download_outlined, size: 18),
-        label: Text(
-          _isExporting
-              ? tr('Menyiapkan laporan…', 'Preparing report…')
-              : tr('Export Laporan (CSV)', 'Export Report (CSV)'),
-        ),
+      icon: _isExporting
+          ? const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : const Icon(Icons.file_download_outlined, size: 18),
+      label: Text(
+        _isExporting
+            ? tr('Menyiapkan laporan…', 'Preparing report…')
+            : tr('Export Laporan (CSV)', 'Export Report (CSV)'),
       ),
     );
 
@@ -1028,7 +1014,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       builder: (context, box) {
         final isWide = box.maxWidth >= 768;
 
-        final titleAndProfileBlock = Column(
+        final titleBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1054,97 +1040,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 height: 1.2,
               ),
             ),
-            const SizedBox(height: 12),
-            // Profile Row
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFBF4EE),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFF1D8C9),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.admin_panel_settings_rounded,
-                        size: 20,
-                        color: Color(0xFFD9531E),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      adminEmail,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF2D3139),
-                        letterSpacing: -0.1,
-                      ),
-                    ),
-                  ],
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: Colors.grey.shade200,
-                      width: 1,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x06000000),
-                        blurRadius: 8,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x6610B981),
-                              blurRadius: 4,
-                              spreadRadius: 1,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        liveIndicatorText,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF4B5563),
-                          letterSpacing: 0.1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+            const SizedBox(height: 8),
+            Text(
+              '$tanggalKapital · $adminEmail',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: Colors.grey.shade600,
+                letterSpacing: -0.1,
+              ),
             ),
           ],
         );
@@ -1153,7 +1057,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Expanded(child: titleAndProfileBlock),
+              Expanded(child: titleBlock),
               const SizedBox(width: 20),
               exportButton,
             ],
@@ -1163,7 +1067,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            titleAndProfileBlock,
+            titleBlock,
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
@@ -1333,8 +1237,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
         final cards = [
           _buildPerformanceCard(
-            icon: Icons.account_balance_wallet_outlined,
-            color: const Color(0xFFD9531E),
             title: tr('Total Pendapatan', 'Total Revenue'),
             metric: IndonesianCurrencyFormatter.format(_totalPendapatan),
             subtext: tr('Pembayaran terkonfirmasi', 'Confirmed payments'),
@@ -1343,18 +1245,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           ListenableBuilder(
             listenable: _pesananHariIni,
             builder: (context, _) => _buildPerformanceCard(
-              icon: Icons.receipt_long_outlined,
-              color: const Color(0xFF2563EB),
               title: tr('Pesanan Masuk', 'Orders Received'),
               metric: _pesananHariIni.jumlah?.toString() ?? '–',
               subtext: tr('Semua vendor', 'All vendors'),
-              badge: LencanaLive(aktif: _pesananHariIni.tersambung),
               onTap: () => _bukaKonfirmasi('menunggu_konfirmasi'),
             ),
           ),
           _buildPerformanceCard(
-            icon: Icons.theater_comedy_outlined,
-            color: const Color(0xFF7C3AED),
             title: tr('Pentas Selesai', 'Completed Shows'),
             metric: '$_pesananSelesai',
             subtext: tr(
@@ -1364,8 +1261,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onTap: () => _bukaKonfirmasi('selesai'),
           ),
           _buildPerformanceCard(
-            icon: Icons.groups_outlined,
-            color: const Color(0xFF0891B2),
             title: tr('Total Pelanggan', 'Total Customers'),
             metric: '$_jumlahPelanggan',
             subtext: tr(
@@ -1421,72 +1316,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildPerformanceCard({
-    required IconData icon,
-    required Color color,
     required String title,
     required String metric,
     required String subtext,
     required VoidCallback onTap,
-    Widget? badge,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.grey.shade200, width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x06000000),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Color(0x02000000),
-            blurRadius: 2,
-            offset: Offset(0, 1),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(icon, size: 20, color: color),
-                    ),
-                    ?badge,
-                  ],
-                ),
-                const SizedBox(height: 14),
                 Text(
                   title.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                    color: Color(0xFF6B7280),
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.4,
+                    color: Colors.grey.shade600,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 SizedBox(
                   height: 32,
                   child: Align(
@@ -1497,8 +1360,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       child: Text(
                         metric,
                         style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
                           letterSpacing: -0.5,
                           color: Color(0xFF1E2022),
                           fontFeatures: [FontFeature.tabularFigures()],
@@ -1507,28 +1370,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        subtext,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: Color(0xFF8A9099),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 14,
-                      color: Color(0xFF9CA3AF),
-                    ),
-                  ],
+                const SizedBox(height: 6),
+                Text(
+                  subtext,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.grey.shade500,
+                  ),
                 ),
               ],
             ),
