@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/app_theme.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
-import '../widgets/ornamen_budaya.dart';
 
 import '../admin/admin_dashboard_screen.dart';
 import '../auth/penjaga_admin.dart';
@@ -18,15 +17,16 @@ import 'home_screen.dart' show precacheAsetBeranda;
 import '../l10n/localized_text.dart';
 
 /// ============================================================================
-/// SPLASH PAGE
+/// SPLASH PAGE — Clean Executive Redesign
 /// ============================================================================
-/// Logo melayang tepat di tengah layar di atas latar krem hangat, tanpa
-/// kartu. Di bawahnya: garis ornamen belah ketupat, nama aplikasi
-/// bertipografi renggang, dan pita gigi balang (lisplang rumah Betawi)
-/// di tepi bawah sebagai satu-satunya aksen budaya.
+/// Centered logo over warm cream background. Clean typography with generous
+/// vertical spacing. No decorative lines, diamonds, or zig-zag borders.
 ///
-/// Urutan animasi: logo muncul -> garis ornamen terbentang -> teks ->
-/// indikator memuat. Setelah sesi diperiksa, pindah dengan fade halus.
+/// Responsive: constrained to 480px max-width on desktop/tablet, with
+/// proportional logo sizing across breakpoints.
+///
+/// Animation sequence: logo fade+scale → text slide-up → footer + loader.
+/// After session check completes, transition with a smooth fade.
 /// ============================================================================
 
 class SplashPage extends StatefulWidget {
@@ -62,9 +62,8 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
   late final _logo = _selang(0.0, 0.45);
   late final _skalaLogo = Tween<double>(begin: 0.94, end: 1).animate(_logo);
-  late final _ornamen = _selang(0.30, 0.70);
-  late final _teks = _selang(0.45, 0.85);
-  late final _bawah = _selang(0.65, 1.0);
+  late final _teks = _selang(0.35, 0.75);
+  late final _bawah = _selang(0.60, 1.0);
 
   /// Tujuan setelah splash; dihitung sejak initState, bersamaan dengan
   /// animasi, bukan setelah jeda tetap.
@@ -93,20 +92,29 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  double _lebarLogo(BuildContext context) =>
-      (MediaQuery.sizeOf(context).width * 0.52).clamp(160.0, 240.0);
+  /// Responsive logo height:
+  ///   Mobile  → height * 0.18, clamped to 120–140
+  ///   Tablet+ → clamped to max 160
+  double _tinggiLogo(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final isMobile = size.shortestSide < 600;
+    if (isMobile) {
+      return (size.height * 0.18).clamp(120.0, 140.0);
+    }
+    return (size.height * 0.18).clamp(120.0, 160.0);
+  }
 
   /// Logo di-decode seukuran tampilan (aset aslinya 981 px).
   ImageProvider _gambarLogo(BuildContext context) {
+    final tinggi = _tinggiLogo(context);
     return ResizeImage(
       const AssetImage(_logoAset),
-      width: (_lebarLogo(context) * MediaQuery.devicePixelRatioOf(context))
-          .ceil(),
+      height: (tinggi * MediaQuery.devicePixelRatioOf(context)).ceil(),
     );
   }
 
   // ==========================================================================
-  // ALUR: logo siap -> animasi intro || cek sesi -> pindah halaman
+  // ALUR: logo siap → animasi intro || cek sesi → pindah halaman
   // ==========================================================================
 
   Future<void> _jalankan() async {
@@ -161,9 +169,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   }
 
   void _pindahKe(Widget halaman) {
-    // Fade singkat saja. Sebelumnya fade + scale 650 ms: layer opacity
-    // seluas layar yang juga di-skala, digambar ulang tiap frame tepat
-    // saat Beranda membangun frame pertamanya.
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) => halaman,
@@ -183,9 +188,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   // ==========================================================================
   // BUILD
   // ==========================================================================
-  //
-  // Dibangun sekali; animasi memakai FadeTransition/ScaleTransition yang
-  // hanya mengubah layer, bukan membangun ulang seluruh pohon tiap frame.
 
   @override
   Widget build(BuildContext context) {
@@ -203,135 +205,138 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       child: Scaffold(
         backgroundColor: AppColors.cream,
         body: DecoratedBox(
-          // Cahaya jingga sangat lembut di balik logo, memudar ke krem.
+          // Cahaya lembut di balik logo, memudar ke krem.
           decoration: const BoxDecoration(
             gradient: RadialGradient(
-              center: Alignment(0, -0.1),
+              center: Alignment(0, -0.15),
               radius: 0.95,
               colors: [Color(0xFFFFEEDC), AppColors.cream, Color(0xFFFBF3EA)],
               stops: [0, 0.55, 1],
             ),
           ),
-          child: Column(
-            children: [
-              // Dua Expanded sama besar: logo selalu tepat di tengah.
-              const Expanded(child: SizedBox.shrink()),
-              // Layer luar: animasi skala hanya melukis ulang layer ini,
-              // bukan gradien seluas layar. Layer dalam: gambar logo
-              // direkam sekali, lalu cukup dikomposit ulang tiap frame.
-              RepaintBoundary(
-                child: FadeTransition(
-                  opacity: _logo,
-                  child: ScaleTransition(
-                    scale: _skalaLogo,
-                    child: RepaintBoundary(
-                      child: Image(
-                        image: _gambarLogo(context),
-                        width: _lebarLogo(context),
-                        fit: BoxFit.contain,
-                        gaplessPlayback: true,
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  children: [
+                    // ── Top spacer ──
+                    const Spacer(flex: 3),
+
+                    // ── Logo ──
+                    RepaintBoundary(
+                      child: FadeTransition(
+                        opacity: _logo,
+                        child: ScaleTransition(
+                          scale: _skalaLogo,
+                          child: RepaintBoundary(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                              ),
+                              child: SizedBox(
+                                height: _tinggiLogo(context),
+                                child: Image(
+                                  image: _gambarLogo(context),
+                                  height: _tinggiLogo(context),
+                                  fit: BoxFit.contain,
+                                  gaplessPlayback: true,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SafeArea(
-                  top: false,
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 30),
-                      RepaintBoundary(
-                        child: AnimatedBuilder(
-                          animation: _ornamen,
-                          builder: (_, _) =>
-                              GarisOrnamen(lebar: 132, progres: _ornamen.value),
+
+                    const SizedBox(height: 32),
+
+                    // ── Title & subtitle ──
+                    RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _teks,
+                        builder: (_, child) => Transform.translate(
+                          offset: Offset(0, 8 * (1 - _teks.value)),
+                          child: child,
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      RepaintBoundary(
-                        child: AnimatedBuilder(
-                          animation: _teks,
-                          builder: (_, child) => Transform.translate(
-                            offset: Offset(0, 8 * (1 - _teks.value)),
-                            child: child,
-                          ),
-                          child: FadeTransition(
-                            opacity: _teks,
-                            // Teks direkam sekali; animasi hanya menggeser
-                            // dan memudarkan layer-nya.
-                            child: RepaintBoundary(
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 40,
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      l10n.translate('appTitle').toUpperCase(),
+                        child: FadeTransition(
+                          opacity: _teks,
+                          child: RepaintBoundary(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 40,
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    l10n
+                                        .translate('appTitle')
+                                        .toUpperCase(),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 2.5,
+                                      color: AppColors.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 300,
+                                    ),
+                                    child: Text(
+                                      l10n.translate('heroDesc'),
                                       textAlign: TextAlign.center,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 4,
-                                        color: AppColors.ink,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        height: 1.5,
+                                        color: Colors.grey.shade700,
                                       ),
                                     ),
-                                    const SizedBox(height: 10),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 280,
-                                      ),
-                                      child: Text(
-                                        l10n.translate('heroDesc'),
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          height: 1.55,
-                                          color: AppColors.inkSoft,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      FadeTransition(
-                        opacity: _bawah,
-                        child: Column(
-                          children: [
-                            // Layer sendiri: kilau 60 fps tidak melukis
-                            // ulang gradien & logo di belakangnya.
-                            RepaintBoundary(
-                              child: _GarisMemuat(animasi: _memuat),
+                    ),
+
+                    // ── Bottom spacer ──
+                    const Spacer(flex: 3),
+
+                    // ── Footer: loader + tagline ──
+                    FadeTransition(
+                      opacity: _bawah,
+                      child: Column(
+                        children: [
+                          // Minimal loading indicator
+                          RepaintBoundary(
+                            child: _GarisMemuat(animasi: _memuat),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            tr(
+                              'JAKARTA  ·  SENI  ·  BUDAYA',
+                              'JAKARTA  ·  ARTS  ·  CULTURE',
                             ),
-                            const SizedBox(height: 22),
-                            Text(
-                              tr(
-                                'JAKARTA  ·  SENI  ·  BUDAYA',
-                                'JAKARTA  ·  ARTS  ·  CULTURE',
-                              ),
-                              style: const TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 2.6,
-                                color: AppColors.muted,
-                              ),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 3.0,
+                              color: AppColors.muted,
                             ),
-                            const SizedBox(height: 18),
-                            const PitaGigiBalang(),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+
+                    const SizedBox(height: 32),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -339,14 +344,15 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   }
 }
 
-/// Indikator memuat: garis rambut dengan kilau jingga yang bergeser.
+/// Indikator memuat: garis rambut dengan kilau yang bergeser.
+/// Menggunakan warna netral (bukan orange) agar tetap bersih & elegan.
 class _GarisMemuat extends StatelessWidget {
   const _GarisMemuat({required this.animasi});
 
   final Animation<double> animasi;
 
-  static const _lebar = 56.0;
-  static const _kilau = 18.0;
+  static const _lebar = 48.0;
+  static const _kilau = 16.0;
 
   @override
   Widget build(BuildContext context) {
@@ -357,7 +363,12 @@ class _GarisMemuat extends StatelessWidget {
         height: 2,
         child: Stack(
           children: [
-            Container(color: AppColors.greyLight),
+            Container(
+              decoration: BoxDecoration(
+                color: AppColors.greyLight,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
             AnimatedBuilder(
               animation: animasi,
               builder: (_, _) => Positioned(
@@ -368,7 +379,7 @@ class _GarisMemuat extends StatelessWidget {
                   width: _kilau,
                   height: 2,
                   decoration: BoxDecoration(
-                    color: AppColors.orange,
+                    color: AppColors.muted,
                     borderRadius: BorderRadius.circular(1),
                   ),
                 ),
