@@ -1,4 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/booking_events.dart';
+import 'catatan_pesanan.dart';
 
 // ============================================================
 // MODEL: STATUS PESANAN (3 TAHAP)
@@ -110,9 +115,34 @@ enum StatusPesanan {
     return null;
   }
 
+  /// Pesanan telah kedaluwarsa karena melewati batas waktu pembayaran
+  /// (24 jam / 6 jam sebelum acara) atau batas konfirmasi sanggar (24 jam / lewat waktu acara).
+  static bool isExpired(Map<String, dynamic> group) {
+    final status = group['status']?.toString().toLowerCase().trim() ?? '';
+    final bookingStatus =
+        group['booking_status']?.toString().toLowerCase().trim() ?? '';
+    if (status == 'expired' || bookingStatus == 'expired') return true;
+
+    final items = group['pesanan_item'];
+    if (items is List && items.isNotEmpty) {
+      final validItems = items.where((it) {
+        if (it is! Map) return false;
+        final s = it['status']?.toString().toLowerCase().trim() ?? '';
+        return s.isNotEmpty && s != 'ditolak';
+      }).toList();
+      if (validItems.isNotEmpty &&
+          validItems.every((it) =>
+              (it as Map)['status']?.toString().toLowerCase().trim() == 'expired')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Pesanan masih di tahap 1 dan pelanggan perlu (ulang) mengunggah
   /// bukti transfer: belum pernah upload, atau bukti ditolak admin.
   static bool perluBuktiTransfer(Map<String, dynamic> group) {
+    if (isExpired(group)) return false;
     if (ditolakSanggar(group)) return false;
     final hasProof = (group['payment_proof_url']?.toString().trim() ??
             group['bukti_transfer_url']?.toString().trim() ??
@@ -151,6 +181,7 @@ enum StatusPesanan {
   /// belum ada item yang diputuskan sanggar / pemusik. Sama dengan
   /// pemeriksaan RPC batalkan_pesanan (migrasi 20261023000500).
   static bool bisaDibatalkan(Map<String, dynamic> group) {
+    if (isExpired(group)) return false;
     if (ditolakSanggar(group)) return false;
     final status = group['status']?.toString().toLowerCase() ?? '';
     if (!_bisaBatal.contains(status)) return false;
@@ -279,6 +310,7 @@ enum StatusPesanan {
   /// Pesanan yang menunggu konfirmasi TIDAK PERNAH boleh diselesaikan manual
   /// atau otomatis sampai diverifikasi oleh admin/sanggar.
   static bool isWaitingConfirmation(Map<String, dynamic> group) {
+    if (isExpired(group)) return false;
     final status = group['status']?.toString().toLowerCase().trim() ?? '';
     final bookingStatus = group['booking_status']?.toString().toLowerCase().trim() ?? '';
     final hasProof = (group['payment_proof_url']?.toString().trim() ??
@@ -310,6 +342,7 @@ enum StatusPesanan {
 
   /// Apakah pesanan berstatus disetujui (approved / dibayar).
   static bool isApproved(Map<String, dynamic> group) {
+    if (isExpired(group)) return false;
     if (isWaitingConfirmation(group)) return false;
     final status = group['status']?.toString().toLowerCase().trim() ?? '';
     if (status == 'selesai' || status == 'completed') return false;
@@ -335,6 +368,7 @@ enum StatusPesanan {
     Map<String, dynamic> group, [
     DateTime? now,
   ]) {
+    if (isExpired(group)) return false;
     if (isWaitingConfirmation(group)) return false;
     if (!isApproved(group)) return false;
 
@@ -351,6 +385,7 @@ enum StatusPesanan {
     Map<String, dynamic> group, [
     DateTime? now,
   ]) {
+    if (isExpired(group)) return false;
     if (isWaitingConfirmation(group)) return false;
     if (!isApproved(group)) return false;
 
@@ -366,6 +401,7 @@ enum StatusPesanan {
     Map<String, dynamic> group,
     DateTime sekarang,
   ) {
+    if (isExpired(group)) return false;
     if (isWaitingConfirmation(group)) return false;
     if (perluSelesaiHPlus3(group, sekarang)) return true;
     if (fromGroup(group) != StatusPesanan.disetujui) return false;
@@ -382,6 +418,241 @@ enum StatusPesanan {
     DateTime sekarang,
   ) {
     return bisaSelesaikanPesanan(group, sekarang);
+  }
+
+  // ============================================================
+  // AUTO-EXPIRATION & PAST-EVENT APPROVAL GUARDS
+  // ============================================================
+
+  /// Mengambil tanggal dan jam mulai acara paling awal dari pesanan atau item-itemnya.
+  static DateTime? waktuMulaiAcara(Map<String, dynamic> groupOrItem) {
+    // 1. Jika input adalah pesanan_item langsung
+    if (groupOrItem.containsKey('tanggal_acara') || groupOrItem.containsKey('event_date')) {
+      final itemWaktu = _ekstrakWaktuMulaiItem(groupOrItem);
+      if (itemWaktu != null) return itemWaktu;
+    }
+
+    // 2. Jika input adalah pesanan_group yang memiliki daftar pesanan_item
+    final rawItems = groupOrItem['pesanan_item'];
+    if (rawItems is List && rawItems.isNotEmpty) {
+      DateTime? earliest;
+      for (final it in rawItems) {
+        if (it is Map) {
+          final itemTime = _ekstrakWaktuMulaiItem(Map<String, dynamic>.from(it));
+          if (itemTime != null) {
+            if (earliest == null || itemTime.isBefore(earliest)) {
+              earliest = itemTime;
+            }
+          }
+        }
+      }
+      if (earliest != null) return earliest;
+    }
+
+    return null;
+  }
+
+  static DateTime? _ekstrakWaktuMulaiItem(Map<String, dynamic> item) {
+    final rawDate = item['tanggal_acara'] ?? item['event_date'];
+    if (rawDate == null) return null;
+    final date = DateTime.tryParse(rawDate.toString())?.toLocal();
+    if (date == null) return null;
+
+    final hari = DateTime(date.year, date.month, date.day);
+
+    int? parseMenit(String teks) {
+      final cocok = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(teks.trim());
+      if (cocok == null) return null;
+      return int.parse(cocok[1]!) * 60 + int.parse(cocok[2]!);
+    }
+
+    final catatanStr = item['catatan']?.toString();
+    final jamTarian = catatanStr != null
+        ? CatatanPesanan.urai(catatanStr).jamTarian
+        : const <String>[];
+
+    final kandidatMenit = [
+      ...jamTarian.map((j) => j.split('·').last),
+      (item['waktu_acara'] ?? item['event_time'])?.toString() ?? '',
+    ].map(parseMenit).whereType<int>().toList();
+
+    if (kandidatMenit.isNotEmpty) {
+      final awal = kandidatMenit.reduce((a, b) => a < b ? a : b);
+      return hari.add(Duration(minutes: awal));
+    }
+
+    return hari;
+  }
+
+  /// Mengevaluasi apakah pesanan memenuhi kriteria Rule A atau Rule B.
+  static bool evaluateAutoExpiration(
+    Map<String, dynamic> order, [
+    DateTime? waktuSekarang,
+  ]) {
+    final status = order['status']?.toString().toLowerCase().trim() ?? '';
+    final bookingStatus =
+        order['booking_status']?.toString().toLowerCase().trim() ?? '';
+
+    // Sudah expired, dibatalkan, ditolak, disetujui, atau selesai -> tidak di-expire lagi
+    if (status == 'expired' || bookingStatus == 'expired') return false;
+    if (status == 'dibatalkan' ||
+        status == 'cancelled' ||
+        status == 'canceled' ||
+        status == 'ditolak' ||
+        status == 'rejected' ||
+        status == 'dibayar' ||
+        status == 'diterima' ||
+        status == 'disetujui' ||
+        status == 'confirmed' ||
+        status == 'approved' ||
+        status == 'selesai' ||
+        status == 'completed') {
+      return false;
+    }
+
+    final now = (waktuSekarang ?? DateTime.now()).toLocal();
+    final eventDateTime = waktuMulaiAcara(order);
+
+    final hasProof = (order['payment_proof_url']?.toString().trim() ??
+            order['bukti_transfer_url']?.toString().trim() ??
+            '')
+        .isNotEmpty;
+
+    final isWaiting = !isExpired(order) &&
+        (status == 'waiting_confirmation' ||
+            status == 'menunggu_konfirmasi' ||
+            bookingStatus == 'waiting_confirmation' ||
+            bookingStatus == 'menunggu_konfirmasi' ||
+            hasProof);
+
+    final isPending = !isWaiting &&
+        (status == 'pending' ||
+            status == 'menunggu_pembayaran' ||
+            bookingStatus == 'pending' ||
+            bookingStatus == 'menunggu_pembayaran' ||
+            !hasProof);
+
+    // Rule A (Unpaid / pending):
+    // Expire if DateTime.now() is more than 24 hours past created_at
+    // OR within 6 hours of event_date (whichever comes first).
+    if (isPending) {
+      final createdAtRaw = order['created_at'];
+      final createdAt =
+          DateTime.tryParse(createdAtRaw?.toString() ?? '')?.toLocal();
+
+      final past24HoursCreated = createdAt != null &&
+          now.isAfter(createdAt.add(const Duration(hours: 24)));
+
+      final within6HoursOfEvent = eventDateTime != null &&
+          now.isAfter(eventDateTime.subtract(const Duration(hours: 6)));
+
+      if (past24HoursCreated || within6HoursOfEvent) {
+        return true;
+      }
+    }
+
+    // Rule B (Unconfirmed / waiting_confirmation):
+    // Expire if DateTime.now() is more than 24 hours past proof submission (updated_at)
+    // OR past the event_date / start time.
+    if (isWaiting) {
+      final proofTimeRaw = order['bukti_diunggah_at'] ??
+          order['updated_at'] ??
+          order['created_at'];
+      final proofTime =
+          DateTime.tryParse(proofTimeRaw?.toString() ?? '')?.toLocal();
+
+      final past24HoursProof = proofTime != null &&
+          now.isAfter(proofTime.add(const Duration(hours: 24)));
+
+      final pastEventStart =
+          eventDateTime != null && now.isAfter(eventDateTime);
+
+      if (past24HoursProof || pastEventStart) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// Lazy Auto-Expiration:
+  /// Evaluasi seluruh pesanan pada dataList, ubah status in-memory menjadi 'expired',
+  /// dan perbarui Supabase pada tabel bookings dan pesanan_group.
+  static Future<void> prosesAutoExpiration(
+    List<Map<String, dynamic>> dataList, [
+    DateTime? waktuSekarang,
+  ]) async {
+    if (dataList.isEmpty) return;
+
+    final now = waktuSekarang ?? DateTime.now();
+    final nowIso = now.toIso8601String();
+    final expiredGroupIds = <String>{};
+
+    for (final data in dataList) {
+      final isItem =
+          data.containsKey('pesanan_group') && data['pesanan_group'] is Map;
+      final group = isItem
+          ? Map<String, dynamic>.from(data['pesanan_group'] as Map)
+          : data;
+
+      if (isItem && !group.containsKey('pesanan_item')) {
+        group['pesanan_item'] = [data];
+      }
+
+      if (evaluateAutoExpiration(group, now)) {
+        // 1. Update status in-memory
+        group['status'] = 'expired';
+        if (group.containsKey('booking_status')) {
+          group['booking_status'] = 'expired';
+        }
+        if (group['pesanan_item'] is List) {
+          for (final it in group['pesanan_item']) {
+            if (it is Map) {
+              it['status'] = 'expired';
+            }
+          }
+        }
+        if (isItem) {
+          data['status'] = 'expired';
+          if (data['pesanan_group'] is Map) {
+            (data['pesanan_group'] as Map)['status'] = 'expired';
+          }
+        }
+
+        final groupId = (group['id'] ?? data['pesanan_group_id'])?.toString();
+        final bookingId = group['booking_id']?.toString();
+
+        if (groupId != null &&
+            groupId.isNotEmpty &&
+            !expiredGroupIds.contains(groupId)) {
+          expiredGroupIds.add(groupId);
+
+          // 2. Eksekusi Supabase update (pesanan_group & bookings)
+          try {
+            final client = Supabase.instance.client;
+            await client.from('pesanan_group').update({
+              'status': 'expired',
+              'updated_at': nowIso,
+            }).eq('id', groupId);
+
+            final targetBookingId =
+                (bookingId != null && bookingId.isNotEmpty) ? bookingId : groupId;
+            await client.from('bookings').update({
+              'status': 'expired',
+              'updated_at': nowIso,
+            }).eq('id', targetBookingId);
+
+            await client.from('pesanan_item').update({
+              'status': 'expired',
+            }).eq('pesanan_group_id', groupId).neq('status', 'ditolak');
+
+            BookingEvents.notifyStatusPesanan(groupId, 'expired');
+          } catch (e) {
+            debugPrint('[AutoExpire] Supabase update gagal ($groupId): $e');
+          }
+        }
+      }
+    }
   }
 
   // ============================================================

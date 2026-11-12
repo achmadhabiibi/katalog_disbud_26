@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:katalog_disbud/models/status_pesanan.dart';
+import 'package:katalog_disbud/services/pesanan_dilihat.dart';
 
 Map<String, dynamic> _pesanan({
   String status = 'dibayar',
@@ -211,6 +212,105 @@ void main() {
         StatusPesanan.bisaDiselesaikanManual(selesai, DateTime(2026, 9, 30)),
         isFalse,
       );
+    });
+  });
+
+  group('Auto-Expiration Logic & Guards', () {
+    final now = DateTime(2026, 11, 12, 10, 0, 0);
+
+    test('Rule A: Expire unpaid order if > 24 hours past created_at', () {
+      final order = {
+        'status': 'pending',
+        'created_at': now.subtract(const Duration(hours: 25)).toIso8601String(),
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-20', 'waktu_acara': '19:00:00'},
+        ],
+      };
+      expect(StatusPesanan.evaluateAutoExpiration(order, now), isTrue);
+    });
+
+    test('Rule A: Expire unpaid order if within 6 hours of event_date', () {
+      final order = {
+        'status': 'pending',
+        'created_at': now.subtract(const Duration(hours: 2)).toIso8601String(),
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-12', 'waktu_acara': '14:00:00'}, // acara 4 jam lagi (< 6 jam)
+        ],
+      };
+      expect(StatusPesanan.evaluateAutoExpiration(order, now), isTrue);
+    });
+
+    test('Rule A: Do NOT expire unpaid order if < 24h created and > 6h before event', () {
+      final order = {
+        'status': 'pending',
+        'created_at': now.subtract(const Duration(hours: 2)).toIso8601String(),
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-12', 'waktu_acara': '20:00:00'}, // acara 10 jam lagi (> 6 jam)
+        ],
+      };
+      expect(StatusPesanan.evaluateAutoExpiration(order, now), isFalse);
+    });
+
+    test('Rule B: Expire unconfirmed order if > 24 hours past proof upload', () {
+      final order = {
+        'status': 'waiting_confirmation',
+        'bukti_diunggah_at': now.subtract(const Duration(hours: 25)).toIso8601String(),
+        'bukti_transfer_url': 'https://example.com/proof.jpg',
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-20', 'waktu_acara': '19:00:00'},
+        ],
+      };
+      expect(StatusPesanan.evaluateAutoExpiration(order, now), isTrue);
+    });
+
+    test('Rule B: Expire unconfirmed order if event_date / start time has passed', () {
+      final order = {
+        'status': 'waiting_confirmation',
+        'bukti_diunggah_at': now.subtract(const Duration(hours: 2)).toIso8601String(),
+        'bukti_transfer_url': 'https://example.com/proof.jpg',
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-12', 'waktu_acara': '09:00:00'}, // acara dimulai 1 jam lalu
+        ],
+      };
+      expect(StatusPesanan.evaluateAutoExpiration(order, now), isTrue);
+    });
+
+    test('Rule B: Do NOT expire unconfirmed order if < 24h upload and event is in future', () {
+      final order = {
+        'status': 'waiting_confirmation',
+        'bukti_diunggah_at': now.subtract(const Duration(hours: 2)).toIso8601String(),
+        'bukti_transfer_url': 'https://example.com/proof.jpg',
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-12', 'waktu_acara': '19:00:00'}, // acara nanti malam
+        ],
+      };
+      expect(StatusPesanan.evaluateAutoExpiration(order, now), isFalse);
+    });
+
+    test('isExpired detects status = expired correctly', () {
+      final order = {'status': 'expired'};
+      expect(StatusPesanan.isExpired(order), isTrue);
+    });
+
+    test('PesananDilihat.tahap returns null for expired orders (hidden from 4 tabs)', () {
+      final order = {
+        'status': 'expired',
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-12'},
+        ],
+      };
+      expect(PesananDilihat.tahap(order), isNull);
+    });
+
+    test('perluBuktiTransfer and bisaDibatalkan return false for expired orders', () {
+      final order = {
+        'status': 'expired',
+        'pesanan_item': [
+          {'tanggal_acara': '2026-11-12'},
+        ],
+      };
+      expect(StatusPesanan.perluBuktiTransfer(order), isFalse);
+      expect(StatusPesanan.bisaDibatalkan(order), isFalse);
     });
   });
 }

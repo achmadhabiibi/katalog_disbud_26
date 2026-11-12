@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/catatan_pesanan.dart';
+import '../models/status_pesanan.dart';
 import '../services/booking_events.dart';
 import '../services/bukti_transfer.dart';
 import '../services/keranjang_service.dart';
@@ -202,6 +203,13 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
       // Sign private transfer receipts for previewing
       await BuktiTransfer.tandatangani(danceOrders, 'bukti_transfer_url');
 
+      // Evaluasi lazy auto-expiration (Rule A & Rule B)
+      try {
+        await StatusPesanan.prosesAutoExpiration(danceOrders);
+      } catch (e) {
+        debugPrint('[AdminBooking] Auto-expiration evaluation (non-blocking): $e');
+      }
+
       if (!mounted) return;
 
       setState(() {
@@ -270,6 +278,7 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
       case 'dibatalkan':
       case 'cancelled':
       case 'canceled':
+      case 'expired':
         return 'ditolak';
       default:
         return 'menunggu';
@@ -298,6 +307,21 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
   Future<void> _approveOrder(Map<String, dynamic> group) async {
     final orderId = group['id']?.toString() ?? '';
     final orderCode = group['order_code']?.toString() ?? '-';
+
+    final eventDate = StatusPesanan.waktuMulaiAcara(group);
+    final isPast = eventDate != null && eventDate.isBefore(DateTime.now());
+    final isExpired = StatusPesanan.isExpired(group) ||
+        (group['status']?.toString().toLowerCase().trim() == 'expired');
+    if (isPast || isExpired) {
+      _showSnackBar(
+        tr(
+          'Waktu pelaksanaan acara telah berlalu atau batas konfirmasi 1x24 jam telah habis. Pesanan otomatis kedaluwarsa.',
+          'The event time has passed or the 24-hour confirmation limit has expired. The order is automatically expired.',
+        ),
+        error: true,
+      );
+      return;
+    }
 
     final confirm = await showDialog<bool>(
       context: context,
@@ -728,6 +752,12 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
       case 'canceled':
         return (
           tr('Dibatalkan', 'Cancelled'),
+          textGrey,
+          const Color(0xFFF3F4F6),
+        );
+      case 'expired':
+        return (
+          tr('Kedaluwarsa', 'Expired'),
           textGrey,
           const Color(0xFFF3F4F6),
         );
@@ -1480,6 +1510,40 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
 
     // Pending Tab: "Setujui Pesanan" and "Tolak Pesanan"
     if (tabKey == 'menunggu') {
+      final eventDateTime = StatusPesanan.waktuMulaiAcara(group);
+      final isPastEvent =
+          eventDateTime != null && eventDateTime.isBefore(DateTime.now());
+      final isOrderExpired = StatusPesanan.isExpired(group) ||
+          (group['status']?.toString().toLowerCase().trim() == 'expired');
+
+      if (isPastEvent || isOrderExpired) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.grey.shade200, width: 1),
+            ),
+            child: Text(
+              tr(
+                'Waktu pelaksanaan acara telah berlalu atau batas konfirmasi 1x24 jam telah habis. Pesanan otomatis kedaluwarsa.',
+                'The event time has passed or the 24-hour confirmation limit has expired. The order is automatically expired.',
+              ),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                color: textGrey,
+                fontWeight: FontWeight.w500,
+                height: 1.4,
+              ),
+            ),
+          ),
+        );
+      }
+
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Row(
@@ -1895,65 +1959,118 @@ class _AdminBookingScreenState extends State<AdminBookingScreen>
                     const SizedBox(height: 24),
 
                     // Actions inside modal sheet
-                    if (currentTabKey == 'menunggu')
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                Navigator.pop(sheetCtx);
-                                _rejectOrder(group);
-                              },
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: redDanger,
-                                side: const BorderSide(color: redDanger),
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Text(tr('Tolak Pesanan', 'Reject Order')),
-                            ),
+                    () {
+                      final eventDateTime =
+                          StatusPesanan.waktuMulaiAcara(group) ??
+                              StatusPesanan.waktuMulaiAcara(item);
+                      final isPastEvent = eventDateTime != null &&
+                          eventDateTime.isBefore(DateTime.now());
+                      final isOrderExpired = StatusPesanan.isExpired(group) ||
+                          rawStatus.toLowerCase() == 'expired';
+
+                      if (isOrderExpired || isPastEvent) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.pop(sheetCtx);
-                                _approveOrder(group);
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: greenSuccess,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(vertical: 14),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Text(tr('Setujui Pesanan', 'Approve Order')),
-                            ),
-                          ),
-                        ],
-                      )
-                    else if (currentTabKey == 'disetujui')
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(sheetCtx);
-                          _markOrderCompleted(group);
-                        },
-                        icon: const Icon(Icons.done_all_rounded, size: 18),
-                        label: Text(tr('Tandai Selesai', 'Mark Completed')),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: orange,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          minimumSize: const Size(double.infinity, 48),
-                          shape: RoundedRectangleBorder(
+                          decoration: BoxDecoration(
+                            color: Colors.white,
                             borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.grey.shade200,
+                              width: 1,
+                            ),
                           ),
-                        ),
-                      ),
+                          child: Text(
+                            tr(
+                              'Waktu pelaksanaan acara telah berlalu atau batas konfirmasi 1x24 jam telah habis. Pesanan otomatis kedaluwarsa.',
+                              'The event time has passed or the 24-hour confirmation limit has expired. The order is automatically expired.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: textGrey,
+                              fontWeight: FontWeight.w500,
+                              height: 1.4,
+                            ),
+                          ),
+                        );
+                      }
+
+                      if (currentTabKey == 'menunggu') {
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () {
+                                  Navigator.pop(sheetCtx);
+                                  _rejectOrder(group);
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: redDanger,
+                                  side: const BorderSide(color: redDanger),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child:
+                                    Text(tr('Tolak Pesanan', 'Reject Order')),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: ElevatedButton(
+                                onPressed: () {
+                                  Navigator.pop(sheetCtx);
+                                  _approveOrder(group);
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: greenSuccess,
+                                  foregroundColor: Colors.white,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                child: Text(
+                                  tr('Setujui Pesanan', 'Approve Order'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      }
+
+                      if (currentTabKey == 'disetujui') {
+                        return ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _markOrderCompleted(group);
+                          },
+                          icon: const Icon(Icons.done_all_rounded, size: 18),
+                          label: Text(tr('Tandai Selesai', 'Mark Completed')),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: orange,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            minimumSize: const Size(double.infinity, 48),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        );
+                      }
+
+                      return const SizedBox.shrink();
+                    }(),
                   ],
                 ),
               ),

@@ -23,6 +23,26 @@ part of 'riwayat_pesanan_screen.dart';
 ({String label, String keterangan, Color warna, Color latar}) _badgeDetail(
   Map<String, dynamic> group,
 ) {
+  if (StatusPesanan.isExpired(group)) {
+    final hasProof = (group['payment_proof_url']?.toString().trim() ??
+            group['bukti_transfer_url']?.toString().trim() ??
+            '')
+        .isNotEmpty;
+    return (
+      label: tr('Kedaluwarsa', 'Expired'),
+      keterangan: !hasProof
+          ? tr(
+              'Pesanan dibatalkan otomatis karena melewati batas waktu pembayaran.',
+              'The order was automatically cancelled due to exceeding the payment time limit.',
+            )
+          : tr(
+              'Pesanan kedaluwarsa karena tidak dikonfirmasi sanggar sebelum waktu acara. Hubungi Pusat Bantuan untuk pengembalian dana.',
+              'The order expired because it was not confirmed by the studio before the event time. Contact the Help Center for a refund.',
+            ),
+      warna: const Color(0xFF64748B),
+      latar: const Color(0xFFF1F5F9),
+    );
+  }
   if (StatusPesanan.dibatalkan(group)) {
     return (
       label: tr('Dibatalkan', 'Cancelled'),
@@ -494,6 +514,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
 
   /// "Bayar Sekarang": tampilkan kartu unggah bukti, lalu pilih foto.
   Future<void> _bayarSekarang() async {
+    if (group != null && StatusPesanan.isExpired(group!)) return;
     final kartu = _kunciUnggah.currentContext;
     if (kartu != null) {
       await Scrollable.ensureVisible(
@@ -507,6 +528,7 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
   }
 
   Future<void> _uploadBukti() async {
+    if (group != null && StatusPesanan.isExpired(group!)) return;
     try {
       if (_pickedFile == null && buktiBytes == null) return;
       if (group == null) return;
@@ -914,7 +936,8 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
 
   Widget _buildBody() {
     final g = group!;
-    final dibatalkan = StatusPesanan.dibatalkan(g);
+    final isExpired = StatusPesanan.isExpired(g);
+    final dibatalkan = !isExpired && StatusPesanan.dibatalkan(g);
     final paymentProofUrl = _paymentProofUrl ??
         g['payment_proof_url']?.toString().trim() ??
         g['bukti_transfer_url']?.toString().trim() ??
@@ -923,11 +946,14 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     final statusStr = _bookingStatus?.toLowerCase().trim() ??
         g['status']?.toString().toLowerCase().trim() ??
         '';
-    final isWaitingConfirmation = statusStr == 'waiting_confirmation' ||
-        statusStr == 'menunggu_konfirmasi' ||
-        hasProof;
-    final perluBukti =
-        !hasProof && !isWaitingConfirmation && StatusPesanan.perluBuktiTransfer(g);
+    final isWaitingConfirmation = !isExpired &&
+        (statusStr == 'waiting_confirmation' ||
+            statusStr == 'menunggu_konfirmasi' ||
+            hasProof);
+    final perluBukti = !isExpired &&
+        !hasProof &&
+        !isWaitingConfirmation &&
+        StatusPesanan.perluBuktiTransfer(g);
 
     // Item per penyedia, urutan kemunculan dipertahankan.
     final perPenyedia = <String, List<Map<String, dynamic>>>{};
@@ -999,8 +1025,9 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     final badge = _badgeDetail(g);
     final stage = StatusPesanan.fromGroup(g);
     final kode = g['order_code']?.toString() ?? '-';
-    final berjalan =
-        !StatusPesanan.dibatalkan(g) && !StatusPesanan.ditolakSanggar(g);
+    final berjalan = !StatusPesanan.isExpired(g) &&
+        !StatusPesanan.dibatalkan(g) &&
+        !StatusPesanan.ditolakSanggar(g);
     final jadwalSelesai = berjalan && stage == StatusPesanan.disetujui
         ? StatusPesanan.jadwalSelesaiOtomatis(g)
         : null;
@@ -1662,12 +1689,17 @@ class _DetailPesananScreenState extends State<DetailPesananScreen> {
     final statusStr = _bookingStatus?.toLowerCase().trim() ??
         g['status']?.toString().toLowerCase().trim() ??
         '';
-    final isWaiting = StatusPesanan.isWaitingConfirmation(g) ||
-        statusStr == 'waiting_confirmation' ||
-        statusStr == 'menunggu_konfirmasi';
+    final isExpired = StatusPesanan.isExpired(g);
+    final isWaiting = !isExpired &&
+        (StatusPesanan.isWaitingConfirmation(g) ||
+            statusStr == 'waiting_confirmation' ||
+            statusStr == 'menunggu_konfirmasi');
 
-    if (StatusPesanan.dibatalkan(g) || StatusPesanan.ditolakSanggar(g)) {
+    if (isExpired ||
+        StatusPesanan.dibatalkan(g) ||
+        StatusPesanan.ditolakSanggar(g)) {
       sekunder = tanya;
+      utama = null;
     } else if (isWaiting) {
       // Strict Guard: Gantikan tombol aksi dengan static badge Menunggu Konfirmasi Sanggar.
       // Pesanan yang menunggu konfirmasi TIDAK PERNAH menampilkan "Selesaikan Pesanan".

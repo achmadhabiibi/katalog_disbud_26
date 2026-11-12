@@ -1101,6 +1101,16 @@ class _PesananSanggarMasukScreenState extends State<PesananSanggarMasukScreen> {
       ),
     );
     if (ya != true || !mounted) return;
+    if (item.isExpired ||
+        (item.mulaiAcara != null && item.mulaiAcara!.isBefore(DateTime.now()))) {
+      _info(
+        tr(
+          'Waktu pelaksanaan acara telah berlalu atau batas konfirmasi 1x24 jam telah habis. Pesanan otomatis kedaluwarsa.',
+          'The event time has passed or the 24-hour confirmation limit has expired. The order is automatically expired.',
+        ),
+      );
+      return;
+    }
     await _putuskan(item, setuju: true);
   }
 
@@ -1927,7 +1937,33 @@ class _BarisPesanan extends StatelessWidget {
             ),
 
             // Keputusan
-            if (keputusan == KeputusanSanggar.menunggu) ...[
+            if (item.isExpired ||
+                (item.mulaiAcara != null &&
+                    item.mulaiAcara!.isBefore(DateTime.now()))) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: _Ui.line, width: 1),
+                ),
+                child: Text(
+                  tr(
+                    'Waktu pelaksanaan acara telah berlalu atau batas konfirmasi 1x24 jam telah habis. Pesanan otomatis kedaluwarsa.',
+                    'The event time has passed or the 24-hour confirmation limit has expired. The order is automatically expired.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: _Ui.muted,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ] else if (keputusan == KeputusanSanggar.menunggu) ...[
               const SizedBox(height: 16),
               TombolKeputusanPesanan(
                 memproses: memproses,
@@ -2465,7 +2501,31 @@ class _DetailPesanan extends StatelessWidget {
                 ],
               ),
             ),
-            if (item.keputusan == KeputusanSanggar.menunggu)
+            if (item.isExpired ||
+                (item.mulaiAcara != null &&
+                    item.mulaiAcara!.isBefore(DateTime.now())))
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: _Ui.line, width: 1)),
+                ),
+                child: Text(
+                  tr(
+                    'Waktu pelaksanaan acara telah berlalu atau batas konfirmasi 1x24 jam telah habis. Pesanan otomatis kedaluwarsa.',
+                    'The event time has passed or the 24-hour confirmation limit has expired. The order is automatically expired.',
+                  ),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: _Ui.muted,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                  ),
+                ),
+              )
+            else if (item.keputusan == KeputusanSanggar.menunggu)
               Container(
                 padding: const EdgeInsets.fromLTRB(22, 12, 22, 14),
                 decoration: const BoxDecoration(

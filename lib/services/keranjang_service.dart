@@ -5,6 +5,7 @@ import '../models/catatan_pesanan.dart';
 import '../models/keranjang_item.dart';
 import '../models/media_ulasan.dart';
 import '../models/paket_sanggar.dart';
+import '../models/status_pesanan.dart';
 import '../utils/image_compress_helper.dart';
 import 'booking_events.dart';
 import 'bukti_transfer.dart';
@@ -662,6 +663,13 @@ class KeranjangService {
       debugPrint('[Pesanan] Merge bookings data (non-blocking): $e');
     }
 
+    // Evaluasi lazy auto-expiration (Rule A & Rule B)
+    try {
+      await StatusPesanan.prosesAutoExpiration(hasil);
+    } catch (e) {
+      debugPrint('[Pesanan] Auto-expiration evaluation (non-blocking): $e');
+    }
+
     return hasil;
   }
 
@@ -685,6 +693,11 @@ class KeranjangService {
 
     final hasil = Map<String, dynamic>.from(data);
     await BuktiTransfer.tandatangani([hasil], 'bukti_transfer_url');
+    try {
+      await StatusPesanan.prosesAutoExpiration([hasil]);
+    } catch (e) {
+      debugPrint('[Pesanan] Auto-expiration detail (non-blocking): $e');
+    }
     return hasil;
   }
 
@@ -754,6 +767,13 @@ class KeranjangService {
       }
     } catch (e) {
       debugPrint('[Pesanan] Merge bookings data (non-blocking): $e');
+    }
+
+    // Evaluasi lazy auto-expiration (Rule A & Rule B)
+    try {
+      await StatusPesanan.prosesAutoExpiration(hasil);
+    } catch (e) {
+      debugPrint('[PesananAdmin] Auto-expiration evaluation (non-blocking): $e');
     }
 
     return hasil;

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/status_pesanan.dart';
 import 'bukti_transfer.dart';
 import 'pesanan_sanggar_service.dart';
 
@@ -40,6 +41,14 @@ class PesananPemusikService {
       for (final item in hasil)
         if (item['pesanan_group'] case final Map<String, dynamic> group) group,
     ], 'bukti_transfer_url');
+
+    // Evaluasi lazy auto-expiration (Rule A & Rule B)
+    try {
+      await StatusPesanan.prosesAutoExpiration(hasil);
+    } catch (e) {
+      debugPrint('[PesananPemusik] Auto-expiration evaluation (non-blocking): $e');
+    }
+
     return hasil;
   }
 

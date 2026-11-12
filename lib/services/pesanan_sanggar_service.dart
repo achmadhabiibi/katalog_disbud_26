@@ -42,6 +42,14 @@ class PesananSanggarService {
       for (final item in hasil)
         if (item['pesanan_group'] case final Map<String, dynamic> group) group,
     ], 'bukti_transfer_url');
+
+    // Evaluasi lazy auto-expiration (Rule A & Rule B)
+    try {
+      await StatusPesanan.prosesAutoExpiration(hasil);
+    } catch (e) {
+      debugPrint('[PesananSanggar] Auto-expiration evaluation (non-blocking): $e');
+    }
+
     return hasil;
   }
 
@@ -157,16 +165,20 @@ extension PesananSanggarX on Map<String, dynamic> {
   String get kodePesanan => _group['order_code']?.toString() ?? '-';
   String get statusMentah => _group['status']?.toString() ?? '';
 
+  bool get isExpired =>
+      this['status']?.toString().toLowerCase().trim() == 'expired' ||
+      statusMentah.toLowerCase().trim() == 'expired';
+
   StatusPesanan get tahap => StatusPesanan.fromGroup({
     'status': _group['status'],
     'pesanan_item': [this],
   });
 
-  /// Status dari sisi pengelola (per item, termasuk ditolak).
+  /// Status dari sisi pengelola (per item, termasuk ditolak & kedaluwarsa).
   ///
-  /// Item yang ditolak tetap "Ditolak" meski pesanannya kemudian
-  /// diselesaikan pelanggan (satu pesanan bisa berisi beberapa item).
+  /// Item yang ditolak/kedaluwarsa tidak lagi menunggu keputusan pengelola.
   KeputusanSanggar get keputusan {
+    if (isExpired) return KeputusanSanggar.ditolak;
     final item = this['status']?.toString().toLowerCase() ?? '';
     final group = statusMentah.toLowerCase();
     if (item == 'ditolak') return KeputusanSanggar.ditolak;
@@ -231,6 +243,7 @@ extension PesananSanggarX on Map<String, dynamic> {
     ),
     'dibayar' => tr('Terkonfirmasi', 'Confirmed'),
     'ditolak' => tr('Bukti ditolak admin', 'Receipt rejected by admin'),
+    'expired' => tr('Kedaluwarsa', 'Expired'),
     'selesai' ||
     'completed' => tr('Lunas · pesanan selesai', 'Paid · order completed'),
     _ => statusMentah.isEmpty ? '—' : statusMentah,
@@ -286,6 +299,8 @@ extension PesananSanggarX on Map<String, dynamic> {
   }
 
   bool get sudahLewat {
+    final mulai = mulaiAcara;
+    if (mulai != null) return mulai.isBefore(DateTime.now());
     final hari = hariAcara;
     if (hari == null) return false;
     final kini = DateTime.now();

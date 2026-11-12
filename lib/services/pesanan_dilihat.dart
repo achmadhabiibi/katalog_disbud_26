@@ -55,9 +55,10 @@ class PesananDilihat {
   static String _kunci(String uid) => 'pesanan_dilihat_$uid';
 
   /// Tahap [group] di kartu Transaksi; null = tidak dihitung (ditolak
-  /// sanggar / dibatalkan). Sama dengan pemetaan Riwayat Pesanan.
+  /// sanggar / dibatalkan / kedaluwarsa). Sama dengan pemetaan Riwayat Pesanan.
   static TahapTransaksi? tahap(Map<String, dynamic> group) {
-    if (StatusPesanan.ditolakSanggar(group) ||
+    if (StatusPesanan.isExpired(group) ||
+        StatusPesanan.ditolakSanggar(group) ||
         StatusPesanan.dibatalkan(group)) {
       return null;
     }

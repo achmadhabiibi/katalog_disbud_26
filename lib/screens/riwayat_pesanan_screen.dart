@@ -956,11 +956,14 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
       ? pesananList
       : pesananList.where((g) => PesananDilihat.tahap(g) == tab).toList();
 
-  /// Penghitung tab. Semua tidak menghitung pesanan yang dibatalkan
+  /// Penghitung tab. Semua tidak menghitung pesanan yang dibatalkan / kedaluwarsa
   /// (kartunya tetap tampil di daftar Semua sebagai riwayat); tab tahap
   /// memang tidak pernah memuatnya (PesananDilihat.tahap -> null).
   int _jumlah(TahapTransaksi? tab) => tab == null
-      ? pesananList.where((g) => !StatusPesanan.dibatalkan(g)).length
+      ? pesananList
+          .where((g) =>
+              !StatusPesanan.dibatalkan(g) && !StatusPesanan.isExpired(g))
+          .length
       : _pesananDi(tab).length;
 
   /// Pembaruan status yang belum dilihat di tab [tab] (badge merah).
@@ -1073,24 +1076,27 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
 
   Widget _buildCard(Map<String, dynamic> group) {
     final stage = StatusPesanan.fromGroup(group);
-    final ditolak = StatusPesanan.ditolakSanggar(group);
+    final isExpired = StatusPesanan.isExpired(group);
+    final ditolak = !isExpired && StatusPesanan.ditolakSanggar(group);
     final items = _itemsOf(group);
     final kode = group['order_code']?.toString() ?? '-';
     final baru =
         widget.pesananBaruId != null &&
         group['id']?.toString() == widget.pesananBaruId;
-    final isWaiting = StatusPesanan.isWaitingConfirmation(group);
-    final perluBukti = !isWaiting &&
+    final isWaiting = !isExpired && StatusPesanan.isWaitingConfirmation(group);
+    final perluBukti = !isExpired &&
+        !isWaiting &&
         stage == StatusPesanan.menungguKonfirmasi &&
         StatusPesanan.perluBuktiTransfer(group);
     final itemBerkontak = items.where(_bisaDihubungi).firstOrNull;
-    final bisaSelesai = StatusPesanan.bisaSelesaikanPesanan(
-      group,
-      DateTime.now(),
-    );
+    final bisaSelesai = !isExpired &&
+        StatusPesanan.bisaSelesaikanPesanan(
+          group,
+          DateTime.now(),
+        );
     final menyelesaikan = _sedangDiselesaikan.contains(group['id'].toString());
 
-    final belumDiulasItem = stage == StatusPesanan.selesai
+    final belumDiulasItem = (!isExpired && stage == StatusPesanan.selesai)
         ? items
             .where(
               (it) =>
@@ -1108,8 +1114,10 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
     };
 
     // Satu aksi utama saja, sesuai tahap pesanan.
-    // Penjaga ketat: waiting_confirmation TIDAK PERNAH memicu Selesaikan Pesanan.
-    final (String, VoidCallback)? aksi = perluBukti
+    // Penjaga ketat: waiting_confirmation & expired TIDAK PERNAH memicu Selesaikan Pesanan / Bayar / Unggah.
+    final (String, VoidCallback)? aksi = isExpired
+        ? null
+        : perluBukti
         ? (tr('Unggah Bukti', 'Upload Receipt'), () => _bukaDetail(group))
         : (!isWaiting && bisaSelesai)
         ? (
@@ -1158,6 +1166,12 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                               label: tr('Dibatalkan', 'Cancelled'),
                               warna: _Ui.inkSoft,
                               latar: _Ui.line,
+                            )
+                          : isExpired
+                          ? _StatusPil(
+                              label: tr('Kedaluwarsa', 'Expired'),
+                              warna: const Color(0xFF64748B),
+                              latar: const Color(0xFFF1F5F9),
                             )
                           : _StatusPil(
                               label: ditolak
@@ -1225,6 +1239,25 @@ class _RiwayatPesananScreenState extends State<RiwayatPesananScreen>
                             'The studio cannot accept this order: $alasanTolak',
                           ),
                     warna: _Ui.danger,
+                  ),
+                ] else if (isExpired) ...[
+                  const SizedBox(height: 12),
+                  _Catatan(
+                    (group['payment_proof_url']?.toString().trim() ??
+                                group['bukti_transfer_url']
+                                    ?.toString()
+                                    .trim() ??
+                                '')
+                            .isEmpty
+                        ? tr(
+                            'Pesanan dibatalkan otomatis karena melewati batas waktu pembayaran.',
+                            'The order was automatically cancelled due to exceeding the payment time limit.',
+                          )
+                        : tr(
+                            'Pesanan kedaluwarsa karena tidak dikonfirmasi sanggar sebelum waktu acara. Hubungi Pusat Bantuan untuk pengembalian dana.',
+                            'The order expired because it was not confirmed by the studio before the event time. Contact the Help Center for a refund.',
+                          ),
+                    warna: _Ui.inkSoft,
                   ),
                 ] else if (perluBukti) ...[
                   const SizedBox(height: 12),
