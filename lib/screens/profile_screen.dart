@@ -6,15 +6,20 @@ import '../widgets/gambar_jaringan.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_guard.dart';
+import '../auth/register_pemusik_screen.dart';
+import '../models/status_partner.dart';
 import '../models/status_pesanan.dart';
-import '../theme/app_theme.dart';
 import '../pengelola/dashboard_pemusik_screen.dart';
+import '../pengelola/dashboard_sanggar_screen.dart';
 import '../services/auth_service.dart' show AuthService, perubahanAkun;
 import '../services/booking_events.dart';
 import '../services/keranjang_service.dart';
 import '../services/kontak_profil.dart';
 import '../services/layanan_notifikasi.dart';
 import '../services/pesanan_dilihat.dart';
+import '../services/verifikasi_partner_service.dart';
+import '../services/whatsapp_helper.dart';
+import '../theme/app_theme.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/localized_text.dart';
 import 'profile_menu_screen.dart';
@@ -23,8 +28,10 @@ import 'daftar_pengelola_screen.dart';
 import 'keranjang_screen.dart';
 import 'pusat_bantuan_screen.dart';
 import 'riwayat_pesanan_screen.dart';
+import 'sanggar_claim_screen.dart';
 import 'ulasan_saya_screen.dart';
 import '../utils/foto_sanggar.dart';
+import '../widgets/kartu_verifikasi_partner.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/rekomendasi_katalog.dart';
 import '../widgets/tombol_gradien.dart';
@@ -166,6 +173,41 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// "Daftar Pengelola" di Menu Lainnya.
   Map<String, dynamic>? _pemusikKelolaan;
 
+  // ============================================================
+  // STATUS PENGAJUAN PARTNER (RUANG TUNGGU VERIFIKASI)
+  // ============================================================
+
+  /// Status pendaftaran mitra (Sanggar / Pemusik). Bila ada pengajuan aktif
+  /// (pending / rejected / approved), tata letak pembeli biasa digantikan
+  /// oleh Kartu Ruang Tunggu Verifikasi.
+  PartnerApplication? _partnerApplication;
+
+  Future<void> _muatStatusPartner() async {
+    final uid = sudahLogin ? Supabase.instance.client.auth.currentUser?.id : null;
+    if (uid == null) {
+      if (_partnerApplication != null) {
+        setState(() => _partnerApplication = null);
+      }
+      return;
+    }
+
+    try {
+      final app = await VerifikasiPartnerService.getLatestPartnerApplication(
+        targetUserId: uid,
+      );
+      if (!mounted || Supabase.instance.client.auth.currentUser?.id != uid) {
+        return;
+      }
+      if (_partnerApplication?.id != app.id ||
+          _partnerApplication?.status != app.status ||
+          _partnerApplication?.tipe != app.tipe) {
+        setState(() => _partnerApplication = app);
+      }
+    } catch (e) {
+      debugPrint('[Profil] Gagal memuat status partner: $e');
+    }
+  }
+
   Future<void> _muatPeran() async {
     final uid = sudahLogin
         ? Supabase.instance.client.auth.currentUser?.id
@@ -212,6 +254,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     WidgetsBinding.instance.addObserver(this);
     _pantauTransaksi();
     _muatPeran();
+    _muatStatusPartner();
     BookingEvents.bookingChanged.addListener(_jadwalkanMuatTransaksi);
     PesananDilihat.versi.addListener(_hitungUlangBadge);
     BookingEvents.statusPesanan.addListener(_terapkanStatusLokal);
@@ -226,6 +269,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         setState(() {});
         _pantauTransaksi();
         _muatPeran();
+        _muatStatusPartner();
       },
       // Galat sesi (mis. refresh token saat offline) cukup dicatat.
       onError: (Object e) => debugPrint('[Profil] auth error: $e'),
@@ -249,7 +293,10 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// terlewat selama aplikasi di latar belakang.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) _muatTransaksi();
+    if (state == AppLifecycleState.resumed && mounted) {
+      _muatTransaksi();
+      _muatStatusPartner();
+    }
   }
 
   void _tutupChannelTransaksi() {
@@ -561,6 +608,80 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   // ============================================================
+  // NAVIGASI RUANG TUNGGU VERIFIKASI MITRA
+  // ============================================================
+
+  Future<void> _bukaDetailPengajuanPartner(PartnerApplication app) async {
+    if (app.tipe == PartnerType.sanggar) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SanggarClaimScreen()),
+      );
+    } else {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RegisterPemusikScreen()),
+      );
+    }
+    if (mounted) {
+      _muatStatusPartner();
+      _muatPeran();
+    }
+  }
+
+  Future<void> _hubungiAdminPusat(PartnerApplication app) async {
+    final pesan = tr(
+      'Halo Admin Pusat Dinas Kebudayaan, saya ingin menanyakan status ${app.tipe.labelSingkat} saya (${app.entityName}).',
+      'Hello Central Admin, I would like to inquire about the status of my ${app.tipe.labelSingkat} (${app.entityName}).',
+    );
+    final berhasil = await WhatsAppHelper.launchWhatsApp(
+      '6281286458884',
+      message: pesan,
+    );
+    if (!berhasil && mounted) {
+      await bukaKontakKami(context);
+    }
+  }
+
+  Future<void> _bukaPerbaikanPengajuanPartner(PartnerApplication app) async {
+    if (app.tipe == PartnerType.sanggar) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SanggarClaimScreen()),
+      );
+    } else {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const RegisterPemusikScreen()),
+      );
+    }
+    if (mounted) {
+      _muatStatusPartner();
+      _muatPeran();
+    }
+  }
+
+  Future<void> _bukaDashboardPartner(PartnerApplication app) async {
+    if (app.tipe == PartnerType.sanggar) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const DashboardSanggarScreen()),
+      );
+    } else {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => DashboardPemusikScreen(pemusikId: app.pemusikId),
+        ),
+      );
+    }
+    if (mounted) {
+      _muatStatusPartner();
+      _muatPeran();
+    }
+  }
+
+  // ============================================================
   // BUILD
   // ============================================================
 
@@ -598,54 +719,86 @@ class _ProfileScreenState extends State<ProfileScreen>
       ),
 
       // =========================================================
-      // BODY
+      // BODY (RESPONSIF MAKS. 640PX UNTUK MOBILE & WEB DESKTOP)
       // =========================================================
       body: RefreshIndicator(
         onRefresh: () async {
-          await (_muatTransaksi(), _muatPeran()).wait;
+          await (_muatTransaksi(), _muatPeran(), _muatStatusPartner()).wait;
           if (mounted) setState(() {});
         },
 
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
 
-          children: [
-            if (sudahLogin) ...[
-              _headerProfil(),
-              const SizedBox(height: 14),
-              _kartuTransaksi(),
-              const SizedBox(height: 14),
-              _kartuMenuLainnya(),
-            ] else ...[
-              // Tamu: tanpa Transaksi & Menu Lainnya (semuanya butuh akun).
-              _kartuTamu(),
-              const SizedBox(height: 14),
-              _bannerPengelola(),
-            ],
+              children: [
+                if (sudahLogin) ...[
+                  _headerProfil(),
+                  const SizedBox(height: 14),
+                  if (_partnerApplication != null && !_partnerApplication!.isNone) ...[
+                    // RUANG TUNGGU VERIFIKASI MITRA
+                    // Menggantikan menu buyer biasa selama proses verifikasi / approval
+                    KartuVerifikasiPartner(
+                      application: _partnerApplication!,
+                      onLihatDetail: () =>
+                          _bukaDetailPengajuanPartner(_partnerApplication!),
+                      onHubungiAdmin: () =>
+                          _hubungiAdminPusat(_partnerApplication!),
+                      onPerbaiki: () =>
+                          _bukaPerbaikanPengajuanPartner(_partnerApplication!),
+                      onMasukDashboard: () =>
+                          _bukaDashboardPartner(_partnerApplication!),
+                    ),
+                  ] else ...[
+                    // TATA LETAK PELANGGAN BIASA (status == 'none')
+                    _kartuTransaksi(),
+                    const SizedBox(height: 14),
+                    _kartuMenuLainnya(),
+                    const SizedBox(height: 26),
+                    BagianRekomendasi(
+                      data: _rekomendasi,
+                      judul: tr('Mungkin kamu suka ini', 'You might like these'),
+                      subjudul: tr(
+                        'Sanggar tari dan pemusik pilihan di Katalog Disbud',
+                        'Selected dance studios and musicians on Katalog Disbud',
+                      ),
+                      grid: true,
+                      // ListView sudah berjarak 16 dari tepi.
+                      jarakTepi: 0,
+                    ),
+                  ],
+                ] else ...[
+                  // Tamu: tanpa Transaksi & Menu Lainnya (semuanya butuh akun).
+                  _kartuTamu(),
+                  const SizedBox(height: 14),
+                  _bannerPengelola(),
+                  const SizedBox(height: 26),
+                  BagianRekomendasi(
+                    data: _rekomendasi,
+                    judul: tr('Mungkin kamu suka ini', 'You might like these'),
+                    subjudul: tr(
+                      'Sanggar tari dan pemusik pilihan di Katalog Disbud',
+                      'Selected dance studios and musicians on Katalog Disbud',
+                    ),
+                    grid: true,
+                    // ListView sudah berjarak 16 dari tepi.
+                    jarakTepi: 0,
+                  ),
+                ],
 
-            // Tamu maupun akun login: rekomendasi mengisi bagian bawah.
-            const SizedBox(height: 26),
-            BagianRekomendasi(
-              data: _rekomendasi,
-              judul: tr('Mungkin kamu suka ini', 'You might like these'),
-              subjudul: tr(
-                'Sanggar tari dan pemusik pilihan di Katalog Disbud',
-                'Selected dance studios and musicians on Katalog Disbud',
-              ),
-              grid: true,
-              // ListView sudah berjarak 16 dari tepi.
-              jarakTepi: 0,
+                const SizedBox(height: 28),
+
+                Center(
+                  child: Text(
+                    l10n.translate('appTitle'),
+                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                  ),
+                ),
+              ],
             ),
-
-            const SizedBox(height: 28),
-
-            Center(
-              child: Text(
-                l10n.translate('appTitle'),
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
