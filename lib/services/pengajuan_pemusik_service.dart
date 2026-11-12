@@ -75,6 +75,65 @@ class PengajuanPemusikService {
   // Pengaju
   // ------------------------------------------------------------
 
+  /// Semua pemusik dan komunitas di katalog untuk dipilih (nama urut abjad).
+  static Future<List<Map<String, dynamic>>> daftarKatalog() async {
+    final hasil = <Map<String, dynamic>>[];
+    try {
+      final rowsPemusik = await _db
+          .from('pemusik')
+          .select(
+            'id, nama_musisi, nama_panggung, wilayah, jenis_pemusik, genre_musik, foto_url',
+          )
+          .order('nama_musisi');
+      for (final p in rowsPemusik) {
+        final nama = (p['nama_musisi'] ?? p['nama_panggung'] ?? '').toString();
+        if (nama.trim().isNotEmpty) {
+          hasil.add({
+            'id': p['id'],
+            'nama': nama,
+            'nama_panggung': p['nama_panggung']?.toString(),
+            'wilayah': p['wilayah']?.toString(),
+            'genre_musik': p['genre_musik'],
+            'foto_url': p['foto_url']?.toString(),
+            'kategori': 'Pemusik Perorangan',
+            'is_komunitas': false,
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('[PengajuanPemusik] gagal memuat pemusik: $e');
+    }
+
+    try {
+      final rowsKomunitas = await _db
+          .from('komunitas_pemusik')
+          .select('id, nama_komunitas, wilayah, foto_url')
+          .order('nama_komunitas');
+      for (final k in rowsKomunitas) {
+        final nama = (k['nama_komunitas'] ?? '').toString();
+        if (nama.trim().isNotEmpty) {
+          hasil.add({
+            'id': k['id'],
+            'nama': nama,
+            'wilayah': k['wilayah']?.toString(),
+            'foto_url': k['foto_url']?.toString(),
+            'kategori': 'Komunitas Musik',
+            'is_komunitas': true,
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('[PengajuanPemusik] gagal memuat komunitas: $e');
+    }
+
+    hasil.sort(
+      (a, b) => (a['nama'] as String).toLowerCase().compareTo(
+        (b['nama'] as String).toLowerCase(),
+      ),
+    );
+    return hasil;
+  }
+
   /// Pengajuan milik akun yang login, terbaru dulu.
   static Future<List<Map<String, dynamic>>> milikSaya() async {
     final uid = _db.auth.currentUser?.id;
