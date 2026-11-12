@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/auth_guard.dart';
 import '../auth/register_pemusik_screen.dart';
+import '../auth/register_screen.dart';
 import '../models/status_partner.dart';
 import '../models/status_pesanan.dart';
 import '../pengelola/dashboard_pemusik_screen.dart';
@@ -31,10 +32,10 @@ import 'riwayat_pesanan_screen.dart';
 import 'sanggar_claim_screen.dart';
 import 'ulasan_saya_screen.dart';
 import '../utils/foto_sanggar.dart';
+import '../widgets/guest_profile_view.dart';
 import '../widgets/kartu_verifikasi_partner.dart';
 import '../widgets/language_flag.dart';
 import '../widgets/rekomendasi_katalog.dart';
-import '../widgets/tombol_gradien.dart';
 
 // ============================================================
 // PROFIL (TATA LETAK ALA TOKOPEDIA)
@@ -50,8 +51,8 @@ import '../widgets/tombol_gradien.dart';
 //      satu pesanan berjalan terbaru + "Transaksi lainnya".
 //   3. Menu Lainnya: Keranjang, Daftar Pengelola, Alamat, Ulasan.
 //
-// Tamu (belum login): kartu manfaat + "Masuk atau Daftar" dan banner
-// Daftar Pengelola.
+// Tamu (belum login): kartu editorial & auth + kartu onboarding mitra
+// dengan tata letak editorial bersih, proporsional, dan terakota Disbud.
 //
 // Keduanya diakhiri rekomendasi sanggar & pemusik (grid 2 kolom).
 // ============================================================
@@ -727,54 +728,76 @@ class _ProfileScreenState extends State<ProfileScreen>
           if (mounted) setState(() {});
         },
 
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
-
-              children: [
-                if (sudahLogin) ...[
-                  _headerProfil(),
-                  const SizedBox(height: 14),
-                  if (_partnerApplication != null && !_partnerApplication!.isNone) ...[
-                    // RUANG TUNGGU VERIFIKASI MITRA
-                    // Menggantikan menu buyer biasa selama proses verifikasi / approval
-                    KartuVerifikasiPartner(
-                      application: _partnerApplication!,
-                      onLihatDetail: () =>
-                          _bukaDetailPengajuanPartner(_partnerApplication!),
-                      onHubungiAdmin: () =>
-                          _hubungiAdminPusat(_partnerApplication!),
-                      onPerbaiki: () =>
-                          _bukaPerbaikanPengajuanPartner(_partnerApplication!),
-                      onMasukDashboard: () =>
-                          _bukaDashboardPartner(_partnerApplication!),
-                    ),
-                  ] else ...[
-                    // TATA LETAK PELANGGAN BIASA (status == 'none')
-                    _kartuTransaksi(),
-                    const SizedBox(height: 14),
-                    _kartuMenuLainnya(),
-                    const SizedBox(height: 26),
-                    BagianRekomendasi(
-                      data: _rekomendasi,
-                      judul: tr('Mungkin kamu suka ini', 'You might like these'),
-                      subjudul: tr(
-                        'Sanggar tari dan pemusik pilihan di Katalog Disbud',
-                        'Selected dance studios and musicians on Katalog Disbud',
+        child: sudahLogin
+            ? Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 30),
+                    children: [
+                      _headerProfil(),
+                      const SizedBox(height: 14),
+                      if (_partnerApplication != null &&
+                          !_partnerApplication!.isNone) ...[
+                        // RUANG TUNGGU VERIFIKASI MITRA
+                        // Menggantikan menu buyer biasa selama proses verifikasi / approval
+                        KartuVerifikasiPartner(
+                          application: _partnerApplication!,
+                          onLihatDetail: () =>
+                              _bukaDetailPengajuanPartner(_partnerApplication!),
+                          onHubungiAdmin: () =>
+                              _hubungiAdminPusat(_partnerApplication!),
+                          onPerbaiki: () =>
+                              _bukaPerbaikanPengajuanPartner(_partnerApplication!),
+                          onMasukDashboard: () =>
+                              _bukaDashboardPartner(_partnerApplication!),
+                        ),
+                      ] else ...[
+                        // TATA LETAK PELANGGAN BIASA (status == 'none')
+                        _kartuTransaksi(),
+                        const SizedBox(height: 14),
+                        _kartuMenuLainnya(),
+                        const SizedBox(height: 26),
+                        BagianRekomendasi(
+                          data: _rekomendasi,
+                          judul: tr('Mungkin kamu suka ini', 'You might like these'),
+                          subjudul: tr(
+                            'Sanggar tari dan pemusik pilihan di Katalog Disbud',
+                            'Selected dance studios and musicians on Katalog Disbud',
+                          ),
+                          grid: true,
+                          // ListView sudah berjarak 16 dari tepi.
+                          jarakTepi: 0,
+                        ),
+                      ],
+                      const SizedBox(height: 28),
+                      Center(
+                        child: Text(
+                          l10n.translate('appTitle'),
+                          style: TextStyle(
+                            color: Colors.grey.shade500,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
-                      grid: true,
-                      // ListView sudah berjarak 16 dari tepi.
-                      jarakTepi: 0,
-                    ),
-                  ],
-                ] else ...[
-                  // Tamu: tanpa Transaksi & Menu Lainnya (semuanya butuh akun).
-                  _kartuTamu(),
-                  const SizedBox(height: 14),
-                  _bannerPengelola(),
-                  const SizedBox(height: 26),
+                    ],
+                  ),
+                ),
+              )
+            : GuestProfileView(
+                onLogin: () => bukaLogin(context),
+                onRegister: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                ),
+                onPartnerRegister: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const DaftarPengelolaScreen(),
+                  ),
+                ),
+                bottomWidgets: [
+                  const SizedBox(height: 28),
                   BagianRekomendasi(
                     data: _rekomendasi,
                     judul: tr('Mungkin kamu suka ini', 'You might like these'),
@@ -783,23 +806,21 @@ class _ProfileScreenState extends State<ProfileScreen>
                       'Selected dance studios and musicians on Katalog Disbud',
                     ),
                     grid: true,
-                    // ListView sudah berjarak 16 dari tepi.
+                    // ListView sudah berjarak 0 karena container tamu memiliki padding adaptif.
                     jarakTepi: 0,
                   ),
-                ],
-
-                const SizedBox(height: 28),
-
-                Center(
-                  child: Text(
-                    l10n.translate('appTitle'),
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                  const SizedBox(height: 28),
+                  Center(
+                    child: Text(
+                      l10n.translate('appTitle'),
+                      style: TextStyle(
+                        color: Colors.grey.shade500,
+                        fontSize: 11,
+                      ),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
+                ],
+              ),
       ),
     );
   }
@@ -902,252 +923,6 @@ class _ProfileScreenState extends State<ProfileScreen>
 
               const Icon(Icons.chevron_right_rounded, color: Colors.grey),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // KARTU TAMU
-  // ============================================================
-
-  Widget _kartuTamu() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.greyLight),
-        boxShadow: AppShadow.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            tr('Selamat datang!', 'Welcome!'),
-            style: const TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              color: AppColors.dark,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr(
-              'Masuk untuk memesan pertunjukan, memantau pesanan, dan '
-                  'memberi ulasan.',
-              'Sign in to book performances, track orders and write reviews.',
-            ),
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.grey,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 18),
-          // Ketiga kartu setinggi kartu tertinggi (IntrinsicHeight +
-          // stretch); isi tiap kartu memakai slot teks tetap 2 baris.
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _manfaat(
-                  icon: Icons.event_available_outlined,
-                  judul: tr('Pemesanan Mudah', 'Easy Booking'),
-                  isi: tr(
-                    'Pesan dalam beberapa langkah',
-                    'Book in a few steps',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _manfaat(
-                  icon: Icons.theater_comedy_outlined,
-                  judul: tr('Katalog Lengkap', 'Full Catalog'),
-                  isi: tr(
-                    'Sanggar tari & pemusik',
-                    'Dance studios & musicians',
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _manfaat(
-                  icon: Icons.verified_outlined,
-                  judul: tr('Ulasan Asli', 'Real Reviews'),
-                  isi: tr('Dari pemesan sebelumnya', 'From past customers'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          // Satu pintu: layar login juga menyediakan pendaftaran akun.
-          TombolGradien(
-            onPressed: () => bukaLogin(context),
-            height: 50,
-            child: Text(
-              tr('Masuk atau Daftar', 'Sign In or Register'),
-              style: const TextStyle(fontSize: 15),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static const _gayaJudulManfaat = TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w800,
-    color: AppColors.ink,
-    height: 1.25,
-  );
-
-  static const _gayaIsiManfaat = TextStyle(
-    fontSize: 10.5,
-    color: AppColors.inkSoft,
-    height: 1.3,
-  );
-
-  /// Satu manfaat di kartu tamu: ikon, judul, keterangan singkat. Judul
-  /// dan keterangan masing-masing menempati slot setinggi 2 baris (ikut
-  /// skala huruf), jadi ikon, judul, dan keterangan ketiga kartu sejajar
-  /// walau panjang teksnya berbeda.
-  Widget _manfaat({
-    required IconData icon,
-    required String judul,
-    required String isi,
-  }) {
-    final skala = MediaQuery.textScalerOf(context);
-    double duaBaris(TextStyle gaya) =>
-        skala.scale(gaya.fontSize!) * gaya.height! * 2;
-
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
-        decoration: BoxDecoration(
-          color: AppColors.orangeTint,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: AppColors.orangeDeep, size: 22),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: duaBaris(_gayaJudulManfaat),
-              child: Center(
-                child: Text(
-                  judul,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: _gayaJudulManfaat,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: duaBaris(_gayaIsiManfaat),
-              child: Text(
-                isi,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: _gayaIsiManfaat,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Banner promo untuk tamu: ajakan mendaftar sebagai pengelola (Daftar
-  /// Pengelola tidak ada di Pengaturan, dan Menu Lainnya disembunyikan
-  /// untuk tamu).
-  Widget _bannerPengelola() {
-    return Material(
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        // Jingga tua: teks putih tetap kontras (bukan jingga terang).
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppColors.orangeDeep, AppColors.rust],
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const DaftarPengelolaScreen()),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr(
-                    'Punya sanggar atau grup musik?',
-                    'Run a dance studio or music group?',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  tr(
-                    'Tampil di katalog dan terima pesanan pertunjukan '
-                        'langsung dari aplikasi.',
-                    'Get listed in the catalog and receive performance '
-                        'bookings right from the app.',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        tr('Daftar Pengelola', 'Become a Manager'),
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.orangeDeep,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 16,
-                        color: AppColors.orangeDeep,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
