@@ -39,6 +39,7 @@ class VerifikasiPartnerService {
 
     final email = user?.email?.trim().toLowerCase();
     final phone = KontakProfil.nomor?.trim();
+    final cleanPhone = phone?.replaceAll(RegExp(r'[^0-9]'), '');
 
     PartnerApplication? pengajuanSanggar;
     PartnerApplication? pengajuanPemusik;
@@ -64,6 +65,17 @@ class VerifikasiPartnerService {
             .limit(1);
         if (emailRows.isNotEmpty) {
           pengajuanSanggar = PartnerApplication.fromSanggar(emailRows.first);
+        }
+      } else if (cleanPhone != null && cleanPhone.length >= 8) {
+        // Fallback query via PIC telepon
+        final phoneRows = await _db
+            .from('pengajuan_sanggar')
+            .select('*, sanggar:sanggar(id, nama_sanggar, alamat_sanggar, foto_url)')
+            .ilike('pic_telepon', '%$cleanPhone%')
+            .order('created_at', ascending: false)
+            .limit(1);
+        if (phoneRows.isNotEmpty) {
+          pengajuanSanggar = PartnerApplication.fromSanggar(phoneRows.first);
         }
       }
     } catch (e) {
@@ -91,6 +103,17 @@ class VerifikasiPartnerService {
             .limit(1);
         if (emailRows.isNotEmpty) {
           pengajuanPemusik = PartnerApplication.fromPemusik(emailRows.first);
+        }
+      } else if (cleanPhone != null && cleanPhone.length >= 8) {
+        // Fallback query via PIC telepon
+        final phoneRows = await _db
+            .from('pengajuan_pemusik')
+            .select('*')
+            .ilike('pic_telepon', '%$cleanPhone%')
+            .order('created_at', ascending: false)
+            .limit(1);
+        if (phoneRows.isNotEmpty) {
+          pengajuanPemusik = PartnerApplication.fromPemusik(phoneRows.first);
         }
       }
     } catch (e) {
@@ -166,31 +189,40 @@ class VerifikasiPartnerService {
     }
 
     // 4. Resolusi pengajuan aktif
-    if (pengajuanSanggar == null && pengajuanPemusik == null) {
+    final sanggar = pengajuanSanggar;
+    final pemusik = pengajuanPemusik;
+
+    if (sanggar == null && pemusik == null) {
       return PartnerApplication.none;
     }
 
-    if (pengajuanSanggar != null && pengajuanPemusik == null) {
-      return pengajuanSanggar;
+    if (sanggar != null && pemusik == null) {
+      return sanggar;
     }
 
-    if (pengajuanSanggar == null && pengajuanPemusik != null) {
-      return pengajuanPemusik;
+    if (sanggar == null && pemusik != null) {
+      return pemusik;
     }
 
     // Keduanya ada: prioritaskan yang sedang 'pending'
-    if (pengajuanSanggar!.isPending && !pengajuanPemusik!.isPending) {
-      return pengajuanSanggar;
-    }
-    if (pengajuanPemusik.isPending && !pengajuanSanggar.isPending) {
-      return pengajuanPemusik;
+    if (sanggar != null && pemusik != null) {
+      if (sanggar.isPending && !pemusik.isPending) {
+        return sanggar;
+      }
+      if (pemusik.isPending && !sanggar.isPending) {
+        return pemusik;
+      }
+
+      // Jika statusnya selevel (sama-sama pending, approved, atau rejected),
+      // pilih yang paling baru dibuat
+      final dtSanggar =
+          sanggar.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final dtPemusik =
+          pemusik.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+      return dtSanggar.isAfter(dtPemusik) ? sanggar : pemusik;
     }
 
-    // Jika statusnya selevel (sama-sama pending, approved, atau rejected),
-    // pilih yang paling baru dibuat
-    final dtSanggar = pengajuanSanggar.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-    final dtPemusik = pengajuanPemusik.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-
-    return dtSanggar.isAfter(dtPemusik) ? pengajuanSanggar : pengajuanPemusik;
+    return PartnerApplication.none;
   }
 }

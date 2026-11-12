@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:katalog_disbud_26/models/status_partner.dart';
-import 'package:katalog_disbud_26/widgets/kartu_verifikasi_partner.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:katalog_disbud/models/status_partner.dart';
+import 'package:katalog_disbud/widgets/kartu_verifikasi_partner.dart';
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('id_ID', null);
+  });
   group('PartnerApplication Model Tests', () {
     test('creates PartnerApplication from Sanggar pending row correctly', () {
       final row = {

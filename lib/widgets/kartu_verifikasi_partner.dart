@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../l10n/localized_text.dart';
 import '../models/status_partner.dart';
-import '../theme/app_theme.dart';
 
 // ============================================================
 // KARTU RUANG TUNGGU VERIFIKASI MITRA (EXECUTIVE WAITING ROOM)
@@ -71,8 +70,13 @@ class KartuVerifikasiPartner extends StatelessWidget {
     final dibuat = application.createdAt?.toLocal();
     String waktuTeks = '';
     if (dibuat != null) {
-      final tglFormat =
-          DateFormat('d MMM yyyy, HH:mm', lokalTanggal).format(dibuat);
+      String tglFormat;
+      try {
+        tglFormat =
+            DateFormat('d MMM yyyy, HH:mm', lokalTanggal).format(dibuat);
+      } catch (_) {
+        tglFormat = DateFormat('d MMM yyyy, HH:mm').format(dibuat);
+      }
       waktuTeks = tr('Diajukan $tglFormat WIB', 'Submitted $tglFormat WIB');
     }
 
