@@ -267,8 +267,6 @@ class AppLocalizations {
 
       'bookings': 'Booking',
 
-      'favorites': 'Favorit',
-
       'myActivity': 'Aktivitas Saya',
 
       'myBookings': 'Booking Saya',
@@ -278,16 +276,6 @@ class AppLocalizations {
       'orderHistory': 'Riwayat Pesanan',
 
       'orderHistorySubtitle': 'Lihat semua riwayat transaksi',
-
-      'favoriteStudios': 'Sanggar Favorit',
-
-      'favoriteStudiosSubtitle': 'Sanggar yang kamu simpan',
-
-      'favoriteMusicians': 'Pemusik Favorit',
-
-      'favoriteMusiciansSubtitle': 'Pemusik solo & komunitas yang kamu simpan',
-
-      'favoriteMusiciansTitle': 'Pemusik Favorit',
 
       'settings': 'Pengaturan',
 
@@ -389,14 +377,6 @@ class AppLocalizations {
       'orderEmpty': 'Belum ada pesanan',
 
       'orderEmptySubtitle': 'Riwayat transaksi kamu akan tampil di sini.',
-
-      // FAVORITE
-      'favoriteTitle': 'Sanggar Favorit',
-
-      'favoriteEmpty': 'Belum ada sanggar favorit',
-
-      'favoriteEmptySubtitle':
-          'Simpan sanggar favoritmu agar mudah ditemukan kembali.',
     },
 
     // ============================================================
@@ -630,8 +610,6 @@ class AppLocalizations {
 
       'bookings': 'Bookings',
 
-      'favorites': 'Favorites',
-
       'myActivity': 'My Activity',
 
       'myBookings': 'My Bookings',
@@ -641,16 +619,6 @@ class AppLocalizations {
       'orderHistory': 'Order History',
 
       'orderHistorySubtitle': 'View all transaction history',
-
-      'favoriteStudios': 'Favorite Studios',
-
-      'favoriteStudiosSubtitle': 'Studios you have saved',
-
-      'favoriteMusicians': 'Favorite Musicians',
-
-      'favoriteMusiciansSubtitle': 'Solo musicians & communities you saved',
-
-      'favoriteMusiciansTitle': 'Favorite Musicians',
 
       'settings': 'Settings',
 
@@ -752,14 +720,6 @@ class AppLocalizations {
       'orderEmpty': 'No orders yet',
 
       'orderEmptySubtitle': 'Your transaction history will appear here.',
-
-      // FAVORITE
-      'favoriteTitle': 'Favorite Studios',
-
-      'favoriteEmpty': 'No favorite studios yet',
-
-      'favoriteEmptySubtitle':
-          'Save your favorite studios so you can easily find them again.',
     },
   };
 }

@@ -103,7 +103,7 @@ class TerjualService {
 // ============================================================
 //
 // Satu peta {id penyedia: jumlah terjual} untuk semua SanggarCard &
-// PemusikCard (Beranda, katalog, favorit). Diisi oleh daftar katalog
+// PemusikCard (Beranda dan katalog). Diisi oleh daftar katalog
 // (SupabaseService.getSanggar / getPemusik) atau oleh kartu pertama
 // yang tampil, lalu diperbarui Realtime selama masih ada kartu yang
 // mendengarkan; langganan dilepas 30 detik setelah kartu terakhir

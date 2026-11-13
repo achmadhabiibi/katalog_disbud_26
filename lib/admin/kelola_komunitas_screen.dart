@@ -184,7 +184,7 @@ class _KelolaKomunitasScreenState extends State<KelolaKomunitasScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _menghapus.remove(id));
-      // Masih dirujuk pesanan / keranjang / ulasan / favorit.
+      // Masih dirujuk pesanan / keranjang / ulasan.
       final dipakai = e is PostgrestException && e.code == '23503';
       _pesan(
         dipakai

@@ -13,7 +13,7 @@ import '../l10n/localized_text.dart';
 // ============================================================
 //
 // Kartu katalog pemusik gaya Tokopedia (lihat KatalogCard), dipakai di
-// Beranda, katalog pemusik, dan favorit. Tinggi kartu untuk grid:
+// Beranda dan katalog pemusik. Tinggi kartu untuk grid:
 // [PemusikCard.gridExtent].
 // ============================================================
 
