@@ -216,8 +216,9 @@ class _HomeHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     // Layar sempit (< 380 dp, mis. 320-360 dp): jarak dirapatkan, logo
-    // boleh mengecil, dan judul turun ke dua baris ("Katalog" / "Disbud")
-    // alih-alih terpotong atau menabrak ikon di kanan.
+    // boleh mengecil. Judul "Katalog Disbud" tetap SATU baris berkat
+    // FittedBox (scaleDown): teks di-shrink proporsional, bukan dipotong
+    // atau dibungkus dua baris.
     return LayoutBuilder(
       builder: (context, constraints) {
         final sempit = constraints.maxWidth < 380;
@@ -245,22 +246,26 @@ class _HomeHeader extends StatelessWidget {
               SizedBox(width: sempit ? 10 : 14),
 
               // Sisa lebar untuk judul; ikon di kanan berukuran tetap.
+              // FittedBox(scaleDown) menjaga judul tetap satu baris
+              // dengan menyusutkan font secara proporsional.
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      l10n.translate('appTitle'),
-                      softWrap: true,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: sempit ? 16 : 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.2,
-                        height: 1.1,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.translate('appTitle'),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -0.2,
+                          height: 1.1,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -1715,8 +1720,8 @@ class JelajahiMenu extends StatelessWidget {
       warnaLatar: Color(0xFFEAF4E8),
     ),
     (
-      labelId: 'Booking',
-      labelEn: 'Bookings',
+      labelId: 'Pesan Jasa',
+      labelEn: 'Order Services',
       aset: 'assets/icons/icon_booking.png',
       warnaLatar: Color(0xFFFFF4D9),
     ),
@@ -1827,13 +1832,14 @@ class _TombolJelajahi extends StatelessWidget {
             const SizedBox(height: 7),
             Text(
               label,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
+                height: 1.2,
               ),
             ),
           ],
@@ -1928,19 +1934,9 @@ class _BerandaFeedState extends State<_BerandaFeed> {
   }
 
   Future<void> _bukaBooking() async {
-    if (!await pastikanLogin(
-      context,
-      alasan: tr(
-        'Masuk dulu untuk melihat pesanan.',
-        'Sign in first to view your bookings.',
-      ),
-    )) {
-      return;
-    }
-    if (!mounted) return;
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => const RiwayatPesananScreen()),
+      MaterialPageRoute<void>(builder: (_) => const SanggarScreen()),
     );
   }
 
