@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math' show min;
+import 'dart:math' show max, min;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -804,7 +804,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   ),
                   slivers: [
                     SliverPadding(
-                      padding: paddingDashboard(box.maxWidth),
+                      padding: paddingDashboard(
+                        box.maxWidth,
+                        maks: 960,
+                        atas: 8,
+                        bawah: 32,
+                      ),
                       sliver: SliverBagianLazy([
                         for (final bagian in _bagianDashboard())
                           (context) => SizedBox(
@@ -825,67 +830,84 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      backgroundColor: background,
-      surfaceTintColor: Colors.transparent,
-      titleSpacing: 20,
-      toolbarHeight: 64,
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: borderColor),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFD9531E),
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  tr('Katalog Disbud', 'Disbud Catalog'),
-                  style: const TextStyle(
-                    color: textDark,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
-                  ),
-                ),
-              ],
-            ),
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(60),
+      child: Container(
+        decoration: BoxDecoration(
+          color: background,
+          border: Border(
+            bottom: BorderSide(color: Colors.grey.shade200, width: 1),
           ),
-        ],
-      ),
-      actions: [
-        _TombolAppBar(
-          tooltip: tr('Segarkan Data', 'Refresh Data'),
-          ikon: Icons.refresh_rounded,
-          memuat: _menyegarkan,
-          onPressed: isLoading ? null : _segarkanManual,
         ),
-        const SizedBox(width: 8),
-        _TombolAppBar(
-          tooltip: tr('Keluar', 'Sign Out'),
-          ikon: Icons.logout_rounded,
-          memuat: _isLoggingOut,
-          onPressed: _logout,
+        child: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final horizontalPadding = max(16.0, (box.maxWidth - 960) / 2);
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                child: SizedBox(
+                  height: 60,
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: Colors.grey.shade200,
+                            width: 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFD9531E),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              tr('Katalog Disbud', 'Disbud Catalog'),
+                              style: const TextStyle(
+                                color: textDark,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      _TombolAppBar(
+                        tooltip: tr('Segarkan Data', 'Refresh Data'),
+                        ikon: Icons.refresh_rounded,
+                        memuat: _menyegarkan,
+                        onPressed: isLoading ? null : _segarkanManual,
+                      ),
+                      const SizedBox(width: 8),
+                      _TombolAppBar(
+                        tooltip: tr('Keluar', 'Sign Out'),
+                        ikon: Icons.logout_rounded,
+                        memuat: _isLoggingOut,
+                        onPressed: _logout,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ),
-        const SizedBox(width: 16),
-      ],
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1, color: borderColor),
       ),
     );
   }
@@ -895,11 +917,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   // ============================================================
 
   List<WidgetBuilder> _bagianDashboard() => [
-    (_) => const SizedBox(height: 12),
-    (_) => _buildTopHeader(),
-    (_) => const SizedBox(height: 16),
-    (_) => _buildExecutiveMetricsBar(),
     (_) => const SizedBox(height: 8),
+    (_) => _buildTopHeader(),
+    (_) => const SizedBox(height: 14),
+    (_) => _buildExecutiveMetricsBar(),
     (_) => JudulBagianDashboard(
       tr('Ringkasan Kinerja', 'Performance Summary'),
       keterangan: tr(
@@ -908,9 +929,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     ),
     (_) => _buildPerformanceSummaryGrid(),
-    (_) => const SizedBox(height: 14),
+    (_) => const SizedBox(height: 18),
     (_) => _buildSalesTrendSection(),
-    (_) => const SizedBox(height: 10),
     (_) => JudulBagianDashboard(
       tr('Perlu Diproses', 'Needs Action'),
       keterangan: tr(
@@ -938,7 +958,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     ),
     (_) => _buildManagementMenu(),
     (_) => Padding(
-      padding: const EdgeInsets.only(top: 28),
+      padding: const EdgeInsets.only(top: 24, bottom: 8),
       child: Center(
         child: Text(
           tr(
@@ -983,26 +1003,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         disabledBackgroundColor:
             const Color(0xFFD9531E).withValues(alpha: 0.6),
         disabledForegroundColor: Colors.white,
-        minimumSize: const Size(0, 46),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        minimumSize: const Size(0, 38),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
         ),
         textStyle: const TextStyle(
-          fontSize: 13.5,
+          fontSize: 12.5,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.1,
         ),
       ),
       icon: _isExporting
           ? const SizedBox.square(
-              dimension: 16,
+              dimension: 14,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 color: Colors.white,
               ),
             )
-          : const Icon(Icons.file_download_outlined, size: 18),
+          : const Icon(Icons.file_download_outlined, size: 16),
       label: Text(
         _isExporting
             ? tr('Menyiapkan laporan…', 'Preparing report…')
@@ -1012,7 +1032,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final isWide = box.maxWidth >= 768;
+        final isWide = box.maxWidth >= 640;
 
         final titleBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1024,27 +1044,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ).toUpperCase(),
               style: const TextStyle(
                 color: Color(0xFF8A9099),
-                fontSize: 11,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 1.4,
+                letterSpacing: 1.2,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Text(
               tr('Portal Administrator', 'Administrator Portal'),
               style: const TextStyle(
                 color: Color(0xFF1E2022),
-                fontSize: 28,
+                fontSize: 24,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
+                letterSpacing: -0.5,
                 height: 1.2,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
             Text(
               '$tanggalKapital · $adminEmail',
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w500,
                 color: Colors.grey.shade600,
                 letterSpacing: -0.1,
@@ -1058,7 +1078,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(child: titleBlock),
-              const SizedBox(width: 20),
+              const SizedBox(width: 16),
               exportButton,
             ],
           );
@@ -1068,9 +1088,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             titleBlock,
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
               child: exportButton,
             ),
           ],
@@ -1102,7 +1122,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
       (
         '$jumlahBooking',
-        tr('BOOKING', 'BOOKINGS'),
+        tr('PESANAN', 'ORDERS'),
         () => _buka(const AdminBookingScreen()),
       ),
     ];
@@ -1110,22 +1130,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.grey.shade200, width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0616130F),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
-          BoxShadow(
-            color: Color(0x0316130F),
-            blurRadius: 2,
-            offset: Offset(0, 1),
-          ),
-        ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: LayoutBuilder(
         builder: (context, box) {
           final isCompact = box.maxWidth < 600;
@@ -1135,16 +1143,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 for (var i = 0; i < items.length; i++) ...[
                   if (i > 0)
                     VerticalDivider(
-                      width: isCompact ? 16 : 28,
+                      width: isCompact ? 12 : 24,
                       thickness: 1,
-                      indent: 4,
-                      endIndent: 4,
+                      indent: 2,
+                      endIndent: 2,
                       color: Colors.grey.shade200,
                     ),
                   Expanded(
                     child: InkWell(
                       onTap: items[i].$3,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(8),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: 4,
@@ -1162,7 +1170,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       items[i].$1,
                                       style: const TextStyle(
                                         color: Color(0xFF1E2022),
-                                        fontSize: 22,
+                                        fontSize: 20,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.4,
                                         fontFeatures: [
@@ -1175,9 +1183,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       items[i].$2,
                                       style: TextStyle(
                                         color: Colors.grey.shade500,
-                                        fontSize: 10,
+                                        fontSize: 9.5,
                                         fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
+                                        letterSpacing: 0.6,
                                       ),
                                     ),
                                   ],
@@ -1192,7 +1200,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       items[i].$1,
                                       style: const TextStyle(
                                         color: Color(0xFF1E2022),
-                                        fontSize: 22,
+                                        fontSize: 21,
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.4,
                                         fontFeatures: [
@@ -1200,14 +1208,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                         ],
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 6),
                                     Text(
                                       items[i].$2,
                                       style: TextStyle(
                                         color: Colors.grey.shade500,
-                                        fontSize: 11,
+                                        fontSize: 10.5,
                                         fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
+                                        letterSpacing: 0.7,
                                       ),
                                     ),
                                   ],
@@ -1233,7 +1241,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final w = box.maxWidth;
-        final int crossAxisCount = w >= 960 ? 4 : (w >= 540 ? 2 : 1);
+        final int crossAxisCount = w >= 840 ? 4 : 2;
 
         final cards = [
           _buildPerformanceCard(
@@ -1247,7 +1255,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             builder: (context, _) => _buildPerformanceCard(
               title: tr('Pesanan Masuk', 'Orders Received'),
               metric: _pesananHariIni.jumlah?.toString() ?? '–',
-              subtext: tr('Semua vendor', 'All vendors'),
+              subtext: tr('Semua vendor hari ini', 'All vendors today'),
               onTap: () => _bukaKonfirmasi('menunggu_konfirmasi'),
             ),
           ),
@@ -1272,45 +1280,45 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ];
 
         if (crossAxisCount == 4) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(width: 14),
-                Expanded(child: cards[i]),
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  Expanded(child: cards[i]),
+                ],
               ],
-            ],
+            ),
           );
-        } else if (crossAxisCount == 2) {
-          return Column(
-            children: [
-              Row(
+        }
+
+        // 2x2 grid for mobile & compact viewports with equal height rows and 12px spacing
+        return Column(
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: cards[0]),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(child: cards[1]),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
+            ),
+            const SizedBox(height: 12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: cards[2]),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(child: cards[3]),
                 ],
               ),
-            ],
-          );
-        } else {
-          return Column(
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                cards[i],
-              ],
-            ],
-          );
-        }
+            ),
+          ],
+        );
       },
     );
   }
@@ -1324,49 +1332,44 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.grey.shade200, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(10),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   title.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.4,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
                     color: Colors.grey.shade600,
                   ),
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  height: 32,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        metric,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.5,
-                          color: Color(0xFF1E2022),
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    metric,
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: Color(0xFF1E2022),
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -1376,7 +1379,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w500,
                     color: Colors.grey.shade500,
                   ),
@@ -1432,7 +1435,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: const Color(0xFFF1F3F5),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: Colors.grey.shade200, width: 1),
               ),
               child: Row(
@@ -1453,22 +1456,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                           duration: const Duration(milliseconds: 200),
                           curve: Curves.easeOut,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
+                            horizontal: 12,
+                            vertical: 6,
                           ),
                           decoration: BoxDecoration(
                             color: _periodeTren == p
                                 ? Colors.white
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(9),
-                            boxShadow: _periodeTren == p
-                                ? const [
-                                    BoxShadow(
-                                      color: Color(0x14000000),
-                                      blurRadius: 8,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ]
+                            borderRadius: BorderRadius.circular(7),
+                            border: _periodeTren == p
+                                ? Border.all(
+                                    color: Colors.grey.shade300,
+                                    width: 1,
+                                  )
                                 : null,
                           ),
                           child: Text(
@@ -1511,19 +1511,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             );
           },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: Colors.grey.shade200, width: 1),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x06000000),
-                blurRadius: 16,
-                offset: Offset(0, 4),
-              ),
-            ],
           ),
           clipBehavior: Clip.antiAlias,
           child: GrafikTren(
@@ -2036,19 +2029,19 @@ class _TombolAppBar extends StatelessWidget {
         backgroundColor: Colors.white,
         foregroundColor: AppColors.ink,
         disabledBackgroundColor: Colors.white,
-        fixedSize: const Size.square(40),
-        side: const BorderSide(color: AppColors.line),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        fixedSize: const Size.square(38),
+        side: BorderSide(color: Colors.grey.shade200, width: 1),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       icon: memuat
           ? const SizedBox.square(
-              dimension: 16,
+              dimension: 15,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 color: AppColors.orange,
               ),
             )
-          : Icon(ikon, size: 20),
+          : Icon(ikon, size: 18),
     );
   }
 }
