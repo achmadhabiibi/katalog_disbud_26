@@ -47,19 +47,25 @@ import '../utils/pesan_galat.dart';
 // ============================================================
 
 class _Ui {
-  static const orange = Color(0xFFE87519);
+  // Warm terracotta (#D9531E) & dark charcoal matching Katalog Disbud's design language
+  static const orange = Color(0xFFD9531E);
   static const orangeDeep = Color(0xFFB94B0A);
-  static const orangeTint = Color(0xFFFFF3E8);
-  static const ink = Color(0xFF1F1A16);
-  static const inkSoft = Color(0xFF6B625B);
-  static const muted = Color(0xFFA39A92);
-  static const canvas = Color(0xFFFAF8F6);
-  static const line = Color(0xFFEFE9E3);
+  static const orangeTint = Color(0xFFFFF2EB);
+  static const terracotta = Color(0xFFD9531E);
+  static const charcoal = Color(0xFF1F2937);
+  static const charcoalSoft = Color(0xFF4B5563);
+  static const ink = Color(0xFF1F2937);
+  static const inkSoft = Color(0xFF4B5563);
+  static const muted = Color(0xFF6B7280);
+  static const canvas = Color(0xFFFBF9F5);
+  static const surface = Colors.white;
+  static const line = Color(0xFFEEEEEE); // 1px hairline border Colors.grey.shade200
+  static const greyHairline = Color(0xFFEEEEEE);
   static const danger = Color(0xFFB3261E);
   static const dangerTint = Color(0xFFFCEEEE);
 
   static const shadow = [
-    BoxShadow(color: Color(0x0A1F1A16), blurRadius: 20, offset: Offset(0, 6)),
+    BoxShadow(color: Color(0x061F2937), blurRadius: 16, offset: Offset(0, 4)),
   ];
 }
 
@@ -435,18 +441,54 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
       backgroundColor: _Ui.canvas,
       appBar: AppBar(
         backgroundColor: _Ui.canvas,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.only(left: 16),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: _Ui.terracotta,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                tr('Katalog Disbud', 'Disbud Catalog'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _Ui.charcoal,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
+          ),
+        ),
         actions: [
           if (!loading && !aksesDitolak && errorMessage == null)
             Padding(
-              padding: const EdgeInsets.only(right: 4),
+              padding: const EdgeInsets.only(right: 6),
               child: Center(child: _IndikatorSinkron(aktif: _tersambung)),
             ),
-          TextButton(
+          TextButton.icon(
             onPressed: () => _keluar(context),
-            child: Text(tr('Keluar', 'Sign Out')),
+            icon: const Icon(Icons.logout_rounded, size: 16),
+            label: Text(tr('Keluar', 'Sign Out')),
+            style: TextButton.styleFrom(
+              foregroundColor: _Ui.charcoalSoft,
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 12),
         ],
       ),
       body: loading
@@ -471,7 +513,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
               onAksi: _load,
             )
           : RefreshIndicator(
-              color: _Ui.orange,
+              color: _Ui.terracotta,
               onRefresh: _load,
               child: _buildBody(),
             ),
@@ -521,7 +563,7 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
             : Column(
                 children: [
                   for (var i = 0; i < data.length && i < 3; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: _Ui.line),
+                    if (i > 0) const Divider(height: 1, color: _Ui.greyHairline),
                     baris(data[i], _idBaru.contains(data[i].idItem)),
                   ],
                 ],
@@ -530,187 +572,194 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     }
 
     return LayoutBuilder(
-      builder: (context, box) => ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: paddingDashboard(box.maxWidth, atas: 4, bawah: 40),
-        children: [
-          HeroDashboard(
-            label: tr('Dashboard Sanggar', 'Studio Dashboard'),
-            judul: _nama,
-            subjudul: alamat,
-            lencana: ChipHero(tr('Mitra Disbud', 'Disbud Partner')),
-          ),
+      builder: (context, box) {
+        final lebar = box.maxWidth;
+        // Limit max width cleanly to 1040px and center content on wide displays
+        final sidePadding = lebar > 1040
+            ? (lebar - 1040) / 2 + 20
+            : (lebar > 640 ? 24.0 : 16.0);
 
-          // ── Ringkasan kinerja (pesanan hari ini real-time) ──
-          JudulBagianDashboard(
-            tr('Ringkasan Kinerja', 'Performance Summary'),
-            keterangan: tr(
-              'Diperbarui otomatis setiap ada pesanan',
-              'Updated automatically with every order',
+        return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(sidePadding, 8, sidePadding, 48),
+          children: [
+            _buildSanggarHeader(lebar, alamat),
+
+            // ── Ringkasan Kinerja ──
+            _JudulBagianDashboardBersih(
+              tr('Ringkasan Kinerja', 'Performance Summary'),
+              keterangan: tr(
+                'Diperbarui otomatis setiap ada transaksi atau pesanan',
+                'Updated automatically with every transaction or order',
+              ),
             ),
-          ),
-          _buildKpiGrid(
-            pendapatan: pesanan
-                .fold<num>(0, (s, i) => s + _pendapatan(i))
-                .toDouble(),
-            selesai: jumlah(KeputusanSanggar.selesai),
-            jadwalAktif: jadwal.length,
-          ),
-
-          // ── Tren penjualan ──
-          JudulBagianDashboard(
-            tr('Tren Penjualan', 'Sales Trend'),
-            keterangan: tr(
-              'Pendapatan & pesanan untuk $_nama',
-              'Revenue & orders for $_nama',
+            _buildKpiGrid(
+              pendapatan: pesanan
+                  .fold<num>(0, (s, i) => s + _pendapatan(i))
+                  .toDouble(),
+              selesai: jumlah(KeputusanSanggar.selesai),
+              jadwalAktif: jadwal.length,
             ),
-          ),
-          _buildRevenueChart(),
 
-          // ── Perlu diproses ──
-          JudulBagianDashboard(
-            tr('Perlu Diproses', 'Needs Action'),
-            keterangan: tr(
-              'Tindak lanjuti agar pelanggan tidak menunggu',
-              'Follow up so customers are not kept waiting',
+            // ── Tren Penjualan ──
+            _JudulBagianDashboardBersih(
+              tr('Tren Penjualan', 'Sales Trend'),
+              keterangan: tr(
+                'Grafik pendapatan & volume pesanan $_nama',
+                'Revenue & order volume chart for $_nama',
+              ),
             ),
-          ),
-          _buildPendingActionList(
-            perluDiputuskan: jumlah(KeputusanSanggar.menunggu),
-            jadwal: jadwal,
-          ),
+            _buildRevenueChart(),
 
-          // ── Jadwal tampil ──
-          JudulBagianDashboard(
-            tr('Jadwal Berikutnya', 'Upcoming Schedule'),
-            aksi: jadwal.isEmpty ? null : tr('Lihat semua', 'See all'),
-            onAksi: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
-          ),
-          daftarRingkas(
-            jadwal,
-            tr(
-              'Belum ada jadwal tampil mendatang.',
-              'No upcoming performances yet.',
+            // ── Perlu Diproses ──
+            _JudulBagianDashboardBersih(
+              tr('Perlu Diproses', 'Needs Action'),
+              keterangan: tr(
+                'Tindak lanjuti pesanan, verifikasi, dan pesan pelanggan',
+                'Follow up on orders, verifications, and customer chats',
+              ),
             ),
-            (item, baru) => _BarisJadwal(
-              item: item,
-              baru: baru,
-              onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
+            _buildPendingActionList(
+              perluDiputuskan: jumlah(KeputusanSanggar.menunggu),
+              jadwal: jadwal,
             ),
-          ),
 
-          // ── Pesanan terbaru ──
-          JudulBagianDashboard(
-            tr('Pesanan Terbaru', 'Latest Orders'),
-            aksi: pesanan.isEmpty ? null : tr('Lihat semua', 'See all'),
-            onAksi: _bukaPesanan,
-          ),
-          daftarRingkas(
-            terbaru,
-            tr('Belum ada pesanan masuk.', 'No orders received yet.'),
-            (item, baru) =>
-                _BarisTerbaru(item: item, baru: baru, onTap: _bukaPesanan),
-          ),
-
-          // ── Kursus & latihan (daftar hidup + formulir bottom sheet) ──
-          JudulBagianDashboard(
-            tr('Kursus & Latihan', 'Courses & Training'),
-            aksi: tr('Kelola semua', 'Manage all'),
-            onAksi: _bukaKursus,
-          ),
-          _Kartu(
-            padding: EdgeInsets.zero,
-            // Dibuat ulang setiap dashboard dimuat ulang (mis. kembali dari
-            // "Kelola semua"), supaya kelas yang dihapus di sana ikut hilang.
-            child: KursusDashboard(
-              key: ValueKey('kursus-$_sanggarId-$_muatKe'),
-              sanggarId: _sanggarId,
+            // ── Jadwal Berikutnya ──
+            _JudulBagianDashboardBersih(
+              tr('Jadwal Berikutnya', 'Upcoming Schedule'),
+              keterangan: tr('Acara terdekat yang akan tampil', 'Nearest upcoming performances'),
+              aksi: jadwal.isEmpty ? null : tr('Lihat semua', 'See all'),
+              onAksi: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
             ),
-          ),
+            daftarRingkas(
+              jadwal,
+              tr(
+                'Belum ada jadwal tampil mendatang.',
+                'No upcoming performances yet.',
+              ),
+              (item, baru) => _BarisJadwal(
+                item: item,
+                baru: baru,
+                onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
+              ),
+            ),
 
-          // ── Kelola ──
-          JudulBagianDashboard(tr('Kelola Sanggar', 'Manage Studio')),
-          _Kartu(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _MenuRow(
-                  judul: tr('Profil Sanggar', 'Studio Profile'),
-                  keterangan: tr(
-                    'Nama, alamat, kontak, dan deskripsi',
-                    'Name, address, contact and description',
-                  ),
-                  onTap: () => _buka(
-                    EditSanggarScreen(sanggar: sanggar!, bolehUbahGrade: false),
-                  ),
-                ),
-                _MenuRow(
-                  judul: tr('Tarian & Karya', 'Dances & Works'),
-                  keterangan: tr(
-                    'Katalog tarian yang bisa dipesan',
-                    'Bookable dance catalog',
-                  ),
-                  onTap: () => _buka(
-                    KelolaKaryaScreen(
-                      sanggarId: _sanggarId,
-                      namaSanggar: _nama,
+            // ── Pesanan Terbaru ──
+            _JudulBagianDashboardBersih(
+              tr('Pesanan Terbaru', 'Latest Orders'),
+              keterangan: tr('Daftar pesanan berdasarkan waktu masuk', 'Orders listed by entry date'),
+              aksi: pesanan.isEmpty ? null : tr('Lihat semua', 'See all'),
+              onAksi: _bukaPesanan,
+            ),
+            daftarRingkas(
+              terbaru,
+              tr('Belum ada pesanan masuk.', 'No orders received yet.'),
+              (item, baru) =>
+                  _BarisTerbaru(item: item, baru: baru, onTap: _bukaPesanan),
+            ),
+
+            // ── Kursus & Latihan ──
+            _JudulBagianDashboardBersih(
+              tr('Kursus & Latihan', 'Courses & Training'),
+              keterangan: tr('Kelola kelas dan pendaftaran peserta', 'Manage classes and registrations'),
+              aksi: tr('Kelola semua', 'Manage all'),
+              onAksi: _bukaKursus,
+            ),
+            _Kartu(
+              padding: EdgeInsets.zero,
+              child: KursusDashboard(
+                key: ValueKey('kursus-$_sanggarId-$_muatKe'),
+                sanggarId: _sanggarId,
+              ),
+            ),
+
+            // ── Kelola Sanggar ──
+            _JudulBagianDashboardBersih(
+              tr('Kelola Sanggar', 'Manage Studio'),
+              keterangan: tr('Konfigurasi profil, paket, dan galeri sanggar', 'Configure studio profile, packages, and gallery'),
+            ),
+            _Kartu(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _MenuRow(
+                    judul: tr('Profil Sanggar', 'Studio Profile'),
+                    keterangan: tr(
+                      'Nama, alamat, kontak, dan deskripsi',
+                      'Name, address, contact and description',
+                    ),
+                    onTap: () => _buka(
+                      EditSanggarScreen(sanggar: sanggar!, bolehUbahGrade: false),
                     ),
                   ),
-                ),
-                _MenuRow(
-                  judul: tr('Paket Harga', 'Price Packages'),
-                  keterangan: tr(
-                    'Harga paket 1, 2, dan 3 tarian',
-                    'Prices for 1-, 2- and 3-dance packages',
-                  ),
-                  onTap: () => _buka(
-                    KelolaPaketSanggarScreen(
-                      sanggarId: _sanggarId,
-                      namaSanggar: _nama,
+                  _MenuRow(
+                    judul: tr('Tarian & Karya', 'Dances & Works'),
+                    keterangan: tr(
+                      'Katalog tarian yang bisa dipesan',
+                      'Bookable dance catalog',
+                    ),
+                    onTap: () => _buka(
+                      KelolaKaryaScreen(
+                        sanggarId: _sanggarId,
+                        namaSanggar: _nama,
+                      ),
                     ),
                   ),
-                ),
-                _MenuRow(
-                  judul: tr('Foto & Galeri', 'Photos & Gallery'),
-                  keterangan: tr(
-                    'Foto profil, galeri, dan foto tarian',
-                    'Profile photo, gallery and dance photos',
-                  ),
-                  onTap: () => _buka(
-                    AdminUploadGambarSanggarScreen(
-                      sanggarId: _sanggarId,
-                      namaSanggar: _nama,
+                  _MenuRow(
+                    judul: tr('Paket Harga', 'Price Packages'),
+                    keterangan: tr(
+                      'Harga paket 1, 2, dan 3 tarian',
+                      'Prices for 1-, 2- and 3-dance packages',
+                    ),
+                    onTap: () => _buka(
+                      KelolaPaketSanggarScreen(
+                        sanggarId: _sanggarId,
+                        namaSanggar: _nama,
+                      ),
                     ),
                   ),
-                ),
-                _MenuRow(
-                  judul: tr('Prestasi', 'Achievements'),
-                  keterangan: tr(
-                    'Penghargaan dan pencapaian sanggar',
-                    'Studio awards and accomplishments',
-                  ),
-                  onTap: () => _buka(
-                    KelolaPrestasiScreen(
-                      sanggarId: _sanggarId,
-                      namaSanggar: _nama,
+                  _MenuRow(
+                    judul: tr('Foto & Galeri', 'Photos & Gallery'),
+                    keterangan: tr(
+                      'Foto profil, galeri, dan foto tarian',
+                      'Profile photo, gallery and dance photos',
+                    ),
+                    onTap: () => _buka(
+                      AdminUploadGambarSanggarScreen(
+                        sanggarId: _sanggarId,
+                        namaSanggar: _nama,
+                      ),
                     ),
                   ),
-                ),
-                _MenuRow(
-                  judul: tr('Lihat Halaman Publik', 'View Public Page'),
-                  keterangan: tr(
-                    'Tampilan sanggar di katalog pelanggan',
-                    'How the studio appears in the customer catalog',
+                  _MenuRow(
+                    judul: tr('Prestasi', 'Achievements'),
+                    keterangan: tr(
+                      'Penghargaan dan pencapaian sanggar',
+                      'Studio awards and accomplishments',
+                    ),
+                    onTap: () => _buka(
+                      KelolaPrestasiScreen(
+                        sanggarId: _sanggarId,
+                        namaSanggar: _nama,
+                      ),
+                    ),
                   ),
-                  terakhir: true,
-                  onTap: () =>
-                      _buka(DetailSanggarScreen(sanggarId: _sanggarId)),
-                ),
-              ],
+                  _MenuRow(
+                    judul: tr('Lihat Halaman Publik', 'View Public Page'),
+                    keterangan: tr(
+                      'Tampilan sanggar di katalog pelanggan',
+                      'How the studio appears in the customer catalog',
+                    ),
+                    terakhir: true,
+                    onTap: () =>
+                        _buka(DetailSanggarScreen(sanggarId: _sanggarId)),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
@@ -718,57 +767,207 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
   // Bagian dashboard
   // ------------------------------------------------------------
 
+  Widget _buildSanggarHeader(double lebar, String alamat) {
+    final isWide = lebar >= 640;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isWide ? 24 : 18),
+      decoration: BoxDecoration(
+        color: _Ui.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _Ui.greyHairline, width: 1),
+        boxShadow: _Ui.shadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF2EB),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _Ui.terracotta.withValues(alpha: 0.25),
+                    width: 1,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: const BoxDecoration(
+                        color: _Ui.terracotta,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      tr('Mitra Disbud', 'Disbud Partner'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: _Ui.terracotta,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () => _buka(DetailSanggarScreen(sanggarId: _sanggarId)),
+                icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                label: Text(tr('Halaman Publik', 'Public Page')),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _Ui.charcoalSoft,
+                  side: const BorderSide(color: _Ui.greyHairline),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  visualDensity: VisualDensity.compact,
+                  textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            _nama,
+            style: TextStyle(
+              fontSize: isWide ? 26 : 21,
+              fontWeight: FontWeight.w800,
+              color: _Ui.charcoal,
+              letterSpacing: -0.6,
+              height: 1.2,
+            ),
+          ),
+          if (alamat.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2.5),
+                  child: Icon(Icons.location_on_outlined, size: 15, color: _Ui.muted),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    alamat,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: _Ui.charcoalSoft,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildKpiGrid({
     required double pendapatan,
     required int selesai,
     required int jadwalAktif,
   }) {
-    return GridKpi(
-      kartu: [
-        KartuKpi(
-          ikon: Icons.account_balance_wallet_rounded,
-          gradien: GradienDashboard.emas,
-          label: tr('Total Pendapatan', 'Total Revenue'),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 640;
+
+        final cardPendapatan = _KartuMetrikBersih(
+          microLabel: tr('Total Pendapatan', 'Total Revenue'),
           nilai: _rupiah(pendapatan),
-          keterangan: tr(
-            'Pesanan disetujui & selesai',
-            'Approved & completed orders',
-          ),
-        ),
-        if (_pesananHariIni case final data?)
-          // Hanya kartu ini yang dibangun ulang saat pesanan baru masuk.
-          ListenableBuilder(
-            listenable: data,
-            builder: (context, _) => KartuKpi(
-              ikon: Icons.receipt_long_rounded,
-              gradien: GradienDashboard.jingga,
-              label: tr('Pesanan Masuk Hari Ini', 'Orders Received Today'),
-              nilai: data.jumlah?.toString() ?? '–',
-              keterangan: tr('Sejak pukul 00.00', 'Since 00:00'),
-              lencana: LencanaLive(aktif: data.tersambung),
-              onTap: _bukaPesanan,
-            ),
-          ),
-        KartuKpi(
-          ikon: Icons.theater_comedy_rounded,
-          gradien: GradienDashboard.terakota,
-          label: tr('Pentas Selesai', 'Performances Completed'),
+          caption: tr('Pesanan disetujui & selesai', 'Approved & completed orders'),
+          ikon: Icons.account_balance_wallet_outlined,
+        );
+
+        final cardPesananHariIni = _pesananHariIni != null
+            ? ListenableBuilder(
+                listenable: _pesananHariIni!,
+                builder: (context, _) => _KartuMetrikBersih(
+                  microLabel: tr('Pesanan Masuk Hari Ini', 'Orders Received Today'),
+                  nilai: _pesananHariIni!.jumlah?.toString() ?? '–',
+                  caption: tr('Sejak 00.00 WIB', 'Since 00:00 WIB'),
+                  ikon: Icons.receipt_long_outlined,
+                  onTap: _bukaPesanan,
+                ),
+              )
+            : _KartuMetrikBersih(
+                microLabel: tr('Pesanan Masuk Hari Ini', 'Orders Received Today'),
+                nilai: '–',
+                caption: tr('Sejak 00.00 WIB', 'Since 00:00 WIB'),
+                ikon: Icons.receipt_long_outlined,
+                onTap: _bukaPesanan,
+              );
+
+        final cardPentasSelesai = _KartuMetrikBersih(
+          microLabel: tr('Pentas Selesai', 'Performances Completed'),
           nilai: '$selesai',
-          keterangan: tr(
-            'dari ${pesanan.length} pesanan',
-            'of ${pesanan.length} orders',
-          ),
+          caption: tr('dari ${pesanan.length} pesanan', 'of ${pesanan.length} orders'),
+          ikon: Icons.theater_comedy_outlined,
           onTap: () => _bukaPesanan(saringan: SaringanPesanan.selesai),
-        ),
-        KartuKpi(
-          ikon: Icons.event_available_rounded,
-          gradien: GradienDashboard.sage,
-          label: tr('Jadwal Aktif', 'Active Schedules'),
+        );
+
+        final cardJadwalAktif = _KartuMetrikBersih(
+          microLabel: tr('Jadwal Aktif', 'Active Schedules'),
           nilai: '$jadwalAktif',
-          keterangan: tr('Pentas mendatang', 'Upcoming performances'),
+          caption: tr('Pentas mendatang', 'Upcoming performances'),
+          ikon: Icons.event_available_outlined,
           onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
-        ),
-      ],
+        );
+
+        if (isWide) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: cardPendapatan),
+                const SizedBox(width: 12),
+                Expanded(child: cardPesananHariIni),
+                const SizedBox(width: 12),
+                Expanded(child: cardPentasSelesai),
+                const SizedBox(width: 12),
+                Expanded(child: cardJadwalAktif),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          children: [
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cardPendapatan),
+                  const SizedBox(width: 10),
+                  Expanded(child: cardPesananHariIni),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: cardPentasSelesai),
+                  const SizedBox(width: 10),
+                  Expanded(child: cardJadwalAktif),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -797,62 +996,65 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
     ];
     final terdekat = pekanIni.firstOrNull;
 
-    return DaftarTindakan(
-      tindakan: [
-        KartuTindakan(
-          ikon: Icons.fact_check_rounded,
-          gradien: GradienDashboard.jingga,
-          judul: tr('Verifikasi Pembayaran', 'Payment Verification'),
-          keterangan: perluDiputuskan == 0
-              ? tr(
-                  'Tidak ada pesanan yang menunggu keputusan',
-                  'No orders awaiting a decision',
-                )
-              : bukti > 0
-              ? tr(
-                  '$bukti bukti transfer siap diperiksa, lalu setujui atau tolak',
-                  '$bukti transfer receipts ready to check, then approve or reject',
-                )
-              : tr(
-                  'Periksa pembayaran, lalu setujui atau tolak',
-                  'Check payments, then approve or reject',
-                ),
-          jumlah: perluDiputuskan,
-          onTap: () => _bukaPesanan(saringan: SaringanPesanan.menunggu),
-        ),
-        KartuTindakan(
-          ikon: Icons.event_available_rounded,
-          gradien: GradienDashboard.terakota,
-          judul: tr(
-            'Konfirmasi Jadwal Pentas',
-            'Confirm Performance Schedules',
+    return _Kartu(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          _BarisTindakanBersih(
+            ikon: Icons.fact_check_outlined,
+            judul: tr('Verifikasi Pembayaran', 'Payment Verification'),
+            keterangan: perluDiputuskan == 0
+                ? tr(
+                    'Tidak ada pesanan menunggu keputusan',
+                    'No orders awaiting a decision',
+                  )
+                : bukti > 0
+                ? tr(
+                    '$bukti bukti transfer siap diperiksa, lalu setujui atau tolak',
+                    '$bukti transfer receipts ready to check, then approve or reject',
+                  )
+                : tr(
+                    'Periksa pembayaran, lalu setujui atau tolak',
+                    'Check payments, then approve or reject',
+                  ),
+            jumlah: perluDiputuskan,
+            onTap: () => _bukaPesanan(saringan: SaringanPesanan.menunggu),
           ),
-          keterangan: terdekat == null
-              ? tr(
-                  'Tidak ada pentas dalam $_hariPentas hari ke depan',
-                  'No performances in the next $_hariPentas days',
-                )
-              : tr(
-                  'Terdekat: ${_ringkasPentas(terdekat)}',
-                  'Nearest: ${_ringkasPentas(terdekat)}',
-                ),
-          jumlah: pekanIni.length,
-          onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
-        ),
-        KartuTindakan(
-          ikon: Icons.chat_bubble_rounded,
-          gradien: GradienDashboard.sage,
-          judul: tr('Chat Pelanggan', 'Customer Chats'),
-          keterangan: chatBelumDibaca > 0
-              ? tr(
-                  'Pesan pelanggan menunggu balasan',
-                  'Customer messages awaiting a reply',
-                )
-              : tr('Tidak ada pesan baru', 'No new messages'),
-          jumlah: chatBelumDibaca,
-          onTap: () => _buka(ChatInboxScreen(sanggarId: _sanggarId)),
-        ),
-      ],
+          const Divider(height: 1, color: _Ui.greyHairline),
+          _BarisTindakanBersih(
+            ikon: Icons.event_available_outlined,
+            judul: tr(
+              'Konfirmasi Jadwal Pentas',
+              'Confirm Performance Schedules',
+            ),
+            keterangan: terdekat == null
+                ? tr(
+                    'Tidak ada pentas dalam $_hariPentas hari ke depan',
+                    'No performances in the next $_hariPentas days',
+                  )
+                : tr(
+                    'Terdekat: ${_ringkasPentas(terdekat)}',
+                    'Nearest: ${_ringkasPentas(terdekat)}',
+                  ),
+            jumlah: pekanIni.length,
+            onTap: () => _bukaPesanan(tampilan: TampilanPesanan.jadwal),
+          ),
+          const Divider(height: 1, color: _Ui.greyHairline),
+          _BarisTindakanBersih(
+            ikon: Icons.chat_bubble_outline_rounded,
+            judul: tr('Chat Pelanggan', 'Customer Chats'),
+            keterangan: chatBelumDibaca > 0
+                ? tr(
+                    'Pesan pelanggan menunggu balasan',
+                    'Customer messages awaiting a reply',
+                  )
+                : tr('Semua pesan pelanggan telah dibaca', 'All customer messages have been read'),
+            jumlah: chatBelumDibaca,
+            terakhir: true,
+            onTap: () => _buka(ChatInboxScreen(sanggarId: _sanggarId)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -864,6 +1066,289 @@ class _DashboardSanggarScreenState extends State<DashboardSanggarScreen> {
         ? relatif
         : DateFormat('EEE, d MMM', lokalTanggal).format(hari);
     return '$kapan · ${item.jamTampil} · ${item['nama_pemesan'] ?? tr('Pemesan', 'Booker')}';
+  }
+}
+
+// ============================================================
+// KOMPONEN BERSIH DASHBOARD SANGGAR
+// ============================================================
+
+/// Kartu metrik bergaris rambut 1px, tipografi tegas, angka tabular,
+/// tanpa kotak ikon berwarna/gradien dan tanpa lencana "Live" melayang.
+class _KartuMetrikBersih extends StatelessWidget {
+  const _KartuMetrikBersih({
+    required this.microLabel,
+    required this.nilai,
+    required this.caption,
+    this.ikon,
+    this.onTap,
+  });
+
+  final String microLabel;
+  final String nilai;
+  final String caption;
+  final IconData? ikon;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      decoration: BoxDecoration(
+        color: _Ui.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _Ui.greyHairline, width: 1),
+        boxShadow: _Ui.shadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  microLabel.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.9,
+                    color: _Ui.muted,
+                  ),
+                ),
+              ),
+              if (ikon != null) ...[
+                const SizedBox(width: 6),
+                Icon(ikon, size: 16, color: _Ui.muted.withValues(alpha: 0.65)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 30,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  nilai,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    color: _Ui.charcoal,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: _Ui.muted,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap != null) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: card,
+      );
+    }
+    return card;
+  }
+}
+
+/// Baris tindakan satu baris penuh: menghindari pemotongan teks di tablet/desktop,
+/// menonjolkan item yang perlu perhatian (lencana terakota) dan status tenang saat beres.
+class _BarisTindakanBersih extends StatelessWidget {
+  const _BarisTindakanBersih({
+    required this.ikon,
+    required this.judul,
+    required this.keterangan,
+    required this.jumlah,
+    required this.onTap,
+    this.terakhir = false,
+  });
+
+  final IconData ikon;
+  final String judul;
+  final String keterangan;
+  final int jumlah;
+  final VoidCallback onTap;
+  final bool terakhir;
+
+  @override
+  Widget build(BuildContext context) {
+    final ada = jumlah > 0;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(
+              ikon,
+              size: 20,
+              color: ada ? _Ui.terracotta : _Ui.muted.withValues(alpha: 0.7),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: ada ? FontWeight.w700 : FontWeight.w600,
+                      color: ada ? _Ui.charcoal : _Ui.charcoalSoft,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    keterangan,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.35,
+                      color: ada ? _Ui.charcoalSoft : _Ui.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            if (ada)
+              Container(
+                constraints: const BoxConstraints(minWidth: 26),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF2EB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: _Ui.terracotta.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    jumlah > 99 ? '99+' : '$jumlah',
+                    style: const TextStyle(
+                      color: _Ui.terracotta,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              )
+            else
+              Text(
+                tr('Rapi', 'Clear'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: _Ui.muted,
+                ),
+              ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: _Ui.muted,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Kepala judul bagian dashboard dengan tipografi tegas & tombol aksi terakota.
+class _JudulBagianDashboardBersih extends StatelessWidget {
+  const _JudulBagianDashboardBersih(
+    this.judul, {
+    this.keterangan,
+    this.aksi,
+    this.onAksi,
+  });
+
+  final String judul;
+  final String? keterangan;
+  final String? aksi;
+  final VoidCallback? onAksi;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 28, 0, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  judul,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    color: _Ui.charcoal,
+                  ),
+                ),
+                if (keterangan != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    keterangan!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: _Ui.muted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (aksi != null)
+            TextButton(
+              onPressed: onAksi,
+              style: TextButton.styleFrom(
+                foregroundColor: _Ui.terracotta,
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                textStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(aksi!),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.arrow_forward_rounded, size: 14),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -2976,23 +3461,35 @@ class _MenuRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: terakhir
               ? null
-              : const Border(bottom: BorderSide(color: _Ui.line)),
+              : const Border(bottom: BorderSide(color: _Ui.greyHairline)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(
-              judul,
-              style: const TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-                color: _Ui.ink,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    judul,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: _Ui.charcoal,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    keterangan,
+                    style: const TextStyle(fontSize: 12.5, color: _Ui.muted),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 3),
-            Text(
-              keterangan,
-              style: const TextStyle(fontSize: 12.5, color: _Ui.muted),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: _Ui.muted,
             ),
           ],
         ),
