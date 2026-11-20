@@ -34,6 +34,7 @@ import '../services/take_down_service.dart';
 import '../models/komunitas.dart';
 import '../admin/form_komunitas_screen.dart';
 import '../widgets/take_down.dart';
+import '../widgets/katalog_hero_carousel.dart';
 import '../l10n/localized_text.dart';
 import '../utils/pesan_galat.dart';
 
@@ -73,12 +74,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   List<Map<String, dynamic>> fotoAlatMusikList = [];
   List<Map<String, dynamic>> fotoPenampilanList = [];
   bool showAllKarya = false;
-
-  final PageController _heroCarouselController = PageController();
-  // Indeks foto hero: hanya pil "1/N" yang mendengarkan, jadi geser
-  // carousel tidak membangun ulang seluruh halaman.
-  final ValueNotifier<int> _indeksCarousel = ValueNotifier<int>(0);
-  int _selectedCategoryIndex = 0;
 
   double? minHargaProduk;
   double? maxHargaProduk;
@@ -161,8 +156,6 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
 
   @override
   void dispose() {
-    _heroCarouselController.dispose();
-    _indeksCarousel.dispose();
     if (_terjualChannel != null) {
       supabase.removeChannel(_terjualChannel!);
     }
@@ -346,13 +339,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     _rapikanIndeksCarousel();
   }
 
-  /// Galeri menyusut: pil "1/N" tidak boleh menunjuk foto yang sudah
-  /// tidak ada (PageView sendiri menjepit posisinya ke halaman terakhir).
+  /// Bersihkan cache galeri saat foto berkurang (mis. take down).
   void _rapikanIndeksCarousel() {
-    final jumlah = _allFlattenedPhotos.length;
-    if (_indeksCarousel.value >= jumlah) {
-      _indeksCarousel.value = jumlah == 0 ? 0 : jumlah - 1;
-    }
+    _cacheGaleri = null;
+    _sumberGaleri = null;
   }
 
   // ============================================================
@@ -598,9 +588,9 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // Dihitung ulang hanya bila sumbernya berganti (list baru dari
   // loader / item hasil edit), bukan di setiap build.
   List<Object>? _sumberGaleri;
-  ({List<Map<String, dynamic>> koleksi, List<String> semua})? _cacheGaleri;
+  ({List<KoleksiFoto> koleksi, List<String> semua, Map<String, String> keterangan})? _cacheGaleri;
 
-  ({List<Map<String, dynamic>> koleksi, List<String> semua}) get _galeri {
+  ({List<KoleksiFoto> koleksi, List<String> semua, Map<String, String> keterangan}) get _galeri {
     final sumber = <Object>[
       item,
       fotoAlatMusikList,
@@ -619,23 +609,118 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     }
 
     final koleksi = _hitungFotoCollections();
+    final keterangan = _hitungFotoKeterangan();
     final semua = <String>[];
     final seen = <String>{};
     for (final col in koleksi) {
-      for (final u in col['urls'] as List<String>) {
+      for (final u in col.urls) {
         if (seen.add(u)) semua.add(u);
       }
     }
     _sumberGaleri = sumber;
-    return _cacheGaleri = (koleksi: koleksi, semua: semua);
+    return _cacheGaleri = (koleksi: koleksi, semua: semua, keterangan: keterangan);
   }
 
-  List<Map<String, dynamic>> get _fotoCollections => _galeri.koleksi;
+  Map<String, String> _hitungFotoKeterangan() {
+    final captions = <String, String>{};
+    final nama = _namaPenyedia;
 
-  List<String> get _allFlattenedPhotos => _galeri.semua;
+    // 1. Foto Profil Utama
+    final urlUtama = item['foto_url']?.toString().trim() ?? '';
+    if (urlUtama.isNotEmpty) {
+      captions[urlUtama] = _isKomunitas
+          ? tr('Foto profil utama $nama', 'Main profile photo of $nama')
+          : tr('Foto profil utama musisi $nama', 'Main profile photo of musician $nama');
+    }
 
-  List<Map<String, dynamic>> _hitungFotoCollections() {
-    final collections = <Map<String, dynamic>>[];
+    if (_isKomunitas) {
+      final ketua = (item['ketua_komunitas'] ?? '').toString().trim();
+      for (final foto in [...fotoAlatMusikList, ...fotoPenampilanList]) {
+        final u = foto['foto_url']?.toString().trim() ?? '';
+        if (u.isEmpty || captions.containsKey(u)) continue;
+
+        final kategori = (foto['kategori'] ?? '').toString().trim();
+        final ket = (foto['keterangan'] ?? '').toString().trim();
+        final isKetua = kategori.toLowerCase().contains('ketua') ||
+            ket.toLowerCase().contains('ketua');
+
+        if (isKetua) {
+          captions[u] = ketua.isNotEmpty
+              ? tr('Ketua / Penggerak Komunitas: $ketua', 'Community Leader: $ketua')
+              : tr('Pimpinan dan pengurus $nama', 'Leader and board of $nama');
+        } else if (ket.isNotEmpty && ket != 'Foto Komunitas' && ket != 'Foto Penampilan / Panggung') {
+          captions[u] = ket;
+        } else if (kategori.isNotEmpty) {
+          captions[u] = tr('Dokumentasi $kategori $nama', 'Documentation of $kategori by $nama');
+        } else {
+          captions[u] = tr('Dokumentasi kegiatan dan penampilan $nama', 'Activity and performance documentation of $nama');
+        }
+      }
+
+      for (final karya in produkList) {
+        final u = karya['foto_url']?.toString().trim() ?? '';
+        if (u.isEmpty || captions.containsKey(u)) continue;
+        final judul = (karya['judul_karya'] ?? karya['nama_karya'] ?? karya['judul_produk'] ?? '').toString().trim();
+        final desk = (karya['deskripsi'] ?? '').toString().trim();
+        if (judul.isNotEmpty && desk.isNotEmpty) {
+          captions[u] = '$judul · $desk';
+        } else if (judul.isNotEmpty) {
+          captions[u] = tr('Karya musik komunitas: $judul', 'Community musical work: $judul');
+        } else {
+          captions[u] = tr('Karya dan produksi musik $nama', 'Musical works and production of $nama');
+        }
+      }
+    } else {
+      // 2. Foto Alat Musik
+      for (final f in fotoAlatMusikList) {
+        final u = f['foto_url']?.toString().trim() ?? '';
+        if (u.isEmpty || captions.containsKey(u)) continue;
+        final rawKet = f['keterangan']?.toString().trim() ?? '';
+        if (rawKet.contains(' | ')) {
+          final parts = rawKet.split(' | ');
+          final namaAlat = parts.first.trim();
+          final ketAlat = parts.skip(1).join(' | ').trim();
+          captions[u] = ketAlat.isNotEmpty ? '$namaAlat · $ketAlat' : '$namaAlat · $nama';
+        } else if (rawKet.isNotEmpty) {
+          captions[u] = tr('Instrumen musik: $rawKet', 'Musical instrument: $rawKet');
+        } else {
+          captions[u] = tr('Instrumen musik yang dimainkan $nama', 'Musical instrument played by $nama');
+        }
+      }
+
+      // 3. Foto Penampilan
+      for (final f in fotoPenampilanList) {
+        final u = f['foto_url']?.toString().trim() ?? '';
+        if (u.isEmpty || captions.containsKey(u)) continue;
+        final rawKet = f['keterangan']?.toString().trim() ?? '';
+        if (rawKet.isNotEmpty && rawKet != 'Foto Penampilan / Panggung') {
+          captions[u] = rawKet;
+        } else {
+          captions[u] = tr('Dokumentasi penampilan panggung $nama', 'Live stage performance of $nama');
+        }
+      }
+
+      // 4. Portofolio / Karya
+      for (final p in produkList) {
+        final u = p['foto_url']?.toString().trim() ?? '';
+        if (u.isEmpty || captions.containsKey(u)) continue;
+        final judul = (p['judul_karya'] ?? p['nama_karya'] ?? p['judul_produk'] ?? '').toString().trim();
+        final desk = (p['deskripsi'] ?? '').toString().trim();
+        if (judul.isNotEmpty && desk.isNotEmpty) {
+          captions[u] = '$judul · $desk';
+        } else if (judul.isNotEmpty) {
+          captions[u] = tr('Portofolio karya: $judul', 'Portfolio work: $judul');
+        } else {
+          captions[u] = tr('Portofolio dan rekaman musik $nama', 'Portfolio and music recording of $nama');
+        }
+      }
+    }
+
+    return captions;
+  }
+
+  List<KoleksiFoto> _hitungFotoCollections() {
+    final collections = <KoleksiFoto>[];
     final globalSeen = <String>{};
 
     List<String> cleanUrls(Iterable<dynamic> values) {
@@ -651,7 +736,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     void addCollection(String title, Iterable<dynamic> values) {
       final urls = cleanUrls(values);
       if (urls.isEmpty) return;
-      collections.add({'title': title, 'urls': urls});
+      collections.add((judul: title, urls: urls));
     }
 
     // 1. Foto Profil Utama
@@ -729,8 +814,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final mapKategori = Map<String, String>.from(kategoriPerFoto ?? const {});
     if (mapKategori.isEmpty) {
       for (final col in galeri.koleksi) {
-        final t = col['title']?.toString() ?? '';
-        for (final u in col['urls'] as List<String>) {
+        final t = col.judul;
+        for (final u in col.urls) {
           mapKategori.putIfAbsent(u, () => t);
         }
       }
@@ -1126,174 +1211,14 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
   // ============================================================
 
   Widget _buildTokopediaHeroCarousel() {
-    final photos = _allFlattenedPhotos;
-    final collections = _fotoCollections;
-    final aspectRatio = MediaQuery.sizeOf(context).width >= 700 ? 2.2 : 1.25;
-
-    if (photos.isEmpty) {
-      return AspectRatio(
-        aspectRatio: aspectRatio,
-        child: const LogoCadangan(
-          latar: Color(0xFFF9FAFB),
-          skala: 0.45,
-          opasitas: 0.6,
-        ),
-      );
-    }
-
-    int indeksTampil() {
-      final i = _indeksCarousel.value;
-      return i < photos.length ? i : 0;
-    }
-
-    return Column(
-      children: [
-        Stack(
-          children: [
-            AspectRatio(
-              aspectRatio: aspectRatio,
-              child: PageView.builder(
-                controller: _heroCarouselController,
-                itemCount: photos.length,
-                onPageChanged: (idx) => _indeksCarousel.value = idx,
-                itemBuilder: (context, index) {
-                  final url = photos[index];
-                  return GestureDetector(
-                    onTap: () => _showFullGallery(photos, index),
-                    child: GambarJaringan(
-                      url,
-                      saatGagal: const LogoCadangan(skala: 0.45, opasitas: 0.6),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            // Tokopedia Floating Page Indicator Pill: "1/N"
-            Positioned(
-              bottom: 12,
-              right: 14,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _indeksCarousel,
-                  builder: (_, _, _) => Text(
-                    '${indeksTampil() + 1}/${photos.length}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            // Fullscreen expand button
-            Positioned(
-              top: 12,
-              right: 14,
-              child: InkWell(
-                onTap: () => _showFullGallery(photos, indeksTampil()),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.fullscreen_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
-            ),
-
-            // Admin Pusat: take down foto yang sedang tampil
-            if (isAdmin)
-              Positioned(
-                top: 12,
-                left: 14,
-                child: TombolTakeDown(
-                  onPressed: () => _takeDownFoto(photos[indeksTampil()]),
-                ),
-              ),
-          ],
-        ),
-
-        // Collection categories chips (Tokopedia Media Filter)
-        if (collections.length > 1) ...[
-          Container(
-            height: 42,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
-              itemCount: collections.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final col = collections[index];
-                final isSelected = index == _selectedCategoryIndex;
-                final title = col['title']?.toString() ?? tr('Foto', 'Photo');
-                final urls = List<String>.from(col['urls'] as List);
-
-                return InkWell(
-                  onTap: () {
-                    setState(() => _selectedCategoryIndex = index);
-                    if (urls.isNotEmpty) {
-                      final targetIdx = photos.indexOf(urls.first);
-                      if (targetIdx != -1) {
-                        _heroCarouselController.animateToPage(
-                          targetIdx,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      }
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? orange.withValues(alpha: 0.12)
-                          : const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isSelected ? orange : Colors.transparent,
-                        width: 1,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      '$title (${urls.length})',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: isSelected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: isSelected ? _primaryDark : _textMuted,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ],
+    final galeri = _galeri;
+    return KatalogHeroCarousel(
+      koleksi: galeri.koleksi,
+      semuaFoto: galeri.semua,
+      captions: galeri.keterangan,
+      isAdmin: isAdmin,
+      onBukaGaleri: (photos, idx) => _showFullGallery(photos, idx),
+      onTakeDownFoto: _takeDownFoto,
     );
   }
 

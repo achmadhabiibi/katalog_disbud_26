@@ -402,17 +402,18 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
   // Dihitung sekali per data (dan per bahasa, karena nama tarian
   // dilokalkan), bukan di setiap build. Cache dikosongkan di loadData.
 
-  ({String bahasa, List<KoleksiFoto> koleksi, List<String> semua})?
+  ({String bahasa, List<KoleksiFoto> koleksi, List<String> semua, Map<String, String> keterangan})?
   _cacheGaleri;
 
-  ({List<KoleksiFoto> koleksi, List<String> semua}) get _galeri {
+  ({List<KoleksiFoto> koleksi, List<String> semua, Map<String, String> keterangan}) get _galeri {
     final bahasa = Localizations.localeOf(context).languageCode;
     final cache = _cacheGaleri;
     if (cache != null && cache.bahasa == bahasa) {
-      return (koleksi: cache.koleksi, semua: cache.semua);
+      return (koleksi: cache.koleksi, semua: cache.semua, keterangan: cache.keterangan);
     }
 
     final koleksi = _hitungFotoCollections();
+    final keterangan = _hitungFotoKeterangan();
     final semua = <String>[];
     final seen = <String>{};
     for (final col in koleksi) {
@@ -420,8 +421,99 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
         if (seen.add(u)) semua.add(u);
       }
     }
-    _cacheGaleri = (bahasa: bahasa, koleksi: koleksi, semua: semua);
-    return (koleksi: koleksi, semua: semua);
+    _cacheGaleri = (bahasa: bahasa, koleksi: koleksi, semua: semua, keterangan: keterangan);
+    return (koleksi: koleksi, semua: semua, keterangan: keterangan);
+  }
+
+  Map<String, String> _hitungFotoKeterangan() {
+    if (sanggar == null) return {};
+    final captions = <String, String>{};
+    final l10n = AppLocalizations.of(context);
+    final nama = localizedDataValue(
+      context,
+      sanggar!,
+      idKeys: const ['nama_sanggar'],
+      enKeys: const ['nama_sanggar_en', 'english_name'],
+      fallback: l10n.translate('defaultStudioName'),
+    );
+
+    // 1. Foto Utama Sanggar
+    final urlUtama = sanggar!['foto_url']?.toString().trim() ?? '';
+    if (urlUtama.isNotEmpty) {
+      captions[urlUtama] = tr(
+        'Foto profil utama $nama',
+        'Main profile photo of $nama',
+      );
+    }
+
+    // 2. Foto Grup Tari
+    final urlGrup = sanggar!['foto_grup_url']?.toString().trim() ?? '';
+    if (urlGrup.isNotEmpty) {
+      captions[urlGrup] = tr(
+        'Grup tari dan anggota penari $nama',
+        'Dance troupe and performers of $nama',
+      );
+    }
+
+    // 3. Foto Ketua Sanggar
+    final urlKetua = sanggar!['foto_ketua_url']?.toString().trim() ?? '';
+    if (urlKetua.isNotEmpty) {
+      final pic = _namaPicSanggar().trim();
+      captions[urlKetua] = pic.isNotEmpty
+          ? tr('Ketua / Pimpinan Sanggar: $pic', 'Studio Leader: $pic')
+          : tr('Pimpinan dan pengelola Sanggar $nama', 'Studio leader and management of $nama');
+    }
+
+    // 4. Foto Galeri Beranda (Aktivitas)
+    for (final item in foto) {
+      final u = item['foto_url']?.toString().trim() ?? '';
+      if (u.isNotEmpty && !captions.containsKey(u)) {
+        final ket = item['keterangan']?.toString().trim() ?? '';
+        captions[u] = ket.isNotEmpty
+            ? ket
+            : tr(
+                'Dokumentasi aktivitas dan latihan $nama',
+                'Activity and rehearsal documentation of $nama',
+              );
+      }
+    }
+
+    // 5. Foto Tarian
+    for (final item in karya) {
+      final karyaId = item['id']?.toString().trim() ?? '';
+      if (karyaId.isEmpty) continue;
+      final namaTari = localizedDataValue(
+        context,
+        item,
+        idKeys: const ['nama_karya', 'nama_tari', 'nama'],
+        enKeys: const ['nama_karya_en', 'nama_tari_en', 'nama_en'],
+        fallback: tr('Tari', 'Dance'),
+      ).toString().trim();
+
+      final deskripsi = localizedDataValue(
+        context,
+        item,
+        idKeys: const ['deskripsi'],
+        enKeys: const ['deskripsi_en'],
+        fallback: '',
+      ).toString().trim();
+
+      final captionTari = deskripsi.isNotEmpty
+          ? '$namaTari · $deskripsi'
+          : tr('Dokumentasi pertunjukan karya tari $namaTari', 'Performance documentation of $namaTari dance');
+
+      final urlsTari = <String>[
+        ...?fotoTarian[karyaId],
+        if (item['foto_url'] != null) item['foto_url'].toString().trim(),
+      ];
+      for (final u in urlsTari) {
+        if (u.isNotEmpty && !captions.containsKey(u)) {
+          captions[u] = captionTari;
+        }
+      }
+    }
+
+    return captions;
   }
 
   List<KoleksiFoto> _hitungFotoCollections() {
@@ -969,6 +1061,7 @@ class _DetailSanggarScreenState extends State<DetailSanggarScreen> {
                   return SanggarHeroCarousel(
                     koleksi: galeri.koleksi,
                     semuaFoto: galeri.semua,
+                    captions: galeri.keterangan,
                     isAdmin: _isAdmin,
                     onBukaGaleri: (foto, indeks) => _showFullGallery(
                       foto,
