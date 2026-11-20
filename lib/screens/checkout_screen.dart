@@ -896,7 +896,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           onTap: () =>
               setState(() => _metodePembayaran = CatatanPesanan.transferBank),
           // Nomor rekening belum tersimpan di aplikasi: ditanyakan lewat
-          // chat sanggar, atau WhatsApp pemusik/komunitas.
+          // chat dalam aplikasi.
           aksi: transfer && bisaDitanya
               ? TextButton.icon(
                   onPressed: _tanyaRekening,
@@ -948,22 +948,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool _membukaChat = false;
 
-  /// Satu item per penyedia yang bisa ditanya nomor rekeningnya: sanggar
-  /// (chat di aplikasi), atau pemusik/komunitas yang punya nomor
-  /// WhatsApp (belum ada chat di aplikasi untuk mereka).
+  /// Satu item per penyedia yang bisa ditanya nomor rekeningnya: sanggar,
+  /// pemusik, atau komunitas — semuanya lewat chat dalam aplikasi.
   List<KeranjangItem> get _penyediaBisaDitanya {
     final hasil = <String, KeranjangItem>{};
     for (final item in items) {
       final kunci = item.sanggarId ?? item.pemusikId ?? item.komunitasId;
       if (kunci == null) continue;
-      if (item.sanggarId == null && item.kontakPenyedia == null) continue;
       hasil.putIfAbsent(kunci, () => item);
     }
     return hasil.values.toList();
   }
 
   /// Tanya nomor rekening dengan pesan yang sudah terisi (belum
-  /// terkirim): chat sanggar di aplikasi, atau WhatsApp pemusik.
+  /// terkirim): chat dalam aplikasi untuk semua jenis penyedia.
   Future<void> _tanyaRekening() async {
     if (_membukaChat) return;
 
@@ -988,30 +986,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         : await _pilihSanggarChat(penyedia);
     if (tujuan == null || !mounted) return;
 
-    if (tujuan.sanggarId == null) {
-      final messenger = ScaffoldMessenger.of(context);
-      final berhasil = await WhatsAppHelper.open(
-        nomor: tujuan.kontakPenyedia,
-        pesan: _drafTanyaRekeningMusik,
-      );
-      if (!berhasil) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              tr(
-                'WhatsApp tidak dapat dibuka untuk kontak ini.',
-                'WhatsApp could not be opened for this contact.',
-              ),
-            ),
-          ),
-        );
-      }
-      return;
-    }
-
     _membukaChat = true;
     try {
-      final mulai = await ChatService.mulaiChatSanggar(tujuan.sanggarId!);
+      final MulaiChat mulai;
+      final String? lawanId;
+      final JenisLawanChat jenisLawan;
+      final String draf;
+
+      if (tujuan.sanggarId != null) {
+        // ── Sanggar: in-app chat ──
+        mulai = await ChatService.mulaiChatSanggar(tujuan.sanggarId!);
+        lawanId = tujuan.sanggarId;
+        jenisLawan = JenisLawanChat.sanggar;
+        draf = _drafTanyaRekening;
+      } else {
+        // ── Pemusik / Komunitas: in-app chat ──
+        final isKomunitas = tujuan.komunitasId != null;
+        final idChat = (isKomunitas ? tujuan.komunitasId : tujuan.pemusikId)!;
+        mulai = await ChatService.mulaiChatPemusik(
+          idChat,
+          komunitas: isKomunitas,
+        );
+        lawanId = isKomunitas ? null : idChat;
+        jenisLawan = JenisLawanChat.pemusik;
+        draf = _drafTanyaRekeningMusik;
+      }
+
       if (!mounted) return;
       await Navigator.push(
         context,
@@ -1022,8 +1022,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             judul: tujuan.namaSanggar,
             fotoUrl: tujuan.fotoSanggarUrl,
             adaPengelola: mulai.adaPengelola,
-            lawanId: tujuan.sanggarId,
-            draf: _drafTanyaRekening,
+            lawanId: lawanId,
+            jenisLawan: jenisLawan,
+            draf: draf,
           ),
         ),
       );
@@ -1111,8 +1112,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                           )
                         : t(
                             context,
-                            'Pemusik · WhatsApp',
-                            'Musician · WhatsApp',
+                            'Pemusik · Chat',
+                            'Musician · Chat',
                           ),
                     style: const TextStyle(
                       fontSize: 12,

@@ -64,9 +64,8 @@ class KeranjangItem {
   final String? catatan;
   final List<TarianDipilih> tarian;
 
-  /// WhatsApp penyedia (PIC sanggar, pemusik, atau komunitas): dipakai
-  /// Checkout untuk menanyakan nomor rekening ke pemusik/komunitas yang
-  /// belum punya chat di aplikasi.
+  /// Nomor WhatsApp penyedia (PIC sanggar, pemusik, atau komunitas):
+  /// tersedia sebagai opsi kontak terpisah (bukan aksi "Chat" utama).
   final String? kontakPenyedia;
 
   KeranjangItem({

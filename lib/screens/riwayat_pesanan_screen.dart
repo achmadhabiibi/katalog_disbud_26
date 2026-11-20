@@ -156,8 +156,10 @@ String? _kontakProvider(Map<String, dynamic> item) {
   ]);
 }
 
-/// [pesan]: teks pembuka pengganti (mis. menanyakan nomor rekening).
-Future<void> _chatProvider(
+/// WhatsApp fallback: hanya dipakai bila penyedia tidak punya akun
+/// pengelola di aplikasi (tidak ada sanggar_id, pemusik_id, maupun
+/// komunitas_id). [pesan]: teks pembuka pengganti.
+Future<void> _chatProviderWhatsApp(
   BuildContext context,
   Map<String, dynamic> group,
   Map<String, dynamic> item, {
@@ -189,11 +191,18 @@ Future<void> _chatProvider(
 
 bool _bisaDihubungi(Map<String, dynamic> item) =>
     (item['sanggar_id']?.toString().isNotEmpty ?? false) ||
+    (item['pemusik_id']?.toString().isNotEmpty ?? false) ||
+    (item['komunitas_id']?.toString().isNotEmpty ?? false) ||
     _kontakProvider(item) != null;
 
-/// Sanggar: buka chat di aplikasi (dengan draf menyebut kode pesanan).
-/// Pemusik/komunitas (belum punya chat): WhatsApp. [pesan] mengganti
-/// draf bawaan.
+/// Buka chat dalam aplikasi untuk penyedia pesanan ini.
+///
+/// Sanggar  → ChatService.mulaiChatSanggar
+/// Pemusik  → ChatService.mulaiChatPemusik (komunitas: false)
+/// Komunitas→ ChatService.mulaiChatPemusik (komunitas: true)
+/// Fallback → WhatsApp (_chatProviderWhatsApp)
+///
+/// [pesan] mengganti draf bawaan.
 Future<void> _hubungiPenyedia(
   BuildContext context,
   Map<String, dynamic> group,
@@ -201,30 +210,62 @@ Future<void> _hubungiPenyedia(
   String? pesan,
 }) async {
   final sanggarId = item['sanggar_id']?.toString() ?? '';
-  if (sanggarId.isEmpty) {
-    return _chatProvider(context, group, item, pesan: pesan);
+  final pemusikId = item['pemusik_id']?.toString() ?? '';
+  final komunitasId = item['komunitas_id']?.toString() ?? '';
+
+  // Tidak ada ID penyedia: fallback ke WhatsApp.
+  if (sanggarId.isEmpty && pemusikId.isEmpty && komunitasId.isEmpty) {
+    return _chatProviderWhatsApp(context, group, item, pesan: pesan);
   }
 
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final draf = pesan ?? 'Halo, saya ingin menanyakan pesanan '
+      '${group['order_code'] ?? ''}.';
+
   try {
-    final mulai = await ChatService.mulaiChatSanggar(sanggarId);
-    navigator.push(
-      MaterialPageRoute(
-        builder: (_) => ChatRoomScreen(
-          percakapanId: mulai.percakapanId,
-          peran: PeranChat.pelanggan,
-          judul: _namaProvider(item),
-          fotoUrl: item['sanggar']?['foto_url']?.toString(),
-          adaPengelola: mulai.adaPengelola,
-          lawanId: sanggarId,
-          draf:
-              pesan ??
-              'Halo, saya ingin menanyakan pesanan '
-                  '${group['order_code'] ?? ''}.',
+    if (sanggarId.isNotEmpty) {
+      // ── Sanggar: in-app chat ──
+      final mulai = await ChatService.mulaiChatSanggar(sanggarId);
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => ChatRoomScreen(
+            percakapanId: mulai.percakapanId,
+            peran: PeranChat.pelanggan,
+            judul: _namaProvider(item),
+            fotoUrl: item['sanggar']?['foto_url']?.toString(),
+            adaPengelola: mulai.adaPengelola,
+            lawanId: sanggarId,
+            draf: draf,
+          ),
         ),
-      ),
-    );
+      );
+    } else {
+      // ── Pemusik / Komunitas: in-app chat ──
+      final isKomunitas = komunitasId.isNotEmpty;
+      final idChat = isKomunitas ? komunitasId : pemusikId;
+      final mulai = await ChatService.mulaiChatPemusik(
+        idChat,
+        komunitas: isKomunitas,
+      );
+      final foto = (item['pemusik']?['foto_url'] ??
+              item['komunitas']?['foto_url'])
+          ?.toString();
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => ChatRoomScreen(
+            percakapanId: mulai.percakapanId,
+            peran: PeranChat.pelanggan,
+            judul: _namaProvider(item),
+            fotoUrl: foto,
+            adaPengelola: mulai.adaPengelola,
+            lawanId: isKomunitas ? null : idChat,
+            jenisLawan: JenisLawanChat.pemusik,
+            draf: draf,
+          ),
+        ),
+      );
+    }
   } catch (e) {
     debugPrint('[Chat] Gagal membuka chat dari pesanan: $e');
     messenger.showSnackBar(

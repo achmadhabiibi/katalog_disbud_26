@@ -1694,10 +1694,18 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             ),
             const SizedBox(width: 8),
 
-            // Chat WhatsApp Button (Tokopedia Store Chat)
+            // Chat dalam aplikasi (WhatsApp ada di Kontak & Media Sosial)
             OutlinedButton.icon(
-              onPressed: () => _hubungiWhatsApp(kontak),
-              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 14),
+              onPressed: _membukaChat ? null : _bukaChat,
+              icon: _membukaChat
+                  ? const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.5,
+                        color: orange,
+                      ),
+                    )
+                  : const Icon(Icons.chat_bubble_outline_rounded, size: 14),
               label: const Text('Chat'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: orange,
