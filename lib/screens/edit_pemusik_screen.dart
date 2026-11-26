@@ -40,7 +40,7 @@ class EditPemusikScreen extends StatefulWidget {
 }
 
 class _EditPemusikScreenState extends State<EditPemusikScreen> {
-  static const Color orange = Color(0xFFFF7A00);
+  static const Color orange = Color(0xFFD9531E);
   static const Color background = Color(0xFFFFFAF4);
   static const Color textDark = Color(0xFF2D2925);
   static const Color textGrey = Color(0xFF7C746D);
@@ -106,9 +106,7 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     _id = data['id']?.toString();
     wilayah = wilayahAwal(data['wilayah'], data['alamat_lengkap']);
 
-    final foto = _stringValue(data['foto_profil_url']).trim().isNotEmpty
-        ? _stringValue(data['foto_profil_url']).trim()
-        : _stringValue(data['foto_url']).trim();
+    final foto = _stringValue(data['foto_profil_url']).trim();
     fotoUrl = foto.isEmpty ? null : foto;
 
     _teks = {
@@ -270,12 +268,11 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     try {
       final row = await supabase
           .from('pemusik')
-          .select('foto_url, foto_profil_url')
+          .select('foto_profil_url')
           .eq('id', id)
           .maybeSingle();
       final profil = row?['foto_profil_url']?.toString().trim() ?? '';
-      final utama = row?['foto_url']?.toString().trim() ?? '';
-      final foto = profil.isNotEmpty ? profil : utama;
+      final foto = profil;
       if (mounted) setState(() => fotoUrl = foto.isEmpty ? null : foto);
     } catch (_) {
       // Pratinjau foto saja; data form tidak terpengaruh.
@@ -368,22 +365,41 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
             // ======================================================
             // FOTO
             // ======================================================
-            _sectionTitle(tr('Foto Pemusik', 'Musician Photo')),
+            _sectionTitle(tr('Foto Profil Pemusik', 'Musician Profile Photo')),
 
             const SizedBox(height: 10),
 
-            Container(
-              width: double.infinity,
-              height: 190,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFECE4DC)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: fotoUrl != null
-                  ? GambarJaringan(fotoUrl!, saatGagal: _fotoPlaceholder())
-                  : _fotoPlaceholder(),
+            Row(
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFECE4DC)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: fotoUrl != null
+                      ? GambarJaringan(
+                          fotoUrl!,
+                          lebarTampil: 192,
+                          tinggiTampil: 192,
+                          saatGagal: _fotoPlaceholder(),
+                        )
+                      : _fotoPlaceholder(),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    tr(
+                      'Foto persegi ini digunakan sebagai avatar dan foto kartu. Foto utama dikelola terpisah.',
+                      'This square photo is used for the avatar and cards. The main photo is managed separately.',
+                    ),
+                    style: const TextStyle(color: textGrey, height: 1.4),
+                  ),
+                ),
+              ],
             ),
 
             const SizedBox(height: 10),

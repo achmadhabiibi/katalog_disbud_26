@@ -642,8 +642,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final urlUtama = item['foto_url']?.toString().trim() ?? '';
     if (urlUtama.isNotEmpty) {
       captions[urlUtama] = _isKomunitas
-          ? tr('Foto profil utama $nama', 'Main profile photo of $nama')
-          : tr('Foto profil utama musisi $nama', 'Main profile photo of musician $nama');
+          ? tr('Foto utama $nama', 'Main photo of $nama')
+          : tr('Foto utama musisi $nama', 'Main photo of musician $nama');
     }
 
     if (_isKomunitas) {
@@ -752,7 +752,8 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       collections.add((judul: title, urls: urls));
     }
 
-    // Foto profil dan foto utama
+    // Profil tetap menjadi koleksi tersendiri; carousel menampilkannya utuh
+    // agar potret tidak terpotong atau diregangkan.
     if (!_isKomunitas) {
       addCollection(tr('Profil', 'Profile'), [item['foto_profil_url']]);
     }
@@ -1231,6 +1232,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     return KatalogHeroCarousel(
       koleksi: galeri.koleksi,
       semuaFoto: galeri.semua,
+      fotoProfil: {
+        if (!_isKomunitas &&
+            (item['foto_profil_url']?.toString().trim().isNotEmpty ?? false))
+          item['foto_profil_url'].toString().trim(),
+      },
       captions: galeri.keterangan,
       isAdmin: isAdmin,
       onBukaGaleri: (photos, idx) => _showFullGallery(photos, idx),
@@ -1263,15 +1269,41 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             const SizedBox(height: 8),
           ],
 
-          // Musician Name
-          Text(
-            nama,
-            style: const TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-              color: textDark,
-              height: 1.3,
-            ),
+          // Avatar memakai slot profil persegi; tidak pernah dipakai
+          // sebagai gambar cover pada carousel di atas.
+          Row(
+            children: [
+              if (!_isKomunitas &&
+                  (item['foto_profil_url']?.toString().trim().isNotEmpty ??
+                      false)) ...[
+                ClipOval(
+                  child: SizedBox.square(
+                    dimension: 48,
+                    child: GambarJaringan(
+                      item['foto_profil_url'].toString(),
+                      lebarTampil: 96,
+                      tinggiTampil: 96,
+                      saatGagal: const ColoredBox(
+                        color: Color(0xFFF3EEE9),
+                        child: Icon(Icons.music_note_rounded, color: orange),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Text(
+                  nama,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    color: textDark,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
           ),
 
           // Stage Name / Tagline

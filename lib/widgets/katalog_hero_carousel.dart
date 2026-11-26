@@ -40,6 +40,7 @@ class KatalogHeroCarousel extends StatefulWidget {
     required this.onBukaGaleri,
     this.onTakeDownFoto,
     this.aspectRatio,
+    this.fotoProfil = const <String>{},
   });
 
   /// Daftar koleksi/kategori foto beserta daftar URL masing-masing.
@@ -65,6 +66,9 @@ class KatalogHeroCarousel extends StatefulWidget {
 
   /// Rasio aspek carousel (default: 2.2 untuk layar lebar, 1.25 untuk ponsel).
   final double? aspectRatio;
+
+  /// Foto profil tampil utuh di frame hero; foto cover lain tetap mengisi.
+  final Set<String> fotoProfil;
 
   @override
   State<KatalogHeroCarousel> createState() => _KatalogHeroCarouselState();
@@ -323,6 +327,10 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
                     onTap: () => widget.onBukaGaleri(photos, index),
                     child: GambarJaringan(
                       url,
+                      fit: widget.fotoProfil.contains(url)
+                          ? BoxFit.contain
+                          : BoxFit.cover,
+                      latar: const Color(0xFFF3EEE9),
                       saatGagal: const LogoCadangan(skala: 0.45, opasitas: 0.6),
                     ),
                   );
