@@ -27,15 +27,16 @@ class AdminUploadGambarPemusikScreen extends StatefulWidget {
 
 class _AdminUploadGambarPemusikScreenState
     extends State<AdminUploadGambarPemusikScreen> {
-  static const Color orange = Color(0xFFFF6F00);
-  static const Color orangeDark = Color(0xFFB85D19);
-  static const Color background = Color(0xFFF7F7F7);
-  static const String bucketName = 'galeri_sanggar';
+  static const Color orange = Color(0xFFD9531E);
+  static const Color orangeDark = Color(0xFFD9531E);
+  static const Color background = Color(0xFFFFFAF7);
+  static const String bucketName = 'pemusik-media';
 
   final SupabaseClient supabase = Supabase.instance.client;
   final ImagePicker picker = ImagePicker();
 
   String? fotoUtamaUrl;
+  String? fotoProfilUrl;
   List<Map<String, dynamic>> fotoAlatMusikList = [];
   List<Map<String, dynamic>> fotoPenampilanList = [];
 
@@ -53,7 +54,7 @@ class _AdminUploadGambarPemusikScreenState
     try {
       final pemusikData = await supabase
           .from('pemusik')
-          .select('foto_url')
+          .select('foto_url, foto_profil_url')
           .eq('id', widget.pemusikId)
           .maybeSingle();
 
@@ -75,6 +76,7 @@ class _AdminUploadGambarPemusikScreenState
       if (!mounted) return;
       setState(() {
         fotoUtamaUrl = pemusikData?['foto_url']?.toString();
+        fotoProfilUrl = pemusikData?['foto_profil_url']?.toString();
         fotoAlatMusikList = List<Map<String, dynamic>>.from(results[0] as List);
         fotoPenampilanList = List<Map<String, dynamic>>.from(
           results[1] as List,
@@ -100,7 +102,7 @@ class _AdminUploadGambarPemusikScreenState
     final compressedBytes = await ImageCompressHelper.compressImage(bytes);
 
     final fileName =
-        'pemusik/${widget.pemusikId}/$folder/${DateTime.now().millisecondsSinceEpoch}_${compressedBytes.lengthInBytes}.jpg';
+        '${widget.pemusikId}/$folder/${DateTime.now().microsecondsSinceEpoch}_${compressedBytes.lengthInBytes}.jpg';
 
     await supabase.storage
         .from(bucketName)
@@ -109,7 +111,7 @@ class _AdminUploadGambarPemusikScreenState
           compressedBytes,
           fileOptions: const FileOptions(
             contentType: 'image/jpeg',
-            upsert: true,
+            upsert: false,
           ),
         );
 
@@ -197,10 +199,19 @@ class _AdminUploadGambarPemusikScreenState
     if (!confirmed) return;
 
     try {
-      await supabase
+      final updated = await supabase
           .from('pemusik')
           .update({'foto_url': null})
-          .eq('id', widget.pemusikId);
+          .eq('id', widget.pemusikId)
+          .select('id');
+      if (updated.isEmpty) {
+        throw Exception(
+          tr(
+            'Foto tidak dapat dihapus. Periksa izin akun.',
+            'The photo could not be removed. Check account permissions.',
+          ),
+        );
+      }
 
       if (!mounted) return;
       setState(() {
@@ -215,6 +226,103 @@ class _AdminUploadGambarPemusikScreenState
           tr(
             'Gagal menghapus foto utama: ${pesanGalatUmum(e)}',
             'Failed to delete main photo: ${pesanGalatUmum(e)}',
+          ),
+          error: true,
+        );
+      }
+    }
+  }
+
+  Future<void> _pilihFotoProfil() async {
+    try {
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+        maxWidth: 1600,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        isUploading = true;
+        uploadMessage = tr(
+          'Mengunggah foto profil...',
+          'Uploading profile photo...',
+        );
+      });
+      final url = await _uploadBinary(bytes, 'profil');
+      final updated = await supabase
+          .from('pemusik')
+          .update({'foto_profil_url': url})
+          .eq('id', widget.pemusikId)
+          .select('id');
+      if (updated.isEmpty) {
+        throw Exception(
+          tr(
+            'Foto profil tidak tersimpan. Periksa izin akun.',
+            'The profile photo was not saved. Check account permissions.',
+          ),
+        );
+      }
+      if (!mounted) return;
+      setState(() => fotoProfilUrl = url);
+      _showMessage(
+        tr('Foto profil berhasil diperbarui.', 'Profile photo updated.'),
+      );
+    } catch (e) {
+      if (mounted) {
+        _showMessage(
+          tr(
+            'Gagal mengunggah foto profil: ${pesanGalatUmum(e)}',
+            'Failed to upload profile photo: ${pesanGalatUmum(e)}',
+          ),
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUploading = false;
+          uploadMessage = null;
+        });
+      }
+    }
+  }
+
+  Future<void> _hapusFotoProfil() async {
+    final confirmed = await _confirmDialog(
+      tr('Hapus Foto Profil', 'Delete Profile Photo'),
+      tr(
+        'Hapus foto profil Pemusik ini?',
+        'Delete this musician profile photo?',
+      ),
+    );
+    if (!confirmed) return;
+    try {
+      final updated = await supabase
+          .from('pemusik')
+          .update({'foto_profil_url': null})
+          .eq('id', widget.pemusikId)
+          .select('id');
+      if (updated.isEmpty) {
+        throw Exception(
+          tr(
+            'Foto profil tidak dapat dihapus. Periksa izin akun.',
+            'The profile photo could not be removed. Check account permissions.',
+          ),
+        );
+      }
+      if (!mounted) return;
+      setState(() => fotoProfilUrl = null);
+      _showMessage(
+        tr('Foto profil berhasil dihapus.', 'Profile photo removed.'),
+      );
+    } catch (e) {
+      if (mounted) {
+        _showMessage(
+          tr(
+            'Gagal menghapus foto profil: ${pesanGalatUmum(e)}',
+            'Failed to remove profile photo: ${pesanGalatUmum(e)}',
           ),
           error: true,
         );
@@ -675,8 +783,8 @@ class _AdminUploadGambarPemusikScreenState
                     const SizedBox(height: 4),
                     Text(
                       tr(
-                        'Kelola foto profil utama, foto alat musik/instrumen, dan galeri penampilan panggung.',
-                        'Manage the main profile photo, instrument photos and stage performance gallery.',
+                        'Kelola Foto Profil Pemusik, foto utama, galeri instrumen, dan foto penampilan.',
+                        'Manage the musician profile photo, main photo, instrument gallery and performance photos.',
                       ),
                       style: TextStyle(
                         color: Colors.grey.shade600,
@@ -686,14 +794,37 @@ class _AdminUploadGambarPemusikScreenState
                     ),
                     const SizedBox(height: 20),
 
-                    // 1. FOTO UTAMA
+                    // Profil untuk avatar, dan foto utama/cover untuk katalog.
                     _buildSectionCard(
-                      title: tr('Foto Profil Utama', 'Main Profile Photo'),
+                      title: tr('Foto Profil Pemusik', 'Musician Profile Photo'),
                       subtitle: tr(
-                        'Foto utama yang tampil di kartu dan header pemusik.',
-                        'The main photo shown on the musician\'s card and header.',
+                        'Dipakai sebagai avatar profil. Jika kosong, katalog memakai foto utama.',
+                        'Used as the profile avatar. The catalogue falls back to the main photo when empty.',
                       ),
-                      child: _buildFotoUtamaContent(),
+                      child: _buildFotoTunggalContent(
+                        url: fotoProfilUrl,
+                        onPilih: _pilihFotoProfil,
+                        onHapus: _hapusFotoProfil,
+                        labelPilih: tr('Pilih Foto Profil', 'Choose Profile Photo'),
+                        labelGanti: tr('Ganti Foto Profil', 'Change Profile Photo'),
+                      ),
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    _buildSectionCard(
+                      title: tr('Foto Utama & Galeri', 'Main Photo & Gallery'),
+                      subtitle: tr(
+                        'Foto utama tampil di kartu dan header. Tambahkan foto instrumen dan penampilan ke galeri.',
+                        'The main photo appears on catalogue cards and headers. Add instrument and performance photos to the gallery.',
+                      ),
+                      child: _buildFotoTunggalContent(
+                        url: fotoUtamaUrl,
+                        onPilih: _pilihFotoUtama,
+                        onHapus: _hapusFotoUtama,
+                        labelPilih: tr('Pilih Foto Utama', 'Choose Main Photo'),
+                        labelGanti: tr('Ganti Foto Utama', 'Change Main Photo'),
+                      ),
                     ),
 
                     const SizedBox(height: 20),
@@ -809,15 +940,8 @@ class _AdminUploadGambarPemusikScreenState
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE8E2D9)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE8E2D9), width: 1),
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -851,8 +975,14 @@ class _AdminUploadGambarPemusikScreenState
     );
   }
 
-  Widget _buildFotoUtamaContent() {
-    if (fotoUtamaUrl != null && fotoUtamaUrl!.isNotEmpty) {
+  Widget _buildFotoTunggalContent({
+    required String? url,
+    required VoidCallback onPilih,
+    required VoidCallback onHapus,
+    required String labelPilih,
+    required String labelGanti,
+  }) {
+    if (url != null && url.isNotEmpty) {
       return Row(
         children: [
           ClipRRect(
@@ -861,7 +991,7 @@ class _AdminUploadGambarPemusikScreenState
               width: 110,
               height: 110,
               child: GambarJaringan(
-                fotoUtamaUrl!,
+                url,
                 lebarTampil: 110,
                 tinggiTampil: 110,
                 saatGagal: _fotoRusak(),
@@ -874,9 +1004,9 @@ class _AdminUploadGambarPemusikScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 OutlinedButton.icon(
-                  onPressed: isUploading ? null : _pilihFotoUtama,
+                  onPressed: isUploading ? null : onPilih,
                   icon: const Icon(Icons.edit, size: 16),
-                  label: Text(tr('Ganti Foto Utama', 'Change Main Photo')),
+                  label: Text(labelGanti),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: orangeDark,
                     side: const BorderSide(color: orangeDark),
@@ -887,7 +1017,7 @@ class _AdminUploadGambarPemusikScreenState
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
-                  onPressed: isUploading ? null : _hapusFotoUtama,
+                  onPressed: isUploading ? null : onHapus,
                   icon: const Icon(Icons.delete_outline, size: 16),
                   label: Text(tr('Hapus', 'Delete')),
                   style: TextButton.styleFrom(
@@ -902,9 +1032,9 @@ class _AdminUploadGambarPemusikScreenState
     }
 
     return OutlinedButton.icon(
-      onPressed: isUploading ? null : _pilihFotoUtama,
+      onPressed: isUploading ? null : onPilih,
       icon: const Icon(Icons.add_a_photo_outlined),
-      label: Text(tr('Pilih Foto Profil Utama', 'Select Main Profile Photo')),
+      label: Text(labelPilih),
       style: OutlinedButton.styleFrom(
         foregroundColor: orangeDark,
         side: const BorderSide(color: orangeDark),

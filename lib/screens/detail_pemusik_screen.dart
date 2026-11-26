@@ -271,6 +271,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     bool sama(Object? nilai) => nilai?.toString().trim() == url;
 
     final fotoUtama = sama(item['foto_url']);
+    final fotoProfil = !_isKomunitas && sama(item['foto_profil_url']);
     final barisFoto = [
       ...fotoAlatMusikList,
       ...fotoPenampilanList,
@@ -286,6 +287,11 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
           item['id'],
           {'foto_url': null},
         );
+      }
+      if (fotoProfil) {
+        await TakeDownService.ubahBaris('pemusik', item['id'], {
+          'foto_profil_url': null,
+        });
       }
       for (final f in barisFoto) {
         await TakeDownService.hapusBaris('pemusik_foto', f['id']);
@@ -308,6 +314,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     // List baru (bukan diubah di tempat): cache galeri dihitung ulang.
     setState(() {
       if (fotoUtama) item = {...item, 'foto_url': null};
+      if (fotoProfil) item = {...item, 'foto_profil_url': null};
       fotoAlatMusikList = fotoAlatMusikList
           .where((f) => !sama(f['foto_url']))
           .toList();
@@ -625,7 +632,13 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final captions = <String, String>{};
     final nama = _namaPenyedia;
 
-    // 1. Foto Profil Utama
+    // Foto profil terpisah dari foto utama/cover.
+    final urlProfil = item['foto_profil_url']?.toString().trim() ?? '';
+    if (!_isKomunitas && urlProfil.isNotEmpty) {
+      captions[urlProfil] = tr('Foto profil $nama', 'Profile photo of $nama');
+    }
+
+    // 1. Foto utama
     final urlUtama = item['foto_url']?.toString().trim() ?? '';
     if (urlUtama.isNotEmpty) {
       captions[urlUtama] = _isKomunitas
@@ -739,7 +752,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       collections.add((judul: title, urls: urls));
     }
 
-    // 1. Foto Profil Utama
+    // Foto profil dan foto utama
+    if (!_isKomunitas) {
+      addCollection(tr('Profil', 'Profile'), [item['foto_profil_url']]);
+    }
     addCollection(tr('Utama', 'Main'), [item['foto_url']]);
 
     if (_isKomunitas) {

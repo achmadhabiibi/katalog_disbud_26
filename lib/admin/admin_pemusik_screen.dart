@@ -574,7 +574,10 @@ class _PemusikCard extends StatelessWidget {
     final jenis = item['jenis_pemusik']?.toString().trim() ?? '';
     final genre = _arrayToString(item['genre_musik']);
     final alat = _arrayToString(item['alat_musik']);
-    final foto = item['foto_url']?.toString().trim() ?? '';
+    final fotoProfil = item['foto_profil_url']?.toString().trim() ?? '';
+    final foto = fotoProfil.isNotEmpty
+        ? fotoProfil
+        : item['foto_url']?.toString().trim() ?? '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),

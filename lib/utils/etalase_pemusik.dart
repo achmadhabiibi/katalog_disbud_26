@@ -109,7 +109,10 @@ class KelengkapanPemusik {
     return KelengkapanPemusik._([
       (label: tr('Nama musisi', 'Musician name'), terisi: isi('nama_musisi')),
       (label: tr('Nama panggung', 'Stage name'), terisi: isi('nama_panggung')),
-      (label: tr('Foto profil', 'Profile photo'), terisi: isi('foto_url')),
+      (
+        label: tr('Foto profil', 'Profile photo'),
+        terisi: isi('foto_profil_url') || isi('foto_url'),
+      ),
       (label: tr('Biografi', 'Biography'), terisi: isi('deskripsi_biografi')),
       (label: tr('Wilayah', 'Region'), terisi: isi('wilayah')),
       (

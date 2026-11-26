@@ -106,7 +106,9 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     _id = data['id']?.toString();
     wilayah = wilayahAwal(data['wilayah'], data['alamat_lengkap']);
 
-    final foto = _stringValue(data['foto_url']).trim();
+    final foto = _stringValue(data['foto_profil_url']).trim().isNotEmpty
+        ? _stringValue(data['foto_profil_url']).trim()
+        : _stringValue(data['foto_url']).trim();
     fotoUrl = foto.isEmpty ? null : foto;
 
     _teks = {
@@ -206,7 +208,19 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
         return;
       }
 
-      await supabase.from('pemusik').update(payload).eq('id', _id!);
+      final updated = await supabase
+          .from('pemusik')
+          .update(payload)
+          .eq('id', _id!)
+          .select('id');
+      if (updated.isEmpty) {
+        throw Exception(
+          tr(
+            'Data pemusik tidak tersimpan. Periksa izin akun.',
+            'Musician data was not saved. Check account permissions.',
+          ),
+        );
+      }
 
       final refreshed = await supabase
           .from('pemusik')
@@ -256,10 +270,12 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
     try {
       final row = await supabase
           .from('pemusik')
-          .select('foto_url')
+          .select('foto_url, foto_profil_url')
           .eq('id', id)
           .maybeSingle();
-      final foto = row?['foto_url']?.toString().trim() ?? '';
+      final profil = row?['foto_profil_url']?.toString().trim() ?? '';
+      final utama = row?['foto_url']?.toString().trim() ?? '';
+      final foto = profil.isNotEmpty ? profil : utama;
       if (mounted) setState(() => fotoUrl = foto.isEmpty ? null : foto);
     } catch (_) {
       // Pratinjau foto saja; data form tidak terpengaruh.
