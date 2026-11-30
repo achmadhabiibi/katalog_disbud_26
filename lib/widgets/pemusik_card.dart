@@ -80,7 +80,7 @@ class PemusikCard extends StatelessWidget {
               : tr('Pemusik $jenis', '$jenis Musician'));
 
     return IsiKatalog(
-      // Foto kartu: profil -> utama -> galeri pertama -> placeholder.
+      // Foto kartu: utama -> galeri pertama -> profil -> placeholder.
       fotoUrl: fotoPemusik(pemusik),
       judul: nama,
       deskripsi: deskripsi,

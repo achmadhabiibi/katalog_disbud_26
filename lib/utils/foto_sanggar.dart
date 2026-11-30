@@ -94,16 +94,14 @@ String fotoKomunitas(Map<String, dynamic> k) {
   return '';
 }
 
-/// Foto terbaik untuk kartu katalog pemusik, diperiksa berurutan:
-///   1. `foto_profil_url` (avatar)
-///   2. `foto_url`        (foto utama / cover)
-///   3. Foto pertama dari relasi `pemusik_foto` (galeri, urutan terkecil)
+/// Foto cover/utama untuk kartu katalog pemusik, diperiksa berurutan:
+///   1. `foto_url`        (foto utama / cover)
+///   2. Foto pertama dari relasi `pemusik_foto` (galeri, urutan terkecil)
+///   3. `foto_profil_url` (cadangan bila foto utama & galeri kosong)
 /// String kosong bila belum ada foto sama sekali.
 String fotoPemusik(Map<String, dynamic> p) {
-  for (final key in const ['foto_profil_url', 'foto_url']) {
-    final url = urlFotoValid(p[key]);
-    if (url.isNotEmpty) return url;
-  }
+  final utama = urlFotoValid(p['foto_url']);
+  if (utama.isNotEmpty) return utama;
 
   // Galeri: relasi pemusik_foto yang di-join oleh query katalog.
   final list = p['pemusik_foto'];
@@ -125,6 +123,18 @@ String fotoPemusik(Map<String, dynamic> p) {
     }
   }
 
+  return urlFotoValid(p['foto_profil_url']);
+}
+
+/// Foto profil/avatar khusus untuk pemusik, diperiksa berurutan:
+///   1. `foto_profil_url` (foto profil)
+///   2. `foto_url`        (cadangan bila foto profil kosong)
+/// String kosong bila belum ada foto sama sekali.
+String fotoProfilPemusik(Map<String, dynamic> p) {
+  for (final key in const ['foto_profil_url', 'foto_url']) {
+    final url = urlFotoValid(p[key]);
+    if (url.isNotEmpty) return url;
+  }
   return '';
 }
 

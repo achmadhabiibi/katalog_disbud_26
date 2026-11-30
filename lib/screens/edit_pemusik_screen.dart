@@ -393,8 +393,8 @@ class _EditPemusikScreenState extends State<EditPemusikScreen> {
                 Expanded(
                   child: Text(
                     tr(
-                      'Foto persegi ini digunakan sebagai avatar dan foto kartu. Foto utama dikelola terpisah.',
-                      'This square photo is used for the avatar and cards. The main photo is managed separately.',
+                      'Foto persegi ini digunakan sebagai avatar profil pemusik. Foto utama & galeri dikelola terpisah.',
+                      'This square photo is used as the musician profile avatar. Main photo & gallery are managed separately.',
                     ),
                     style: const TextStyle(color: textGrey, height: 1.4),
                   ),

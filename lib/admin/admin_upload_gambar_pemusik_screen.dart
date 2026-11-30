@@ -143,12 +143,8 @@ class _AdminUploadGambarPemusikScreenState
       });
 
       final url = await _uploadBinary(bytes, 'utama');
-      // Sinkronisasi: foto utama juga mengisi foto_profil_url bila kosong,
-      // supaya kartu katalog langsung menampilkan gambar.
+      // Foto utama & galeri disimpan terpisah dari foto profil.
       final updateMap = <String, dynamic>{'foto_url': url};
-      if (fotoProfilUrl == null || fotoProfilUrl!.trim().isEmpty) {
-        updateMap['foto_profil_url'] = url;
-      }
       // select() agar update yang diblokir RLS (0 baris) tidak lolos diam-diam.
       final updated = await supabase
           .from('pemusik')
@@ -167,10 +163,6 @@ class _AdminUploadGambarPemusikScreenState
       if (!mounted) return;
       setState(() {
         fotoUtamaUrl = url;
-        // Sinkronisasi lokal agar UI konsisten.
-        if (fotoProfilUrl == null || fotoProfilUrl!.trim().isEmpty) {
-          fotoProfilUrl = url;
-        }
       });
       _showMessage(
         tr(
@@ -209,11 +201,7 @@ class _AdminUploadGambarPemusikScreenState
     if (!confirmed) return;
 
     try {
-      // Bila foto_profil_url menunjuk ke URL yang sama, hapus juga.
       final updateMap = <String, dynamic>{'foto_url': null};
-      if (fotoProfilUrl != null && fotoProfilUrl == fotoUtamaUrl) {
-        updateMap['foto_profil_url'] = null;
-      }
       final updated = await supabase
           .from('pemusik')
           .update(updateMap)
@@ -230,7 +218,6 @@ class _AdminUploadGambarPemusikScreenState
 
       if (!mounted) return;
       setState(() {
-        if (fotoProfilUrl == fotoUtamaUrl) fotoProfilUrl = null;
         fotoUtamaUrl = null;
       });
       _showMessage(
@@ -267,11 +254,8 @@ class _AdminUploadGambarPemusikScreenState
         );
       });
       final url = await _uploadBinary(bytes, 'profil');
-      // Sinkronisasi: foto profil juga mengisi foto_url bila kosong.
+      // Foto profil disimpan terpisah dan tidak mengubah foto utama & galeri.
       final updateMap = <String, dynamic>{'foto_profil_url': url};
-      if (fotoUtamaUrl == null || fotoUtamaUrl!.trim().isEmpty) {
-        updateMap['foto_url'] = url;
-      }
       final updated = await supabase
           .from('pemusik')
           .update(updateMap)
@@ -288,9 +272,6 @@ class _AdminUploadGambarPemusikScreenState
       if (!mounted) return;
       setState(() {
         fotoProfilUrl = url;
-        if (fotoUtamaUrl == null || fotoUtamaUrl!.trim().isEmpty) {
-          fotoUtamaUrl = url;
-        }
       });
       _showMessage(
         tr('Foto profil berhasil diperbarui.', 'Profile photo updated.'),
@@ -326,9 +307,6 @@ class _AdminUploadGambarPemusikScreenState
     if (!confirmed) return;
     try {
       final updateMap = <String, dynamic>{'foto_profil_url': null};
-      if (fotoUtamaUrl != null && fotoUtamaUrl == fotoProfilUrl) {
-        updateMap['foto_url'] = null;
-      }
       final updated = await supabase
           .from('pemusik')
           .update(updateMap)
@@ -344,7 +322,6 @@ class _AdminUploadGambarPemusikScreenState
       }
       if (!mounted) return;
       setState(() {
-        if (fotoUtamaUrl == fotoProfilUrl) fotoUtamaUrl = null;
         fotoProfilUrl = null;
       });
       _showMessage(
@@ -831,8 +808,8 @@ class _AdminUploadGambarPemusikScreenState
                     _buildSectionCard(
                       title: tr('Foto Profil Pemusik', 'Musician Profile Photo'),
                       subtitle: tr(
-                        'Dipakai sebagai avatar profil. Jika kosong, katalog memakai foto utama.',
-                        'Used as the profile avatar. The catalogue falls back to the main photo when empty.',
+                        'Dipakai sebagai avatar profil pemusik. Tersimpan terpisah dari foto utama & galeri.',
+                        'Used as the musician profile avatar. Stored separately from the main photo & gallery.',
                       ),
                       child: _buildFotoTunggalContent(
                         url: fotoProfilUrl,
@@ -848,8 +825,8 @@ class _AdminUploadGambarPemusikScreenState
                     _buildSectionCard(
                       title: tr('Foto Utama & Galeri', 'Main Photo & Gallery'),
                       subtitle: tr(
-                        'Foto utama tampil di kartu dan header. Tambahkan foto instrumen dan penampilan ke galeri.',
-                        'The main photo appears on catalogue cards and headers. Add instrument and performance photos to the gallery.',
+                        'Foto utama tampil di kartu katalog dan header detail. Tambahkan foto instrumen dan penampilan ke galeri.',
+                        'The main photo appears on catalogue cards and the detail header. Add instrument and performance photos to the gallery.',
                       ),
                       child: _buildFotoTunggalContent(
                         url: fotoUtamaUrl,

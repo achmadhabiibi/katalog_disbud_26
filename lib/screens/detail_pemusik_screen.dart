@@ -19,6 +19,7 @@ import '../admin/admin_upload_gambar_pemusik_screen.dart';
 import '../chat/chat_room_screen.dart';
 import '../services/chat_service.dart';
 import '../utils/etalase_pemusik.dart';
+import '../utils/foto_sanggar.dart';
 import '../utils/localized_data.dart';
 import '../services/whatsapp_helper.dart';
 import '../services/maps_launcher_helper.dart';
@@ -632,18 +633,18 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     final captions = <String, String>{};
     final nama = _namaPenyedia;
 
-    // Foto profil terpisah dari foto utama/cover.
-    final urlProfil = item['foto_profil_url']?.toString().trim() ?? '';
-    if (!_isKomunitas && urlProfil.isNotEmpty) {
-      captions[urlProfil] = tr('Foto profil $nama', 'Profile photo of $nama');
-    }
-
-    // 1. Foto utama
+    // 1. Foto utama (selalu diprioritaskan di hero)
     final urlUtama = item['foto_url']?.toString().trim() ?? '';
     if (urlUtama.isNotEmpty) {
       captions[urlUtama] = _isKomunitas
           ? tr('Foto utama $nama', 'Main photo of $nama')
           : tr('Foto utama musisi $nama', 'Main photo of musician $nama');
+    }
+
+    // Foto profil terpisah dari foto utama/cover.
+    final urlProfil = item['foto_profil_url']?.toString().trim() ?? '';
+    if (!_isKomunitas && urlProfil.isNotEmpty && !captions.containsKey(urlProfil)) {
+      captions[urlProfil] = tr('Foto profil $nama', 'Profile photo of $nama');
     }
 
     if (_isKomunitas) {
@@ -752,11 +753,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       collections.add((judul: title, urls: urls));
     }
 
-    // Profil tetap menjadi koleksi tersendiri; carousel menampilkannya utuh
-    // agar potret tidak terpotong atau diregangkan.
-    if (!_isKomunitas) {
-      addCollection(tr('Profil', 'Profile'), [item['foto_profil_url']]);
-    }
+    // Foto utama tampil pertama di hero carousel, diikuti galeri.
     addCollection(tr('Utama', 'Main'), [item['foto_url']]);
 
     if (_isKomunitas) {
@@ -813,6 +810,10 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
       if (url.isNotEmpty) karyaUrls.add(url);
     }
     addCollection(tr('Portofolio', 'Portfolio'), karyaUrls);
+
+    // 5. Foto Profil (diletakkan terakhir sebagai koleksi terpisah / fallback
+    // bila foto utama dan galeri kosong).
+    addCollection(tr('Profil', 'Profile'), [item['foto_profil_url']]);
 
     return collections;
   }
@@ -1269,18 +1270,16 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             const SizedBox(height: 8),
           ],
 
-          // Avatar memakai slot profil persegi; tidak pernah dipakai
-          // sebagai gambar cover pada carousel di atas.
+          // Avatar memakai slot profil (fallback ke foto utama bila profil kosong);
+          // hero carousel di atas tetap memakai foto utama & galeri.
           Row(
             children: [
-              if (!_isKomunitas &&
-                  (item['foto_profil_url']?.toString().trim().isNotEmpty ??
-                      false)) ...[
+              if (!_isKomunitas && fotoProfilPemusik(item).isNotEmpty) ...[
                 ClipOval(
                   child: SizedBox.square(
                     dimension: 48,
                     child: GambarJaringan(
-                      item['foto_profil_url'].toString(),
+                      fotoProfilPemusik(item),
                       lebarTampil: 96,
                       tinggiTampil: 96,
                       saatGagal: const ColoredBox(
@@ -1553,7 +1552,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     String jenis,
     String kontak,
   ) {
-    final foto = item['foto_url']?.toString().trim() ?? '';
+    final foto = _isKomunitas ? fotoKomunitas(item) : fotoProfilPemusik(item);
     final verified = !_isKomunitas || item['is_verified'] == true;
 
     return Padding(
@@ -3095,7 +3094,7 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
     if (!mounted) return;
 
     final komunitas = _isKomunitas;
-    final foto = item['foto_url']?.toString().trim() ?? '';
+    final foto = _isKomunitas ? fotoKomunitas(item) : fotoProfilPemusik(item);
     setState(() => _membukaChat = true);
     try {
       final mulai = await ChatService.mulaiChatPemusik(

@@ -107,4 +107,52 @@ void main() {
       expect(fotoKomunitas(k), '');
     });
   });
+
+  group('fotoPemusik & fotoProfilPemusik', () {
+    test('fotoPemusik prioritaskan foto_url utama di atas foto_profil_url', () {
+      final p = {
+        'foto_url': 'https://example.com/utama.jpg',
+        'foto_profil_url': 'https://example.com/profil.jpg',
+        'pemusik_foto': [
+          {'foto_url': 'https://example.com/galeri1.jpg', 'urutan': 0},
+        ],
+      };
+      expect(fotoPemusik(p), 'https://example.com/utama.jpg');
+    });
+
+    test('fotoPemusik fallback ke galeri terurut lalu foto_profil_url', () {
+      final denganGaleri = {
+        'foto_url': '',
+        'foto_profil_url': 'https://example.com/profil.jpg',
+        'pemusik_foto': [
+          {'foto_url': 'https://example.com/galeri2.jpg', 'urutan': 2},
+          {'foto_url': 'https://example.com/galeri1.jpg', 'urutan': 0},
+        ],
+      };
+      expect(fotoPemusik(denganGaleri), 'https://example.com/galeri1.jpg');
+
+      final hanyaProfil = {
+        'foto_url': '',
+        'foto_profil_url': 'https://example.com/profil.jpg',
+        'pemusik_foto': [],
+      };
+      expect(fotoPemusik(hanyaProfil), 'https://example.com/profil.jpg');
+    });
+
+    test('fotoProfilPemusik prioritaskan foto_profil_url lalu fallback ke foto_url', () {
+      final lengkap = {
+        'foto_url': 'https://example.com/utama.jpg',
+        'foto_profil_url': 'https://example.com/profil.jpg',
+      };
+      expect(fotoProfilPemusik(lengkap), 'https://example.com/profil.jpg');
+
+      final tanpaProfil = {
+        'foto_url': 'https://example.com/utama.jpg',
+        'foto_profil_url': '',
+      };
+      expect(fotoProfilPemusik(tanpaProfil), 'https://example.com/utama.jpg');
+
+      expect(fotoProfilPemusik({'foto_url': 'invalid'}), '');
+    });
+  });
 }
