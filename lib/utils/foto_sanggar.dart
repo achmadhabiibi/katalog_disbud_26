@@ -94,6 +94,40 @@ String fotoKomunitas(Map<String, dynamic> k) {
   return '';
 }
 
+/// Foto terbaik untuk kartu katalog pemusik, diperiksa berurutan:
+///   1. `foto_profil_url` (avatar)
+///   2. `foto_url`        (foto utama / cover)
+///   3. Foto pertama dari relasi `pemusik_foto` (galeri, urutan terkecil)
+/// String kosong bila belum ada foto sama sekali.
+String fotoPemusik(Map<String, dynamic> p) {
+  for (final key in const ['foto_profil_url', 'foto_url']) {
+    final url = urlFotoValid(p[key]);
+    if (url.isNotEmpty) return url;
+  }
+
+  // Galeri: relasi pemusik_foto yang di-join oleh query katalog.
+  final list = p['pemusik_foto'];
+  if (list is List && list.isNotEmpty) {
+    final sorted = List.from(list);
+    sorted.sort((a, b) {
+      if (a is Map && b is Map) {
+        final ua = (a['urutan'] as num?)?.toInt() ?? 999;
+        final ub = (b['urutan'] as num?)?.toInt() ?? 999;
+        return ua.compareTo(ub);
+      }
+      return 0;
+    });
+    for (final item in sorted) {
+      if (item is Map) {
+        final url = urlFotoValid(item['foto_url'] ?? item['url']);
+        if (url.isNotEmpty) return url;
+      }
+    }
+  }
+
+  return '';
+}
+
 /// Daftar Sanggar Unggulan: yang punya foto lebih dulu, lalu grade A
 /// sebelum B; sanggar tanpa foto mengisi sisa tempat di belakang bila
 /// yang berfoto kurang dari [batas]. Urutan asal (nama) dipertahankan

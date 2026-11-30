@@ -520,7 +520,7 @@ class _PemusikListCard extends StatelessWidget {
 
     final namaPanggung = _value(['nama_panggung']);
 
-    final foto = _value(['foto_url']);
+    final foto = fotoPemusik(pemusik);
 
     final genre = _arrayValue('genre_musik');
 

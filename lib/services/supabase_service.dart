@@ -301,33 +301,44 @@ class SupabaseService {
     String? wilayah,
   }) async {
     Future<PostgrestList> jalankan(String? filterWilayah) {
-      var query = hanyaPemusikPublik(client.from('pemusik').select());
-
-      if (filterWilayah != null) query = query.or(filterWilayah);
-
-      // Filter jenis_pemusik
-      if (jenis != null && jenis.trim().isNotEmpty) {
-        query = query.eq('jenis_pemusik', jenis.trim());
-      }
-
-      // Filter unggulan
-      if (unggulan != null) {
-        query = query.eq('is_unggulan', unggulan);
-      }
-
-      // Search
-      final keyword = _kataKunciAman(search);
-      if (keyword.isNotEmpty) {
-        query = query.or(
-          'nama_musisi.ilike.%$keyword%,'
-          'nama_panggung.ilike.%$keyword%,'
-          'deskripsi.ilike.%$keyword%',
+      Future<PostgrestList> queryDengan(bool sertakanFoto) {
+        var query = hanyaPemusikPublik(
+          client.from('pemusik').select(
+            sertakanFoto ? '*, pemusik_foto(foto_url, urutan)' : '*',
+          ),
         );
+
+        if (filterWilayah != null) query = query.or(filterWilayah);
+
+        // Filter jenis_pemusik
+        if (jenis != null && jenis.trim().isNotEmpty) {
+          query = query.eq('jenis_pemusik', jenis.trim());
+        }
+
+        // Filter unggulan
+        if (unggulan != null) {
+          query = query.eq('is_unggulan', unggulan);
+        }
+
+        // Search
+        final keyword = _kataKunciAman(search);
+        if (keyword.isNotEmpty) {
+          query = query.or(
+            'nama_musisi.ilike.%$keyword%,'
+            'nama_panggung.ilike.%$keyword%,'
+            'deskripsi.ilike.%$keyword%',
+          );
+        }
+
+        return query
+            .order('is_unggulan', ascending: false)
+            .order('nama_musisi', ascending: true);
       }
 
-      return query
-          .order('is_unggulan', ascending: false)
-          .order('nama_musisi', ascending: true);
+      // Coba join pemusik_foto (foto galeri) supaya kartu katalog punya
+      // gambar cadangan bila foto_profil_url & foto_url kosong. Bila
+      // relasi belum ada (migrasi lama), fallback ke select tanpa join.
+      return queryDengan(true).catchError((_) => queryDengan(false));
     }
 
     final PostgrestList response;
@@ -545,7 +556,9 @@ class SupabaseService {
           .inFilter('grade', ['A', 'B'])
           .order('nama_sanggar', ascending: true)
           .limit(ambil),
-      hanyaPemusikPublik(client.from('pemusik').select())
+      hanyaPemusikPublik(
+        client.from('pemusik').select('*, pemusik_foto(foto_url, urutan)'),
+      )
           .or('nama_musisi.ilike.$pola,nama_panggung.ilike.$pola')
           .order('nama_musisi', ascending: true)
           .limit(ambil),

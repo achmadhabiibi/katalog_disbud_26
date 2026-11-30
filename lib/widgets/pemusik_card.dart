@@ -80,8 +80,8 @@ class PemusikCard extends StatelessWidget {
               : tr('Pemusik $jenis', '$jenis Musician'));
 
     return IsiKatalog(
-      // Foto utama adalah cover; kartu memakai slot avatar khusus.
-      fotoUrl: urlFotoValid(pemusik['foto_profil_url']),
+      // Foto kartu: profil -> utama -> galeri pertama -> placeholder.
+      fotoUrl: fotoPemusik(pemusik),
       judul: nama,
       deskripsi: deskripsi,
       harga: teksHarga(
