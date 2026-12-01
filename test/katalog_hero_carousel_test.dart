@@ -59,7 +59,7 @@ void main() {
   }
 
   group('KatalogHeroCarousel Tests', () {
-    testWidgets('menampilkan foto pertama, chip aktif, dan caption awal', (
+    testWidgets('menampilkan foto pertama, chip aktif, tanpa kartu caption', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestWidget());
@@ -75,11 +75,11 @@ void main() {
       expect(find.text('Ketua Sanggar (1)'), findsOneWidget);
       expect(find.text('Aktivitas (2)'), findsOneWidget);
 
-      // Initial caption displayed
-      expect(find.text('Foto profil utama Sanggar Gandrung'), findsOneWidget);
+      // Caption card should not be displayed
+      expect(find.text('Foto profil utama Sanggar Gandrung'), findsNothing);
     });
 
-    testWidgets('mengetuk chip menggeser foto dan memperbarui caption', (
+    testWidgets('mengetuk chip menggeser foto tanpa menampilkan caption', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestWidget());
@@ -94,14 +94,14 @@ void main() {
       // Counter should be 3/5 (index 2)
       expect(find.text('3/5'), findsOneWidget);
 
-      // Caption should update to Ketua context
+      // Caption should not be displayed
       expect(
         find.text('Ketua / Pimpinan Sanggar: Budi Santoso'),
-        findsOneWidget,
+        findsNothing,
       );
     });
 
-    testWidgets('menggeser PageView memperbarui chip dan caption', (
+    testWidgets('menggeser PageView memperbarui counter tanpa caption', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestWidget());
@@ -116,8 +116,8 @@ void main() {
       // Counter should be 2/5
       expect(find.text('2/5'), findsOneWidget);
 
-      // Caption should be Grup Tari
-      expect(find.text('Grup penari dan pengisi pentas'), findsOneWidget);
+      // Caption should not be displayed
+      expect(find.text('Grup penari dan pengisi pentas'), findsNothing);
     });
 
     testWidgets('membuka galeri saat foto diketuk', (tester) async {

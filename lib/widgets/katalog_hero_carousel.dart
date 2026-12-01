@@ -4,7 +4,7 @@ import 'gambar_jaringan.dart';
 import 'take_down.dart';
 
 // ============================================================
-// KATALOG HERO CAROUSEL WITH DYNAMIC CATEGORY & CAPTION SYNC
+// KATALOG HERO CAROUSEL WITH DYNAMIC CATEGORY SYNC
 // ============================================================
 //
 // Digunakan secara seragam di:
@@ -13,21 +13,16 @@ import 'take_down.dart';
 //   3. Detail Komunitas Musik (detail_pemusik_screen.dart [isKomunitas])
 //
 // Sinkronisasi 2 arah:
-//   - Geser foto: chip kategori aktif dan caption foto di bawah chip
-//     otomatis diperbarui; daftar chip otomatis bergulir agar chip
-//     aktif selalu tampak di layar.
-//   - Ketuk chip: PageView bergeser ke foto pertama kategori tersebut,
-//     dan caption langsung diperbarui.
+//   - Geser foto: chip kategori aktif otomatis diperbarui; daftar chip
+//     otomatis bergulir agar chip aktif selalu tampak di layar.
+//   - Ketuk chip: PageView bergeser ke foto pertama kategori tersebut.
 // ============================================================
 
 typedef KoleksiFoto = ({String judul, List<String> urls});
 
 const Color _orangePrimary = Color(0xFFFF7A00); // DisBud Warm Amber
 const Color _orangeDark = Color(0xFFE06500);
-const Color _bgNeutral = Color(0xFFF9FAFB);
-const Color _borderNeutral = Color(0xFFE5E7EB);
 const Color _textMuted = Color(0xFF6D7588);
-const Color _textCaption = Color(0xFF374151);
 
 class KatalogHeroCarousel extends StatefulWidget {
   const KatalogHeroCarousel({
@@ -188,81 +183,6 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
     }
   }
 
-  String _captionForIndex(int idx) {
-    if (widget.semuaFoto.isEmpty || idx < 0 || idx >= widget.semuaFoto.length) {
-      return '';
-    }
-    final url = widget.semuaFoto[idx];
-    final catIdx = _categoryForPhotoIndex(idx);
-    final catTitle = (catIdx >= 0 && catIdx < widget.koleksi.length)
-        ? widget.koleksi[catIdx].judul
-        : '';
-
-    if (widget.captions != null && widget.captions!.containsKey(url)) {
-      final cap = widget.captions![url]?.trim();
-      if (cap != null && cap.isNotEmpty) return cap;
-    }
-    if (widget.captionBuilder != null) {
-      final cap = widget.captionBuilder!(url, idx, catTitle).trim();
-      if (cap.isNotEmpty) return cap;
-    }
-    return catTitle;
-  }
-
-  Widget _buildCaptionRow(int currentIndex) {
-    final caption = _captionForIndex(currentIndex);
-    if (caption.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: _bgNeutral,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: _borderNeutral, width: 0.8),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 3,
-            height: 14,
-            decoration: BoxDecoration(
-              color: _orangeDark,
-              borderRadius: BorderRadius.circular(1.5),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              switchInCurve: Curves.easeIn,
-              switchOutCurve: Curves.easeOut,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-              child: Text(
-                caption,
-                key: ValueKey<String>(caption),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  height: 1.35,
-                  fontWeight: FontWeight.w500,
-                  color: _textCaption,
-                  letterSpacing: 0.1,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildCategoryChips() {
     if (widget.koleksi.length <= 1) return const SizedBox.shrink();
 
@@ -405,14 +325,6 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
 
         // Collection categories filter chips
         _buildCategoryChips(),
-
-        // Dynamic photo description / caption row
-        ValueListenableBuilder<int>(
-          valueListenable: _currentPhotoIndex,
-          builder: (_, idx, _) => _buildCaptionRow(
-            idx < photos.length ? idx : 0,
-          ),
-        ),
       ],
     );
   }
