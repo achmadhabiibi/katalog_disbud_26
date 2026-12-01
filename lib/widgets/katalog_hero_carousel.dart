@@ -155,6 +155,19 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
     }
   }
 
+  void _goToRelativePage(int delta) {
+    if (!_pageController.hasClients) return;
+    final current = _indeksTampil();
+    final target = (current + delta).clamp(0, widget.semuaFoto.length - 1);
+    if (target == current) return;
+
+    _pageController.animateToPage(
+      target,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   void _onChipTapped(int index) {
     if (index < 0 || index >= widget.koleksi.length) return;
     final col = widget.koleksi[index];
@@ -258,6 +271,41 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
               ),
             ),
 
+            // Left/Right slide arrow buttons (vertically centered)
+            if (photos.length > 1)
+              Positioned.fill(
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _currentPhotoIndex,
+                  builder: (_, _, _) {
+                    final index = _indeksTampil();
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          if (index > 0)
+                            _NavArrowButton(
+                              icon: Icons.chevron_left_rounded,
+                              semanticLabel: 'Foto sebelumnya',
+                              onTap: () => _goToRelativePage(-1),
+                            )
+                          else
+                            const SizedBox.shrink(),
+                          if (index < photos.length - 1)
+                            _NavArrowButton(
+                              icon: Icons.chevron_right_rounded,
+                              semanticLabel: 'Foto berikutnya',
+                              onTap: () => _goToRelativePage(1),
+                            )
+                          else
+                            const SizedBox.shrink(),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+
             // Tokopedia Floating Page Indicator Pill: "1/N"
             Positioned(
               bottom: 12,
@@ -326,6 +374,49 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
         // Collection categories filter chips
         _buildCategoryChips(),
       ],
+    );
+  }
+}
+
+class _NavArrowButton extends StatelessWidget {
+  const _NavArrowButton({
+    required this.icon,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.28),
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.22),
+                width: 1,
+              ),
+            ),
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+        ),
+      ),
     );
   }
 }

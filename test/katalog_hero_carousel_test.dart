@@ -138,5 +138,69 @@ void main() {
 
       expect(tappedIndex, 0);
     });
+
+    testWidgets('tombol panah kiri/kanan navigasi dan batas awal/akhir', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestWidget());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Slide 1/5: left arrow hidden, right arrow visible
+      expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+
+      // Tap right arrow -> 2/5, both arrows visible
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('2/5'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+
+      // Jump to last slide via chip + right arrow -> 5/5
+      await tester.tap(find.text('Aktivitas (2)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('4/5'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Last slide 5/5: right arrow hidden, left arrow visible
+      expect(find.text('5/5'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+
+      // Tap left arrow -> back to 4/5
+      await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('4/5'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+    });
+
+    testWidgets('menyembunyikan kedua panah jika hanya ada satu foto', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          koleksi: [
+            (judul: 'Utama', urls: ['https://example.com/utama.jpg']),
+          ],
+          semua: ['https://example.com/utama.jpg'],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('1/1'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+    });
   });
 }
