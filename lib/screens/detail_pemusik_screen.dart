@@ -1270,39 +1270,15 @@ class _DetailPemusikScreenState extends State<DetailPemusikScreen> {
             const SizedBox(height: 8),
           ],
 
-          // Avatar memakai slot profil (fallback ke foto utama bila profil kosong);
-          // hero carousel di atas tetap memakai foto utama & galeri.
-          Row(
-            children: [
-              if (!_isKomunitas && fotoProfilPemusik(item).isNotEmpty) ...[
-                ClipOval(
-                  child: SizedBox.square(
-                    dimension: 48,
-                    child: GambarJaringan(
-                      fotoProfilPemusik(item),
-                      lebarTampil: 96,
-                      tinggiTampil: 96,
-                      saatGagal: const ColoredBox(
-                        color: Color(0xFFF3EEE9),
-                        child: Icon(Icons.music_note_rounded, color: orange),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Text(
-                  nama,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: textDark,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
+          // Musician / Community Name (matches SanggarHargaJudul without duplicate avatar)
+          Text(
+            nama,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              color: textDark,
+              height: 1.3,
+            ),
           ),
 
           // Stage Name / Tagline
