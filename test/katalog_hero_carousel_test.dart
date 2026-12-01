@@ -146,18 +146,28 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // Slide 1/5: left arrow hidden, right arrow visible
-      expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      double arrowOpacity(IconData icon) {
+        final animatedOpacity = tester.widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byIcon(icon),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        );
+        return animatedOpacity.opacity;
+      }
+
+      // Slide 1/5: left arrow hidden (opacity 0), right arrow visible (opacity 1)
+      expect(arrowOpacity(Icons.chevron_left), 0.0);
+      expect(arrowOpacity(Icons.chevron_right), 1.0);
 
       // Tap right arrow -> 2/5, both arrows visible
-      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('2/5'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      expect(arrowOpacity(Icons.chevron_left), 1.0);
+      expect(arrowOpacity(Icons.chevron_right), 1.0);
 
       // Jump to last slide via chip + right arrow -> 5/5
       await tester.tap(find.text('Aktivitas (2)'));
@@ -165,23 +175,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('4/5'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.chevron_right_rounded));
+      await tester.tap(find.byIcon(Icons.chevron_right));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Last slide 5/5: right arrow hidden, left arrow visible
+      // Last slide 5/5: right arrow hidden (opacity 0), left arrow visible (opacity 1)
       expect(find.text('5/5'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      expect(arrowOpacity(Icons.chevron_left), 1.0);
+      expect(arrowOpacity(Icons.chevron_right), 0.0);
 
       // Tap left arrow -> back to 4/5
-      await tester.tap(find.byIcon(Icons.chevron_left_rounded));
+      await tester.tap(find.byIcon(Icons.chevron_left));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(find.text('4/5'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      expect(arrowOpacity(Icons.chevron_left), 1.0);
+      expect(arrowOpacity(Icons.chevron_right), 1.0);
     });
 
     testWidgets('menyembunyikan kedua panah jika hanya ada satu foto', (
@@ -199,8 +209,54 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('1/1'), findsOneWidget);
-      expect(find.byIcon(Icons.chevron_left_rounded), findsNothing);
-      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+    });
+
+    testWidgets('navigasi slide tidak menggulir halaman secara vertikal', (
+      tester,
+    ) async {
+      final verticalController = ScrollController();
+      addTearDown(verticalController.dispose);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              controller: verticalController,
+              child: Column(
+                children: [
+                  KatalogHeroCarousel(
+                    koleksi: dummyKoleksi,
+                    semuaFoto: dummySemua,
+                    captions: dummyCaptions,
+                    onBukaGaleri: (_, _) {},
+                  ),
+                  const SizedBox(height: 1200),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(verticalController.offset, 0.0);
+
+      // Navigate across multiple categories via right arrow
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('2/5'), findsOneWidget);
+      expect(verticalController.offset, 0.0);
+
+      // Tap a category chip
+      await tester.tap(find.text('Aktivitas (2)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('4/5'), findsOneWidget);
+      expect(verticalController.offset, 0.0);
     });
   });
 }

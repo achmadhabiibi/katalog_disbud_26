@@ -73,16 +73,16 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
   final PageController _pageController = PageController();
   final ScrollController _chipScrollController = ScrollController();
   final ValueNotifier<int> _currentPhotoIndex = ValueNotifier<int>(0);
+  final ValueNotifier<int> _selectedCategoryIndex = ValueNotifier<int>(0);
 
-  int _selectedCategoryIndex = 0;
   bool _isProgrammaticScroll = false;
   final Map<int, GlobalKey> _chipKeys = {};
 
   @override
   void initState() {
     super.initState();
-    _selectedCategoryIndex = _categoryForPhotoIndex(0);
-    if (_selectedCategoryIndex < 0) _selectedCategoryIndex = 0;
+    final initialCat = _categoryForPhotoIndex(0);
+    _selectedCategoryIndex.value = initialCat < 0 ? 0 : initialCat;
   }
 
   @override
@@ -93,8 +93,8 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
       _currentPhotoIndex.value = count == 0 ? 0 : count - 1;
     }
     final currentCat = _categoryForPhotoIndex(_currentPhotoIndex.value);
-    if (currentCat != -1 && currentCat != _selectedCategoryIndex) {
-      _selectedCategoryIndex = currentCat;
+    if (currentCat != -1 && currentCat != _selectedCategoryIndex.value) {
+      _selectedCategoryIndex.value = currentCat;
     }
   }
 
@@ -103,6 +103,7 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
     _pageController.dispose();
     _chipScrollController.dispose();
     _currentPhotoIndex.dispose();
+    _selectedCategoryIndex.dispose();
     super.dispose();
   }
 
@@ -124,17 +125,32 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
 
   void _ensureChipVisible(int categoryIndex) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final key = _chipKeys[categoryIndex];
-      final ctx = key?.currentContext;
-      if (ctx != null) {
-        Scrollable.ensureVisible(
-          ctx,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
-        );
+      if (!mounted || !_chipScrollController.hasClients) return;
+      final ctx = _chipKeys[categoryIndex]?.currentContext;
+      if (ctx == null) return;
+      final chipBox = ctx.findRenderObject() as RenderBox?;
+      final scrollBox = _chipScrollController.position.context.storageContext
+          .findRenderObject() as RenderBox?;
+      if (chipBox == null ||
+          scrollBox == null ||
+          !chipBox.attached ||
+          !scrollBox.attached) {
+        return;
       }
+      final chipOffsetInViewport =
+          chipBox.localToGlobal(Offset.zero, ancestor: scrollBox).dx;
+      final targetOffset = (_chipScrollController.offset +
+              chipOffsetInViewport -
+              (scrollBox.size.width - chipBox.size.width) / 2)
+          .clamp(
+            _chipScrollController.position.minScrollExtent,
+            _chipScrollController.position.maxScrollExtent,
+          );
+      _chipScrollController.animateTo(
+        targetOffset,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
     });
   }
 
@@ -142,28 +158,26 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
     _currentPhotoIndex.value = idx;
     final catIdx = _categoryForPhotoIndex(idx);
     if (!_isProgrammaticScroll) {
-      if (catIdx != -1 && catIdx != _selectedCategoryIndex) {
-        setState(() {
-          _selectedCategoryIndex = catIdx;
-        });
+      if (catIdx != -1 && catIdx != _selectedCategoryIndex.value) {
+        _selectedCategoryIndex.value = catIdx;
         _ensureChipVisible(catIdx);
       }
     } else {
-      if (catIdx == _selectedCategoryIndex) {
+      if (catIdx == _selectedCategoryIndex.value) {
         _isProgrammaticScroll = false;
       }
     }
   }
 
   void _goToRelativePage(int delta) {
-    if (!_pageController.hasClients) return;
-    final current = _indeksTampil();
+    if (!_pageController.hasClients || widget.semuaFoto.length <= 1) return;
+    final current = _pageController.page?.round() ?? _indeksTampil();
     final target = (current + delta).clamp(0, widget.semuaFoto.length - 1);
     if (target == current) return;
 
     _pageController.animateToPage(
       target,
-      duration: const Duration(milliseconds: 280),
+      duration: const Duration(milliseconds: 340),
       curve: Curves.easeOutCubic,
     );
   }
@@ -176,9 +190,7 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
     final targetIdx = widget.semuaFoto.indexOf(firstUrl);
     if (targetIdx == -1) return;
 
-    setState(() {
-      _selectedCategoryIndex = index;
-    });
+    _selectedCategoryIndex.value = index;
     _ensureChipVisible(index);
 
     if (_pageController.hasClients) {
@@ -187,8 +199,8 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
       _pageController
           .animateToPage(
             targetIdx,
-            duration: const Duration(milliseconds: 320),
-            curve: Curves.easeInOutCubic,
+            duration: const Duration(milliseconds: 340),
+            curve: Curves.easeOutCubic,
           )
           .then((_) {
             _isProgrammaticScroll = false;
@@ -206,20 +218,23 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
         controller: _chipScrollController,
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (int i = 0; i < widget.koleksi.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              _ChipKategori(
-                key: _chipKeys.putIfAbsent(i, () => GlobalKey()),
-                label:
-                    '${widget.koleksi[i].judul} (${widget.koleksi[i].urls.length})',
-                terpilih: i == _selectedCategoryIndex,
-                onTap: () => _onChipTapped(i),
-              ),
+        child: ValueListenableBuilder<int>(
+          valueListenable: _selectedCategoryIndex,
+          builder: (_, selectedIndex, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (int i = 0; i < widget.koleksi.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                _ChipKategori(
+                  key: _chipKeys.putIfAbsent(i, () => GlobalKey()),
+                  label:
+                      '${widget.koleksi[i].judul} (${widget.koleksi[i].urls.length})',
+                  terpilih: i == selectedIndex,
+                  onTap: () => _onChipTapped(i),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -271,40 +286,27 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
               ),
             ),
 
-            // Left/Right slide arrow buttons (vertically centered)
-            if (photos.length > 1)
-              Positioned.fill(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _currentPhotoIndex,
-                  builder: (_, _, _) {
-                    final index = _indeksTampil();
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (index > 0)
-                            _NavArrowButton(
-                              icon: Icons.chevron_left_rounded,
-                              semanticLabel: 'Foto sebelumnya',
-                              onTap: () => _goToRelativePage(-1),
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          if (index < photos.length - 1)
-                            _NavArrowButton(
-                              icon: Icons.chevron_right_rounded,
-                              semanticLabel: 'Foto berikutnya',
-                              onTap: () => _goToRelativePage(1),
-                            )
-                          else
-                            const SizedBox.shrink(),
-                        ],
-                      ),
-                    );
-                  },
+            // Left/Right edge slide chevrons (transparent, soft edge fade)
+            if (photos.length > 1) ...[
+              ValueListenableBuilder<int>(
+                valueListenable: _currentPhotoIndex,
+                builder: (_, _, _) => _NavArrowEdge(
+                  isLeft: true,
+                  visible: _indeksTampil() > 0,
+                  semanticLabel: 'Foto sebelumnya',
+                  onTap: () => _goToRelativePage(-1),
                 ),
               ),
+              ValueListenableBuilder<int>(
+                valueListenable: _currentPhotoIndex,
+                builder: (_, _, _) => _NavArrowEdge(
+                  isLeft: false,
+                  visible: _indeksTampil() < photos.length - 1,
+                  semanticLabel: 'Foto berikutnya',
+                  onTap: () => _goToRelativePage(1),
+                ),
+              ),
+            ],
 
             // Tokopedia Floating Page Indicator Pill: "1/N"
             Positioned(
@@ -378,42 +380,70 @@ class _KatalogHeroCarouselState extends State<KatalogHeroCarousel> {
   }
 }
 
-class _NavArrowButton extends StatelessWidget {
-  const _NavArrowButton({
-    required this.icon,
+class _NavArrowEdge extends StatelessWidget {
+  const _NavArrowEdge({
+    required this.isLeft,
+    required this.visible,
     required this.semanticLabel,
     required this.onTap,
   });
 
-  final IconData icon;
+  final bool isLeft;
+  final bool visible;
   final String semanticLabel;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: Material(
-        color: Colors.transparent,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
+    return Positioned(
+      top: 0,
+      bottom: 0,
+      left: isLeft ? 0 : null,
+      right: isLeft ? null : 0,
+      width: 44,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: AnimatedOpacity(
+          opacity: visible ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.28),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.22),
-                width: 1,
+              gradient: LinearGradient(
+                begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+                end: isLeft ? Alignment.centerRight : Alignment.centerLeft,
+                colors: [
+                  Colors.black.withValues(alpha: 0.20),
+                  Colors.transparent,
+                ],
               ),
             ),
-            child: Icon(icon, color: Colors.white, size: 20),
+            child: Align(
+              alignment: isLeft ? Alignment.centerLeft : Alignment.centerRight,
+              child: Semantics(
+                button: true,
+                enabled: visible,
+                label: semanticLabel,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onTap,
+                  child: SizedBox(
+                    width: 44,
+                    height: 76,
+                    child: Align(
+                      alignment: isLeft
+                          ? const Alignment(-0.35, 0)
+                          : const Alignment(0.35, 0),
+                      child: Icon(
+                        isLeft ? Icons.chevron_left : Icons.chevron_right,
+                        color: Colors.white.withValues(alpha: 0.72),
+                        size: 28,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
