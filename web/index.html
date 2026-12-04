@@ -21,9 +21,26 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Aplikasi Katalog DisBud — Etalase seni, budaya, dan pertunjukan khas Jakarta untuk pemesanan dan kolaborasi.">
+  <meta name="description" content="Katalog DisBud adalah katalog seni dan budaya DKI Jakarta yang menghadirkan direktori sanggar tari, pemusik, komunitas seni, serta agenda pertunjukan khas Jakarta.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://katalog-disbud-26.vercel.app/">
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="Katalog DisBud — Katalog Seni &amp; Budaya DKI Jakarta">
+  <meta property="og:description" content="Katalog DisBud adalah katalog seni dan budaya DKI Jakarta yang menghadirkan direktori sanggar tari, pemusik, komunitas seni, serta agenda pertunjukan khas Jakarta.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://katalog-disbud-26.vercel.app/">
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Katalog DisBud",
+    "alternateName": "Katalog Seni DKI Jakarta",
+    "url": "https://katalog-disbud-26.vercel.app/"
+  }
+  </script>
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -34,12 +51,24 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>Katalog DisBud — Etalase Seni & Budaya Jakarta</title>
+  <title>Katalog DisBud — Katalog Seni &amp; Budaya DKI Jakarta</title>
   <link rel="manifest" href="manifest.json">
   <!-- Latar krem (AppColors.cream) sejak halaman dibuka: tidak ada layar
        putih selama Flutter dimuat sebelum SplashPage tampil. -->
   <style>
     html, body { margin: 0; background: #FFF8F1; }
+    .seo-summary {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -51,6 +80,12 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <main class="seo-summary">
+    <h1>Katalog DisBud — Etalase Seni &amp; Budaya Jakarta</h1>
+    <p>
+      Katalog DisBud adalah katalog seni dan budaya DKI Jakarta yang menyajikan direktori sanggar tari, pemusik, komunitas seni, serta agenda budaya dan pertunjukan di DKI Jakarta untuk informasi, pemesanan, dan kolaborasi.
+    </p>
+  </main>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
